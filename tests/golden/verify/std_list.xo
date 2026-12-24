@@ -1,0 +1,72 @@
+; std/list in a program with contracts: what cannot be modelled is unknown.
+
+/ std/io
+/ std/list
+
+$ average = (xs) [
+  ? xs.len > 0
+] {
+  ^ list.sum(xs) / xs.len
+}
+
+$ first = (xs) [
+  ? list.len(xs) > 0,
+  ^ . == xs[0]
+] {
+  ^ xs[0]
+}
+
+$ in_order = (xs) [
+  ^ .len == xs.len
+] {
+  ^ list.sort(xs)
+}
+
+io.print(average([1, 2, 3]))
+io.print(first([4, 5]))
+io.print(in_order([3, 1, 2]))
+io.print(list.map([1, 2], (x) {
+  ^ x * 2
+}))
+io.print(list.fold(list.filter([1, 2, 3], (x) {
+  ^ x > 1
+}), 0, (acc, x) {
+  ^ acc + x
+}))
+io.print("{list.get([1], 5)} {list.contains([1], 1)} {list.is_empty([1])}")
+
+; The library calls these: a precondition that not every element is known to meet
+; is told, one that always holds is not, and neither is one of an unknown function
+; passed over.
+$ half = (n) [
+  ? n >= 0
+] {
+  ^ n / 2
+}
+$ sign = (n) [
+  ? n >= 0 || n < 0
+] {
+  ? n < 0 {
+    ^ -1
+  }
+  ^ 1
+}
+$ halves = (xs) {
+  ^ list.map(xs, half)
+}
+$ signs = (xs) {
+  ^ list.map(xs, sign)
+}
+io.print(halves([4, 6]))
+io.print(signs([4, -6]))
+$ either = [half, sign]
+io.print(either[0](2))
+io.print(list.map([4], either[0]))
+
+; A contract on the accumulator: the first call keeps it, later ones need not.
+$ add = (acc, x) [
+  ? acc == 0
+] {
+  ^ acc + x
+}
+io.print(list.fold([5], 0, add))

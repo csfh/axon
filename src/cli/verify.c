@@ -4,6 +4,8 @@
  * Every function instance of the user's own modules is encoded on its own
  * and each of its obligations put to the solver. A function is `ok` when all
  * are proven, `FAIL` when one has a counterexample, and `unknown` otherwise.
+ * A standard library function is only told of when it calls the user's code in
+ * a way that is not proven to keep its contracts.
  * Only an `ok` is cached: its key covers the function's content hash, the
  * whole script, and the solver.
  */
@@ -443,6 +445,19 @@ static void report(verify_t *v, verdict_t verdict, const char *label, const char
     }
 }
 
+/* The whole script of one function, for `--emit-smt`. */
+static void emit_script(verify_t *v, const smt_script_t *script, const char *label) {
+    size_t len = 0;
+    const char *text = smt_full_script(v->arena, script, &len);
+    if (text == nullptr) {
+        v->oom = true;
+        return;
+    }
+    printf("; ==== %s ====\n", label);
+    fwrite(text, 1, len, stdout);
+    printf("(reset)\n");
+}
+
 static void verify_function(verify_t *v, smt_program_t *prog, uint32_t id,
                             const uint8_t fn_hash[XO_BLAKE3_OUT_LEN]) {
     const ir_fn_t *fn = &v->ir->fns.items[id];
@@ -458,15 +473,7 @@ static void verify_function(verify_t *v, smt_program_t *prog, uint32_t id,
     }
     const char *label = fn_label(v, fn);
     if (v->opt->emit_smt) {
-        size_t len = 0;
-        const char *text = smt_full_script(v->arena, script, &len);
-        if (text == nullptr) {
-            v->oom = true;
-            return;
-        }
-        printf("; ==== %s ====\n", label);
-        fwrite(text, 1, len, stdout);
-        printf("(reset)\n");
+        emit_script(v, script, label);
         return;
     }
     uint8_t key[XO_BLAKE3_OUT_LEN];
@@ -486,6 +493,65 @@ static void verify_function(verify_t *v, smt_program_t *prog, uint32_t id,
         (void)xo_cache_put_proof(v->arena, key);
     }
     report(v, verdict, label, verdict == VERDICT_OK ? count : "", &lines);
+}
+
+/*
+ * The obligations of standard library function `id` that the user's code brings
+ * with it: the contracts of a function it was given, and calls that cannot be
+ * looked into. The rest are the library's own. One that is not proven is told
+ * as unknown even with a counterexample: the function is checked for any list,
+ * and the user cannot give it a precondition that says which ones it gets.
+ */
+static void verify_std_function(verify_t *v, smt_program_t *prog, uint32_t id) {
+    smt_script_t *script = smt_encode_function(prog, id);
+    if (script == nullptr) {
+        v->oom = true;
+        return;
+    }
+    const smt_obligation_array_t *obs = &script->obligations;
+    lines_t lines = {0};
+    /* Which are told of already. */
+    bool *told = arena_alloc_zeroed(v->arena, obs->len + 1);
+    if (told == nullptr) {
+        v->oom = true;
+        return;
+    }
+    for (size_t i = 0; i < obs->len && !v->oom; i++) {
+        const smt_obligation_t *ob = &obs->items[i];
+        uint32_t clause = ob->site.clause;
+        bool contract =
+            clause != UINT32_MAX && !from_std(v, v->ir->clauses.items[clause].node);
+        /* A loop written as a first element and the rest calls twice: say it once. */
+        bool again = false;
+        for (size_t j = 0; j < i && !again; j++) {
+            const smt_obligation_t *before = &obs->items[j];
+            again = told[j] &&
+                    (contract ? before->site.clause == clause
+                              : ob->unsupported != nullptr && before->unsupported != nullptr &&
+                                    strcmp(before->unsupported, ob->unsupported) == 0);
+        }
+        lines_t unused = {0};
+        if ((!contract && ob->unsupported == nullptr) || again ||
+            (!v->opt->emit_smt && check_obligation(v, prog, script, i, &unused) == VERDICT_OK)) {
+            continue;
+        }
+        told[i] = true;
+        const char *why = ob->unsupported != nullptr
+                              ? ob->unsupported
+                              : "cannot be proven; the library calls it with any value";
+        add_line(v, &lines, format(v->arena, "  %s%s%s: %s", ob->what,
+                                   ob->note != nullptr ? ", " : "",
+                                   ob->note != nullptr ? ob->note : "", why));
+    }
+    if (lines.len == 0 || v->oom) {
+        return;
+    }
+    const char *label = fn_label(v, &v->ir->fns.items[id]);
+    if (v->opt->emit_smt) {
+        emit_script(v, script, label);
+        return;
+    }
+    report(v, VERDICT_UNKNOWN, label, "", &lines);
 }
 
 /*
@@ -606,11 +672,14 @@ static int verify_module(verify_t *v) {
         const ir_fn_t *fn = &ir->fns.items[id];
         const ast_node_t *node = ast_get(v->check->ast, fn->node);
         /* Shape invariants are proven where values are built; tasks where spawned. */
-        if (fn->is_task || (node != nullptr && node->kind == AST_CONTRACT) ||
-            from_std(v, fn->node)) {
+        if (fn->is_task || (node != nullptr && node->kind == AST_CONTRACT)) {
             continue;
         }
-        verify_function(v, prog, id, hashes[id]);
+        if (from_std(v, fn->node)) {
+            verify_std_function(v, prog, id);
+        } else {
+            verify_function(v, prog, id, hashes[id]);
+        }
         fflush(stdout);
     }
     report_uncalled(v);

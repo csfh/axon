@@ -1,0 +1,13 @@
+; A precondition that a library function breaks is not hidden by it.
+/ std/io
+/ std/list
+
+$ half = (n) [
+  ? n >= 0
+] {
+  ^ n / 2
+}
+$ halves = (xs) {
+  ^ list.map(xs, half)
+}
+io.print(halves([-4]))

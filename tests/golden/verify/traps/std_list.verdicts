@@ -1,0 +1,3 @@
+ok halves([i64])
+ok half(i64)
+unproven map([i64], fn)

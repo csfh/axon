@@ -535,7 +535,9 @@ invariant said too little), the obligation is `unknown`. What it assumes:
   returns.
 - What a function calls does not trap. The callee is reported on its own, so
   a caller can read `ok` while its callee reads `FAIL`; the exit status covers
-  both.
+  both. A standard library function is reported, as `unknown`, only when it calls
+  a function of yours whose contract is not proven for every value
+  (`list.map(xs, half)` with a precondition on `half`).
 - A list holds at most 2^62 elements.
 - Printing and sleeping change no value.
 
