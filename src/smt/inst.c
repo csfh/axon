@@ -156,6 +156,13 @@ static void exec_binop(smt_frame_t *f, const ir_inst_t *in) {
         opaque(f, in, "depends on a float value");
         return;
     }
+    if (op == IR_OP_BEFORE) {
+        if (!type_is_int(type) && !type_is_str_like(type) && type != TYPE_DURATION) {
+            opaque(f, in, "depends on the order of values that '<' does not take");
+            return;
+        }
+        op = TOK_LT;
+    }
     if (eq || ne) {
         /* NaN is not equal to itself, wherever it is kept. */
         if (smt_type_has_float(e->prog->mod, type)) {

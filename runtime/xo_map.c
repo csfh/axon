@@ -372,6 +372,47 @@ int32_t xo_map_find(const xo_map_t *m, uint64_t hash, uint64_t entry_size,
     }
 }
 
+int32_t xo_map_cmp(const xo_map_t *a, const xo_map_t *b, uint64_t entry_size, uint64_t key_off,
+                   uint64_t val_off, uint64_t (*hash_fn)(uint64_t k0, uint64_t k1, const void *key),
+                   bool (*eq_fn)(const void *a, const void *b),
+                   int32_t (*key_cmp)(const void *a, const void *b),
+                   int32_t (*val_cmp)(const void *a, const void *b)) {
+    if (a == b) {
+        return 0;
+    }
+    if (a->len != b->len) {
+        return a->len < b->len ? -1 : 1;
+    }
+    /* The least key so far for which the maps differ, and how they compare by it. */
+    const uint8_t *least = nullptr;
+    int32_t order = 0;
+    for (int side = 0; side < 2; side++) {
+        const xo_map_t *m = side == 0 ? a : b;
+        const xo_map_t *other = side == 0 ? b : a;
+        for (int64_t i = 0; i < m->used; i++) {
+            const uint8_t *ep = (const uint8_t *)m->entries + (size_t)i * (size_t)entry_size;
+            const uint8_t *key = ep + key_off;
+            if (ep[sizeof(uint64_t)] == 0 || (least != nullptr && key_cmp(key, least) >= 0)) {
+                continue;
+            }
+            int32_t at = xo_map_find(other, hash_fn(other->k0, other->k1, key), entry_size, key_off,
+                                     key, eq_fn);
+            /* Of as many entries, the map without this key has a greater one in its place. */
+            int32_t c = -1;
+            if (at >= 0) {
+                const uint8_t *found =
+                    (const uint8_t *)other->entries + (size_t)at * (size_t)entry_size;
+                c = val_cmp(ep + val_off, found + val_off);
+            }
+            if (c != 0) {
+                least = key;
+                order = (side == 0) == (c < 0) ? -1 : 1;
+            }
+        }
+    }
+    return order;
+}
+
 int32_t xo_map_insert_entry(xo_map_t *m, uint64_t hash, uint64_t entry_size,
                             uint64_t entry_align, uint64_t key_off, void *key_ptr,
                             uint64_t key_size, uint64_t val_off, const void *val_ptr,

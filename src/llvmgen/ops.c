@@ -609,6 +609,8 @@ LLVMValueRef lg_emit_binary_op(gen_t *g, token_kind_t op, LLVMValueRef lhs, LLVM
     case TOK_BANG_EQ:
     case TOK_BANG_EQ_EQ:
         return lg_emit_eq(g, lhs, rhs, op_ty, true);
+    case IR_OP_BEFORE:
+        return lg_emit_before(g, lhs, rhs, op_ty);
     default:
         lg_fail(g, "unsupported binary operator %s", token_kind_name(op));
         return nullptr;

@@ -74,6 +74,7 @@ bool ir_verify_binop_types(const ir_module_t *mod, token_kind_t op, type_id_t op
     case TOK_BANG_EQ:
     case TOK_EQ_EQ_EQ:
     case TOK_BANG_EQ_EQ:
+    case IR_OP_BEFORE:
         if (!type_is_primitive(op_ty) && !type_is_str_like(op_ty) && op_ty != TYPE_DURATION &&
             !type_is_list(mod->types, op_ty) && !type_is_map(mod->types, op_ty) &&
             !type_is_tuple(mod->types, op_ty) && !type_is_sum(mod->types, op_ty) &&

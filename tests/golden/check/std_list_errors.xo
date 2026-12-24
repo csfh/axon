@@ -26,18 +26,14 @@ io.print(list.contains([task], task))
 io.print(list.contains([1], 'a'))
 io.print(list.contains([1], <i32> 1))
 
-; sort: elements without an order
-io.print(list.sort([(1, 'a'), (2, 'b')]))
-io.print(list.sort([{ a: 1 }]))
-io.print(list.sort([[1], [2]]))
-io.print(list.sort([|, _]))
+; sort: elements without an order, by themselves and inside others
 io.print(list.sort([inc]))
-
-; sum: elements that are no number or duration
-io.print(list.sum(['a', 'b']))
-io.print(list.sum([|]))
-io.print(list.sum([b'a']))
-io.print(list.sum([[1]]))
+io.print(list.sort([(1, inc)]))
+io.print(list.sort([[inc]]))
+io.print(list.sort([{ f: inc }]))
++ other = inc(1)
+io.print(list.sort([other]))
+- finished = other
 
 ; get: the index is an i64
 io.print(list.get([1], <i32> 0))
@@ -56,10 +52,10 @@ io.print(list.map([1], io.print))
 io.print(list.map(['a'], inc))
 io.print(list.filter([1], inc))
 io.print(list.filter([1], less))
-io.print(list.fold([1], 0.5, (acc, x) {
+io.print(list.reduce([1], 0.5, (acc, x) {
   ^ x
 }))
-io.print(list.fold([1], 0, inc))
+io.print(list.reduce([1], 0, inc))
 $ dec = (x) {
   ^ x - 1
 }
@@ -71,18 +67,18 @@ io.print(list.filter([1], steps[1]))
 ; not a list, and an empty list that nothing gives a type
 io.print(list.len('abc'))
 io.print(list.map(1, inc))
-io.print(list.sum([]))
+io.print(list.sort([]))
 io.print(list.len())
 
 ; through another name, in a string, in a function, and as an argument
-$ total = list.sum
-io.print(total(['a']))
-io.print("{list.sum(['a'])}")
-$ add_up = (xs) {
-  ^ list.sum(xs)
+$ ordered = list.sort
+io.print(ordered([inc]))
+io.print("{list.sort([inc])}")
+$ in_order = (xs) {
+  ^ list.sort(xs)
 }
-io.print(add_up(['a']))
-io.print(list.map([['a']], list.sum))
+io.print(in_order([inc]))
+io.print(list.map([[inc]], list.sort))
 
 ; a function whose type is known only after the call was checked once
 $ count = (n) {

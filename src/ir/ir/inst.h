@@ -16,6 +16,12 @@
 #include "types/check.h"
 #include "types/rtcall.h"
 
+/*
+ * The operator of an IR_BINOP that no token spells: whether `lhs` comes before
+ * `rhs` in the order of `list.sort` (llvmgen/order.c).
+ */
+constexpr token_kind_t IR_OP_BEFORE = TOK_KIND_COUNT;
+
 /* One IR instruction inside `ir_fn_t.insts`. */
 typedef struct ir_inst_t {
     ir_op_t op;

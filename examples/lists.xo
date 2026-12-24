@@ -9,7 +9,11 @@ $ scores = [72, 95, 88, 95]
 io.print("count: {list.len(scores)}, empty: {list.is_empty(scores)}")
 io.print("first: {list.get(scores, 0)}, tenth: {list.get(scores, 9)}")
 io.print("has 88: {list.contains(scores, 88)}, has 60: {list.contains(scores, 60)}")
-io.print("sum: {list.sum(scores)}, sorted: {list.sort(scores)}")
+
+; sort puts anything in order that == can compare: here pairs, by their first
+; value and then by their second.
+io.print(list.sort(scores))
+io.print(list.sort([(95, 'Cy'), (72, 'Bo'), (95, 'Ada')]))
 
 ; sort_by takes less(a, b): whether `a` must come before `b`. Ada and Cy have the
 ; same score and stay in the order they had.
@@ -29,8 +33,12 @@ io.print(list.filter(scores, (score) {
   ^ score > limit
 }))
 
-; fold turns a list into one value, here into a string.
-io.print(list.fold(results, 'names:', (line, result) {
+; reduce turns a list into one value, starting from the one it is given: here a
+; sum and a string.
+io.print(list.reduce(scores, 0, (total, score) {
+  ^ total + score
+}))
+io.print(list.reduce(results, 'names:', (line, result) {
   ^ "{line} {result.0}"
 }))
 

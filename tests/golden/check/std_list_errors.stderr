@@ -1,43 +1,39 @@
 tests/golden/check/std_list_errors.xo:7:5: error: mismatched operand types for '+': str and i64 (no implicit conversion)
-tests/golden/check/std_list_errors.xo:56:26: note: in inc(str), called here
+tests/golden/check/std_list_errors.xo:52:26: note: in inc(str), called here
 tests/golden/check/std_list_errors.xo:10:5: error: operator '<' needs numeric operands, found (i64, i64)
-tests/golden/check/std_list_errors.xo:53:33: note: in less((i64, i64), (i64, i64)), called here
+tests/golden/check/std_list_errors.xo:49:33: note: in less((i64, i64), (i64, i64)), called here
 tests/golden/check/std_list_errors.xo:21:24: error: operator '==' needs integer, float, bool, or str operands, found fn(i64) -> i64
 tests/golden/check/std_list_errors.xo:22:24: error: operator '==' is not supported on (i64, fn#14) (contains non-comparable variant)
 tests/golden/check/std_list_errors.xo:24:24: error: cannot compare task handles
 tests/golden/check/std_list_errors.xo:26:29: error: argument 2 to 'list.contains' has type str, expected i64
 tests/golden/check/std_list_errors.xo:27:29: error: argument 2 to 'list.contains' has type i32, expected i64
-tests/golden/check/std_list_errors.xo:30:20: error: list.sort needs elements that support '<=', found (i64, str); use list.sort_by
-tests/golden/check/std_list_errors.xo:31:20: error: list.sort needs elements that support '<=', found { a: i64 }; use list.sort_by
-tests/golden/check/std_list_errors.xo:32:20: error: list.sort needs elements that support '<=', found [i64]; use list.sort_by
-tests/golden/check/std_list_errors.xo:33:20: error: list.sort needs elements that support '<=', found bool; use list.sort_by
-tests/golden/check/std_list_errors.xo:34:20: error: list.sort needs elements that support '<=', found fn(i64) -> i64; use list.sort_by
-tests/golden/check/std_list_errors.xo:37:19: error: list.sum needs numeric or duration elements, found str
-tests/golden/check/std_list_errors.xo:38:19: error: list.sum needs numeric or duration elements, found bool
-tests/golden/check/std_list_errors.xo:39:19: error: list.sum needs numeric or duration elements, found bytes
-tests/golden/check/std_list_errors.xo:40:19: error: list.sum needs numeric or duration elements, found [i64]
-tests/golden/check/std_list_errors.xo:43:24: error: argument 2 to 'list.get' has type i32, expected i64
-tests/golden/check/std_list_errors.xo:44:24: error: argument 2 to 'list.get' has type ui64, expected i64
-tests/golden/check/std_list_errors.xo:45:24: error: argument 2 to 'list.get' has type f64, expected i64
-tests/golden/check/std_list_errors.xo:48:28: error: argument 2 to 'list.sort_by' must be a function, found i64
-tests/golden/check/std_list_errors.xo:49:28: error: argument 2 to 'list.sort_by' takes 1 argument, expected 2
-tests/golden/check/std_list_errors.xo:50:28: error: argument 2 to 'list.sort_by' returns i64, expected bool
-tests/golden/check/std_list_errors.xo:54:24: error: argument 2 to 'list.map' takes 2 arguments, expected 1
-tests/golden/check/std_list_errors.xo:55:24: error: cannot store a value of type unit in a list
-tests/golden/check/std_list_errors.xo:57:27: error: argument 2 to 'list.filter' returns i64, expected bool
-tests/golden/check/std_list_errors.xo:58:27: error: argument 2 to 'list.filter' takes 2 arguments, expected 1
-tests/golden/check/std_list_errors.xo:59:30: error: argument 3 to 'list.fold' returns i64, expected f64
-tests/golden/check/std_list_errors.xo:62:28: error: argument 3 to 'list.fold' takes 1 argument, expected 2
-tests/golden/check/std_list_errors.xo:68:26: error: argument 2 to 'list.map' has type fn(i64) -> i64, expected fn(str) -> i64
-tests/golden/check/std_list_errors.xo:69:27: error: argument 2 to 'list.filter' has type fn(i64) -> i64, expected fn(i64) -> bool
-tests/golden/check/std_list_errors.xo:72:19: error: list.len needs a list, found str
-tests/golden/check/std_list_errors.xo:73:19: error: list.map needs a list, found i64
-tests/golden/check/std_list_errors.xo:74:19: error: cannot infer element type of empty list
-tests/golden/check/std_list_errors.xo:75:10: error: 'list.len' takes 1 argument, but 0 were given
-tests/golden/check/std_list_errors.xo:79:16: error: list.sum needs numeric or duration elements, found str
-tests/golden/check/std_list_errors.xo:80:21: error: list.sum needs numeric or duration elements, found str
-tests/golden/check/std_list_errors.xo:82:14: error: list.sum needs numeric or duration elements, found str
-tests/golden/check/std_list_errors.xo:84:10: note: in add_up([str]), called here
-tests/golden/check/std_list_errors.xo:85:28: error: list.sum needs numeric or duration elements, found str
-tests/golden/check/std_list_errors.xo:90:37: error: argument 2 to 'list.filter' returns i64, expected bool
-tests/golden/check/std_list_errors.xo:94:10: note: in count(i64), called here
+tests/golden/check/std_list_errors.xo:30:20: error: list.sort cannot order elements of type fn(i64) -> i64: functions and tasks have no order
+tests/golden/check/std_list_errors.xo:31:20: error: list.sort cannot order elements of type (i64, fn#14): functions and tasks have no order
+tests/golden/check/std_list_errors.xo:32:20: error: list.sort cannot order elements of type [fn(i64) -> i64]: functions and tasks have no order
+tests/golden/check/std_list_errors.xo:33:20: error: list.sort cannot order elements of type { f: fn(i64) -> i64 }: functions and tasks have no order
+tests/golden/check/std_list_errors.xo:35:20: error: list.sort cannot order elements of type task(i64, never): functions and tasks have no order
+tests/golden/check/std_list_errors.xo:39:24: error: argument 2 to 'list.get' has type i32, expected i64
+tests/golden/check/std_list_errors.xo:40:24: error: argument 2 to 'list.get' has type ui64, expected i64
+tests/golden/check/std_list_errors.xo:41:24: error: argument 2 to 'list.get' has type f64, expected i64
+tests/golden/check/std_list_errors.xo:44:28: error: argument 2 to 'list.sort_by' must be a function, found i64
+tests/golden/check/std_list_errors.xo:45:28: error: argument 2 to 'list.sort_by' takes 1 argument, expected 2
+tests/golden/check/std_list_errors.xo:46:28: error: argument 2 to 'list.sort_by' returns i64, expected bool
+tests/golden/check/std_list_errors.xo:50:24: error: argument 2 to 'list.map' takes 2 arguments, expected 1
+tests/golden/check/std_list_errors.xo:51:24: error: cannot store a value of type unit in a list
+tests/golden/check/std_list_errors.xo:53:27: error: argument 2 to 'list.filter' returns i64, expected bool
+tests/golden/check/std_list_errors.xo:54:27: error: argument 2 to 'list.filter' takes 2 arguments, expected 1
+tests/golden/check/std_list_errors.xo:55:32: error: argument 3 to 'list.reduce' returns i64, expected f64
+tests/golden/check/std_list_errors.xo:58:30: error: argument 3 to 'list.reduce' takes 1 argument, expected 2
+tests/golden/check/std_list_errors.xo:64:26: error: argument 2 to 'list.map' has type fn(i64) -> i64, expected fn(str) -> i64
+tests/golden/check/std_list_errors.xo:65:27: error: argument 2 to 'list.filter' has type fn(i64) -> i64, expected fn(i64) -> bool
+tests/golden/check/std_list_errors.xo:68:19: error: list.len needs a list, found str
+tests/golden/check/std_list_errors.xo:69:19: error: list.map needs a list, found i64
+tests/golden/check/std_list_errors.xo:70:20: error: cannot infer element type of empty list
+tests/golden/check/std_list_errors.xo:71:10: error: 'list.len' takes 1 argument, but 0 were given
+tests/golden/check/std_list_errors.xo:75:18: error: list.sort cannot order elements of type fn(i64) -> i64: functions and tasks have no order
+tests/golden/check/std_list_errors.xo:76:22: error: list.sort cannot order elements of type fn(i64) -> i64: functions and tasks have no order
+tests/golden/check/std_list_errors.xo:78:15: error: list.sort cannot order elements of type fn(i64) -> i64: functions and tasks have no order
+tests/golden/check/std_list_errors.xo:80:10: note: in in_order([fn(i64) -> i64]), called here
+tests/golden/check/std_list_errors.xo:81:28: error: list.sort cannot order elements of type fn(i64) -> i64: functions and tasks have no order
+tests/golden/check/std_list_errors.xo:86:37: error: argument 2 to 'list.filter' returns i64, expected bool
+tests/golden/check/std_list_errors.xo:90:10: note: in count(i64), called here

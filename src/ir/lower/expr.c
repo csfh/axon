@@ -579,15 +579,15 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
             };
             return lw_emit_inst(l, in, true);
         }
-        if ((lw_cur_flags_of(l, id) & RESOLVE_F_LIST_ZERO) != 0) {
-            /* Only the element type matters, so the list is not evaluated. */
-            ir_inst_t in = {
-                .op = type_is_float(ty) ? IR_CONST_FLOAT : IR_CONST_INT,
-                .tok_op = TOK_EOF,
-                .type = ty,
-                .aux_type = TYPE_NONE,
-            };
-            return lw_emit_inst(l, in, true);
+        if ((lw_cur_flags_of(l, id) & RESOLVE_F_BEFORE) != 0) {
+            node_list_t args = ast_kids(ast, id);
+            ir_val_t lhs = lw_lower_expr(l, args.items[0]);
+            ir_val_t rhs = lw_lower_expr(l, args.items[1]);
+            if (l->oom || l->error != nullptr) {
+                return IR_VAL_NONE;
+            }
+            return lw_emit_binop(l, IR_OP_BEFORE, lw_cur_type_of(l, args.items[0]), TYPE_BOOL,
+                                 lhs, rhs);
         }
         if ((lw_cur_flags_of(l, id) & RESOLVE_F_RTCALL) != 0) {
             node_list_t arg_nodes = ast_kids(ast, id);

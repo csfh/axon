@@ -862,6 +862,12 @@ static bool eval_binop(run_ctx_t *ctx, bool active, uint32_t fn_id, uint32_t ins
     token_kind_t op = in->tok_op;
     *out = (run_val_t){0};
 
+    if (op == IR_OP_BEFORE) {
+        if (!type_is_int(ty) && !type_is_str_like(ty) && ty != TYPE_DURATION) {
+            return false;
+        }
+        op = TOK_LT;
+    }
     if (op == TOK_EQ_EQ || op == TOK_EQ_EQ_EQ) {
         out->b = values_equal(ctx->mod, ty, lhs, rhs);
         return true;

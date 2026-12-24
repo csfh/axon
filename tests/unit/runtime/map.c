@@ -9,6 +9,7 @@
  *   5. RC key/value drop and retain callbacks across insert, overwrite,
  *      remove, and snapshot builders (keys, values, entries).
  *   6. Region-backed maps and exact live-byte heap accounting.
+ *   7. The order of maps, whatever their seeds and the order of their entries.
  */
 
 #include <stddef.h>
@@ -301,9 +302,98 @@ static void test_rc_element_callbacks_and_region_map(void) {
     CHECK(xo_rt_mem_live() == live0);
 }
 
+static int32_t i64_cmp(const void *a, const void *b) {
+    int64_t x = 0;
+    int64_t y = 0;
+    memcpy(&x, a, sizeof x);
+    memcpy(&y, b, sizeof y);
+    return (x > y) - (x < y);
+}
+
+static uint64_t hash_key(uint64_t k0, uint64_t k1, const void *key) {
+    return xo_map_siphash24(k0, k1, 1, key, sizeof(int64_t));
+}
+
+/* A map of `n` pairs of key and value, with hashes of its own. */
+static xo_map_t *map_of(uint64_t seed, const int64_t (*pairs)[2], int n) {
+    xo_map_t *m = xo_map_new_rc(sizeof(i64_entry_t), alignof(i64_entry_t), xo_map_drop_plain);
+    xo_map_seed(m, seed, seed + 1);
+    for (int i = 0; i < n; i++) {
+        int64_t k = pairs[i][0];
+        int64_t v = pairs[i][1];
+        xo_map_insert_entry(m, hash_i64(m, k), sizeof(i64_entry_t), alignof(i64_entry_t),
+                            offsetof(i64_entry_t, key), &k, sizeof k, offsetof(i64_entry_t, val),
+                            &v, sizeof v, i64_eq, nullptr, nullptr);
+    }
+    return m;
+}
+
+static int32_t map_cmp(const xo_map_t *a, const xo_map_t *b) {
+    return xo_map_cmp(a, b, sizeof(i64_entry_t), offsetof(i64_entry_t, key),
+                      offsetof(i64_entry_t, val), hash_key, i64_eq, i64_cmp, i64_cmp);
+}
+
+static void test_order(void) {
+    size_t live0 = xo_rt_mem_live();
+    /* In ascending order. */
+    xo_map_t *maps[] = {
+        map_of(1, nullptr, 0),
+        map_of(2, (const int64_t[][2]){{9, 9}}, 1),
+        map_of(3, (const int64_t[][2]){{2, 5}, {1, 5}}, 2),
+        map_of(4, (const int64_t[][2]){{1, 5}, {2, 6}}, 2),
+        map_of(5, (const int64_t[][2]){{3, 0}, {1, 5}}, 2),
+        map_of(6, (const int64_t[][2]){{1, 6}, {2, 0}}, 2),
+        map_of(7, (const int64_t[][2]){{4, 0}, {2, 0}}, 2),
+    };
+    constexpr int n = sizeof maps / sizeof maps[0];
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) {
+            int32_t c = map_cmp(maps[i], maps[j]);
+            CHECK((c > 0) - (c < 0) == (i > j) - (i < j));
+        }
+    }
+    /* The same entries, put in another order, and with one removed. */
+    xo_map_t *same = map_of(8, (const int64_t[][2]){{0, 0}, {1, 5}, {2, 5}}, 3);
+    int64_t gone = 0;
+    int64_t out = 0;
+    xo_map_remove_entry(same, hash_i64(same, gone), sizeof(i64_entry_t),
+                        offsetof(i64_entry_t, key), &gone, offsetof(i64_entry_t, val), &out,
+                        sizeof out, i64_eq, nullptr);
+    CHECK(map_cmp(same, maps[2]) == 0 && map_cmp(maps[2], same) == 0);
+    CHECK(map_cmp(same, maps[3]) < 0 && map_cmp(maps[1], same) < 0);
+    xo_rc_release(same);
+    for (int i = 0; i < n; i++) {
+        xo_rc_release(maps[i]);
+    }
+    CHECK(xo_rt_mem_live() == live0);
+}
+
+static void test_list_order(void) {
+    int64_t one[] = {1, 2};
+    int64_t two[] = {1, 2, 0};
+    int64_t three[] = {1, 3};
+    /* In ascending order. */
+    const xo_list_t lists[] = {
+        {.data = nullptr, .len = 0},
+        {.data = one, .len = 2},
+        {.data = two, .len = 3},
+        {.data = three, .len = 2},
+    };
+    for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < 4; j++) {
+            int32_t c = xo_list_cmp(&lists[i], &lists[j], sizeof(int64_t), i64_cmp);
+            CHECK((c > 0) - (c < 0) == (i > j) - (i < j));
+        }
+    }
+    const xo_list_t copy = lists[2];
+    CHECK(xo_list_cmp(&lists[2], &copy, sizeof(int64_t), i64_cmp) == 0);
+}
+
 int main(void) {
     RUN(test_siphash_and_seed_rules);
     RUN(test_growth_and_tombstone_compaction);
     RUN(test_rc_element_callbacks_and_region_map);
+    RUN(test_order);
+    RUN(test_list_order);
     return test_failures != 0;
 }

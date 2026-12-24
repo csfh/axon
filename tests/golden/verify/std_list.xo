@@ -6,7 +6,9 @@
 $ average = (xs) [
   ? xs.len > 0
 ] {
-  ^ list.sum(xs) / xs.len
+  ^ list.reduce(xs, 0, (total, x) {
+    ^ total + x
+  }) / xs.len
 }
 
 $ first = (xs) [
@@ -28,7 +30,7 @@ io.print(in_order([3, 1, 2]))
 io.print(list.map([1, 2], (x) {
   ^ x * 2
 }))
-io.print(list.fold(list.filter([1, 2, 3], (x) {
+io.print(list.reduce(list.filter([1, 2, 3], (x) {
   ^ x > 1
 }), 0, (acc, x) {
   ^ acc + x
@@ -69,4 +71,4 @@ $ add = (acc, x) [
 ] {
   ^ acc + x
 }
-io.print(list.fold([5], 0, add))
+io.print(list.reduce([5], 0, add))

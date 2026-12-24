@@ -209,6 +209,12 @@ xo_list_t *xo_list_new_rc(int64_t cap, uint64_t elem_size, uint64_t elem_align,
 void xo_list_reserve(xo_list_t *list, int64_t need, uint64_t elem_size, uint64_t elem_align);
 void xo_list_drop_plain(void *payload);
 void xo_list_free_data(void *data);
+/*
+ * Below, equal to, or above 0 when `a` comes before, with, or after `b`: by the
+ * first element that differs, and a list before one that goes on after it.
+ */
+int32_t xo_list_cmp(const xo_list_t *a, const xo_list_t *b, uint64_t elem_size,
+                    int32_t (*elem_cmp)(const void *a, const void *b));
 
 /*
  * Heap map header (`xo_map_t`).
@@ -248,6 +254,16 @@ uint8_t xo_map_seed(xo_map_t *m, uint64_t k0, uint64_t k1);
 int32_t xo_map_find(const xo_map_t *m, uint64_t hash, uint64_t entry_size,
                     uint64_t key_off, const void *key_ptr,
                     bool (*eq_fn)(const void *a, const void *b));
+/*
+ * Below, equal to, or above 0 when `a` comes before, with, or after `b`: fewer
+ * entries first, then by the least key that is in one only, whose map comes
+ * first, or has values that differ.
+ */
+int32_t xo_map_cmp(const xo_map_t *a, const xo_map_t *b, uint64_t entry_size, uint64_t key_off,
+                   uint64_t val_off, uint64_t (*hash_fn)(uint64_t k0, uint64_t k1, const void *key),
+                   bool (*eq_fn)(const void *a, const void *b),
+                   int32_t (*key_cmp)(const void *a, const void *b),
+                   int32_t (*val_cmp)(const void *a, const void *b));
 int32_t xo_map_insert_entry(xo_map_t *m, uint64_t hash, uint64_t entry_size,
                             uint64_t entry_align, uint64_t key_off, void *key_ptr,
                             uint64_t key_size, uint64_t val_off, const void *val_ptr,

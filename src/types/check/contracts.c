@@ -216,7 +216,7 @@ static void visit_call(purity_t *p, const tree_t *tree, node_id_t id, bool in_cl
         }
         return;
     }
-    if ((flags & (RESOLVE_F_MAP_MAKE | RESOLVE_F_STR_INTRINSIC | RESOLVE_F_LIST_ZERO)) != 0) {
+    if ((flags & (RESOLVE_F_MAP_MAKE | RESOLVE_F_STR_INTRINSIC | RESOLVE_F_BEFORE)) != 0) {
         return;
     }
     if (id < tree->lo || id - tree->lo >= tree->count) {

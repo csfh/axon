@@ -163,6 +163,9 @@ LLVMValueRef lg_emit_binary_op(gen_t *g, token_kind_t op, LLVMValueRef lhs, LLVM
                                type_id_t ty);
 LLVMValueRef lg_emit_unary_op(gen_t *g, token_kind_t op, LLVMValueRef val, type_id_t ty);
 
+/* order.c */
+LLVMValueRef lg_emit_before(gen_t *g, LLVMValueRef lhs, LLVMValueRef rhs, type_id_t ty);
+
 /* print_fmt.c */
 void lg_emit_fmt_value(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
                        LLVMBuilderRef builder, LLVMValueRef sb,

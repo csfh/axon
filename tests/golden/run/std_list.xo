@@ -16,6 +16,9 @@ $ nothing = (x) {
 $ anything = (x) {
   ^ |
 }
+$ add = (total, x) {
+  ^ total + x
+}
 $ double = (x) {
   ^ x + x
 }
@@ -33,7 +36,6 @@ $ nested = [[3, 1], [2], [1, 2]]
 $ no_ints = list.filter(ints, nothing)
 $ no_floats = list.filter(floats, nothing)
 $ no_strs = list.filter(strs, nothing)
-$ no_spans = list.filter(spans, nothing)
 $ no_pairs = list.filter(pairs, nothing)
 $ no_nested = list.filter(nested, nothing)
 
@@ -70,25 +72,64 @@ $ maybe = list.map([0, 1], (i) {
 })
 io.print("{maybe} {list.contains(maybe, list.get([7], 0))} {list.contains(maybe, list.get([8], 0))}")
 
-io.print('-- sum')
-io.print("{list.sum(ints)} {list.sum(floats)} {list.sum(spans)}")
-io.print("{list.sum(no_ints)} {list.sum(no_floats)} {list.sum(no_spans)}")
-io.print("{list.sum([9223372036854775807, 1])} {list.sum([<ui8> 200, <ui8> 100])}")
-$ small = [<i8> 1]
-$ singles = [<f32> 1.5]
-io.print("{list.sum(list.filter(small, nothing))} {list.sum(list.filter(singles, nothing))} {list.sum(singles)}")
-
 io.print('-- sort')
 io.print("{list.sort(ints)} {list.sort(floats)} {list.sort(strs)}")
 io.print("{list.sort(blobs)} {list.sort(spans)} {list.sort(paths)}")
 io.print("{list.sort([7])} {list.sort(['x'])} {list.sort(no_ints)} {list.sort(no_strs)}")
 io.print(list.sort([5, 4, 3, 2, 1, 9, 8, 7, 6]))
+io.print("{list.sort([<i8> 1, <i8> -1])} {list.sort([<ui8> 200, <ui8> 100])} {list.sort([1s, -1s])}")
+io.print(list.sort([|, _, |, _]))
 ; Equal floats that print differently show that ties keep their order.
 io.print("{list.sort([0.0, -0.0, -1.0])} {list.sort([-0.0, 0.0, -1.0])}")
-; Any comparison with NaN is false: the sort ends and loses nothing, but the
-; numbers around the NaN need not be in order.
+; NaN comes last, also inside other values.
 $ nan = 0.0 / 0.0
-io.print("{list.sort([3.0, nan, 1.0, 2.0])} {list.sort([nan, 1.0])} {list.sort([1.0, nan])} {list.sort([nan, nan])}")
+io.print("{list.sort([3.0, nan, 1.0, 2.0])} {list.sort([nan, 1.0, nan])} {list.sort([1.0, nan])}")
+io.print("{list.sort([(nan, 1), (2.0, 2), (nan, 0)])} {list.sort([<f32> 2.5, <f32> nan, <f32> 1.5])}")
+; Tuples and lists: the first difference decides, and a prefix comes first.
+io.print("{list.sort(pairs)} {list.sort(no_pairs)}")
+io.print("{list.sort(nested)} {list.sort([[2, 1], [2], no_ints, [1, 9, 9]])}")
+io.print(list.sort([[['b'], ['a']], [['a', 'b']], [['a']]]))
+; Named shapes go by their fields as declared, others by the names of the fields.
+$ named = [person{ name: 'Bo', age: 3 }, person{ name: 'Al', age: 9 }, person{ name: 'Bo', age: 1 }]
+io.print(list.sort(named))
+io.print(list.sort([{ b: 1, a: 2 }, { b: 2, a: 1 }, { b: 0, a: 2 }]))
+; none, then values; ok, then err; shapes of a union as they are declared.
+io.print(list.sort(list.map([1, 9, 0, 9], (i) {
+  ^ list.get([8, 7], i)
+})))
+$ even = (n) {
+  ? n % 2 == 0 {
+    ^ n
+  }
+  ! "odd {n}"
+}
+io.print(list.sort(list.map([3, 4, 1, 2], even)))
+% zebra {
+  $ stripes = 0
+}
+% ant {
+  $ legs = 6
+}
+$ animal = (n) {
+  ? n > 2 {
+    ^ zebra{ stripes: n }
+  }
+  ^ ant{ legs: n }
+}
+io.print(list.sort(list.map([2, 4, 1, 3], animal)))
+; Maps: fewer entries, then the least key that tells them apart, whatever the
+; order they were put in.
+$ map_of = (entries) {
+  $ m = map.make()
+  * e: entries {
+    m.put(e.0, e.1)
+  }
+  ^ m
+}
+$ maps = list.map([[(3, 'c'), (1, 'a')], [(2, 'a')], [(1, 'a'), (2, 'z')], [(1, 'b'), (9, 'a')], [(1, 'a'), (3, 'b')]], map_of)
+io.print(list.sort(maps))
+; All of it at once, ties by a value that `==` tells apart included.
+io.print(list.sort([({ k: [2, 1] }, 'x', _), ({ k: [2] }, 'y', |), ({ k: [2] }, 'y', _), ({ k: [2] }, 'x', |)]))
 
 io.print('-- sort_by')
 io.print(list.sort_by(ints, (a, b) {
@@ -124,7 +165,7 @@ io.print(list.map(ints, (x) {
 io.print(list.map(no_ints, (x) {
   ^ "#{x}"
 }))
-io.print(list.map(nested, list.sum))
+io.print(list.map(nested, list.len))
 io.print(list.map(spans, (d) {
   ^ d > 1s
 }))
@@ -141,17 +182,25 @@ io.print(list.filter(pairs, (p) {
   ^ p.0 == 2
 }))
 
-io.print('-- fold')
-io.print(list.fold(ints, 100, (acc, x) {
+io.print('-- reduce')
+io.print("{list.reduce(ints, 0, add)} {list.reduce(floats, 0.0, add)} {list.reduce(spans, 0s, add)} {list.reduce(strs, '', add)}")
+io.print("{list.reduce(no_ints, 0, add)} {list.reduce(no_floats, 0.0, add)} {list.reduce(no_strs, 'none', add)}")
+io.print(list.reduce(ints, ints[0], (most, x) {
+  ? x > most {
+    ^ x
+  }
+  ^ most
+}))
+io.print(list.reduce(ints, 100, (acc, x) {
   ^ acc - x
 }))
-io.print(list.fold(ints, '', (acc, x) {
+io.print(list.reduce(ints, '', (acc, x) {
   ^ "{acc}<{x}>"
 }))
-io.print(list.fold(no_ints, 'none left', (acc, x) {
+io.print(list.reduce(no_ints, 'none left', (acc, x) {
   ^ "{acc}<{x}>"
 }))
-io.print(list.fold(strs, map.make(), (seen, s) {
+io.print(list.reduce(strs, map.make(), (seen, s) {
   seen.put(s, s.len)
   ^ seen
 }))
@@ -166,7 +215,7 @@ io.print(list.filter(ints, above))
 io.print(list.map(ints, (x) {
   ^ "{word}:{x}"
 }))
-io.print(list.fold(ints, 0, (acc, x) {
+io.print(list.reduce(ints, 0, (acc, x) {
   ^ acc + x * base
 }))
 io.print(list.sort_by(ints, (a, b) {
@@ -186,7 +235,7 @@ $ paths_down = (n) {
   ? n <= 0 {
     ^ 1
   }
-  ^ list.sum(list.map([n - 1, n - 2], paths_down))
+  ^ list.reduce(list.map([n - 1, n - 2], paths_down), 0, add)
 }
 io.print(paths_down(6))
 $ is_even = (n) {

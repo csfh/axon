@@ -183,3 +183,19 @@ void xo_list_drop_plain(void *payload) {
 void xo_list_free_data(void *data) {
     list_buf_free(data);
 }
+
+int32_t xo_list_cmp(const xo_list_t *a, const xo_list_t *b, uint64_t elem_size,
+                    int32_t (*elem_cmp)(const void *a, const void *b)) {
+    if (a == b) {
+        return 0;
+    }
+    int64_t n = a->len < b->len ? a->len : b->len;
+    for (int64_t i = 0; i < n; i++) {
+        size_t off = (size_t)i * (size_t)elem_size;
+        int32_t c = elem_cmp((const uint8_t *)a->data + off, (const uint8_t *)b->data + off);
+        if (c != 0) {
+            return c;
+        }
+    }
+    return (a->len > b->len) - (a->len < b->len);
+}

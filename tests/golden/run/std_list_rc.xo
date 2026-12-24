@@ -18,13 +18,16 @@ $ work = (n) {
   $ people = list.map(sorted, (w) {
     ^ p{ name: w, age: w.len }
   })
+  $ shuffled = list.sort(list.map(nested, (xs) {
+    ^ (xs[1].len % 2, list.get(xs, xs[0].len % 3), p{ name: xs[1] }, [xs])
+  }))
   $ old = list.sort_by(people, (a, b) {
     ^ a.name > b.name
   })
   $ kept = list.filter(nested, (xs) {
     ^ list.contains(xs, "word-9-{n}")
   })
-  $ joined = list.fold(kept, "", (acc, xs) {
+  $ joined = list.reduce(kept, "", (acc, xs) {
     ^ acc + xs[0] + xs[1]
   })
   $ fns = list.map(sorted, (w) {
@@ -37,7 +40,7 @@ $ work = (n) {
   })
   | list.get(called, 1) {
     $ s {
-      ^ s + old[0].name + words[0]
+      ^ s + old[0].name + words[0] + shuffled[0].2.name
     }
     : {
       ^ ''
@@ -57,7 +60,7 @@ $ by_len = list.sort_by(xss, (a, b) {
   ^ a.len < b.len
 })
 io.print("{xss} {by_len} {list.contains(xss, [2])} {list.contains(xss, [9])}")
-io.print(list.map(xss, list.sum))
+io.print(list.map(xss, list.len))
 io.print(list.sort_by(list.map(xss, list.sort), (a, b) {
-  ^ list.sum(a) > list.sum(b)
+  ^ a[0] > b[0]
 }))

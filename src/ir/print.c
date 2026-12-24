@@ -30,6 +30,7 @@ static const char *op_symbol(token_kind_t op) {
     case TOK_BANG_EQ_EQ: return "!==";
     case TOK_BANG: return "!";
     case TOK_TILDE: return "~";
+    case IR_OP_BEFORE: return "before";
     default: return token_kind_name(op);
     }
 }

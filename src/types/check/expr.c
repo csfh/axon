@@ -327,13 +327,15 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
         }
         return ck_map_make_pending(k, id, hint);
     }
-    if ((k->c->names.flags[id] & RESOLVE_F_LIST_ZERO) != 0) {
+    if ((k->c->names.flags[id] & RESOLVE_F_BEFORE) != 0) {
+        /* ck_check_std_list() let only elements of one type with an order get here. */
         node_list_t args = ast_kids(k->c->ast, id);
-        type_id_t aty = args.len == 1 ? ck_check_expr(k, args.items[0]) : TYPE_ERROR;
-        type_id_t elem = type_is_list(&k->c->types, aty) ? type_list_elem(&k->c->types, aty)
-                                                         : TYPE_ERROR;
-        /* ck_check_std_list() let only elements with a zero get here. */
-        return type_is_numeric(elem) || elem == TYPE_DURATION ? elem : TYPE_ERROR;
+        for (uint32_t i = 0; i < args.len; i++) {
+            if (ck_check_expr(k, args.items[i]) == TYPE_UNKNOWN) {
+                ck_saw_unknown(k);
+            }
+        }
+        return TYPE_BOOL;
     }
     if ((k->c->names.flags[id] & RESOLVE_F_RTCALL) != 0) {
         return check_rtcall(k, id, node);

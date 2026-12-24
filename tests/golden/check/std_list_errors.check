@@ -1,556 +1,528 @@
 shape job
   $ method run
 instance 0 <main>() -> unit
-  #12 bind_item: fn#14 $ sym 71 inc slot 42:21
+  #12 bind_item: fn#14 $ sym 67 inc slot 39:20
   #14 function: fn#14
-  #22 bind_item: fn#24 $ sym 72 less slot 42:22
+  #22 bind_item: fn#24 $ sym 68 less slot 39:21
   #24 function: fn#24
-  #46 bind_item: [fn(i64) -> i64] $ sym 81 fns slot 42:26
+  #46 bind_item: [fn(i64) -> i64] $ sym 77 fns slot 39:25
   #48 list: [fn(i64) -> i64]
-  #49 ident: fn(i64) -> i64 sym 71 inc
-  #51 ident: [fn(i64) -> i64] sym 81 fns
+  #49 ident: fn(i64) -> i64 sym 67 inc
+  #51 ident: [fn(i64) -> i64] sym 77 fns
   #52 index: fn(i64) -> i64
   #53 number: i64
   #54 call: i64
   #55 number: i64
-  #58 field: fn#624
+  #58 field: fn#580
   #60 call: <error>
-  #62 field: fn#833
+  #62 field: fn#789
   #64 call: <error>
-  #65 ident: [fn(i64) -> i64] sym 81 fns
-  #66 ident: fn#14 sym 71 inc
-  #69 field: fn#624
+  #65 ident: [fn(i64) -> i64] sym 77 fns
+  #66 ident: fn#14 sym 67 inc
+  #69 field: fn#580
   #71 call: <error>
-  #73 field: fn#833
+  #73 field: fn#789
   #75 call: <error>
   #76 list: [(i64, fn#14)]
   #77 tuple: (i64, fn#14)
   #78 number: i64
-  #79 ident: fn#14 sym 71 inc
+  #79 ident: fn#14 sym 67 inc
   #80 tuple: (i64, fn#14)
   #81 number: i64
-  #82 ident: fn#14 sym 71 inc
-  #83 spawn: task(i64, never) $ sym 82 task slot 42:27
-  #85 ident: fn#14 sym 71 inc
+  #82 ident: fn#14 sym 67 inc
+  #83 spawn: task(i64, never) $ sym 78 task slot 39:26
+  #85 ident: fn#14 sym 67 inc
   #86 call: i64 -> instance 1
   #87 number: i64
-  #90 field: fn#624
+  #90 field: fn#580
   #92 call: <error>
-  #94 field: fn#833
+  #94 field: fn#789
   #96 call: <error>
   #97 list: [task(i64, never)]
-  #98 ident: task(i64, never) sym 82 task
-  #99 ident: task(i64, never) sym 82 task
-  #100 join: i64 $ sym 83 done slot 42:28
-  #102 ident: task(i64, never) sym 82 task
-  #105 field: fn#624
+  #98 ident: task(i64, never) sym 78 task
+  #99 ident: task(i64, never) sym 78 task
+  #100 join: i64 $ sym 79 done slot 39:27
+  #102 ident: task(i64, never) sym 78 task
+  #105 field: fn#580
   #107 call: <error>
-  #109 field: fn#833
+  #109 field: fn#789
   #111 call: <error>
   #112 list: [i64]
   #113 number: i64
   #114 string: str
-  #117 field: fn#624
+  #117 field: fn#580
   #119 call: <error>
-  #121 field: fn#833
+  #121 field: fn#789
   #123 call: <error>
   #124 list: [i64]
   #125 number: i64
   #127 tagged: i32
-  #130 field: fn#624
+  #130 field: fn#580
   #132 call: <error>
-  #134 field: fn#1065
+  #134 field: fn#969
   #136 call: <error>
-  #137 list: [(i64, str)]
-  #138 tuple: (i64, str)
-  #139 number: i64
-  #140 string: str
-  #141 tuple: (i64, str)
-  #142 number: i64
-  #143 string: str
-  #146 field: fn#624
-  #148 call: <error>
-  #150 field: fn#1065
-  #152 call: <error>
-  #153 list: [{ a: i64 }]
-  #154 object: { a: i64 }
-  #157 number: i64
-  #160 field: fn#624
-  #162 call: <error>
-  #164 field: fn#1065
-  #166 call: <error>
-  #167 list: [[i64]]
-  #168 list: [i64]
-  #169 number: i64
-  #170 list: [i64]
-  #171 number: i64
-  #174 field: fn#624
-  #176 call: <error>
-  #178 field: fn#1065
-  #180 call: <error>
-  #181 list: [bool]
-  #182 true: bool
-  #183 false: bool
-  #186 field: fn#624
-  #188 call: <error>
-  #190 field: fn#1065
-  #192 call: <error>
-  #193 list: [fn(i64) -> i64]
-  #194 ident: fn(i64) -> i64 sym 71 inc
-  #197 field: fn#624
-  #199 call: <error>
-  #201 field: fn#853
-  #203 call: <error>
-  #204 list: [str]
-  #205 string: str
-  #206 string: str
-  #209 field: fn#624
-  #211 call: <error>
-  #213 field: fn#853
-  #215 call: <error>
-  #216 list: [bool]
-  #217 true: bool
-  #220 field: fn#624
-  #222 call: <error>
-  #224 field: fn#853
-  #226 call: <error>
-  #227 list: [bytes]
-  #228 bytes: bytes
-  #231 field: fn#624
-  #233 call: <error>
-  #235 field: fn#853
-  #237 call: <error>
-  #238 list: [[i64]]
-  #239 list: [i64]
-  #240 number: i64
-  #243 field: fn#624
-  #245 call: <error>
-  #247 field: fn#810
-  #249 call: <error>
-  #250 list: [i64]
-  #251 number: i64
-  #253 tagged: i32
-  #256 field: fn#624
-  #258 call: <error>
-  #260 field: fn#810
-  #262 call: <error>
-  #263 list: [i64]
-  #264 number: i64
-  #266 tagged: ui64
-  #269 field: fn#624
-  #271 call: <error>
-  #273 field: fn#810
-  #275 call: <error>
-  #276 list: [i64]
-  #277 number: i64
-  #278 number: f64
-  #281 field: fn#624
-  #283 call: <error>
-  #285 field: fn#905
-  #287 call: <error>
-  #288 list: [i64]
+  #137 list: [fn(i64) -> i64]
+  #138 ident: fn(i64) -> i64 sym 67 inc
+  #141 field: fn#580
+  #143 call: <error>
+  #145 field: fn#969
+  #147 call: <error>
+  #148 list: [(i64, fn#14)]
+  #149 tuple: (i64, fn#14)
+  #150 number: i64
+  #151 ident: fn#14 sym 67 inc
+  #154 field: fn#580
+  #156 call: <error>
+  #158 field: fn#969
+  #160 call: <error>
+  #161 list: [[fn(i64) -> i64]]
+  #162 list: [fn(i64) -> i64]
+  #163 ident: fn(i64) -> i64 sym 67 inc
+  #166 field: fn#580
+  #168 call: <error>
+  #170 field: fn#969
+  #172 call: <error>
+  #173 list: [{ f: fn(i64) -> i64 }]
+  #174 object: { f: fn(i64) -> i64 }
+  #177 ident: fn(i64) -> i64 sym 67 inc
+  #178 spawn: task(i64, never) $ sym 80 other slot 39:28
+  #180 ident: fn#14 sym 67 inc
+  #181 call: i64 -> instance 1
+  #182 number: i64
+  #185 field: fn#580
+  #187 call: <error>
+  #189 field: fn#969
+  #191 call: <error>
+  #192 list: [task(i64, never)]
+  #193 ident: task(i64, never) sym 80 other
+  #194 join: i64 $ sym 81 finished slot 39:29
+  #196 ident: task(i64, never) sym 80 other
+  #199 field: fn#580
+  #201 call: <error>
+  #203 field: fn#766
+  #205 call: <error>
+  #206 list: [i64]
+  #207 number: i64
+  #209 tagged: i32
+  #212 field: fn#580
+  #214 call: <error>
+  #216 field: fn#766
+  #218 call: <error>
+  #219 list: [i64]
+  #220 number: i64
+  #222 tagged: ui64
+  #225 field: fn#580
+  #227 call: <error>
+  #229 field: fn#766
+  #231 call: <error>
+  #232 list: [i64]
+  #233 number: i64
+  #234 number: f64
+  #237 field: fn#580
+  #239 call: <error>
+  #241 field: fn#809
+  #243 call: <error>
+  #244 list: [i64]
+  #245 number: i64
+  #246 number: i64
+  #249 field: fn#580
+  #251 call: <error>
+  #253 field: fn#809
+  #255 call: <error>
+  #256 list: [i64]
+  #257 number: i64
+  #258 ident: fn#14 sym 67 inc
+  #261 field: fn#580
+  #263 call: <error>
+  #265 field: fn#809
+  #267 call: <error>
+  #268 list: [i64]
+  #269 number: i64
+  #270 function: fn#270
+  #280 field: fn#580
+  #282 call: unit -> instance 6
+  #284 field: fn#809
+  #286 call: [(i64, i64)] -> instance 4
+  #287 list: [(i64, i64)]
+  #288 tuple: (i64, i64)
   #289 number: i64
   #290 number: i64
-  #293 field: fn#624
-  #295 call: <error>
-  #297 field: fn#905
-  #299 call: <error>
-  #300 list: [i64]
-  #301 number: i64
-  #302 ident: fn#14 sym 71 inc
-  #305 field: fn#624
-  #307 call: <error>
-  #309 field: fn#905
-  #311 call: <error>
-  #312 list: [i64]
-  #313 number: i64
-  #314 function: fn#314
-  #324 field: fn#624
-  #326 call: unit -> instance 6
-  #328 field: fn#905
-  #330 call: [(i64, i64)] -> instance 4
-  #331 list: [(i64, i64)]
-  #332 tuple: (i64, i64)
-  #333 number: i64
-  #334 number: i64
-  #335 ident: fn#24 sym 72 less
-  #338 field: fn#624
-  #340 call: <error>
-  #342 field: fn#1085
-  #344 call: <error>
-  #345 list: [i64]
-  #346 number: i64
-  #347 ident: fn#24 sym 72 less
-  #350 field: fn#624
-  #352 call: <error>
-  #354 field: fn#1085
-  #356 call: <error>
-  #357 list: [i64]
-  #358 number: i64
-  #360 field: fn#624
-  #364 field: fn#624
-  #366 call: <error>
-  #368 field: fn#1085
-  #370 call: <error>
-  #371 list: [str]
-  #372 string: str
-  #373 ident: fn#14 sym 71 inc
-  #376 field: fn#624
-  #378 call: <error>
-  #380 field: fn#1137
-  #382 call: <error>
-  #383 list: [i64]
-  #384 number: i64
-  #385 ident: fn#14 sym 71 inc
-  #388 field: fn#624
-  #390 call: <error>
-  #392 field: fn#1137
-  #394 call: <error>
-  #395 list: [i64]
-  #396 number: i64
-  #397 ident: fn#24 sym 72 less
-  #400 field: fn#624
-  #402 call: <error>
-  #404 field: fn#1165
-  #406 call: <error>
-  #407 list: [i64]
+  #291 ident: fn#24 sym 68 less
+  #294 field: fn#580
+  #296 call: <error>
+  #298 field: fn#990
+  #300 call: <error>
+  #301 list: [i64]
+  #302 number: i64
+  #303 ident: fn#24 sym 68 less
+  #306 field: fn#580
+  #308 call: <error>
+  #310 field: fn#990
+  #312 call: <error>
+  #313 list: [i64]
+  #314 number: i64
+  #316 field: fn#580
+  #320 field: fn#580
+  #322 call: <error>
+  #324 field: fn#990
+  #326 call: <error>
+  #327 list: [str]
+  #328 string: str
+  #329 ident: fn#14 sym 67 inc
+  #332 field: fn#580
+  #334 call: <error>
+  #336 field: fn#1042
+  #338 call: <error>
+  #339 list: [i64]
+  #340 number: i64
+  #341 ident: fn#14 sym 67 inc
+  #344 field: fn#580
+  #346 call: <error>
+  #348 field: fn#1042
+  #350 call: <error>
+  #351 list: [i64]
+  #352 number: i64
+  #353 ident: fn#24 sym 68 less
+  #356 field: fn#580
+  #358 call: <error>
+  #360 field: fn#1070
+  #362 call: <error>
+  #363 list: [i64]
+  #364 number: i64
+  #365 number: f64
+  #366 function: fn#366
+  #374 field: fn#580
+  #376 call: <error>
+  #378 field: fn#1070
+  #380 call: <error>
+  #381 list: [i64]
+  #382 number: i64
+  #383 number: i64
+  #384 ident: fn#14 sym 67 inc
+  #386 bind_item: fn#388 $ sym 69 dec slot 39:22
+  #388 function: fn#388
+  #396 bind_item: [fn(i64) -> i64] $ sym 87 steps slot 39:30
+  #398 list: [fn(i64) -> i64]
+  #399 ident: fn(i64) -> i64 sym 67 inc
+  #400 ident: fn(i64) -> i64 sym 69 dec
+  #403 field: fn#580
+  #405 call: unit -> instance 7
+  #406 ident: [fn(i64) -> i64] sym 87 steps
+  #407 index: fn(i64) -> i64
   #408 number: i64
-  #409 number: f64
-  #410 function: fn#410
-  #418 field: fn#624
-  #420 call: <error>
-  #422 field: fn#1165
-  #424 call: <error>
-  #425 list: [i64]
-  #426 number: i64
-  #427 number: i64
-  #428 ident: fn#14 sym 71 inc
-  #430 bind_item: fn#432 $ sym 73 dec slot 42:23
-  #432 function: fn#432
-  #440 bind_item: [fn(i64) -> i64] $ sym 89 steps slot 42:29
-  #442 list: [fn(i64) -> i64]
-  #443 ident: fn(i64) -> i64 sym 71 inc
-  #444 ident: fn(i64) -> i64 sym 73 dec
-  #447 field: fn#624
-  #449 call: unit -> instance 7
-  #450 ident: [fn(i64) -> i64] sym 89 steps
-  #451 index: fn(i64) -> i64
-  #452 number: i64
-  #453 call: i64
-  #454 number: i64
-  #457 field: fn#624
-  #459 call: <error>
-  #461 field: fn#1085
-  #463 call: <error>
-  #464 list: [str]
-  #465 string: str
-  #466 ident: [fn(i64) -> i64] sym 89 steps
-  #467 index: fn(i64) -> i64
-  #468 number: i64
-  #471 field: fn#624
-  #473 call: <error>
-  #475 field: fn#1137
-  #477 call: <error>
-  #478 list: [i64]
-  #479 number: i64
-  #480 ident: [fn(i64) -> i64] sym 89 steps
-  #481 index: fn(i64) -> i64
-  #482 number: i64
-  #485 field: fn#624
-  #487 call: <error>
-  #489 field: fn#788
+  #409 call: i64
+  #410 number: i64
+  #413 field: fn#580
+  #415 call: <error>
+  #417 field: fn#990
+  #419 call: <error>
+  #420 list: [str]
+  #421 string: str
+  #422 ident: [fn(i64) -> i64] sym 87 steps
+  #423 index: fn(i64) -> i64
+  #424 number: i64
+  #427 field: fn#580
+  #429 call: <error>
+  #431 field: fn#1042
+  #433 call: <error>
+  #434 list: [i64]
+  #435 number: i64
+  #436 ident: [fn(i64) -> i64] sym 87 steps
+  #437 index: fn(i64) -> i64
+  #438 number: i64
+  #441 field: fn#580
+  #443 call: <error>
+  #445 field: fn#744
+  #447 call: <error>
+  #448 string: str
+  #451 field: fn#580
+  #453 call: <error>
+  #455 field: fn#990
+  #457 call: <error>
+  #458 number: i64
+  #459 ident: fn#14 sym 67 inc
+  #462 field: fn#580
+  #464 call: <error>
+  #466 field: fn#969
+  #468 call: <error>
+  #469 list: <error>
+  #472 field: fn#580
+  #474 call: <error>
+  #476 field: fn#744
+  #478 call: <error>
+  #480 bind_item: fn#969 $ sym 88 ordered slot 39:31
+  #483 field: fn#969
+  #487 field: fn#580
+  #489 call: <error>
+  #490 ident: fn#969 sym 88 ordered
   #491 call: <error>
-  #492 string: str
-  #495 field: fn#624
-  #497 call: <error>
-  #499 field: fn#1085
-  #501 call: <error>
-  #502 number: i64
-  #503 ident: fn#14 sym 71 inc
-  #506 field: fn#624
-  #508 call: <error>
-  #510 field: fn#853
-  #512 call: <error>
-  #513 list: <error>
-  #516 field: fn#624
-  #518 call: <error>
-  #520 field: fn#788
-  #522 call: <error>
-  #524 bind_item: fn#853 $ sym 90 total slot 42:30
-  #527 field: fn#853
-  #531 field: fn#624
-  #533 call: <error>
-  #534 ident: fn#853 sym 90 total
-  #535 call: <error>
-  #536 list: [str]
-  #537 string: str
-  #540 field: fn#624
-  #542 call: unit -> instance 11
-  #543 string: str
-  #545 bind_item: fn#547 $ sym 74 add_up slot 42:24
-  #547 function: fn#547
-  #558 field: fn#624
-  #560 call: <error>
-  #561 ident: fn#547 sym 74 add_up
-  #562 call: <error> -> instance 12
-  #563 list: [str]
-  #564 string: str
-  #567 field: fn#624
-  #569 call: <error>
-  #571 field: fn#1085
-  #573 call: <error>
-  #574 list: [[str]]
-  #575 list: [str]
-  #576 string: str
-  #578 field: fn#853
-  #581 bind_item: fn#583 $ sym 75 count slot 42:25
-  #583 function: fn#583
-  #611 field: fn#624
-  #613 call: unit -> instance 7
-  #614 ident: fn#583 sym 75 count
-  #615 call: i64 -> instance 13
-  #616 number: i64
-  #622 bind_item: fn#624 $ sym 1 print slot 0:0
-  #624 function: fn#624
-  #634 bind_item: fn#636 $ sym 2 write slot 0:1
+  #492 list: [fn(i64) -> i64]
+  #493 ident: fn(i64) -> i64 sym 67 inc
+  #496 field: fn#580
+  #498 call: unit -> instance 11
+  #499 string: str
+  #501 bind_item: fn#503 $ sym 70 in_order slot 39:23
+  #503 function: fn#503
+  #514 field: fn#580
+  #516 call: <error>
+  #517 ident: fn#503 sym 70 in_order
+  #518 call: <error> -> instance 12
+  #519 list: [fn(i64) -> i64]
+  #520 ident: fn(i64) -> i64 sym 67 inc
+  #523 field: fn#580
+  #525 call: <error>
+  #527 field: fn#990
+  #529 call: <error>
+  #530 list: [[fn(i64) -> i64]]
+  #531 list: [fn(i64) -> i64]
+  #532 ident: fn(i64) -> i64 sym 67 inc
+  #534 field: fn#969
+  #537 bind_item: fn#539 $ sym 71 count slot 39:24
+  #539 function: fn#539
+  #567 field: fn#580
+  #569 call: unit -> instance 7
+  #570 ident: fn#539 sym 71 count
+  #571 call: i64 -> instance 13
+  #572 number: i64
+  #578 bind_item: fn#580 $ sym 1 print slot 0:0
+  #580 function: fn#580
+  #590 bind_item: fn#592 $ sym 2 write slot 0:1
+  #592 function: fn#592
+  #607 bind_item: fn#609 $ sym 3 write_range slot 0:2
+  #609 function: fn#609
+  #624 bind_item: fn#626 $ sym 4 hold slot 0:3
+  #626 function: fn#626
+  #634 bind_item: fn#636 $ sym 5 held slot 0:4
   #636 function: fn#636
-  #651 bind_item: fn#653 $ sym 3 write_range slot 0:2
-  #653 function: fn#653
-  #668 bind_item: fn#670 $ sym 4 hold slot 0:3
-  #670 function: fn#670
-  #678 bind_item: fn#680 $ sym 5 held slot 0:4
-  #680 function: fn#680
-  #688 bind_item: fn#690 $ sym 6 eprint slot 0:5
-  #690 function: fn#690
-  #709 bind_item: fn#711 $ sym 7 read slot 0:6
-  #711 function: fn#711
-  #719 bind_item: fn#721 $ sym 8 read_lines slot 0:7
-  #721 function: fn#721
-  #729 bind_item: fn#731 $ sym 9 is_stdin_tty slot 0:8
-  #731 function: fn#731
-  #742 bind_item: fn#744 $ sym 10 is_stdout_tty slot 0:9
+  #644 bind_item: fn#646 $ sym 6 eprint slot 0:5
+  #646 function: fn#646
+  #665 bind_item: fn#667 $ sym 7 read slot 0:6
+  #667 function: fn#667
+  #675 bind_item: fn#677 $ sym 8 read_lines slot 0:7
+  #677 function: fn#677
+  #685 bind_item: fn#687 $ sym 9 is_stdin_tty slot 0:8
+  #687 function: fn#687
+  #698 bind_item: fn#700 $ sym 10 is_stdout_tty slot 0:9
+  #700 function: fn#700
+  #726 bind_item: fn#728 $ sym 18 empty_like slot 11:10
+  #728 function: fn#728
+  #742 bind_item: fn#744 $ sym 19 len slot 11:11
   #744 function: fn#744
-  #770 bind_item: fn#772 $ sym 18 empty_like slot 11:10
-  #772 function: fn#772
-  #786 bind_item: fn#788 $ sym 19 len slot 11:11
-  #788 function: fn#788
-  #796 bind_item: fn#798 $ sym 20 is_empty slot 11:12
-  #798 function: fn#798
-  #808 bind_item: fn#810 $ sym 21 get slot 11:13
-  #810 function: fn#810
-  #831 bind_item: fn#833 $ sym 22 contains slot 11:14
-  #833 function: fn#833
-  #851 bind_item: fn#853 $ sym 23 sum slot 11:15
-  #853 function: fn#853
-  #903 bind_item: fn#905 $ sym 24 sort_by slot 11:16
-  #905 function: fn#905
-  #1063 bind_item: fn#1065 $ sym 25 sort slot 11:17
-  #1065 function: fn#1065
-  #1083 bind_item: fn#1085 $ sym 26 map slot 11:18
-  #1085 function: fn#1085
-  #1135 bind_item: fn#1137 $ sym 27 filter slot 11:19
-  #1137 function: fn#1137
-  #1163 bind_item: fn#1165 $ sym 28 fold slot 11:20
-  #1165 function: fn#1165
+  #752 bind_item: fn#754 $ sym 20 is_empty slot 11:12
+  #754 function: fn#754
+  #764 bind_item: fn#766 $ sym 21 get slot 11:13
+  #766 function: fn#766
+  #787 bind_item: fn#789 $ sym 22 contains slot 11:14
+  #789 function: fn#789
+  #807 bind_item: fn#809 $ sym 23 sort_by slot 11:15
+  #809 function: fn#809
+  #967 bind_item: fn#969 $ sym 24 sort slot 11:16
+  #969 function: fn#969
+  #988 bind_item: fn#990 $ sym 25 map slot 11:17
+  #990 function: fn#990
+  #1040 bind_item: fn#1042 $ sym 26 filter slot 11:18
+  #1042 function: fn#1042
+  #1068 bind_item: fn#1070 $ sym 27 reduce slot 11:19
+  #1070 function: fn#1070
 instance 1 inc(i64) -> i64
-  #15 ident: i64 param sym 76 x slot 43:0
-  #18 ident: i64 sym 76 x
+  #15 ident: i64 param sym 72 x slot 40:0
+  #18 ident: i64 sym 72 x
   #19 number: i64
   #20 binary: i64
-instance 2 <fn#314>(i64, i64) -> i64
-  #315 ident: i64 param sym 84 a slot 46:0
-  #316 ident: i64 param sym 85 b slot 46:1
-  #319 ident: i64 sym 84 a
-  #320 ident: i64 sym 85 b
-  #321 binary: i64
+instance 2 <fn#270>(i64, i64) -> i64
+  #271 ident: i64 param sym 82 a slot 43:0
+  #272 ident: i64 param sym 83 b slot 43:1
+  #275 ident: i64 sym 82 a
+  #276 ident: i64 sym 83 b
+  #277 binary: i64
 instance 3 less((i64, i64), (i64, i64)) -> bool
-  #25 ident: (i64, i64) param sym 77 a slot 44:0
-  #26 ident: (i64, i64) param sym 78 b slot 44:1
-  #29 ident: (i64, i64) sym 77 a
-  #30 ident: (i64, i64) sym 78 b
+  #25 ident: (i64, i64) param sym 73 a slot 41:0
+  #26 ident: (i64, i64) param sym 74 b slot 41:1
+  #29 ident: (i64, i64) sym 73 a
+  #30 ident: (i64, i64) sym 74 b
   #31 binary: bool
 instance 4 sort_by([(i64, i64)], fn#24) -> [(i64, i64)]
-  #906 ident: [(i64, i64)] param sym 41 xs slot 23:0
-  #907 ident: fn#24 param sym 42 less slot 23:1
-  #910 bind_item: [(i64, i64)] ~ sym 43 from slot 23:2
-  #912 ident: fn#772 sym 18 empty_like
-  #913 call: [(i64, i64)] -> instance 5
-  #914 ident: [(i64, i64)] sym 41 xs
-  #916 ident: (i64, i64) param sym 44 x slot 24:3
-  #917 ident: [(i64, i64)] sym 41 xs
-  #920 ident: [(i64, i64)] sym 43 from
-  #921 index: (i64, i64)
-  #922 ident: (i64, i64) sym 44 x
-  #924 bind_item: i64 $ sym 45 n slot 23:4
-  #926 ident: [(i64, i64)] sym 43 from
-  #927 field: i64
-  #930 bind_item: i64 ~ sym 46 width slot 23:5
-  #932 number: i64
-  #934 ident: i64 sym 46 width
-  #935 ident: i64 sym 45 n
-  #936 binary: bool
-  #939 bind_item: [(i64, i64)] ~ sym 47 to slot 25:6
-  #941 ident: fn#772 sym 18 empty_like
-  #942 call: [(i64, i64)] -> instance 5
-  #943 ident: [(i64, i64)] sym 41 xs
-  #945 bind_item: i64 ~ sym 48 start slot 25:7
-  #947 number: i64
-  #949 ident: i64 sym 48 start
-  #950 ident: i64 sym 45 n
-  #951 binary: bool
-  #954 bind_item: i64 ~ sym 49 mid slot 26:8
-  #956 ident: i64 sym 48 start
-  #957 ident: i64 sym 46 width
-  #958 binary: i64
-  #960 ident: i64 sym 49 mid
-  #961 ident: i64 sym 45 n
-  #962 binary: bool
-  #965 bind_item: i64 assign sym 49 mid slot 26:8
-  #967 ident: i64 sym 45 n
-  #969 bind_item: i64 ~ sym 50 end slot 26:9
-  #971 ident: i64 sym 49 mid
-  #972 ident: i64 sym 46 width
-  #973 binary: i64
-  #975 ident: i64 sym 50 end
-  #976 ident: i64 sym 45 n
-  #977 binary: bool
-  #980 bind_item: i64 assign sym 50 end slot 26:9
-  #982 ident: i64 sym 45 n
-  #984 bind_item: i64 ~ sym 51 i slot 26:10
-  #986 ident: i64 sym 48 start
-  #988 bind_item: i64 ~ sym 52 k slot 26:11
-  #990 ident: i64 sym 49 mid
-  #992 ident: i64 sym 51 i
-  #993 ident: i64 sym 49 mid
-  #994 binary: bool
-  #995 ident: i64 sym 52 k
-  #996 ident: i64 sym 50 end
-  #997 binary: bool
-  #998 binary: bool
-  #1001 ident: i64 sym 51 i
-  #1002 ident: i64 sym 49 mid
-  #1003 binary: bool
-  #1004 group: bool
-  #1005 ident: i64 sym 52 k
-  #1006 ident: i64 sym 50 end
-  #1007 binary: bool
-  #1008 ident: fn#24 sym 42 less
-  #1009 call: bool -> instance 3
-  #1010 ident: [(i64, i64)] sym 43 from
-  #1011 index: (i64, i64)
-  #1012 ident: i64 sym 52 k
-  #1013 ident: [(i64, i64)] sym 43 from
-  #1014 index: (i64, i64)
-  #1015 ident: i64 sym 51 i
-  #1016 unary: bool
-  #1017 binary: bool
-  #1018 binary: bool
-  #1021 ident: [(i64, i64)] sym 47 to
-  #1022 index: (i64, i64)
-  #1023 ident: [(i64, i64)] sym 43 from
-  #1024 index: (i64, i64)
-  #1025 ident: i64 sym 51 i
-  #1027 bind_item: i64 assign sym 51 i slot 26:10
-  #1029 ident: i64 sym 51 i
-  #1030 number: i64
-  #1031 binary: i64
-  #1035 ident: [(i64, i64)] sym 47 to
-  #1036 index: (i64, i64)
-  #1037 ident: [(i64, i64)] sym 43 from
-  #1038 index: (i64, i64)
-  #1039 ident: i64 sym 52 k
-  #1041 bind_item: i64 assign sym 52 k slot 26:11
-  #1043 ident: i64 sym 52 k
-  #1044 number: i64
-  #1045 binary: i64
-  #1047 bind_item: i64 assign sym 48 start slot 25:7
-  #1049 ident: i64 sym 50 end
-  #1051 bind_item: [(i64, i64)] assign sym 43 from slot 23:2
-  #1053 ident: [(i64, i64)] sym 47 to
-  #1055 bind_item: i64 assign sym 46 width slot 23:5
-  #1057 ident: i64 sym 46 width
-  #1058 number: i64
-  #1059 binary: i64
-  #1061 ident: [(i64, i64)] sym 43 from
+  #810 ident: [(i64, i64)] param sym 37 xs slot 20:0
+  #811 ident: fn#24 param sym 38 less slot 20:1
+  #814 bind_item: [(i64, i64)] ~ sym 39 from slot 20:2
+  #816 ident: fn#728 sym 18 empty_like
+  #817 call: [(i64, i64)] -> instance 5
+  #818 ident: [(i64, i64)] sym 37 xs
+  #820 ident: (i64, i64) param sym 40 x slot 21:3
+  #821 ident: [(i64, i64)] sym 37 xs
+  #824 ident: [(i64, i64)] sym 39 from
+  #825 index: (i64, i64)
+  #826 ident: (i64, i64) sym 40 x
+  #828 bind_item: i64 $ sym 41 n slot 20:4
+  #830 ident: [(i64, i64)] sym 39 from
+  #831 field: i64
+  #834 bind_item: i64 ~ sym 42 width slot 20:5
+  #836 number: i64
+  #838 ident: i64 sym 42 width
+  #839 ident: i64 sym 41 n
+  #840 binary: bool
+  #843 bind_item: [(i64, i64)] ~ sym 43 to slot 22:6
+  #845 ident: fn#728 sym 18 empty_like
+  #846 call: [(i64, i64)] -> instance 5
+  #847 ident: [(i64, i64)] sym 37 xs
+  #849 bind_item: i64 ~ sym 44 start slot 22:7
+  #851 number: i64
+  #853 ident: i64 sym 44 start
+  #854 ident: i64 sym 41 n
+  #855 binary: bool
+  #858 bind_item: i64 ~ sym 45 mid slot 23:8
+  #860 ident: i64 sym 44 start
+  #861 ident: i64 sym 42 width
+  #862 binary: i64
+  #864 ident: i64 sym 45 mid
+  #865 ident: i64 sym 41 n
+  #866 binary: bool
+  #869 bind_item: i64 assign sym 45 mid slot 23:8
+  #871 ident: i64 sym 41 n
+  #873 bind_item: i64 ~ sym 46 end slot 23:9
+  #875 ident: i64 sym 45 mid
+  #876 ident: i64 sym 42 width
+  #877 binary: i64
+  #879 ident: i64 sym 46 end
+  #880 ident: i64 sym 41 n
+  #881 binary: bool
+  #884 bind_item: i64 assign sym 46 end slot 23:9
+  #886 ident: i64 sym 41 n
+  #888 bind_item: i64 ~ sym 47 i slot 23:10
+  #890 ident: i64 sym 44 start
+  #892 bind_item: i64 ~ sym 48 k slot 23:11
+  #894 ident: i64 sym 45 mid
+  #896 ident: i64 sym 47 i
+  #897 ident: i64 sym 45 mid
+  #898 binary: bool
+  #899 ident: i64 sym 48 k
+  #900 ident: i64 sym 46 end
+  #901 binary: bool
+  #902 binary: bool
+  #905 ident: i64 sym 47 i
+  #906 ident: i64 sym 45 mid
+  #907 binary: bool
+  #908 group: bool
+  #909 ident: i64 sym 48 k
+  #910 ident: i64 sym 46 end
+  #911 binary: bool
+  #912 ident: fn#24 sym 38 less
+  #913 call: bool -> instance 3
+  #914 ident: [(i64, i64)] sym 39 from
+  #915 index: (i64, i64)
+  #916 ident: i64 sym 48 k
+  #917 ident: [(i64, i64)] sym 39 from
+  #918 index: (i64, i64)
+  #919 ident: i64 sym 47 i
+  #920 unary: bool
+  #921 binary: bool
+  #922 binary: bool
+  #925 ident: [(i64, i64)] sym 43 to
+  #926 index: (i64, i64)
+  #927 ident: [(i64, i64)] sym 39 from
+  #928 index: (i64, i64)
+  #929 ident: i64 sym 47 i
+  #931 bind_item: i64 assign sym 47 i slot 23:10
+  #933 ident: i64 sym 47 i
+  #934 number: i64
+  #935 binary: i64
+  #939 ident: [(i64, i64)] sym 43 to
+  #940 index: (i64, i64)
+  #941 ident: [(i64, i64)] sym 39 from
+  #942 index: (i64, i64)
+  #943 ident: i64 sym 48 k
+  #945 bind_item: i64 assign sym 48 k slot 23:11
+  #947 ident: i64 sym 48 k
+  #948 number: i64
+  #949 binary: i64
+  #951 bind_item: i64 assign sym 44 start slot 22:7
+  #953 ident: i64 sym 46 end
+  #955 bind_item: [(i64, i64)] assign sym 39 from slot 20:2
+  #957 ident: [(i64, i64)] sym 43 to
+  #959 bind_item: i64 assign sym 42 width slot 20:5
+  #961 ident: i64 sym 42 width
+  #962 number: i64
+  #963 binary: i64
+  #965 ident: [(i64, i64)] sym 39 from
 instance 5 empty_like([(i64, i64)]) -> [(i64, i64)]
-  #773 ident: [(i64, i64)] param sym 29 xs slot 12:0
-  #776 bind_item: [(i64, i64)] ~ sym 30 out slot 12:1
-  #778 ident: [(i64, i64)] sym 29 xs
-  #780 bind_item: [(i64, i64)] assign sym 30 out slot 12:1
-  #782 list: [(i64, i64)]
-  #784 ident: [(i64, i64)] sym 30 out
+  #729 ident: [(i64, i64)] param sym 28 xs slot 12:0
+  #732 bind_item: [(i64, i64)] ~ sym 29 out slot 12:1
+  #734 ident: [(i64, i64)] sym 28 xs
+  #736 bind_item: [(i64, i64)] assign sym 29 out slot 12:1
+  #738 list: [(i64, i64)]
+  #740 ident: [(i64, i64)] sym 29 out
 instance 6 print([(i64, i64)]) -> unit
-  #625 ident: [(i64, i64)] param sym 11 x slot 1:0
-  #631 call: unit
-  #632 ident: [(i64, i64)] sym 11 x
+  #581 ident: [(i64, i64)] param sym 11 x slot 1:0
+  #587 call: unit
+  #588 ident: [(i64, i64)] sym 11 x
 instance 7 print(i64) -> unit
-  #625 ident: i64 param sym 11 x slot 1:0
-  #631 call: unit
-  #632 ident: i64 sym 11 x
+  #581 ident: i64 param sym 11 x slot 1:0
+  #587 call: unit
+  #588 ident: i64 sym 11 x
 instance 8 inc(str) -> <error>
-  #15 ident: str param sym 76 x slot 43:0
-  #18 ident: str sym 76 x
+  #15 ident: str param sym 72 x slot 40:0
+  #18 ident: str sym 72 x
   #19 number: i64
   #20 binary: <error>
-instance 9 <fn#410>(f64, i64) -> i64
-  #411 ident: f64 param sym 86 acc slot 47:0
-  #412 ident: i64 param sym 87 x slot 47:1
-  #415 ident: i64 sym 87 x
+instance 9 <fn#366>(f64, i64) -> i64
+  #367 ident: f64 param sym 84 acc slot 44:0
+  #368 ident: i64 param sym 85 x slot 44:1
+  #371 ident: i64 sym 85 x
 instance 10 dec(i64) -> i64
-  #433 ident: i64 param sym 88 x slot 48:0
-  #436 ident: i64 sym 88 x
-  #437 number: i64
-  #438 binary: i64
+  #389 ident: i64 param sym 86 x slot 45:0
+  #392 ident: i64 sym 86 x
+  #393 number: i64
+  #394 binary: i64
 instance 11 print(str) -> unit
-  #625 ident: str param sym 11 x slot 1:0
-  #631 call: unit
-  #632 ident: str sym 11 x
-instance 12 add_up([str]) -> <error>
-  #548 ident: [str] param sym 91 xs slot 49:0
-  #552 field: fn#853
-  #554 call: <error>
-  #555 ident: [str] sym 91 xs
+  #581 ident: str param sym 11 x slot 1:0
+  #587 call: unit
+  #588 ident: str sym 11 x
+instance 12 in_order([fn(i64) -> i64]) -> <error>
+  #504 ident: [fn(i64) -> i64] param sym 89 xs slot 46:0
+  #508 field: fn#969
+  #510 call: <error>
+  #511 ident: [fn(i64) -> i64] sym 89 xs
 instance 13 count(i64) -> i64
-  #584 ident: i64 param sym 92 n slot 50:0
-  #587 ident: i64 sym 92 n
-  #588 number: i64
-  #589 binary: bool
-  #593 field: fn#788
-  #595 call: <error>
-  #597 field: fn#1137
-  #599 call: <error>
-  #600 list: [i64]
-  #601 ident: i64 sym 92 n
-  #602 number: i64
-  #603 binary: i64
-  #604 ident: fn#583 sym 75 count
-  #605 number: i64
-  #606 binary: <error>
-  #608 number: i64
-instance 14 filter([i64], fn#583) -> <error>
-  #1138 ident: [i64] param sym 60 xs slot 37:0
-  #1139 ident: fn#583 param sym 61 keep slot 37:1
-  #1142 bind_item: [i64] ~ sym 62 out slot 37:2
-  #1144 ident: fn#772 sym 18 empty_like
-  #1145 call: [i64] -> instance 15
-  #1146 ident: [i64] sym 60 xs
-  #1148 ident: i64 param sym 63 x slot 38:3
-  #1149 ident: [i64] sym 60 xs
-  #1152 ident: fn#583 sym 61 keep
-  #1153 call: <unknown> -> instance 13
-  #1154 ident: i64 sym 63 x
-  #1157 ident: [i64] sym 62 out
-  #1158 index: i64
-  #1159 ident: i64 sym 63 x
-  #1161 ident: [i64] sym 62 out
+  #540 ident: i64 param sym 90 n slot 47:0
+  #543 ident: i64 sym 90 n
+  #544 number: i64
+  #545 binary: bool
+  #549 field: fn#744
+  #551 call: <error>
+  #553 field: fn#1042
+  #555 call: <error>
+  #556 list: [i64]
+  #557 ident: i64 sym 90 n
+  #558 number: i64
+  #559 binary: i64
+  #560 ident: fn#539 sym 71 count
+  #561 number: i64
+  #562 binary: <error>
+  #564 number: i64
+instance 14 filter([i64], fn#539) -> <error>
+  #1043 ident: [i64] param sym 56 xs slot 34:0
+  #1044 ident: fn#539 param sym 57 keep slot 34:1
+  #1047 bind_item: [i64] ~ sym 58 out slot 34:2
+  #1049 ident: fn#728 sym 18 empty_like
+  #1050 call: [i64] -> instance 15
+  #1051 ident: [i64] sym 56 xs
+  #1053 ident: i64 param sym 59 x slot 35:3
+  #1054 ident: [i64] sym 56 xs
+  #1057 ident: fn#539 sym 57 keep
+  #1058 call: <unknown> -> instance 13
+  #1059 ident: i64 sym 59 x
+  #1062 ident: [i64] sym 58 out
+  #1063 index: i64
+  #1064 ident: i64 sym 59 x
+  #1066 ident: [i64] sym 58 out
 instance 15 empty_like([i64]) -> [i64]
-  #773 ident: [i64] param sym 29 xs slot 12:0
-  #776 bind_item: [i64] ~ sym 30 out slot 12:1
-  #778 ident: [i64] sym 29 xs
-  #780 bind_item: [i64] assign sym 30 out slot 12:1
-  #782 list: [i64]
-  #784 ident: [i64] sym 30 out
+  #729 ident: [i64] param sym 28 xs slot 12:0
+  #732 bind_item: [i64] ~ sym 29 out slot 12:1
+  #734 ident: [i64] sym 28 xs
+  #736 bind_item: [i64] assign sym 29 out slot 12:1
+  #738 list: [i64]
+  #740 ident: [i64] sym 29 out
 instance 16 len([i64]) -> i64
-  #789 ident: [i64] param sym 31 xs slot 13:0
-  #792 ident: [i64] sym 31 xs
-  #793 field: i64
+  #745 ident: [i64] param sym 30 xs slot 13:0
+  #748 ident: [i64] sym 30 xs
+  #749 field: i64

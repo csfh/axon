@@ -19,19 +19,18 @@
 typedef enum : uint8_t {
     ELEM_ANY,
     ELEM_EQ,    /* `==` */
-    ELEM_ORDER, /* `<=` */
-    ELEM_SUM,   /* `+`, and a zero */
+    ELEM_ORDER, /* `runtime.before`, which takes what `==` compares */
 } elem_need_t;
 
 /* What the argument after the list is. */
 typedef enum : uint8_t {
     ARG_NONE,
-    ARG_INDEX, /* i64 */
-    ARG_ELEM,  /* T */
-    ARG_LESS,  /* fn(T, T) -> bool */
-    ARG_KEEP,  /* fn(T) -> bool */
-    ARG_MAP,   /* fn(T) -> any type that a list can hold */
-    ARG_FOLD,  /* A, then fn(A, T) -> A */
+    ARG_INDEX,  /* i64 */
+    ARG_ELEM,   /* T */
+    ARG_LESS,   /* fn(T, T) -> bool */
+    ARG_KEEP,   /* fn(T) -> bool */
+    ARG_MAP,    /* fn(T) -> any type that a list can hold */
+    ARG_REDUCE, /* A, then fn(A, T) -> A */
 } arg_need_t;
 
 typedef struct list_fn_t {
@@ -44,9 +43,9 @@ typedef struct list_fn_t {
 static const list_fn_t list_fns[] = {
     {"len", ELEM_ANY, ARG_NONE},      {"is_empty", ELEM_ANY, ARG_NONE},
     {"get", ELEM_ANY, ARG_INDEX},     {"contains", ELEM_EQ, ARG_ELEM},
-    {"sum", ELEM_SUM, ARG_NONE},      {"sort", ELEM_ORDER, ARG_NONE},
-    {"sort_by", ELEM_ANY, ARG_LESS},  {"map", ELEM_ANY, ARG_MAP},
-    {"filter", ELEM_ANY, ARG_KEEP},   {"fold", ELEM_ANY, ARG_FOLD},
+    {"sort", ELEM_ORDER, ARG_NONE},   {"sort_by", ELEM_ANY, ARG_LESS},
+    {"map", ELEM_ANY, ARG_MAP},       {"filter", ELEM_ANY, ARG_KEEP},
+    {"reduce", ELEM_ANY, ARG_REDUCE},
 };
 
 /* The row of function `fn`, or nullptr when it is not an export of std/list. */
@@ -85,15 +84,9 @@ static bool elem_fits(checker_t *k, node_id_t at, const list_fn_t *lf, type_id_t
         return ck_check_operand(k, at, STR("=="), OPS_EQUALITY, elem) &&
                ck_check_comparable(k, at, STR("=="), elem);
     case ELEM_ORDER:
-        if (!ck_class_accepts(&k->c->types, OPS_ORDER, elem)) {
-            REPORT(k, at, "list.sort needs elements that support '<=', found %s; use list.sort_by",
-                   ck_tname(k, elem, a));
-            return false;
-        }
-        break;
-    case ELEM_SUM:
-        if (!type_is_numeric(elem) && elem != TYPE_DURATION) {
-            REPORT(k, at, "list.sum needs numeric or duration elements, found %s",
+        if (!ck_sum_supports_eq(k, elem)) {
+            REPORT(k, at, "list.sort cannot order elements of type %s: functions and tasks have no "
+                          "order",
                    ck_tname(k, elem, a));
             return false;
         }
@@ -233,7 +226,7 @@ bool ck_check_std_list(checker_t *k, node_id_t at, node_id_t fn, const type_id_t
         return callback_fits(k, nodes[1], lf, 1, args[1], &elem, 1, TYPE_BOOL);
     case ARG_MAP:
         return callback_fits(k, nodes[1], lf, 1, args[1], &elem, 1, TYPE_NONE);
-    case ARG_FOLD:
+    case ARG_REDUCE:
         return callback_fits(k, nodes[2], lf, 2, args[2], (type_id_t[]){args[1], elem}, 2,
                              args[1]);
     }
