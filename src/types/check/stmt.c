@@ -1767,8 +1767,23 @@ static void check_stmt(checker_t *k, node_id_t id) {
                                type_is_closure(&k->c->types, cur_ret))
                                   ? cur_ret
                                   : TYPE_NONE;
-            check_return(k, id, node->a,
-                         node->a == NODE_NONE ? TYPE_UNIT : ck_check_expr_hint(k, node->a, rhint));
+            type_id_t type = TYPE_UNIT;
+            if (node->a != NODE_NONE && ck_is_empty_list(k, node->a) &&
+                (cur_ret == TYPE_ERROR ||
+                 (cur_ret == TYPE_UNKNOWN && k->inst->returned_unknown))) {
+                /*
+                 * `^ []` takes the type of the `^` before it. That one may wait
+                 * for a function still being checked (as in `map` of `std/list`
+                 * with a function that calls it): not an error yet, since the
+                 * next check may know, and else the return type is reported. Or
+                 * it is an error already, which has been reported too.
+                 */
+                type = cur_ret;
+                ck_set_type(k, node->a, type);
+            } else if (node->a != NODE_NONE) {
+                type = ck_check_expr_hint(k, node->a, rhint);
+            }
+            check_return(k, id, node->a, type);
         }
         mark_spawned_maybe_bypassed(k, k->effect_base);
         break;

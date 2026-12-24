@@ -1,0 +1,2 @@
+tests/golden/check/return_empty_list.xo:18:11: error: cannot infer the return type of 'never': every '^' depends on its own result
+tests/golden/check/return_empty_list.xo:24:1: note: in never(i64), called here

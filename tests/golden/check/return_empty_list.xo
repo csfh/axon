@@ -1,0 +1,24 @@
+; `^ []` takes its type from the `^` before it, also when that one is not known
+; until a function that is still being checked is; if it never is, that is said
+; once.
+$ wrap = (n, f) {
+  ? n > 0 {
+    ^ [f(n - 1)]
+  }
+  ^ []
+}
+$ depth = (n) {
+  ? n == 0 {
+    ^ 0
+  }
+  ^ wrap(n, depth).len
+}
+depth(3)
+
+$ never = (n) {
+  ? n > 0 {
+    ^ never(n - 1)
+  }
+  ^ []
+}
+never(1)

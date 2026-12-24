@@ -1,0 +1,48 @@
+instance 0 <main>() -> unit
+  #2 bind_item: fn#4 $ sym 0 wrap slot 0:0
+  #4 function: fn#4
+  #23 bind_item: fn#25 $ sym 1 depth slot 0:1
+  #25 function: fn#25
+  #43 ident: fn#25 sym 1 depth
+  #44 call: i64 -> instance 1
+  #45 number: i64
+  #47 bind_item: fn#49 $ sym 2 never slot 0:2
+  #49 function: fn#49
+  #66 ident: fn#49 sym 2 never
+  #67 call: <error> -> instance 3
+  #68 number: i64
+instance 1 depth(i64) -> i64
+  #26 ident: i64 param sym 5 n slot 3:0
+  #29 ident: i64 sym 5 n
+  #30 number: i64
+  #31 binary: bool
+  #34 number: i64
+  #36 ident: fn#4 sym 0 wrap
+  #37 call: [i64] -> instance 2
+  #38 ident: i64 sym 5 n
+  #39 ident: fn#25 sym 1 depth
+  #40 field: i64
+instance 2 wrap(i64, fn#25) -> [i64]
+  #5 ident: i64 param sym 3 n slot 1:0
+  #6 ident: fn#25 param sym 4 f slot 1:1
+  #9 ident: i64 sym 3 n
+  #10 number: i64
+  #11 binary: bool
+  #14 list: [i64]
+  #15 ident: fn#25 sym 4 f
+  #16 call: i64 -> instance 1
+  #17 ident: i64 sym 3 n
+  #18 number: i64
+  #19 binary: i64
+  #21 list: [i64]
+instance 3 never(i64) -> <error>
+  #50 ident: i64 param sym 6 n slot 5:0
+  #53 ident: i64 sym 6 n
+  #54 number: i64
+  #55 binary: bool
+  #58 ident: fn#49 sym 2 never
+  #59 call: <error> -> instance 3
+  #60 ident: i64 sym 6 n
+  #61 number: i64
+  #62 binary: i64
+  #64 list: <error>
