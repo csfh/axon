@@ -150,6 +150,8 @@ for name in \
     option \
     map \
     str_ops \
+    std_list \
+    std_list_rc \
     sums_rc \
     effects \
     effects_rc \

@@ -1,0 +1,77 @@
+-- len, is_empty
+4 4 3 0 0
+_ | |
+-- get
+some(3) some(1) none none
+some("fig") none none
+some(b"b") some(1m) some(-1)
+some((1, "b")) some([1, 2]) none
+Bo
+-- contains
+| _ _
+| _
+| _
+| _
+| _
+| _
+| _
+| _
+| _
+[some(7), none] | _
+-- sum
+7 2 62005ms
+0 0 0s
+-9223372036854775808 44
+0 0 1.5
+-- sort
+[1, 1, 2, 3] [-1, 0.5, 2.5] ["apple", "fig", "fig", "pear"]
+[b"\\x01", b"a", b"b"] [5ms, 2s, 1m] [p"/a", p"/b"]
+[7] ["x"] [] []
+[1, 2, 3, 4, 5, 6, 7, 8, 9]
+[-1, 0, -0] [-1, -0, 0]
+[1, 2, nan, 3] [1, nan] [nan, 1] [nan, nan]
+-- sort_by
+[3, 2, 1, 1]
+[(1, "b"), (1, "d"), (2, "a"), (2, "c")]
+[] [(1, "z")]
+["Bo", "Ada", "Cy"]
+[[2], [3, 1], [1, 2]]
+[3, 1, 2, 1]
+4
+-- map
+[6, 2, 4, 2] ["pearpear", "figfig", "appleapple", "figfig"] []
+["#3", "#1", "#2", "#1"]
+[]
+[4, 2, 3]
+[|, _, |]
+[(3, [3]), (1, [1]), (2, [2]), (1, [1])]
+-- filter
+[3, 1, 2, 1] [] []
+["pear", "apple"]
+[(2, "a"), (2, "c")]
+-- fold
+93
+<3><1><2><1>
+none left
+map{ "pear": 4, "fig": 3, "apple": 5 }
+-- functions that capture
+[3, 2]
+["k10:3", "k10:1", "k10:2", "k10:1"]
+70
+[1, 1, 2, 3]
+[13, 11, 12, 11]
+-- functions that call the list function again
+21
+| _
+-- functions that change a list
+[3, 1, 2, 1] [0, 3, 1, 2, 1]
+[1, 2, 10, 20, 100] [1, 2, 10, 20, 100]
+-- results are new lists
+[7] [7, 8] [9] [7, 6]
+-- tasks
+["apple", "fig", "fig", "pear"]
+-- the inputs
+[3, 1, 2, 1] [2.5, -1, 0.5] ["pear", "fig", "apple", "fig"]
+[b"b", b"\\x01", b"a"] [2s, 5ms, 1m] [p"/b", p"/a"]
+[(2, "a"), (1, "b"), (2, "c"), (1, "d")] [[3, 1], [2], [1, 2]]
+["Ada", "Bo", "Cy"]

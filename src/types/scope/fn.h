@@ -183,6 +183,9 @@ enum : uint16_t {
 
     /* Call node: direct call to a `runtime.<name>` in the table of types/rtcall.h. */
     RESOLVE_F_RTCALL = 1u << 12,
+
+    /* Call node: `runtime.list_zero(xs)`, the zero of the element type of `xs`. */
+    RESOLVE_F_LIST_ZERO = 1u << 13,
 };
 
 /*

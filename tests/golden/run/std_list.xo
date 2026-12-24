@@ -1,0 +1,242 @@
+; std/list: every export, over each kind of element, with empty lists, ties, and
+; indexes that are out of range. Each input is printed again at the end.
+
+/ std/io
+/ std/list
+/ std/collections/map
+
+% person {
+  $ name = ''
+  $ age = 0
+}
+
+$ nothing = (x) {
+  ^ _
+}
+$ anything = (x) {
+  ^ |
+}
+$ double = (x) {
+  ^ x + x
+}
+
+$ ints = [3, 1, 2, 1]
+$ floats = [2.5, -1.0, 0.5]
+$ strs = ['pear', 'fig', 'apple', 'fig']
+$ blobs = [b'b', b'\x01', b'a']
+$ spans = [2s, 5ms, 1m]
+$ paths = [p'/b', p'/a']
+$ people = [person{ name: 'Ada', age: 36 }, person{ name: 'Bo', age: 20 }, person{ name: 'Cy', age: 36 }]
+$ pairs = [(2, 'a'), (1, 'b'), (2, 'c'), (1, 'd')]
+$ nested = [[3, 1], [2], [1, 2]]
+
+$ no_ints = list.filter(ints, nothing)
+$ no_floats = list.filter(floats, nothing)
+$ no_strs = list.filter(strs, nothing)
+$ no_spans = list.filter(spans, nothing)
+$ no_pairs = list.filter(pairs, nothing)
+$ no_nested = list.filter(nested, nothing)
+
+io.print('-- len, is_empty')
+io.print("{list.len(ints)} {list.len(strs)} {list.len(nested)} {list.len(no_ints)} {list.len(no_nested)}")
+io.print("{list.is_empty(ints)} {list.is_empty(no_ints)} {list.is_empty(no_strs)}")
+
+io.print('-- get')
+io.print("{list.get(ints, 0)} {list.get(ints, 3)} {list.get(ints, 4)} {list.get(ints, -1)}")
+io.print("{list.get(strs, 1)} {list.get(strs, 9223372036854775807)} {list.get(no_strs, 0)}")
+io.print("{list.get(blobs, 0)} {list.get(spans, 2)} {list.get(floats, 1)}")
+io.print("{list.get(pairs, 1)} {list.get(nested, 2)} {list.get(no_nested, 0)}")
+| list.get(people, 1) {
+  $ found {
+    io.print(found.name)
+  }
+  : {
+    io.print('no one')
+  }
+}
+
+io.print('-- contains')
+io.print("{list.contains(ints, 2)} {list.contains(ints, 9)} {list.contains(no_ints, 2)}")
+io.print("{list.contains(floats, 0.5)} {list.contains(floats, 0.25)}")
+io.print("{list.contains(strs, 'fig')} {list.contains(strs, 'figs')}")
+io.print("{list.contains(blobs, b'a')} {list.contains(blobs, b'c')}")
+io.print("{list.contains(spans, 60s)} {list.contains(spans, 61s)}")
+io.print("{list.contains(paths, p'/a')} {list.contains(paths, p'/c')}")
+io.print("{list.contains(people, person{ name: 'Bo', age: 20 })} {list.contains(people, person{ name: 'Bo', age: 21 })}")
+io.print("{list.contains(pairs, (1, 'd'))} {list.contains(pairs, (1, 'a'))}")
+io.print("{list.contains(nested, [2])} {list.contains(nested, [2, 1])}")
+$ maybe = list.map([0, 1], (i) {
+  ^ list.get([7], i)
+})
+io.print("{maybe} {list.contains(maybe, list.get([7], 0))} {list.contains(maybe, list.get([8], 0))}")
+
+io.print('-- sum')
+io.print("{list.sum(ints)} {list.sum(floats)} {list.sum(spans)}")
+io.print("{list.sum(no_ints)} {list.sum(no_floats)} {list.sum(no_spans)}")
+io.print("{list.sum([9223372036854775807, 1])} {list.sum([<ui8> 200, <ui8> 100])}")
+$ small = [<i8> 1]
+$ singles = [<f32> 1.5]
+io.print("{list.sum(list.filter(small, nothing))} {list.sum(list.filter(singles, nothing))} {list.sum(singles)}")
+
+io.print('-- sort')
+io.print("{list.sort(ints)} {list.sort(floats)} {list.sort(strs)}")
+io.print("{list.sort(blobs)} {list.sort(spans)} {list.sort(paths)}")
+io.print("{list.sort([7])} {list.sort(['x'])} {list.sort(no_ints)} {list.sort(no_strs)}")
+io.print(list.sort([5, 4, 3, 2, 1, 9, 8, 7, 6]))
+; Equal floats that print differently show that ties keep their order.
+io.print("{list.sort([0.0, -0.0, -1.0])} {list.sort([-0.0, 0.0, -1.0])}")
+; Any comparison with NaN is false: the sort ends and loses nothing, but the
+; numbers around the NaN need not be in order.
+$ nan = 0.0 / 0.0
+io.print("{list.sort([3.0, nan, 1.0, 2.0])} {list.sort([nan, 1.0])} {list.sort([1.0, nan])} {list.sort([nan, nan])}")
+
+io.print('-- sort_by')
+io.print(list.sort_by(ints, (a, b) {
+  ^ a > b
+}))
+$ by_first = (a, b) {
+  ^ a.0 < b.0
+}
+io.print(list.sort_by(pairs, by_first))
+io.print("{list.sort_by(no_pairs, by_first)} {list.sort_by([(1, 'z')], by_first)}")
+$ by_age = list.sort_by(people, (a, b) {
+  ^ a.age < b.age
+})
+io.print(list.map(by_age, (p) {
+  ^ p.name
+}))
+io.print(list.sort_by(nested, (a, b) {
+  ^ a.len < b.len
+}))
+; Whatever the function answers, the sort ends with the same elements.
+io.print(list.sort_by(ints, (a, b) {
+  ^ _
+}))
+io.print(list.len(list.sort_by(ints, (a, b) {
+  ^ |
+})))
+
+io.print('-- map')
+io.print("{list.map(ints, double)} {list.map(strs, double)} {list.map(no_ints, double)}")
+io.print(list.map(ints, (x) {
+  ^ "#{x}"
+}))
+io.print(list.map(no_ints, (x) {
+  ^ "#{x}"
+}))
+io.print(list.map(nested, list.sum))
+io.print(list.map(spans, (d) {
+  ^ d > 1s
+}))
+io.print(list.map(ints, (x) {
+  ^ (x, [x])
+}))
+
+io.print('-- filter')
+io.print("{list.filter(ints, anything)} {list.filter(ints, nothing)} {list.filter(no_ints, anything)}")
+io.print(list.filter(strs, (s) {
+  ^ s.len > 3
+}))
+io.print(list.filter(pairs, (p) {
+  ^ p.0 == 2
+}))
+
+io.print('-- fold')
+io.print(list.fold(ints, 100, (acc, x) {
+  ^ acc - x
+}))
+io.print(list.fold(ints, '', (acc, x) {
+  ^ "{acc}<{x}>"
+}))
+io.print(list.fold(no_ints, 'none left', (acc, x) {
+  ^ "{acc}<{x}>"
+}))
+io.print(list.fold(strs, map.make(), (seen, s) {
+  seen.put(s, s.len)
+  ^ seen
+}))
+
+io.print('-- functions that capture')
+$ base = 10
+$ word = "k{base}"
+$ above = (x) {
+  ^ x + base > 11
+}
+io.print(list.filter(ints, above))
+io.print(list.map(ints, (x) {
+  ^ "{word}:{x}"
+}))
+io.print(list.fold(ints, 0, (acc, x) {
+  ^ acc + x * base
+}))
+io.print(list.sort_by(ints, (a, b) {
+  ^ a * base < b * base
+}))
+$ adders = list.map(ints, (n) {
+  ^ (x) {
+    ^ x + n
+  }
+})
+io.print(list.map(adders, (add) {
+  ^ add(base)
+}))
+
+io.print('-- functions that call the list function again')
+$ paths_down = (n) {
+  ? n <= 0 {
+    ^ 1
+  }
+  ^ list.sum(list.map([n - 1, n - 2], paths_down))
+}
+io.print(paths_down(6))
+$ is_even = (n) {
+  ? n < 2 {
+    ^ n == 0
+  }
+  ^ list.is_empty(list.filter([n - 1], is_even))
+}
+io.print("{is_even(6)} {is_even(7)}")
+
+io.print('-- functions that change a list')
+$ push = (xs, x) {
+  ~ xs[] = x
+}
+$ log = [0]
+$ same = list.map(ints, (x) {
+  push(log, x)
+  ^ x
+})
+io.print("{same} {log}")
+~ grown = [1, 2]
+$ copied = list.map(grown, (x) {
+  ? grown.len < 5 {
+    push(grown, x * 10)
+  }
+  ^ x
+})
+io.print("{copied} {grown}")
+
+io.print('-- results are new lists')
+$ one = [7]
+~ sorted = list.sort(one)
+~ sorted[] = 8
+~ kept = list.filter(one, anything)
+~ kept[0] = 9
+~ ordered = list.sort_by(one, (a, b) {
+  ^ a < b
+})
+~ ordered[] = 6
+io.print("{one} {sorted} {kept} {ordered}")
+
+io.print('-- tasks')
++ job = list.sort(strs)
+- done = job
+io.print(done)
+
+io.print('-- the inputs')
+io.print("{ints} {floats} {strs}")
+io.print("{blobs} {spans} {paths}")
+io.print("{pairs} {nested}")
+io.print(list.map(people, (p) {
+  ^ p.name
+}))

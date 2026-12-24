@@ -1,0 +1,94 @@
+; Calls of std/list that do not fit are reported at the argument, once each,
+; and never inside std/list.xo.
+/ std/io
+/ std/list
+
+$ inc = (x) {
+  ^ x + 1
+}
+$ less = (a, b) {
+  ^ a < b
+}
+% job {
+  $ run = (x) {
+    ^ x + 1
+  }
+}
+
+; contains: elements without ==, and a value of another type
+$ fns = [inc]
+fns[0](1)
+io.print(list.contains(fns, inc))
+io.print(list.contains([(1, inc)], (1, inc)))
++ task = inc(1)
+io.print(list.contains([task], task))
+- done = task
+io.print(list.contains([1], 'a'))
+io.print(list.contains([1], <i32> 1))
+
+; sort: elements without an order
+io.print(list.sort([(1, 'a'), (2, 'b')]))
+io.print(list.sort([{ a: 1 }]))
+io.print(list.sort([[1], [2]]))
+io.print(list.sort([|, _]))
+io.print(list.sort([inc]))
+
+; sum: elements that are no number or duration
+io.print(list.sum(['a', 'b']))
+io.print(list.sum([|]))
+io.print(list.sum([b'a']))
+io.print(list.sum([[1]]))
+
+; get: the index is an i64
+io.print(list.get([1], <i32> 0))
+io.print(list.get([1], <ui64> 0))
+io.print(list.get([1], 1.0))
+
+; function arguments: not a function, arity, parameters, and result
+io.print(list.sort_by([1], 3))
+io.print(list.sort_by([1], inc))
+io.print(list.sort_by([1], (a, b) {
+  ^ a - b
+}))
+io.print(list.sort_by([(1, 2)], less))
+io.print(list.map([1], less))
+io.print(list.map([1], io.print))
+io.print(list.map(['a'], inc))
+io.print(list.filter([1], inc))
+io.print(list.filter([1], less))
+io.print(list.fold([1], 0.5, (acc, x) {
+  ^ x
+}))
+io.print(list.fold([1], 0, inc))
+$ dec = (x) {
+  ^ x - 1
+}
+$ steps = [inc, dec]
+io.print(steps[0](1))
+io.print(list.map(['a'], steps[0]))
+io.print(list.filter([1], steps[1]))
+
+; not a list, and an empty list that nothing gives a type
+io.print(list.len('abc'))
+io.print(list.map(1, inc))
+io.print(list.sum([]))
+io.print(list.len())
+
+; through another name, in a string, in a function, and as an argument
+$ total = list.sum
+io.print(total(['a']))
+io.print("{list.sum(['a'])}")
+$ add_up = (xs) {
+  ^ list.sum(xs)
+}
+io.print(add_up(['a']))
+io.print(list.map([['a']], list.sum))
+
+; a function whose type is known only after the call was checked once
+$ count = (n) {
+  ? n > 0 {
+    ^ list.len(list.filter([n - 1], count)) + 1
+  }
+  ^ 0
+}
+io.print(count(2))

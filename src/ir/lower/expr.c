@@ -579,6 +579,16 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
             };
             return lw_emit_inst(l, in, true);
         }
+        if ((lw_cur_flags_of(l, id) & RESOLVE_F_LIST_ZERO) != 0) {
+            /* Only the element type matters, so the list is not evaluated. */
+            ir_inst_t in = {
+                .op = type_is_float(ty) ? IR_CONST_FLOAT : IR_CONST_INT,
+                .tok_op = TOK_EOF,
+                .type = ty,
+                .aux_type = TYPE_NONE,
+            };
+            return lw_emit_inst(l, in, true);
+        }
         if ((lw_cur_flags_of(l, id) & RESOLVE_F_RTCALL) != 0) {
             node_list_t arg_nodes = ast_kids(ast, id);
             uint32_t rid = rtcall_find(ast_node_text(ast, ast_get(ast, node->a)->b));

@@ -1,0 +1,37 @@
+; std/list: finding, sorting, and transforming. Every function leaves its input
+; as it is and returns a new list or a value.
+
+/ std/io
+/ std/list
+
+$ scores = [72, 95, 88, 95]
+
+io.print("count: {list.len(scores)}, empty: {list.is_empty(scores)}")
+io.print("first: {list.get(scores, 0)}, tenth: {list.get(scores, 9)}")
+io.print("has 88: {list.contains(scores, 88)}, has 60: {list.contains(scores, 60)}")
+io.print("sum: {list.sum(scores)}, sorted: {list.sort(scores)}")
+
+; sort_by takes less(a, b): whether `a` must come before `b`. Ada and Cy have the
+; same score and stay in the order they had.
+$ results = [('Ada', 95), ('Bo', 72), ('Cy', 95)]
+io.print(list.sort_by(results, (a, b) {
+  ^ a.1 > b.1
+}))
+
+; map may change the element type.
+io.print(list.map(scores, (score) {
+  ^ "{score} points"
+}))
+
+; A function argument can capture variables.
+$ limit = 80
+io.print(list.filter(scores, (score) {
+  ^ score > limit
+}))
+
+; fold turns a list into one value, here into a string.
+io.print(list.fold(results, 'names:', (line, result) {
+  ^ "{line} {result.0}"
+}))
+
+io.print("scores is still {scores}")

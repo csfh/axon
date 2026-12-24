@@ -442,6 +442,7 @@ $ area = (s) {
             items: [
               { term: "std/io", text: "io.print(x) prints any value; io.write, io.eprint, io.read, and io.read_lines cover the standard streams, and io.hold() with io.held() collects what a task writes." },
               { term: "std/str", text: "str.from(x) converts printable values to str." },
+              { term: "std/list", text: "list.sort(xs), list.sort_by(xs, less), list.map(xs, f), list.filter(xs, keep), list.fold(xs, init, f), list.sum(xs), list.contains(xs, x), and list.get(xs, i), an option, for lists of any element type; all of them leave xs as it is." },
               { term: "std/os", text: "os.args() lists the arguments after --, os.env(name) reads a variable, and os.run(command, input) runs a program." },
               { term: "std/fs", text: "fs.read(path), fs.map(path), fs.list(path), fs.kind(path), and fs.stat(path) read files and directories." },
               { term: "std/regex", text: "regex.compile(pattern, flags) gives a regex for has, find, find_all, and replace, in Perl syntax." },

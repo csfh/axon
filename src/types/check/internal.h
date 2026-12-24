@@ -344,6 +344,10 @@ void ck_check_shape_methods(checker_t *k, node_id_t stmt_id);
 /* check_interp.c */
 type_id_t ck_check_interp_string(checker_t *k, node_id_t id);
 
+/* stdlist.c */
+bool ck_check_std_list(checker_t *k, node_id_t at, node_id_t fn, const type_id_t *args,
+                       uint32_t nargs);
+
 /* check_contracts.c */
 bool ck_is_invariant(const checker_t *k, node_id_t fn);
 void ck_check_shape_invariant(checker_t *k, node_id_t clause);
@@ -372,6 +376,8 @@ bool ck_class_accepts(const type_table_t *types, op_class_t cls, type_id_t type)
 const char *ck_class_needs(op_class_t cls);
 str_t ck_op_text(const checker_t *k, const ast_node_t *node);
 
+bool ck_check_operand(checker_t *k, node_id_t at, str_t op, op_class_t cls, type_id_t type);
+bool ck_check_comparable(checker_t *k, node_id_t at, str_t op, type_id_t type);
 type_id_t ck_check_binary(checker_t *k, node_id_t id, const ast_node_t *node);
 type_id_t ck_check_unary(checker_t *k, node_id_t id, const ast_node_t *node);
 type_id_t ck_check_cast(checker_t *k, node_id_t id, const ast_node_t *node);

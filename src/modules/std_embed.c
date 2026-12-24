@@ -24,6 +24,10 @@ static const uint8_t std_str_src[] = {
 #embed "../../std/str.xo"
 };
 
+static const uint8_t std_list_src[] = {
+#embed "../../std/list.xo"
+};
+
 static const uint8_t std_regex_src[] = {
 #embed "../../std/regex.xo"
 };
@@ -60,6 +64,12 @@ static const std_file_t std_files[] = {
         .rel_path = "std/str.xo",
         .data = std_str_src,
         .len = sizeof std_str_src,
+    },
+    {
+        .module_name = "std/list",
+        .rel_path = "std/list.xo",
+        .data = std_list_src,
+        .len = sizeof std_list_src,
     },
     {
         .module_name = "std/regex",

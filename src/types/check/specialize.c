@@ -499,18 +499,35 @@ fn_instance_t *ck_new_instance(checker_t *k, node_id_t fn, const type_id_t *args
 /*
  * Returns the instance of `fn` for `args`, creating and checking it on
  * first use. A call that finds an instance still being checked gets it as
- * it is, return type TYPE_UNKNOWN included. NULL on OOM.
+ * it is, return type TYPE_UNKNOWN included. NULL on OOM, or when `fn` is of
+ * `std/list` and the arguments do not fit it, which has been reported.
  */
 fn_instance_t *ck_specialize_caps(checker_t *k, node_id_t at, node_id_t fn,
                                    const type_id_t *args, uint32_t nargs,
                                    const type_id_t *cap_types, uint32_t ncaps) {
+    bool fits = ck_check_std_list(k, at, fn, args, nargs);
     str_t key = {0};
     if (!ck_build_key(k, fn, args, nargs, cap_types, ncaps, &key)) {
         ck_set_oom(k);
         return nullptr;
     }
     void *found = nullptr;
-    if (map_lookup(&k->c->index, key, &found)) {
+    bool exists = map_lookup(&k->c->index, key, &found);
+    if (!fits) {
+        /*
+         * An instance may be there from before the type of a function argument
+         * was known. The call has the message, so its body reports nothing.
+         */
+        fn_instance_t *early = exists ? found : nullptr;
+        if (early != nullptr) {
+            early->diags.len = 0;
+            early->kept.len = 0;
+            early->return_type = TYPE_ERROR;
+            early->saw_unknown = false;
+        }
+        return nullptr;
+    }
+    if (exists) {
         return found;
     }
     if (k->c->instances.len >= CHECK_MAX_INSTANCES) {

@@ -1,0 +1,63 @@
+; std/list with strings, nested lists, shapes, and closures, many times over: the
+; sanitizers and the leak check of the debug build look for what it gets wrong.
+
+/ std/io
+/ std/list
+% p {
+  $ name = ''
+  $ age = 0
+}
+$ work = (n) {
+  $ words = list.map([5, 3, 9, 1, n], (x) {
+    ^ "word-{x}-{n}"
+  })
+  $ sorted = list.sort(words)
+  $ nested = list.map(sorted, (w) {
+    ^ [w, "{w}!"]
+  })
+  $ people = list.map(sorted, (w) {
+    ^ p{ name: w, age: w.len }
+  })
+  $ old = list.sort_by(people, (a, b) {
+    ^ a.name > b.name
+  })
+  $ kept = list.filter(nested, (xs) {
+    ^ list.contains(xs, "word-9-{n}")
+  })
+  $ joined = list.fold(kept, "", (acc, xs) {
+    ^ acc + xs[0] + xs[1]
+  })
+  $ fns = list.map(sorted, (w) {
+    ^ (x) {
+      ^ w + x
+    }
+  })
+  $ called = list.map(fns, (f) {
+    ^ f(joined)
+  })
+  | list.get(called, 1) {
+    $ s {
+      ^ s + old[0].name + words[0]
+    }
+    : {
+      ^ ''
+    }
+  }
+}
+~ i = 0
+~ bytes = 0
+* i < 300 {
+  ~ bytes = bytes + work(i).len
+  ~ i = i + 1
+}
+io.print(bytes)
+io.print(work(4))
+$ xss = [[3, 1], [2], [1, 2]]
+$ by_len = list.sort_by(xss, (a, b) {
+  ^ a.len < b.len
+})
+io.print("{xss} {by_len} {list.contains(xss, [2])} {list.contains(xss, [9])}")
+io.print(list.map(xss, list.sum))
+io.print(list.sort_by(list.map(xss, list.sort), (a, b) {
+  ^ list.sum(a) > list.sum(b)
+}))

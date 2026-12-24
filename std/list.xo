@@ -1,0 +1,159 @@
+; std/list - Searching, sorting, and transforming lists.
+;
+; Public API:
+;   \ len, is_empty, get, contains, sum, sort, sort_by, map, filter, fold
+;
+; Every function leaves its input as it is, and those that return a list return
+; a new one. A function argument is a named function, a function literal, or a
+; closure. T is the element type of the list. Whether it can be compared, put
+; in order, or added up, and what a function argument takes and returns, is
+; checked where the function is called (src/types/check/stdlist.c).
+;
+; sort and sort_by are stable: elements that come neither before nor after each
+; other stay in the order they had. Floats sort with their own `<=`, which is
+; false whenever a side is NaN. A list with NaN in it still gives a list of the
+; same elements, but the NaNs end up between them, not at an end, and the
+; numbers around a NaN may be out of order.
+
+/ runtime
+
+; A new empty list of the type of `xs`; a bare `[]` has no element type.
+$ empty_like = (xs) {
+  ~ out = xs
+  ~ out = []
+  ^ out
+}
+
+; The number of elements, an i64.
+$ len = (xs) {
+  ^ xs.len
+}
+
+; Whether there are no elements.
+$ is_empty = (xs) {
+  ^ xs.len == 0
+}
+
+; The element at index `i` (an i64), or none when there is none at it. Unlike
+; xs[i] it does not trap.
+$ get = (xs, i) {
+  ? i < 0 || i >= xs.len {
+    ^
+  }
+  ^ xs[i]
+}
+
+; Whether an element equals `x`, with the `==` of T.
+$ contains = (xs, x) {
+  * v: xs {
+    ? v == x {
+      ^ |
+    }
+  }
+  ^ _
+}
+
+; The elements added up from left to right, or the zero of T without any: 0,
+; 0.0, or 0s. Integers wrap. T is a number or a duration.
+$ sum = (xs) {
+  ? xs.len == 0 {
+    ^ runtime.list_zero(xs)
+  }
+  ~ total = xs[0]
+  ~ i = 1
+  * i < xs.len {
+    ~ total = total + xs[i]
+    ~ i = i + 1
+  }
+  ^ total
+}
+
+; The elements in the order of `less`: less(a, b) is | when `a` must come before
+; `b`. A merge sort from the bottom up, which merges sorted runs of `width`
+; elements into runs of twice that until one is left. It ends whatever `less`
+; answers, since every step moves an element.
+$ sort_by = (xs, less) {
+  ~ from = empty_like(xs)
+  * x: xs {
+    ~ from[] = x
+  }
+  $ n = from.len
+  ~ width = 1
+  * width < n {
+    ~ to = empty_like(xs)
+    ~ start = 0
+    * start < n {
+      ~ mid = start + width
+      ? mid > n {
+        ~ mid = n
+      }
+      ~ end = mid + width
+      ? end > n {
+        ~ end = n
+      }
+      ~ i = start
+      ~ k = mid
+      * i < mid || k < end {
+        ; On a tie the left one goes first, which keeps the sort stable.
+        ? i < mid && (k >= end || !less(from[k], from[i])) {
+          ~ to[] = from[i]
+          ~ i = i + 1
+        }
+        : {
+          ~ to[] = from[k]
+          ~ k = k + 1
+        }
+      }
+      ~ start = end
+    }
+    ~ from = to
+    ~ width = width * 2
+  }
+  ^ from
+}
+
+; The elements in ascending order, with the `<=` of T.
+$ sort = (xs) {
+  ^ sort_by(xs, (a, b) {
+    ^ !(b <= a)
+  })
+}
+
+; f(x) for each element, in order. The type `f` returns is the element type of
+; the result.
+$ map = (xs, f) {
+  ? xs.len > 0 {
+    ~ out = [f(xs[0])]
+    ~ i = 1
+    * i < xs.len {
+      ~ out[] = f(xs[i])
+      ~ i = i + 1
+    }
+    ^ out
+  }
+  ; The return above gives this one its element type.
+  ^ []
+}
+
+; The elements `keep` answers | for, in order.
+$ filter = (xs, keep) {
+  ~ out = empty_like(xs)
+  * x: xs {
+    ? keep(x) {
+      ~ out[] = x
+    }
+  }
+  ^ out
+}
+
+; One value from all elements: starts with `init`, and replaces it by
+; f(value, x) for each element in order.
+$ fold = (xs, init, f) {
+  ~ acc = init
+  * x: xs {
+    ~ acc = f(acc, x)
+  }
+  ^ acc
+}
+
+\ len, is_empty, get, contains, sum, sort, sort_by, map, filter, fold

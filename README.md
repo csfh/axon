@@ -324,12 +324,32 @@ The rules it enforces:
   `<path>.xo` or a directory module (sorted `*.xo` files with unioned exports).
   Private names stay module-local; only `\ name` / `\ a, b` exports are visible
   via `mod.name` (or `mod.shape{ ... }`). Standard library modules (`std/io`,
-  `std/str`, `std/os`, `std/fs`, `std/time`, `std/regex`, `std/collections/map`) are versioned with the compiler
+  `std/str`, `std/list`, `std/os`, `std/fs`, `std/time`, `std/regex`, `std/collections/map`) are versioned with the compiler
   and embedded via C23 `#embed` (override with `XO_STD_DIR`). `std/str` exports
   `from`, `len`, `is_empty`, `cat`, `contains`, `starts_with`, `ends_with`,
   `get`, `slice`, `trim`, `to_lower`, `to_upper`, `split`, `replace`, `join`,
   `repeat`, `parse_int`, `parse_float`, `find`, `find_byte`, `find_last_byte`, `count_byte`, `cut`,
   `of_byte`, and `decode`.
+  `std/list` exports `len`, `is_empty`, `get`, `contains`, `sum`, `sort`,
+  `sort_by`, `map`, `filter`, and `fold` for lists of any element type. They
+  leave the list they are given as it is and return a new one or a value; both
+  sorts are stable, `get` returns an option instead of trapping, and the sum of
+  an empty list is the zero of its element type. An argument that does not fit is
+  reported at the call (`src/types/check/stdlist.c`):
+
+  ```
+  $ pairs = [(2, 'b'), (1, 'a')]
+  list.sort_by(pairs, (a, b) {   ; [(1, "a"), (2, "b")]
+    ^ a.0 < b.0                  ; whether a must come before b
+  })
+  list.map([1, 2], (x) {         ; ["#1", "#2"]
+    ^ "#{x}"
+  })
+  list.fold([1, 2, 3], 10, (acc, x) {   ; 16
+    ^ acc + x
+  })
+  ```
+
   `std/io` also writes without a newline (`write`, `write_range`), writes to
   stderr (`eprint`), reads stdin (`read`, `read_lines`), and collects what a task
   writes (`hold`, `held`); `std/os` has `args`,
@@ -565,10 +585,10 @@ src/base/      arena allocator, string slices, growable arrays, hash map, BLAKE3
 src/cache/     per-function content-addressed on-disk `.o` cache, and proven verdicts (`cache`)
 src/smt/       SMT-LIB2 verifier behind `xo verify`: `sorts`, `effects`, `encode`, `inst`, `calls`, `run`, `solver`
 src/modules/   module loader (`loader/{io,resolve,loader}`), and C23 `#embed` stdlib (`std_embed`)
-std/           versioned xo standard library (`std/io.xo`, `std/str.xo`, `std/os.xo`, `std/fs.xo`, `std/time.xo`, `std/regex.xo`, `std/collections/map.xo`)
+std/           versioned xo standard library (`std/io.xo`, `std/str.xo`, `std/list.xo`, `std/os.xo`, `std/fs.xo`, `std/time.xo`, `std/regex.xo`, `std/collections/map.xo`)
 examples/      small programs, and `ripgrep/`, a port of ripgrep in several modules
 src/syntax/    `lexer/{lexer,scan}`, `parser/{parser,nodes,expr,stmt}`, and `ast`
-src/types/     `types/{types,literal,string}`, `rtcall`, `scope/{table,expr,const,stmt,scope,interp,reach,shapes}`, `check/{sym,expr,expr_list,stmt,specialize,diag,interp,print,shapes,methods,check}` (umbrella headers stay at `src/types/{types,scope,check}.h`)
+src/types/     `types/{types,literal,string}`, `rtcall`, `scope/{table,expr,const,stmt,scope,interp,reach,shapes}`, `check/{sym,expr,expr_list,stmt,stdlist,specialize,diag,interp,print,shapes,methods,check}` (umbrella headers stay at `src/types/{types,scope,check}.h`)
 src/ir/        `ir/{types,inst,module}.h` (re-exported by `ir.h`), `lower/`, `region/`, `rc/`, `borrow`, `presize`, `inline/`, `bounds/`, `hash/`, `verify/`, and `print`
 src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,fn,object}`, `ops`, `print/{fmt,compound}`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, and `aot`
 runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_sys`, public `xo_rt.h`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)

@@ -12,6 +12,52 @@
 #include "modules/loader.h"
 #include "types/rtcall.h"
 
+/*
+ * Whether operator `op` of class `cls` takes an operand of type `type`, reported
+ * at `at` when it does not. A type that is unknown or an error passes.
+ */
+bool ck_check_operand(checker_t *k, node_id_t at, str_t op, op_class_t cls, type_id_t type) {
+    bool plus = str_eq_cstr(op, "+");
+    char a[32];
+    if (type == TYPE_UNKNOWN || type == TYPE_ERROR ||
+        (plus && (type == TYPE_STR || type == TYPE_BYTES)) ||
+        ((plus || str_eq_cstr(op, "-")) && type == TYPE_DURATION) ||
+        ck_class_accepts(&k->c->types, cls, type)) {
+        return true;
+    }
+    if (type_is_list(&k->c->types, type)) {
+        REPORT(k, at, "operator '%.*s' on list %s is not supported yet", STR_ARG(op),
+               ck_tname(k, type, a));
+    } else if (type_is_task(&k->c->types, type) && cls == OPS_EQUALITY) {
+        REPORT(k, at, "cannot compare task handles");
+    } else {
+        REPORT(k, at, "operator '%.*s' needs %s, found %s", STR_ARG(op), ck_class_needs(cls),
+               ck_tname(k, type, a));
+    }
+    return false;
+}
+
+/*
+ * Whether equality `op`, whose class takes `type`, can compare everything in a
+ * value of that type, reported at `at` when it cannot.
+ */
+bool ck_check_comparable(checker_t *k, node_id_t at, str_t op, type_id_t type) {
+    const type_table_t *types = &k->c->types;
+    if (type_is_list(types, type) && !ck_list_supports_eq(types, type)) {
+        REPORT(k, at, "cannot compare task handles");
+        return false;
+    }
+    if ((type_is_shape(types, type) || type_is_list(types, type) || type_is_sum(types, type) ||
+         type_is_tuple(types, type) || ck_is_map_like(types, type)) &&
+        !ck_sum_supports_eq(k, type)) {
+        char a[32];
+        REPORT(k, at, "operator '%.*s' is not supported on %s (contains non-comparable variant)",
+               STR_ARG(op), ck_tname(k, type, a));
+        return false;
+    }
+    return true;
+}
+
 type_id_t ck_check_binary(checker_t *k, node_id_t id, const ast_node_t *node) {
     op_class_t cls = ck_binary_class((token_kind_t)node->op);
     /* Logic, order, and equality give bool whatever went wrong. */
@@ -63,45 +109,13 @@ type_id_t ck_check_binary(checker_t *k, node_id_t id, const ast_node_t *node) {
      */
     type_id_t sides[2] = {left, right};
     for (int i = 0; i < 2; i++) {
-        if (sides[i] != TYPE_UNKNOWN && sides[i] != TYPE_ERROR &&
-            !(node->op == TOK_PLUS && (sides[i] == TYPE_STR || sides[i] == TYPE_BYTES)) &&
-            !((node->op == TOK_PLUS || node->op == TOK_MINUS) && sides[i] == TYPE_DURATION) &&
-            !ck_class_accepts(&k->c->types, cls, sides[i])) {
-            if (sides[i] == TYPE_STR) {
-                REPORT(k, id, "operator '%.*s' needs %s, found str", STR_ARG(op),
-                       ck_class_needs(cls));
-            } else if (type_is_list(&k->c->types, sides[i])) {
-                REPORT(k, id, "operator '%.*s' on list %s is not supported yet", STR_ARG(op),
-                       ck_tname(k, sides[i], a));
-            } else if (type_is_task(&k->c->types, sides[i])) {
-                if (cls == OPS_EQUALITY) {
-                    REPORT(k, id, "cannot compare task handles");
-                } else {
-                    REPORT(k, id, "operator '%.*s' needs %s, found %s", STR_ARG(op),
-                           ck_class_needs(cls), ck_tname(k, sides[i], a));
-                }
-            } else {
-                REPORT(k, id, "operator '%.*s' needs %s, found %s", STR_ARG(op), ck_class_needs(cls),
-                       ck_tname(k, sides[i], a));
-            }
+        if (!ck_check_operand(k, id, op, cls, sides[i])) {
             return failed;
         }
     }
     if (cls == OPS_EQUALITY) {
         for (int i = 0; i < 2; i++) {
-            if (type_is_list(&k->c->types, sides[i]) &&
-                !ck_list_supports_eq(&k->c->types, sides[i])) {
-                REPORT(k, id, "cannot compare task handles");
-                return failed;
-            }
-            if ((type_is_shape(&k->c->types, sides[i]) ||
-                 type_is_list(&k->c->types, sides[i]) ||
-                 type_is_sum(&k->c->types, sides[i]) ||
-                 type_is_tuple(&k->c->types, sides[i]) ||
-                 ck_is_map_like(&k->c->types, sides[i])) &&
-                !ck_sum_supports_eq(k, sides[i])) {
-                REPORT(k, id, "operator '%.*s' is not supported on %s (contains non-comparable variant)",
-                       STR_ARG(op), ck_tname(k, sides[i], a));
+            if (!ck_check_comparable(k, id, op, sides[i])) {
                 return failed;
             }
         }
@@ -312,6 +326,14 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
             REPORT(k, id, "'runtime.map_make' expects 0 arguments, got %u", args.len);
         }
         return ck_map_make_pending(k, id, hint);
+    }
+    if ((k->c->names.flags[id] & RESOLVE_F_LIST_ZERO) != 0) {
+        node_list_t args = ast_kids(k->c->ast, id);
+        type_id_t aty = args.len == 1 ? ck_check_expr(k, args.items[0]) : TYPE_ERROR;
+        type_id_t elem = type_is_list(&k->c->types, aty) ? type_list_elem(&k->c->types, aty)
+                                                         : TYPE_ERROR;
+        /* ck_check_std_list() let only elements with a zero get here. */
+        return type_is_numeric(elem) || elem == TYPE_DURATION ? elem : TYPE_ERROR;
     }
     if ((k->c->names.flags[id] & RESOLVE_F_RTCALL) != 0) {
         return check_rtcall(k, id, node);
