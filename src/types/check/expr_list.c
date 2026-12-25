@@ -168,7 +168,7 @@ static type_id_t check_list(checker_t *k, node_id_t id, type_id_t hint) {
                 }
                 continue;
             }
-            type_id_t unified = ck_unify_shape_types(k, elem_ty, et);
+            type_id_t unified = ck_unify_shape_types(k, eid, elem_ty, et);
             if (unified != TYPE_NONE && unified != TYPE_ERROR) {
                 elem_ty = unified;
             } else if (unified == TYPE_ERROR) {
@@ -291,7 +291,7 @@ static type_id_t expr_type(checker_t *k, node_id_t id, const ast_node_t *node, t
     case AST_RECEIVER:
         return ck_check_field_or_receiver(k, id, node);
     case AST_NAMED_STRUCT:
-        return ck_check_named_struct(k, id, node);
+        return ck_check_named_struct(k, id, node, hint);
     case AST_OBJECT:
         return ck_check_object(k, id, node, hint);
     case AST_FUNCTION: {

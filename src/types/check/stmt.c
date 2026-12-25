@@ -56,7 +56,7 @@ void ck_check_assign_types(checker_t *k, node_id_t at, symbol_id_t symbol, type_
     if (type_is_sentinel(target) || type_is_sentinel(value) || target == value) {
         return;
     }
-    type_id_t sunified = ck_unify_shape_types(k, target, value);
+    type_id_t sunified = ck_unify_shape_types(k, at, target, value);
     if (sunified != TYPE_NONE && sunified != TYPE_ERROR) {
         const symbol_t *sym = &k->c->names.symbols.items[symbol];
         if (sym->fn == k->inst->key.fn.node) {
@@ -719,7 +719,7 @@ static void check_bind_item(checker_t *k, ast_kind_t stmt_kind, node_id_t id) {
             type = ck_unify_callable(k, item->b, shint, type);
         }
     } else if (shint != TYPE_NONE && type_is_union(&k->c->types, shint)) {
-        type_id_t sunified = ck_unify_shape_types(k, shint, type);
+        type_id_t sunified = ck_unify_shape_types(k, item->b, shint, type);
         if (sunified == shint) {
             type = shint;
         }
@@ -801,7 +801,7 @@ static void fold_return_slot(checker_t *k, node_id_t id, node_id_t expr, type_id
             }
             return;
         }
-        type_id_t sunified = ck_unify_shape_types(k, uw_ret, uw_ty);
+        type_id_t sunified = ck_unify_shape_types(k, id, uw_ret, uw_ty);
         if (sunified != TYPE_NONE && sunified != TYPE_ERROR) {
             if (sunified != *slot) {
                 *slot = sunified;
@@ -941,6 +941,41 @@ static void check_literal_err_return(checker_t *k, node_id_t id, node_id_t value
     check_err_return(k, id, value, ck_check_expr(k, value));
 }
 
+/*
+ * The type that a `% name` arm for shape `sid` matches in `subject`. For an
+ * open shape that is the version `subject` is or holds; of two or more, the
+ * arm would have to be checked for each, which is reported at `at`.
+ */
+static type_id_t arm_shape_type(checker_t *k, node_id_t at, shape_id_t sid, type_id_t subject) {
+    if (!shape_is_open(&k->c->names.shapes.items[sid])) {
+        return type_shape(&k->c->types, sid);
+    }
+    if (type_is_sentinel(subject)) {
+        return subject;
+    }
+    const union_sig_t *us = type_union_sig(&k->c->types, subject);
+    uint32_t n = us != nullptr ? us->nvariants : 1;
+    type_id_t match = TYPE_NONE;
+    for (uint32_t i = 0; i < n; i++) {
+        type_id_t type = us != nullptr ? us->variants[i] : subject;
+        if (!type_is_shape(&k->c->types, type) ||
+            ck_decl_shape(k, type_shape_id(&k->c->types, type)) != sid) {
+            continue;
+        }
+        if (match != TYPE_NONE) {
+            char a[32];
+            char b[32];
+            REPORT(k, at, "'%% %.*s' could be %s or %s, and a match arm can only be one of them",
+                   STR_ARG(k->c->names.shapes.items[sid].name), ck_tname(k, match, a),
+                   ck_tname(k, type, b));
+            return TYPE_ERROR;
+        }
+        match = type;
+    }
+    /* When there is none, the caller reports it. */
+    return match;
+}
+
 static void check_match(checker_t *k, node_id_t id, const ast_node_t *node) {
     type_id_t subject = ck_check_expr(k, node->a);
     char a[64];
@@ -1018,7 +1053,10 @@ static void check_match(checker_t *k, node_id_t id, const ast_node_t *node) {
                 REPORT(k, arm_id, "'%%' arm matches a shape or union, but the matched value has type %s",
                        ck_tname(k, subject, a));
             } else if (sid != SHAPE_NONE) {
-                type_id_t arm_ty = type_shape(&k->c->types, sid);
+                type_id_t arm_ty = arm_shape_type(k, arm->a, sid, subject);
+                if (arm_ty == TYPE_ERROR) {
+                    subject = TYPE_ERROR;
+                }
                 bool valid = false;
                 if (is_shp) {
                     valid = subject == arm_ty;
@@ -1031,7 +1069,9 @@ static void check_match(checker_t *k, node_id_t id, const ast_node_t *node) {
                     REPORT(k, arm->a, "shape '%.*s' is not a variant of %s",
                            STR_ARG(k->c->names.shapes.items[sid].name),
                            ck_tname(k, subject, a));
-                } else if (!array_push(k->c->arena, &covered, sid)) {
+                } else if (type_is_shape(&k->c->types, arm_ty) &&
+                           !array_push(k->c->arena, &covered,
+                                       type_shape_id(&k->c->types, arm_ty))) {
                     ck_set_oom(k);
                 }
                 bool pushed = false;
@@ -1043,7 +1083,13 @@ static void check_match(checker_t *k, node_id_t id, const ast_node_t *node) {
                         pushed = true;
                     }
                 }
+                if (!array_push(k->c->arena, &k->arm_shapes,
+                                arm_ty != TYPE_NONE ? arm_ty : TYPE_ERROR)) {
+                    ck_set_oom(k);
+                    return;
+                }
                 check_block_branch(k, arm->b);
+                k->arm_shapes.len--;
                 if (pushed) {
                     k->narrow_stack.len--;
                 }

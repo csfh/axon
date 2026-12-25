@@ -1,0 +1,5 @@
+1 two 7 box{ v: "two", tag: "x" }
+box{ v: 7, tag: "d" }
+box{ v: 7, tag: "d" }
+box{ v: [1, 2], tag: "d" }
+2.5 box{ v: "in", tag: "d" }

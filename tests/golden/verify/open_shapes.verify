@@ -1,0 +1,10 @@
+unknown main
+  open_shapes.xo:17: precondition of 'span.grow': ? n >= 0 && .hi < 1000 && n < 1000, called at open_shapes.xo:39: cannot be proven; it depends on what 'around' does, which no postcondition states
+ok      around(i64): 1 obligation
+ok      span.grow(i64): 1 obligation
+ok      span.size(): 0 obligations
+ok      letters(): 1 obligation
+FAIL    backwards(i64)
+  open_shapes.xo:6: invariant of shape 'span' failed: ? .lo <= .hi, at open_shapes.xo:32
+    counterexample: <values>
+4 ok, 1 failed, 1 unknown

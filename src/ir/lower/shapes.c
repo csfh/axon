@@ -148,14 +148,21 @@ ir_val_t lw_lower_object(lower_t *l, node_id_t id, type_id_t ty) {
 
 
 type_id_t lw_lookup_shape_type(const lower_t *l, shape_id_t sid) {
-    const type_table_t *tt = &l->check->types;
-    for (type_id_t i = TYPE_FIRST_FN; i < tt->types.len; i++) {
-        const type_t *t = &tt->types.items[i];
-        if (t->kind == TYPE_KIND_SHAPE && t->shape_id == sid) {
-            return i;
+    return type_find_shape(&l->check->types, sid);
+}
+
+shape_id_t lw_receiver_shape(const lower_t *l, shape_id_t sid) {
+    const shape_info_array_t *shapes = &l->check->names.shapes;
+    if (sid == SHAPE_NONE || !shape_is_open(&shapes->items[sid])) {
+        return sid;
+    }
+    for (size_t i = l->recv_stack.len; i-- > 0;) {
+        if (shapes->items[l->recv_stack.items[i].sid].decl_shape == sid) {
+            return l->recv_stack.items[i].sid;
         }
     }
-    return TYPE_NONE;
+    return l->inst->key.nargs > 0 ? type_shape_id(&l->check->types, l->inst->key.args[0])
+                                  : SHAPE_NONE;
 }
 
 ir_val_t lw_load_receiver(lower_t *l, shape_id_t sid) {
@@ -243,7 +250,7 @@ void lw_lower_field_assign(lower_t *l, const ast_node_t *node) {
         }
         const symbol_t *rsym = &l->check->names.symbols.items[l->info->recv_sym];
         root_slot = rsym->slot.index;
-        sid = l->check->names.shape_of[cur_id];
+        sid = lw_receiver_shape(l, l->check->names.shape_of[cur_id]);
         str_t fname = ast_node_text(ast, cur->a);
         const shape_member_t *mem = resolve_find_member(&l->check->names, sid, fname);
         if (mem == nullptr || mem->kind != MEMBER_FIELD) {

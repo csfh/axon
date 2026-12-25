@@ -165,6 +165,14 @@ typedef struct closure_sig_t {
 
 typedef array_t(closure_sig_t) closure_sig_array_t;
 
+/* The types that one version of an open shape (see types/scope/shape.h) was made for. */
+typedef struct shape_sig_t {
+    type_id_t *args;
+    uint32_t nargs; /* 0 for every shape that is not a version */
+} shape_sig_t;
+
+typedef array_t(shape_sig_t) shape_sig_array_t;
+
 static_assert(sizeof(type_t) == 8, "type_t must stay 8 bytes");
 
 /* Arena-backed list of types. A zeroed value is an empty list. */
@@ -201,6 +209,9 @@ typedef struct type_table_t {
 
     /* Map signatures indexed by `type_t.map_id`. */
     map_sig_array_t maps;
+
+    /* Shape versions indexed by `type_t.shape_id`; may be shorter than the shapes. */
+    shape_sig_array_t versions;
 
     /* Canonical key bytes -> id, stored as (void *)(uintptr_t)id. */
     map_t index;
@@ -383,6 +394,19 @@ type_id_t type_sum_variant_type(const type_table_t *table, type_id_t id, uint32_
  * The slice array must outlive `table`.
  */
 void type_table_set_shape_names(type_table_t *table, const str_t *names, uint32_t count);
+
+/*
+ * Records that shape `shape_id` is the version of an open shape for the types
+ * `args`, which type_name() shows as `name(args)`. False on OOM.
+ */
+[[nodiscard]] bool type_set_shape_args(type_table_t *table, uint32_t shape_id,
+                                       const type_id_t *args, uint32_t nargs);
+
+/* Looks up the already-interned type of shape `shape_id` without mutating `table`. */
+type_id_t type_find_shape(const type_table_t *table, uint32_t shape_id);
+
+/* The types that shape type `id` is a version for, or NULL when it is not a version. */
+const shape_sig_t *type_shape_sig(const type_table_t *table, type_id_t id);
 
 /* The type with `id`, or NULL when `id` is not in the table. */
 const type_t *type_get(const type_table_t *table, type_id_t id);

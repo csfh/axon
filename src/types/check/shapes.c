@@ -9,15 +9,172 @@
 #include <stdio.h>
 #include <string.h>
 
+/*
+ * Adds a shape that no `%` declares: an anonymous object's, or a version of an
+ * open shape. `field_types` has a type per field. SHAPE_NONE on OOM.
+ */
+static shape_id_t add_shape(checker_t *k, shape_info_t info, str_t name, type_id_t *field_types) {
+    check_t *c = k->c;
+    size_t sid = c->names.shapes.len;
+    if (sid >= k->shape_cap) {
+        size_t cap = k->shape_cap == 0 ? 8 : k->shape_cap * 2;
+        type_id_t **types = arena_alloc_zeroed(c->arena, cap * sizeof *types);
+        bool **literals = arena_alloc_zeroed(c->arena, cap * sizeof *literals);
+        str_t *names = arena_alloc_zeroed(c->arena, cap * sizeof *names);
+        if (types == nullptr || literals == nullptr || names == nullptr) {
+            ck_set_oom(k);
+            return SHAPE_NONE;
+        }
+        if (sid > 0) {
+            memcpy(types, c->shape_field_types, sid * sizeof *types);
+            memcpy(literals, k->field_saw_literal, sid * sizeof *literals);
+            memcpy(names, c->names.shape_names, sid * sizeof *names);
+        }
+        c->shape_field_types = types;
+        k->field_saw_literal = literals;
+        c->names.shape_names = names;
+        k->shape_cap = cap;
+    }
+    bool *literal = arena_alloc_zeroed(c->arena, info.nfields + 1);
+    if (literal == nullptr || !array_push(c->arena, &c->names.shapes, info)) {
+        ck_set_oom(k);
+        return SHAPE_NONE;
+    }
+    c->shape_field_types[sid] = field_types;
+    k->field_saw_literal[sid] = literal;
+    c->names.shape_names[sid] = name;
+    type_table_set_shape_names(&c->types, c->names.shape_names, (uint32_t)sid + 1);
+    return (shape_id_t)sid;
+}
+
+type_id_t ck_field_type(const checker_t *k, shape_id_t sid, uint32_t field) {
+    const shape_info_t *shape = &k->c->names.shapes.items[sid];
+    if (shape->decl_shape != SHAPE_NONE && !shape->open[field]) {
+        sid = shape->decl_shape;
+    }
+    return k->c->shape_field_types[sid][field];
+}
+
+/* Gives field `field` of shape `sid` a type that was unknown, pending, or narrower. */
+static void set_field_type(checker_t *k, shape_id_t sid, uint32_t field, type_id_t type) {
+    const shape_info_t *shape = &k->c->names.shapes.items[sid];
+    if (shape->decl_shape != SHAPE_NONE) {
+        if (shape->open[field]) {
+            /* It is what makes this version the one it is. */
+            return;
+        }
+        sid = shape->decl_shape;
+    }
+    k->c->shape_field_types[sid][field] = type;
+}
+
+type_id_t ck_shape_version(checker_t *k, shape_id_t decl, const type_id_t *open_types) {
+    const shape_info_t *shape = &k->c->names.shapes.items[decl];
+    uint32_t nfields = shape->nfields;
+    type_id_t *args = ck_alloc_u32(k->c->arena, nfields);
+    uint32_t *key = ck_alloc_u32(k->c->arena, nfields + 1);
+    type_id_t *types = ck_alloc_u32(k->c->arena, nfields);
+    if (args == nullptr || key == nullptr || types == nullptr) {
+        ck_set_oom(k);
+        return TYPE_ERROR;
+    }
+    uint32_t nargs = 0;
+    for (uint32_t f = 0; f < nfields; f++) {
+        types[f] = TYPE_NONE;
+        if (shape->open[f]) {
+            types[f] = open_types[f];
+            args[nargs++] = open_types[f];
+        }
+    }
+    key[0] = decl;
+    memcpy(key + 1, args, nargs * sizeof *key);
+    str_t skey = {.ptr = (const char *)key, .len = (nargs + 1) * sizeof *key};
+    void *found = nullptr;
+    shape_id_t sid = SHAPE_NONE;
+    if (map_lookup(&k->shape_versions, skey, &found)) {
+        sid = (shape_id_t)(uintptr_t)found;
+    } else {
+        shape_info_t info = *shape;
+        info.decl_shape = decl;
+        sid = add_shape(k, info, shape->name, types);
+        if (sid == SHAPE_NONE) {
+            return TYPE_ERROR;
+        }
+        if (!type_set_shape_args(&k->c->types, sid, args, nargs) ||
+            !map_put(&k->shape_versions, skey, (void *)(uintptr_t)sid)) {
+            ck_set_oom(k);
+            return TYPE_ERROR;
+        }
+        /* Its invariants have not been checked yet: see ck_specialize_invariants(). */
+        k->field_progress = true;
+    }
+    type_id_t type = type_shape(&k->c->types, sid);
+    if (type == TYPE_NONE) {
+        ck_set_oom(k);
+        return TYPE_ERROR;
+    }
+    return type;
+}
+
+shape_id_t ck_decl_shape(const checker_t *k, shape_id_t sid) {
+    shape_id_t decl = k->c->names.shapes.items[sid].decl_shape;
+    return decl != SHAPE_NONE ? decl : sid;
+}
+
+type_id_t ck_receiver_type(checker_t *k, node_id_t id) {
+    shape_id_t sid = k->c->names.shape_of[id];
+    if (sid == SHAPE_NONE) {
+        return TYPE_ERROR;
+    }
+    if (!shape_is_open(&k->c->names.shapes.items[sid])) {
+        type_id_t type = type_shape(&k->c->types, sid);
+        if (type == TYPE_NONE) {
+            ck_set_oom(k);
+            return TYPE_ERROR;
+        }
+        return type;
+    }
+    /* The version is the one that the innermost `%` arm matched, or the method was called on. */
+    if (k->arm_shapes.len > 0) {
+        return k->arm_shapes.items[k->arm_shapes.len - 1];
+    }
+    if (ck_inst_info(k, k->inst)->shape != sid || k->inst->key.nargs == 0) {
+        return TYPE_ERROR;
+    }
+    return ck_unwrap_pending(k, k->inst->key.args[0]);
+}
+
+/*
+ * The type of `value` for field `name` of an object, whose type it decides.
+ * TYPE_UNKNOWN when that is not known yet.
+ */
+static type_id_t check_deciding_value(checker_t *k, str_t name, node_id_t value, type_id_t hint) {
+    type_id_t type = type_is_int(hint) && ck_int_literal(k, value) != NODE_NONE
+                         ? ck_check_literal_as(k, value, hint)
+                         : ck_check_expr_hint(k, value, hint);
+    if (type == TYPE_UNIT) {
+        REPORT(k, value, "cannot initialize field '%.*s' with a value of type unit",
+               STR_ARG(name));
+        return TYPE_ERROR;
+    }
+    if (type_fn_node(&k->c->types, type) != NODE_NONE) {
+        type = ck_wrap_escaping_closure(k, value, type, hint);
+    }
+    if (type == TYPE_UNKNOWN) {
+        ck_saw_unknown(k);
+    }
+    return type;
+}
+
 type_id_t ck_check_field_value(checker_t *k, shape_id_t sid, const shape_member_t *mem,
                                    node_id_t val_id, bool is_assign) {
     const shape_info_t *shape = &k->c->names.shapes.items[sid];
     uint32_t fi = mem->field_index;
-    type_id_t ft = k->c->shape_field_types[sid][fi];
+    type_id_t ft = ck_field_type(k, sid, fi);
     if (ft != TYPE_NONE && !type_is_sentinel(ft) && ck_type_has_pending(&k->c->types, ft)) {
         type_id_t uft = ck_unwrap_pending(k, ft);
         if (uft != ft) {
-            k->c->shape_field_types[sid][fi] = uft;
+            set_field_type(k, sid, fi, uft);
             ft = uft;
             k->field_progress = true;
         }
@@ -30,7 +187,7 @@ type_id_t ck_check_field_value(checker_t *k, shape_id_t sid, const shape_member_
             return ck_check_literal_as(k, val_id, ft);
         }
         if (ft == TYPE_UNKNOWN) {
-            k->field_saw_literal[sid][fi] = true;
+            k->field_saw_literal[ck_decl_shape(k, sid)][fi] = true;
             ck_saw_unknown(k);
             return ck_literal_pending(k, val_id);
         }
@@ -58,7 +215,7 @@ type_id_t ck_check_field_value(checker_t *k, shape_id_t sid, const shape_member_
             type_id_t wrapped = ck_wrap_escaping_closure(k, val_id, vty, ft);
             if (wrapped == TYPE_ERROR) {
                 if (ft == TYPE_UNKNOWN) {
-                    k->c->shape_field_types[sid][fi] = TYPE_ERROR;
+                    set_field_type(k, sid, fi, TYPE_ERROR);
                 }
                 return TYPE_ERROR;
             }
@@ -69,7 +226,7 @@ type_id_t ck_check_field_value(checker_t *k, shape_id_t sid, const shape_member_
             vty = wrapped;
         }
         if (ft == TYPE_UNKNOWN) {
-            k->c->shape_field_types[sid][fi] = vty;
+            set_field_type(k, sid, fi, vty);
             k->field_progress = true;
             return vty;
         }
@@ -83,14 +240,14 @@ type_id_t ck_check_field_value(checker_t *k, shape_id_t sid, const shape_member_
                 return TYPE_UNKNOWN;
             }
             if (unified != ft) {
-                k->c->shape_field_types[sid][fi] = unified;
+                set_field_type(k, sid, fi, unified);
                 k->field_progress = true;
             }
             return unified;
         }
     }
     if (ft == TYPE_UNKNOWN) {
-        k->c->shape_field_types[sid][fi] = vty;
+        set_field_type(k, sid, fi, vty);
         k->field_progress = true;
         if (ck_type_has_pending(&k->c->types, vty)) {
             ck_saw_unknown(k);
@@ -104,7 +261,7 @@ type_id_t ck_check_field_value(checker_t *k, shape_id_t sid, const shape_member_
             return TYPE_ERROR;
         }
         if (unified != ft) {
-            k->c->shape_field_types[sid][fi] = unified;
+            set_field_type(k, sid, fi, unified);
             k->field_progress = true;
         }
         if (ck_type_has_pending(&k->c->types, unified)) {
@@ -113,9 +270,10 @@ type_id_t ck_check_field_value(checker_t *k, shape_id_t sid, const shape_member_
         return unified;
     }
     if (ft != TYPE_ERROR && ft != vty) {
-        type_id_t unified = ck_unify_shape_types(k, ft, vty);
+        bool open = shape->open != nullptr && shape->open[fi];
+        type_id_t unified = open ? TYPE_NONE : ck_unify_shape_types(k, val_id, ft, vty);
         if (unified != TYPE_NONE && unified != TYPE_ERROR) {
-            k->c->shape_field_types[sid][fi] = unified;
+            set_field_type(k, sid, fi, unified);
             if (unified != ft) {
                 k->field_progress = true;
                 ck_saw_unknown(k);
@@ -134,7 +292,8 @@ type_id_t ck_check_field_value(checker_t *k, shape_id_t sid, const shape_member_
     return ft;
 }
 
-type_id_t ck_check_named_struct(checker_t *k, node_id_t id, const ast_node_t *node) {
+type_id_t ck_check_named_struct(checker_t *k, node_id_t id, const ast_node_t *node,
+                                type_id_t hint) {
     shape_id_t sid = k->c->names.shape_of[id];
     if (sid == SHAPE_NONE) {
         const ast_node_t *obj = ast_get(k->c->ast, node->b);
@@ -148,6 +307,26 @@ type_id_t ck_check_named_struct(checker_t *k, node_id_t id, const ast_node_t *no
             }
         }
         return TYPE_ERROR;
+    }
+    /* A constant names its version there for the lowering: see below. */
+    sid = ck_decl_shape(k, sid);
+    const shape_info_t *shape = &k->c->names.shapes.items[sid];
+    type_id_t *open_types = nullptr;
+    shape_id_t hinted = SHAPE_NONE;
+    bool saw_error = false;
+    bool saw_unknown = false;
+    if (shape->open != nullptr) {
+        open_types = ck_alloc_u32(k->c->arena, shape->nfields);
+        if (open_types == nullptr) {
+            ck_set_oom(k);
+            return TYPE_ERROR;
+        }
+        /* What a literal leaves out has the type of its default. */
+        memcpy(open_types, k->c->shape_field_types[sid], shape->nfields * sizeof *open_types);
+        if (type_is_shape(&k->c->types, hint) &&
+            ck_decl_shape(k, type_shape_id(&k->c->types, hint)) == sid) {
+            hinted = type_shape_id(&k->c->types, hint);
+        }
     }
     const ast_node_t *obj = ast_get(k->c->ast, node->b);
     if (obj != nullptr && obj->kind == AST_OBJECT) {
@@ -163,8 +342,35 @@ type_id_t ck_check_named_struct(checker_t *k, node_id_t id, const ast_node_t *no
                 (void)ck_check_expr(k, f->b);
                 continue;
             }
-            (void)ck_check_field_value(k, sid, mem, f->b, false);
+            if (open_types == nullptr || !shape->open[mem->field_index]) {
+                (void)ck_check_field_value(k, sid, mem, f->b, false);
+                continue;
+            }
+            type_id_t type = check_deciding_value(
+                k, key, f->b,
+                hinted != SHAPE_NONE ? ck_field_type(k, hinted, mem->field_index) : TYPE_NONE);
+            open_types[mem->field_index] = type;
+            saw_error = saw_error || type == TYPE_ERROR;
+            saw_unknown = saw_unknown || type == TYPE_UNKNOWN;
         }
+    }
+    if (open_types != nullptr) {
+        for (uint32_t f = 0; f < shape->nfields; f++) {
+            /* Left out without a default: already diagnosed by resolve. */
+            saw_error = saw_error || (shape->open[f] && open_types[f] == TYPE_NONE);
+        }
+        if (saw_error || saw_unknown) {
+            return saw_error ? TYPE_ERROR : TYPE_UNKNOWN;
+        }
+        type_id_t version = ck_shape_version(k, sid, open_types);
+        if (k->inst == k->scratch && !k->in_hole && version != TYPE_ERROR) {
+            /* A constant is lowered from its node alone, and has one type. */
+            k->c->names.shape_of[id] = type_shape_id(&k->c->types, version);
+        }
+        if (ck_type_has_pending(&k->c->types, version)) {
+            ck_saw_unknown(k);
+        }
+        return version;
     }
     type_id_t sty = type_shape(&k->c->types, sid);
     if (sty == TYPE_NONE) {
@@ -231,36 +437,14 @@ type_id_t ck_check_object(checker_t *k, node_id_t id, const ast_node_t *node, ty
                 fhint = k->c->shape_field_types[hint_sid][hmem->field_index];
             }
         }
-        type_id_t vty = (fhint != TYPE_NONE && type_is_int(fhint) &&
-                         ck_int_literal(k, f->b) != NODE_NONE)
-                            ? ck_check_literal_as(k, f->b, fhint)
-                            : ck_check_expr_hint(k, f->b, fhint);
-        if (vty == TYPE_UNIT) {
-            REPORT(k, f->b, "cannot initialize field '%.*s' with a value of type unit",
-                   STR_ARG(key));
-            saw_err = true;
-            continue;
-        }
+        type_id_t vty = check_deciding_value(k, key, f->b, fhint);
         if (vty == TYPE_ERROR) {
             saw_err = true;
             continue;
         }
         if (vty == TYPE_UNKNOWN) {
             saw_unk = true;
-            ck_saw_unknown(k);
             continue;
-        }
-        if (type_fn_node(&k->c->types, vty) != NODE_NONE) {
-            vty = ck_wrap_escaping_closure(k, f->b, vty, fhint);
-            if (vty == TYPE_ERROR) {
-                saw_err = true;
-                continue;
-            }
-            if (vty == TYPE_UNKNOWN) {
-                saw_unk = true;
-                ck_saw_unknown(k);
-                continue;
-            }
         }
         /* Skip duplicate field names (already diagnosed by resolve). */
         bool dup = false;
@@ -315,12 +499,12 @@ type_id_t ck_check_object(checker_t *k, node_id_t id, const ast_node_t *node, ty
     if (map_lookup(&k->anon_shapes, skey, &existing)) {
         sid = (shape_id_t)(uintptr_t)existing;
     } else {
-        sid = (shape_id_t)k->c->names.shapes.len;
         shape_info_t sh = {
             .name = {.ptr = "", .len = 0},
             .decl = NODE_NONE,
             .nfields = nfields,
             .is_anon = true,
+            .decl_shape = SHAPE_NONE,
         };
         map_init(&sh.member_map, k->c->arena);
         if (nfields > 0 && !array_reserve(k->c->arena, &sh.members, nfields)) {
@@ -344,50 +528,13 @@ type_id_t ck_check_object(checker_t *k, node_id_t id, const ast_node_t *node, ty
                 return TYPE_ERROR;
             }
         }
-        if (!array_push(k->c->arena, &k->c->names.shapes, sh)) {
+        type_id_t *ft = ck_alloc_u32(k->c->arena, nfields + 1);
+        if (ft == nullptr) {
             ck_set_oom(k);
             return TYPE_ERROR;
         }
-
-        /* Grow parallel shape tables if needed. */
-        size_t need = k->c->names.shapes.len;
-        if (need > k->shape_cap) {
-            size_t ncap = k->shape_cap == 0 ? 8 : k->shape_cap * 2;
-            while (ncap < need) {
-                ncap *= 2;
-            }
-            type_id_t **new_sft = arena_alloc_zeroed(k->c->arena, ncap * sizeof *new_sft);
-            bool **new_fsl = arena_alloc_zeroed(k->c->arena, ncap * sizeof *new_fsl);
-            str_t *new_names = arena_alloc_zeroed(k->c->arena, ncap * sizeof *new_names);
-            if (new_sft == nullptr || new_fsl == nullptr || new_names == nullptr) {
-                ck_set_oom(k);
-                return TYPE_ERROR;
-            }
-            if (k->shape_cap > 0) {
-                memcpy(new_sft, k->c->shape_field_types, k->shape_cap * sizeof *new_sft);
-                memcpy(new_fsl, k->field_saw_literal, k->shape_cap * sizeof *new_fsl);
-            }
-            if (k->c->names.shape_names != nullptr && sid > 0) {
-                memcpy(new_names, k->c->names.shape_names, sid * sizeof *new_names);
-            }
-            k->c->shape_field_types = new_sft;
-            k->field_saw_literal = new_fsl;
-            k->c->names.shape_names = new_names;
-            k->shape_cap = ncap;
-        }
-
-        if (nfields > 0) {
-            type_id_t *ft = ck_alloc_u32(k->c->arena, nfields);
-            bool *fl = arena_alloc_zeroed(k->c->arena, nfields * sizeof *fl);
-            if (ft == nullptr || fl == nullptr) {
-                ck_set_oom(k);
-                return TYPE_ERROR;
-            }
-            for (uint32_t i = 0; i < nfields; i++) {
-                ft[i] = fields[i].ty;
-            }
-            k->c->shape_field_types[sid] = ft;
-            k->field_saw_literal[sid] = fl;
+        for (uint32_t i = 0; i < nfields; i++) {
+            ft[i] = fields[i].ty;
         }
 
         /* Build human-readable structural type name `{ f0: T0, f1: T1 }` or `{}`. */
@@ -414,9 +561,10 @@ type_id_t ck_check_object(checker_t *k, node_id_t id, const ast_node_t *node, ty
             }
             dlen += (size_t)snprintf(dbuf + dlen, dcap - dlen, " }");
         }
-        k->c->names.shape_names[sid] = (str_t){.ptr = dbuf, .len = dlen};
-        type_table_set_shape_names(&k->c->types, k->c->names.shape_names, (uint32_t)need);
-
+        sid = add_shape(k, sh, (str_t){.ptr = dbuf, .len = dlen}, ft);
+        if (sid == SHAPE_NONE) {
+            return TYPE_ERROR;
+        }
         if (!map_put(&k->anon_shapes, skey, (void *)(uintptr_t)sid)) {
             ck_set_oom(k);
             return TYPE_ERROR;
@@ -464,15 +612,7 @@ type_id_t ck_check_field_or_receiver(checker_t *k, node_id_t id, const ast_node_
         }
         name_node = node->a;
     } else if (node->kind == AST_RECEIVER) {
-        shape_id_t sid = k->c->names.shape_of[id];
-        if (sid == SHAPE_NONE) {
-            return TYPE_ERROR;
-        }
-        base_ty = type_shape(&k->c->types, sid);
-        if (base_ty == TYPE_NONE) {
-            ck_set_oom(k);
-            return TYPE_ERROR;
-        }
+        base_ty = ck_receiver_type(k, id);
         if (node->a == NODE_NONE) {
             return base_ty;
         }
@@ -514,10 +654,10 @@ type_id_t ck_check_field_or_receiver(checker_t *k, node_id_t id, const ast_node_
                STR_ARG(fname), STR_ARG(shape->name));
         return TYPE_ERROR;
     }
-    type_id_t ft = k->c->shape_field_types[sid][mem->field_index];
+    type_id_t ft = ck_field_type(k, sid, mem->field_index);
     if (ft != TYPE_NONE && !type_is_sentinel(ft) && ck_type_has_pending(&k->c->types, ft)) {
         ft = ck_unwrap_pending(k, ft);
-        k->c->shape_field_types[sid][mem->field_index] = ft;
+        set_field_type(k, sid, mem->field_index, ft);
     }
     if (ft == TYPE_UNKNOWN || ck_type_has_pending(&k->c->types, ft)) {
         ck_saw_unknown(k);

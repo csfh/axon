@@ -37,7 +37,11 @@ static bool init_shape_fields(checker_t *k) {
             ck_set_oom(k);
             return false;
         }
-        ck_fill_u32(c->shape_field_types[s], shape->nfields, TYPE_UNKNOWN);
+        for (uint32_t f = 0; f < shape->nfields; f++) {
+            /* An open field only has a type here when it has a default. */
+            bool open = shape->open != nullptr && shape->open[f];
+            c->shape_field_types[s][f] = open ? TYPE_NONE : TYPE_UNKNOWN;
+        }
     }
     if (!ck_ensure_scratch(k)) {
         return false;
@@ -94,7 +98,7 @@ static bool shape_cycle_dfs(checker_t *k, shape_id_t sid, uint8_t *color) {
         if (mem->kind != MEMBER_FIELD) {
             continue;
         }
-        type_id_t ft = k->c->shape_field_types[sid][mem->field_index];
+        type_id_t ft = ck_field_type(k, sid, mem->field_index);
         if (!type_is_shape(&k->c->types, ft)) {
             continue;
         }
@@ -145,6 +149,7 @@ static void resolve_unknown_returns(checker_t *k) {
     check_t *c = k->c;
     for (size_t round = 0; round <= (size_t)CHECK_MAX_INSTANCES * 2 + 64 && !c->oom; round++) {
         ck_sync_closure_spawns(k);
+        ck_specialize_invariants(k);
         bool progress = k->field_progress;
         k->field_progress = false;
         for (size_t i = c->instances.len; i-- > 0 && !c->oom;) {
@@ -166,7 +171,8 @@ static void resolve_unknown_returns(checker_t *k) {
         bool settled_quiet = false;
         for (size_t s = 0; s < c->names.shapes.len && !c->oom; s++) {
             const shape_info_t *shape = &c->names.shapes.items[s];
-            for (uint32_t f = 0; f < shape->nfields; f++) {
+            /* A version's own fields are known, and its others are its declaration's. */
+            for (uint32_t f = 0; shape->decl_shape == SHAPE_NONE && f < shape->nfields; f++) {
                 if (c->shape_field_types[s][f] != TYPE_UNKNOWN) {
                     continue;
                 }
@@ -221,6 +227,9 @@ static void resolve_unknown_returns(checker_t *k) {
         bool reported_field = false;
         for (size_t s = 0; s < c->names.shapes.len && !c->oom; s++) {
             const shape_info_t *shape = &c->names.shapes.items[s];
+            if (shape->decl_shape != SHAPE_NONE) {
+                continue;
+            }
             for (size_t m = 0; m < shape->members.len && !c->oom; m++) {
                 const shape_member_t *mem = &shape->members.items[m];
                 if (mem->kind != MEMBER_FIELD ||
@@ -259,6 +268,16 @@ static void resolve_unknown_returns(checker_t *k) {
     }
 }
 
+/* Copies to each version the types of the fields it shares with its declaration. */
+static void settle_versions(checker_t *k) {
+    for (size_t s = 0; s < k->c->names.shapes.len; s++) {
+        const shape_info_t *shape = &k->c->names.shapes.items[s];
+        for (uint32_t f = 0; shape->decl_shape != SHAPE_NONE && f < shape->nfields; f++) {
+            k->c->shape_field_types[s][f] = ck_field_type(k, (shape_id_t)s, f);
+        }
+    }
+}
+
 static check_t check_common(arena_t *arena, const ast_t *ast,
                             const struct module_graph_t *mods, diag_array_t *diags) {
     check_t c = {.ast = ast, .arena = arena};
@@ -284,6 +303,7 @@ static check_t check_common(arena_t *arena, const ast_t *ast,
 
     checker_t k = {.c = &c, .result_type = TYPE_NONE};
     map_init(&k.anon_shapes, arena);
+    map_init(&k.shape_versions, arena);
     str_t key = {0};
     if (!ck_build_key(&k, 0, nullptr, 0, nullptr, 0, &key)) {
         c.oom = true;
@@ -298,9 +318,9 @@ static check_t check_common(arena_t *arena, const ast_t *ast,
     }
     k.inst = k.main;
     ck_check_new_instance(&k, k.main, 0);
-    ck_specialize_invariants(&k);
     resolve_unknown_returns(&k);
     ck_finalize_fn_groups(&k);
+    settle_versions(&k);
     ck_check_purity(&k);
     check_shape_cycles(&k);
 

@@ -520,6 +520,18 @@ void lw_lower_match(lower_t *l, node_id_t id, const ast_node_t *node) {
             shape_id_t sid = l->check->names.shape_of[arm_id];
             type_id_t arm_ty = lw_lookup_shape_type(l, sid);
             bool is_uni = type_is_union(&l->check->types, subj_ty);
+            if (shape_is_open(&l->check->names.shapes.items[sid])) {
+                /* The checker made sure that the subject has one version of it. */
+                const union_sig_t *us = type_union_sig(&l->check->types, subj_ty);
+                for (uint32_t v = 0; v < (us != nullptr ? us->nvariants : 1); v++) {
+                    type_id_t vt = us != nullptr ? us->variants[v] : subj_ty;
+                    shape_id_t vs = type_shape_id(&l->check->types, vt);
+                    if (vs != SHAPE_NONE && l->check->names.shapes.items[vs].decl_shape == sid) {
+                        arm_ty = vt;
+                    }
+                }
+                sid = type_shape_id(&l->check->types, arm_ty);
+            }
             uint32_t vidx = is_uni ? type_union_variant_index(&l->check->types, subj_ty, arm_ty) : 0;
             if (is_uni && vidx == UINT32_MAX) {
                 lw_fail(l, "shape variant not in union at #%" PRIu32, arm_id);

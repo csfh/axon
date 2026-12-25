@@ -48,6 +48,8 @@ static void check_pass(checker_t *k, fn_instance_t *inst) {
     uint32_t outer_branch_depth = k->branch_depth;
     size_t outer_loop_eff = k->loop_effect_depth;
     bool outer_in_spawn_call = k->in_spawn_call;
+    type_id_array_t outer_arms = k->arm_shapes;
+    k->arm_shapes = (type_id_array_t){0};
     k->result_type = TYPE_NONE;
     k->effect_base = k->effects.len;
     k->task_ok_exits = (effect_exit_array_t){0};
@@ -120,7 +122,7 @@ static void check_pass(checker_t *k, fn_instance_t *inst) {
                             slot_ty = shint;
                         }
                     } else if (type_is_union(&k->c->types, shint)) {
-                        type_id_t sunified = ck_unify_shape_types(k, shint, pty);
+                        type_id_t sunified = ck_unify_shape_types(k, params.items[i], shint, pty);
                         if (sunified == shint) {
                             slot_ty = shint;
                         }
@@ -150,6 +152,7 @@ static void check_pass(checker_t *k, fn_instance_t *inst) {
             k->branch_depth = outer_branch_depth;
             k->loop_effect_depth = outer_loop_eff;
             k->in_spawn_call = outer_in_spawn_call;
+            k->arm_shapes = outer_arms;
             k->result_type = outer_result;
             k->inst = outer;
             return;
@@ -376,6 +379,7 @@ static void check_pass(checker_t *k, fn_instance_t *inst) {
     k->branch_depth = outer_branch_depth;
     k->loop_effect_depth = outer_loop_eff;
     k->in_spawn_call = outer_in_spawn_call;
+    k->arm_shapes = outer_arms;
     k->result_type = outer_result;
     k->inst = outer;
 }

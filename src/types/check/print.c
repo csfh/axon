@@ -2,7 +2,7 @@
  * types/check/print.c - Deterministic textual dump for `xo check`.
  */
 
-#include "types/check.h"
+#include "types/check/internal.h"
 
 #include <inttypes.h>
 
@@ -47,13 +47,25 @@ bool check_print(const check_t *check, FILE *out) {
         if (shape->is_anon) {
             continue;
         }
-        fprintf(out, "shape %.*s\n", STR_ARG(shape->name));
+        if (shape->decl_shape == SHAPE_NONE) {
+            fprintf(out, "shape %.*s\n", STR_ARG(shape->name));
+        } else {
+            type_id_t version = type_find_shape(&check->types, (uint32_t)s);
+            if (ck_type_has_pending(&check->types, version)) {
+                /* Replaced once its types were known. */
+                continue;
+            }
+            fprintf(out, "shape %s\n", type_name(&check->types, version, buf, sizeof buf));
+        }
         for (size_t m = 0; m < shape->members.len; m++) {
             const shape_member_t *mem = &shape->members.items[m];
             if (mem->kind == MEMBER_FIELD) {
                 type_id_t ft = check_field_type(check, (shape_id_t)s, mem->field_index);
                 fprintf(out, "  %s field %.*s: %s%s\n", bind_kind_name(mem->bind_kind),
-                        STR_ARG(mem->name), type_name(&check->types, ft, buf, sizeof buf),
+                        STR_ARG(mem->name),
+                        shape_is_open(shape) && shape->open[mem->field_index]
+                            ? "open"
+                            : type_name(&check->types, ft, buf, sizeof buf),
                         mem->has_default ? " (default)" : "");
             } else {
                 fprintf(out, "  %s method %.*s\n", bind_kind_name(mem->bind_kind),

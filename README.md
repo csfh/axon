@@ -217,6 +217,28 @@ The rules it enforces:
   functions, closures, or task handles), `match` by `%` and value arms, and `#`
   constants (including field defaults and field reads on constant shapes).
   Ordering and arithmetic on shapes are not supported.
+- Open shapes (`% name(a, b) { ... }`) list the fields that have no one type.
+  Each combination of types that literals give them makes a version of the
+  shape, named after them (`box(i64)`, `box([str])`), whose methods and
+  invariants are specialized and checked on their own; the fields that are not
+  listed keep one type for the whole program. Versions are different types: they
+  cannot be mixed in a list, a variable, or a return, and a `% name` match arm
+  matches the one that the value can be. An open field left to its default has
+  the type of the default.
+
+  ```
+  % box(v) {
+    $ v
+  }
+  @ box {
+    $ then = (f) {
+      ^ box{ v: f(.v) }
+    }
+  }
+  box{ v: 2 }.then((x) {
+    ^ "{x}"
+  })                             ; box{ v: "2" }
+  ```
 - Anonymous `{ k: v }` objects are structural stack value types with the same
   copy semantics as named shapes. Field order does not affect the type: fields
   are sorted byte-wise for layout and printing (`{ a: 1, b: "x" }`, `{}` for

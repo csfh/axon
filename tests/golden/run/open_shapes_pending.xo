@@ -1,0 +1,78 @@
+; Versions for functions and maps, whose types are only known from how they are
+; used later: two that meet settle on one type.
+
+/ std/io
+/ std/collections/map
+
+% box(v) {
+  ~ v
+}
+
+@ box {
+  $ get = () {
+    ^ .v
+  }
+  $ then = (f) {
+    ^ box{ v: f(.v) }
+  }
+}
+
+$ inc = 1
+$ f = box{ v: (x) {
+  ^ x + inc
+} }
+io.print(f.v(2))
+$ g = box{ v: (x) {
+  ^ x + 10
+} }
+io.print(g.v(2))
+$ m = box{ v: map.make() }
+m.v.put('a', 1)
+io.print(m.v.get('a'))
+$ m2 = box{ v: map.make() }
+m2.get().put(1, 'x')
+io.print(m2.v.len())
+$ fs = [f, g]
+* h: fs {
+  io.print(h.v(5))
+}
+io.print(box{ v: box{ v: 1.5 } }.v.get())
+io.print(box{ v: 2 }.then((x) {
+  ^ (x, "{x}")
+}).get())
+
+$ pick = (n) {
+  ? n > 0 {
+    ^ box{ v: (x) {
+      ^ x + n
+    } }
+  }
+  ^ box{ v: (x) {
+    ^ x * 2
+  } }
+}
+io.print(pick(1).v(5))
+io.print(pick(0).v(5))
+~ h2 = box{ v: (x) {
+  ^ x + 1
+} }
+~ h2 = box{ v: (x) {
+  ^ x + 2
+} }
+io.print(h2.v(1))
+$ ms = [box{ v: map.make() }, box{ v: map.make() }]
+ms[0].v.put('k', 1.5)
+io.print(ms)
+$ choose = (n) {
+  ? n > 0 {
+    ^ box{ v: map.make() }
+  }
+  $ b = box{ v: map.make() }
+  b.v.put(1, 2)
+  ^ b
+}
+io.print(choose(1))
+io.print(choose(0))
+$ e = box{ v: [box{ v: map.make() }] }
+e.v[0].v.put(1, |)
+io.print(e)

@@ -1,0 +1,80 @@
+; Open shapes: `% name(field)` has a version for each type of the field, with its
+; own methods. Here in unions and match arms, methods, and interpolation.
+
+/ std/io
+
+% ok_box(v) {
+  $ v
+}
+
+% empty {
+}
+
+@ ok_box {
+  $ name = (other) {
+    | other {
+      % ok_box {
+        ^ "both {.v}"
+      }
+      % empty {
+        ^ "one"
+      }
+    }
+  }
+}
+
+$ pick = (n, v) {
+  ? n > 0 {
+    ^ ok_box{ v: v }
+  }
+  ^ empty{}
+}
+
+$ show = (x) {
+  | x {
+    % ok_box {
+      ^ "box {.v} {x.v}"
+    }
+    % empty {
+      ^ "empty"
+    }
+  }
+}
+
+io.print(show(pick(1, 3)))
+io.print(show(pick(0, 'a')))
+io.print(show(pick(1, 'a')))
+io.print(ok_box{ v: 9 }.name(pick(1, 'zz')))
+io.print(ok_box{ v: 9 }.name(pick(0, 'zz')))
+$ single = (b) {
+  | b {
+    % ok_box {
+      ^ .v
+    }
+  }
+}
+io.print(single(ok_box{ v: 2 }))
+io.print(ok_box{ v: 1 } == ok_box{ v: 1 })
+
+; An open field inside another, in a list, and through functions.
+% box(v) {
+  ~ v
+}
+@ box {
+  $ get = () {
+    ^ .v
+  }
+  $ then = (f) {
+    ^ box{ v: f(.v) }
+  }
+}
+io.print(box{ v: box{ v: 1.5 } }.v.get())
+io.print(box{ v: 2 }.then((x) {
+  ^ (x, "{x}")
+}).then((p) {
+  ^ [p]
+}))
+~ boxes = [box{ v: 1 }, box{ v: 2 }]
+~ boxes[0].v = 7
+~ boxes[] = box{ v: 3 }
+io.print("{boxes} {boxes[0] == box{ v: 7 }} {box{ v: 'x' } == box{ v: 'y' }}")

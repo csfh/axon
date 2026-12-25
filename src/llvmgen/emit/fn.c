@@ -386,6 +386,10 @@ bool lg_init_shapes(gen_t *g) {
             return false;
         }
         for (size_t s = 0; s < nshapes && !g->oom && g->error == nullptr; s++) {
+            if (shape_is_open(&g->ir->shapes->items[s])) {
+                /* Only its versions have values and a layout. */
+                continue;
+            }
             if (!ensure_shape_body(g, s, done)) {
                 return false;
             }
@@ -400,6 +404,9 @@ bool lg_init_shapes(gen_t *g) {
         }
         for (size_t s = 0; s < nshapes && !g->oom && g->error == nullptr; s++) {
             const shape_info_t *shape = &g->ir->shapes->items[s];
+            if (shape_is_open(shape)) {
+                continue;
+            }
             g->shape_descs[s].name = shape->name;
             g->shape_descs[s].nfields = shape->nfields;
             if (shape->nfields > 0) {

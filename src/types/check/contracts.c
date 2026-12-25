@@ -116,10 +116,11 @@ void ck_check_loop_invariants(checker_t *k, node_id_t loop) {
 }
 
 void ck_specialize_invariants(checker_t *k) {
-    size_t nshapes = k->c->names.shapes.len;
-    for (size_t s = 0; s < nshapes && !k->c->oom; s++) {
+    /* Checking an invariant can make more versions of shapes. */
+    while (k->invariants_done < k->c->names.shapes.len && !k->c->oom) {
+        size_t s = k->invariants_done++;
         node_list_t clauses = resolve_shape_invariants(&k->c->names, (shape_id_t)s);
-        if (clauses.len == 0) {
+        if (clauses.len == 0 || shape_is_open(&k->c->names.shapes.items[s])) {
             continue;
         }
         type_id_t self = type_shape(&k->c->types, (shape_id_t)s);

@@ -1,0 +1,10 @@
+box 3 3
+empty
+box a a
+both zz
+one
+2
+|
+1.5
+box{ v: [(2, "2")] }
+[box{ v: 7 }, box{ v: 2 }, box{ v: 3 }] | _

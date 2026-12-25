@@ -1,0 +1,43 @@
+; An invariant of an open shape is proven for each version that is built.
+
+/ std/io
+
+% span(lo, hi) [
+  ? .lo <= .hi
+] {
+  ~ lo
+  ~ hi
+}
+
+@ span {
+  $ size = () {
+    ^ .hi - .lo
+  }
+  $ grow = (n) [
+    ? n >= 0 && .hi < 1000 && n < 1000
+  ] {
+    ~ .hi = .hi + n
+  }
+}
+
+$ around = (n) [
+  ? n > 0 && n < 100
+] {
+  ^ span{ lo: 0 - n, hi: n }
+}
+
+$ backwards = (n) [
+  ? n > 0 && n < 100
+] {
+  ^ span{ lo: n, hi: 0 }
+}
+
+$ letters = () {
+  ^ span{ lo: 'a', hi: 'b' }
+}
+
+io.print(around(2).grow(1).size())
+io.print(letters())
+? around(1).lo > 0 {
+  io.print(backwards(1))
+}

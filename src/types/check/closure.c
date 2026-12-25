@@ -133,6 +133,15 @@ static bool type_has_pending_rec(const type_table_t *types, type_id_t ty, uint32
     case TYPE_KIND_LIST:
     case TYPE_KIND_OPTION:
         return type_has_pending_rec(types, t->elem_type, depth + 1);
+    case TYPE_KIND_SHAPE: {
+        const shape_sig_t *ss = type_shape_sig(types, ty);
+        for (uint32_t i = 0; ss != nullptr && i < ss->nargs; i++) {
+            if (type_has_pending_rec(types, ss->args[i], depth + 1)) {
+                return true;
+            }
+        }
+        return false;
+    }
     case TYPE_KIND_TUPLE: {
         const tuple_sig_t *ts = type_tuple_sig(types, ty);
         if (ts == nullptr) {
@@ -316,6 +325,30 @@ static type_id_t unwrap_pending_rec(checker_t *k, type_id_t ty, bool finalizing,
             return list_ty;
         }
         return ty;
+    }
+    if (t->kind == TYPE_KIND_SHAPE) {
+        if (!type_has_pending_rec(&k->c->types, ty, depth)) {
+            return ty;
+        }
+        shape_id_t sid = t->shape_id;
+        const shape_info_t *shape = &k->c->names.shapes.items[sid];
+        shape_id_t decl = shape->decl_shape;
+        type_id_t *types = ck_alloc_u32(k->c->arena, shape->nfields);
+        if (types == nullptr) {
+            ck_set_oom(k);
+            return TYPE_ERROR;
+        }
+        for (uint32_t f = 0; f < shape->nfields; f++) {
+            types[f] = TYPE_NONE;
+            if (shape->open[f]) {
+                types[f] = unwrap_pending_rec(k, k->c->shape_field_types[sid][f], finalizing,
+                                              depth + 1);
+                if (types[f] == TYPE_ERROR) {
+                    return TYPE_ERROR;
+                }
+            }
+        }
+        return ck_shape_version(k, decl, types);
     }
     if (t->kind == TYPE_KIND_TUPLE) {
         const tuple_sig_t *ts = type_tuple_sig(&k->c->types, ty);
@@ -1404,11 +1437,12 @@ void ck_finalize_fn_groups(checker_t *k) {
         }
     }
     if (c->shape_field_types != nullptr) {
+        /* Unwrapping one shape's fields may add versions, which come after it. */
         for (size_t s = 0; s < c->names.shapes.len && !c->oom; s++) {
             const shape_info_t *shape = &c->names.shapes.items[s];
             for (uint32_t f = 0; f < shape->nfields; f++) {
-                c->shape_field_types[s][f] =
-                    unwrap_pending_rec(k, c->shape_field_types[s][f], true, 0);
+                type_id_t type = unwrap_pending_rec(k, c->shape_field_types[s][f], true, 0);
+                c->shape_field_types[s][f] = type;
             }
         }
     }
@@ -1544,7 +1578,7 @@ static bool unify_map_val_types(checker_t *k, node_id_t at, node_id_t val_node,
         *out = u;
         return true;
     }
-    type_id_t su = ck_unify_shape_types(k, cur_v, new_v);
+    type_id_t su = ck_unify_shape_types(k, val_node != NODE_NONE ? val_node : at, cur_v, new_v);
     if (su == TYPE_ERROR) {
         return false;
     }

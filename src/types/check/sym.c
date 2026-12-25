@@ -482,7 +482,7 @@ static bool sum_eq_rec(const checker_t *k, type_id_t ty, uint32_t depth) {
         }
         const shape_info_t *sh = &k->c->names.shapes.items[sid];
         for (uint32_t f = 0; f < sh->nfields; f++) {
-            if (!sum_eq_rec(k, k->c->shape_field_types[sid][f], depth + 1)) {
+            if (!sum_eq_rec(k, ck_field_type(k, sid, f), depth + 1)) {
                 return false;
             }
         }
@@ -520,16 +520,94 @@ static bool is_shape_or_shape_union(const checker_t *k, type_id_t ty) {
     return true;
 }
 
-/* Unifies two shape or shape-union types into their canonical flattened union type. */
-type_id_t ck_unify_shape_types(checker_t *k, type_id_t a, type_id_t b) {
+/*
+ * The one type of two versions `a` and `b` of the same open shape: they must
+ * be the same, except that functions and maps whose types are not known yet
+ * settle on each other. TYPE_NONE when they differ.
+ */
+static type_id_t unify_versions(checker_t *k, node_id_t at, type_id_t a, type_id_t b) {
+    const type_table_t *types = &k->c->types;
+    if (a == b) {
+        return a;
+    }
+    if (!ck_type_has_pending(types, a) && !ck_type_has_pending(types, b)) {
+        return TYPE_NONE;
+    }
+    shape_id_t sa = type_shape_id(types, a);
+    shape_id_t sb = type_shape_id(types, b);
+    const shape_info_t *shape = &k->c->names.shapes.items[sa];
+    shape_id_t decl = shape->decl_shape;
+    type_id_t *merged = ck_alloc_u32(k->c->arena, shape->nfields);
+    if (merged == nullptr) {
+        ck_set_oom(k);
+        return TYPE_ERROR;
+    }
+    for (uint32_t f = 0; f < shape->nfields; f++) {
+        merged[f] = ck_field_type(k, sa, f);
+        if (!shape->open[f]) {
+            continue;
+        }
+        type_id_t other = ck_unwrap_pending(k, ck_field_type(k, sb, f));
+        type_id_t own = ck_unwrap_pending(k, merged[f]);
+        merged[f] = own == other ? own
+                    : ck_is_map_like(types, own) && ck_is_map_like(types, other)
+                        ? ck_unify_map_types(k, at, own, other)
+                    : ck_is_callable_type(types, own) && ck_is_callable_type(types, other)
+                        ? ck_unify_callable(k, at, own, other)
+                        : ck_unify_shape_types(k, at, own, other);
+        if (merged[f] == TYPE_UNKNOWN) {
+            /* The functions are merged now; what they are is known on a later check. */
+            ck_saw_unknown(k);
+            merged[f] = own;
+        }
+        if (merged[f] == TYPE_NONE || merged[f] == TYPE_ERROR) {
+            return merged[f];
+        }
+    }
+    ck_saw_unknown(k);
+    return ck_shape_version(k, decl, merged);
+}
+
+/*
+ * Unifies two shape or shape-union types into their canonical flattened union
+ * type. TYPE_NONE when they have none: one is no shape, or they are different
+ * versions of an open shape, which no match arm could tell apart.
+ */
+type_id_t ck_unify_shape_types(checker_t *k, node_id_t at, type_id_t a, type_id_t b) {
     if (a == b) {
         return a;
     }
     if (!is_shape_or_shape_union(k, a) || !is_shape_or_shape_union(k, b)) {
         return TYPE_NONE;
     }
-    type_id_t pair[2] = {a, b};
-    type_id_t u = type_union(&k->c->types, pair, 2);
+    const type_table_t *types = &k->c->types;
+    const type_id_t both[2] = {a, b};
+    type_id_array_t variants = {0};
+    for (int side = 0; side < 2; side++) {
+        const union_sig_t *us = type_union_sig(types, both[side]);
+        for (uint32_t i = 0; i < (us != nullptr ? us->nvariants : 1); i++) {
+            type_id_t type = us != nullptr ? us->variants[i] : both[side];
+            shape_id_t decl = ck_decl_shape(k, type_shape_id(types, type));
+            size_t at_variant = 0;
+            while (at_variant < variants.len &&
+                   ck_decl_shape(k, type_shape_id(types, variants.items[at_variant])) != decl) {
+                at_variant++;
+            }
+            if (at_variant == variants.len) {
+                if (!array_push(k->c->arena, &variants, type)) {
+                    ck_set_oom(k);
+                    return TYPE_ERROR;
+                }
+                continue;
+            }
+            type_id_t one = unify_versions(k, at, variants.items[at_variant], type);
+            if (one == TYPE_NONE || one == TYPE_ERROR) {
+                return one;
+            }
+            variants.items[at_variant] = one;
+        }
+    }
+    type_id_t u = type_union(&k->c->types, variants.items, (uint32_t)variants.len);
     if (u == TYPE_NONE) {
         ck_set_oom(k);
         return TYPE_ERROR;

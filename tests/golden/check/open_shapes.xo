@@ -1,0 +1,16 @@
+; The declaration of an open shape, and its versions with their types.
+
+% pair(a, b) {
+  $ a
+  ~ b
+  $ n
+}
+
+@ pair {
+  $ swap = () {
+    ^ pair{ a: .b, b: .a, n: .n }
+  }
+}
+
+$ p = pair{ a: 1, b: 'x', n: 1 }.swap()
+$ q = pair{ a: |, b: 1, n: <i32> 2 }

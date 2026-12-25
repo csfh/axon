@@ -1,0 +1,127 @@
+shape box
+  ~ field v: open
+  $ field n: i64 (default)
+  $ method both
+shape outer
+  ~ field b: box(i64)
+shape bad
+  $ field x: open
+  $ method go
+shape box(i64)
+  ~ field v: i64
+  $ field n: i64 (default)
+  $ method both
+shape box(str)
+  ~ field v: str
+  $ field n: i64 (default)
+  $ method both
+instance 0 <main>() -> unit
+  #31 bind_item: box(i64) ~ sym 20 a slot 11:11
+  #38 number: i64
+  #39 named_struct: box(i64)
+  #41 ident: box(i64) sym 20 a
+  #42 field: i64
+  #44 string: str
+  #46 bind_item: box(i64) assign sym 20 a slot 11:11
+  #53 string: str
+  #54 named_struct: box(str)
+  #57 field: fn#262
+  #59 call: unit -> instance 1
+  #60 list: [box(i64)]
+  #66 number: i64
+  #67 named_struct: box(i64)
+  #73 string: str
+  #74 named_struct: box(str)
+  #77 field: fn#262
+  #79 call: unit -> instance 2
+  #85 number: i64
+  #86 named_struct: box(i64)
+  #92 string: str
+  #93 named_struct: box(str)
+  #94 binary: bool
+  #96 bind_item: fn#98 $ sym 18 either slot 11:10
+  #98 function: fn#98
+  #124 field: fn#262
+  #126 call: unit -> instance 4
+  #127 ident: fn#98 sym 18 either
+  #128 call: box(i64) -> instance 3
+  #129 number: i64
+  #137 bind_item: outer ~ sym 22 o slot 11:12
+  #149 number: i64
+  #150 named_struct: box(i64)
+  #151 named_struct: outer
+  #153 ident: outer sym 22 o
+  #154 field: box(i64)
+  #161 string: str
+  #162 named_struct: box(str)
+  #165 field: fn#262
+  #167 call: unit -> instance 4
+  #173 number: i64
+  #176 string: str
+  #177 named_struct: box(i64)
+  #180 field: fn#262
+  #182 call: <error>
+  #188 string: str
+  #189 named_struct: box(str)
+  #190 field: fn#23
+  #192 call: <error> -> instance 5
+  #195 field: fn#262
+  #197 call: <error>
+  #203 list: <error>
+  #204 named_struct: <error>
+  #207 field: fn#262
+  #209 call: <error>
+  #215 number: i64
+  #216 named_struct: <error>
+  #238 number: i64
+  #244 field: fn#262
+  #246 call: <error>
+  #247 receiver: <error>
+  #251 field: fn#262
+  #253 call: <error>
+  #254 ident: <error>
+  #260 bind_item: fn#262 $ sym 1 print slot 0:0
+  #262 function: fn#262
+  #272 bind_item: fn#274 $ sym 2 write slot 0:1
+  #274 function: fn#274
+  #289 bind_item: fn#291 $ sym 3 write_range slot 0:2
+  #291 function: fn#291
+  #306 bind_item: fn#308 $ sym 4 hold slot 0:3
+  #308 function: fn#308
+  #316 bind_item: fn#318 $ sym 5 held slot 0:4
+  #318 function: fn#318
+  #326 bind_item: fn#328 $ sym 6 eprint slot 0:5
+  #328 function: fn#328
+  #347 bind_item: fn#349 $ sym 7 read slot 0:6
+  #349 function: fn#349
+  #357 bind_item: fn#359 $ sym 8 read_lines slot 0:7
+  #359 function: fn#359
+  #367 bind_item: fn#369 $ sym 9 is_stdin_tty slot 0:8
+  #369 function: fn#369
+  #380 bind_item: fn#382 $ sym 10 is_stdout_tty slot 0:9
+  #382 function: fn#382
+instance 1 print([box(i64)]) -> unit
+  #263 ident: [box(i64)] param sym 11 x slot 1:0
+  #269 call: unit
+  #270 ident: [box(i64)] sym 11 x
+instance 2 print(bool) -> unit
+  #263 ident: bool param sym 11 x slot 1:0
+  #269 call: unit
+  #270 ident: bool sym 11 x
+instance 3 either(i64) -> box(i64)
+  #99 ident: i64 param sym 21 n slot 13:0
+  #102 ident: i64 sym 21 n
+  #103 number: i64
+  #104 binary: bool
+  #112 number: i64
+  #113 named_struct: box(i64)
+  #120 string: str
+  #121 named_struct: box(str)
+instance 4 print(box(i64)) -> unit
+  #263 ident: box(i64) param sym 11 x slot 1:0
+  #269 call: unit
+  #270 ident: box(i64) sym 11 x
+instance 5 box.both(box(str)) -> <error>
+  #26 receiver: str
+  #28 number: i64
+  #29 binary: <error>

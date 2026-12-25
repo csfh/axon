@@ -381,6 +381,27 @@ static node_id_t parse_match(parser_t *p, uint32_t start) {
     return match;
 }
 
+/* The "(", nl, paramList, ")" after a shape's name: the fields that have no one type. */
+static void parse_open_fields(parser_t *p, node_id_t shape) {
+    bool prev_comma = p->in_comma;
+    ps_advance(p);
+    p->paren++;
+    p->in_comma = true;
+    ps_skip_nl(p);
+    if (is(p, TOK_RPAREN)) {
+        ps_diagnose_at(p, p->pos, "expected identifier");
+    }
+    ps_parse_items(p, shape, TOK_RPAREN, ps_parse_name);
+    if (is(p, TOK_LBRACE)) {
+        /* The body is still there to be parsed. */
+        ps_diagnose_at(p, p->pos, "expected ')'");
+    } else {
+        ps_expect_closer(p, TOK_RPAREN, "expected ')'");
+    }
+    p->in_comma = prev_comma;
+    p->paren--;
+}
+
 /*
  * statement = tildeStmt | binding | shape | conditional | jump | loop
  *           | match | spawn | join | effect | import | export | expression ;
@@ -413,8 +434,14 @@ node_id_t ps_parse_statement(parser_t *p) {
                              parse_bind_item, "expected identifier");
     case TOK_PERCENT:
     case TOK_AT:
-        /* shape = leadPercent, ident, [ nl, invariantList ], nl, block | leadAt, ident, block ; */
+        /*
+         * shape = leadPercent, ident, [ "(", nl, paramList, ")" ], [ nl, invariantList ], nl, block
+         *       | leadAt, ident, block ;
+         */
         id = ps_parse_led(p, kind == TOK_PERCENT ? AST_PERCENT_SHAPE : AST_AT_SHAPE, start, ps_parse_name);
+        if (kind == TOK_PERCENT && is(p, TOK_LPAREN)) {
+            parse_open_fields(p, id);
+        }
         if (kind == TOK_PERCENT && ps_at_contract_list(p, CLAUSE_SHAPE)) {
             ps_set_c(p, id, ps_parse_contracts(p, CLAUSE_SHAPE));
             ps_set_b(p, id, ps_parse_clause_body(p));

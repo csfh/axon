@@ -1,0 +1,15 @@
+3
+12
+some(1)
+1
+6
+15
+1.5
+(2, "2")
+6
+10
+3
+[box{ v: map{ "k": 1.5 } }, box{ v: map{} }]
+box{ v: map{} }
+box{ v: map{ 1: 2 } }
+box{ v: [box{ v: map{ 1: | } }] }

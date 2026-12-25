@@ -1,0 +1,17 @@
+tests/golden/check/open_shapes_errors.xo:12:7: error: mismatched operand types for '+': str and i64 (no implicit conversion)
+tests/golden/check/open_shapes_errors.xo:37:10: note: in box.both(box(str)), called here
+tests/golden/check/open_shapes_errors.xo:18:9: error: cannot assign str to field 'v' of shape 'box' of type i64
+tests/golden/check/open_shapes_errors.xo:19:3: error: cannot assign box(str) to 'a' of type box(i64)
+tests/golden/check/open_shapes_errors.xo:20:24: error: list element has type box(str), expected box(i64)
+tests/golden/check/open_shapes_errors.xo:21:10: error: mismatched operand types for '==': box(i64) and box(str) (no implicit conversion)
+tests/golden/check/open_shapes_errors.xo:26:3: error: return type mismatch: this '^' returns box(str), but 'either' returns box(i64)
+tests/golden/check/open_shapes_errors.xo:28:10: note: in either(i64), called here
+tests/golden/check/open_shapes_errors.xo:33:9: error: cannot assign box(str) to field 'b' of shape 'outer' of type box(i64)
+tests/golden/check/open_shapes_errors.xo:36:24: error: field 'n' of shape 'box' expects i64, found str
+tests/golden/check/open_shapes_errors.xo:38:18: error: cannot infer element type of empty list
+tests/golden/check/open_shapes_errors.xo:39:10: error: missing required field 'v' in 'box' literal
+tests/golden/check/open_shapes_errors.xo:42:10: error: field 'x' is listed twice
+tests/golden/check/open_shapes_errors.xo:42:13: error: shape 'bad' has no field 'y'
+tests/golden/check/open_shapes_errors.xo:42:16: error: 'go' of shape 'bad' is a method, not a field
+tests/golden/check/open_shapes_errors.xo:53:3: error: '%' arm matches a shape or union, but the matched value has type i64
+tests/golden/check/open_shapes_errors.xo:59:10: error: 'io' is a module; use 'io.<name>'

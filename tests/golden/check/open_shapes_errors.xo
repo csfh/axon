@@ -1,0 +1,59 @@
+; Versions of one open shape are different types, and only listed fields vary.
+
+/ std/io
+
+% box(v) {
+  ~ v
+  $ n = 0
+}
+
+@ box {
+  $ both = () {
+    ^ .v + 1
+  }
+}
+
+; a version keeps its type, and does not mix with another
+~ a = box{ v: 1 }
+~ a.v = 'x'
+~ a = box{ v: 'x' }
+io.print([box{ v: 1 }, box{ v: 'a' }])
+io.print(box{ v: 1 } == box{ v: 'a' })
+$ either = (n) {
+  ? n > 0 {
+    ^ box{ v: 1 }
+  }
+  ^ box{ v: 'a' }
+}
+io.print(either(1))
+% outer {
+  ~ b
+}
+~ o = outer{ b: box{ v: 1 } }
+~ o.b = box{ v: 'a' }
+
+; the other fields have one type, methods are checked per version
+io.print(box{ v: 1, n: 'no' })
+io.print(box{ v: 'x' }.both())
+io.print(box{ v: [] })
+io.print(box{ n: 1 })
+
+; what the parentheses may list
+% bad(x, x, y, go) {
+  $ x
+}
+@ bad {
+  $ go = () {
+    ^ 1
+  }
+}
+
+; a match arm on something else
+| 1 {
+  % box {
+    io.print(.v)
+  }
+}
+
+; the name of a module is only a value when it exports that name
+io.print(io)

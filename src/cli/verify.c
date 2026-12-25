@@ -131,7 +131,13 @@ static const char *type_label(const verify_t *v, type_id_t type, uint32_t depth)
     }
     if (type_is_shape(types, type)) {
         str_t name = v->ir->shapes->items[type_shape_id(types, type)].name;
-        return format(v->arena, "%.*s", STR_ARG(name));
+        const shape_sig_t *ss = type_shape_sig(types, type);
+        const char *s = format(v->arena, "%.*s", STR_ARG(name));
+        for (uint32_t i = 0; ss != nullptr && i < ss->nargs; i++) {
+            s = format(v->arena, "%s%s%s%s", s, i == 0 ? "(" : ", ",
+                       type_label(v, ss->args[i], depth + 1), i + 1 == ss->nargs ? ")" : "");
+        }
+        return s;
     }
     if (type_is_result(types, type)) {
         const result_sig_t *rs = type_result_sig(types, type);
@@ -641,7 +647,8 @@ static void report_unbuilt(verify_t *v) {
     for (size_t s = 0; s < names->shapes.len; s++) {
         const shape_info_t *shape = &names->shapes.items[s];
         node_list_t clauses = resolve_shape_invariants(names, (shape_id_t)s);
-        if (clauses.len == 0 || checked[clauses.items[0]] || from_std(v, shape->decl)) {
+        if (clauses.len == 0 || shape->decl_shape != SHAPE_NONE || checked[clauses.items[0]] ||
+            from_std(v, shape->decl)) {
             continue;
         }
         const char *label = format(v->arena, "%.*s", STR_ARG(shape->name));

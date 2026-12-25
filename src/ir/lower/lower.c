@@ -161,7 +161,9 @@ static void lower_fn(lower_t *l, const fn_instance_t *inst, ir_fn_t *fn) {
     fn->has_unjoined_err_children = inst->has_unjoined_err_children;
     fn->task_ok_type = info->is_task ? inst->ok_type : TYPE_NONE;
     fn->task_err_type = info->is_task ? inst->err_type : TYPE_NONE;
-    fn->shape = info->shape;
+    fn->shape = info->is_method && inst->key.nargs > 0
+                    ? type_shape_id(&l->check->types, inst->key.args[0])
+                    : info->shape;
     fn->falls_off = info->falls_off;
     fn->recv_slot = UINT32_MAX;
 
@@ -418,7 +420,7 @@ static void lower_fn(lower_t *l, const fn_instance_t *inst, ir_fn_t *fn) {
             lw_emit_ret(l, wrapped);
         } else if (info->is_method && info->falls_off && info->recv_sym != SYMBOL_NONE) {
             /* Plain method falling off the end returns its receiver `.` before leaving scope. */
-            ir_val_t self = lw_load_receiver(l, info->shape);
+            ir_val_t self = lw_load_receiver(l, l->fn->shape);
             self = lw_lower_postconditions(l, self, inst->return_type, false);
             if (pushed) {
                 lw_emit_scope_exit(l, body_scope);

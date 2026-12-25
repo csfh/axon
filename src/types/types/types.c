@@ -641,6 +641,40 @@ void type_table_set_shape_names(type_table_t *table, const str_t *names, uint32_
     table->nshapes = count;
 }
 
+bool type_set_shape_args(type_table_t *table, uint32_t shape_id, const type_id_t *args,
+                         uint32_t nargs) {
+    while (table->versions.len <= shape_id) {
+        if (!array_push(table->arena, &table->versions, (shape_sig_t){0})) {
+            return false;
+        }
+    }
+    type_id_t *copy = arena_alloc(table->arena, nargs * sizeof *copy);
+    if (copy == nullptr) {
+        return false;
+    }
+    memcpy(copy, args, nargs * sizeof *copy);
+    table->versions.items[shape_id] = (shape_sig_t){.args = copy, .nargs = nargs};
+    return true;
+}
+
+type_id_t type_find_shape(const type_table_t *table, uint32_t shape_id) {
+    for (type_id_t i = TYPE_FIRST_FN; i < table->types.len; i++) {
+        const type_t *t = &table->types.items[i];
+        if (t->kind == TYPE_KIND_SHAPE && t->shape_id == shape_id) {
+            return i;
+        }
+    }
+    return TYPE_NONE;
+}
+
+const shape_sig_t *type_shape_sig(const type_table_t *table, type_id_t id) {
+    uint32_t sid = type_shape_id(table, id);
+    if (sid == UINT32_MAX || sid >= table->versions.len || table->versions.items[sid].nargs == 0) {
+        return nullptr;
+    }
+    return &table->versions.items[sid];
+}
+
 const type_t *type_get(const type_table_t *table, type_id_t id) {
     if (table == nullptr || id == TYPE_NONE || (size_t)id >= table->types.len) {
         return nullptr;
@@ -776,6 +810,14 @@ const char *type_name(const type_table_t *table, type_id_t id, char *buf, size_t
             snprintf(buf, size, "%.*s", STR_ARG(table->shape_names[type->shape_id]));
         } else {
             snprintf(buf, size, "shape#%" PRIu32, type->shape_id);
+        }
+        const shape_sig_t *ss = type_shape_sig(table, id);
+        for (uint32_t i = 0; ss != nullptr && i < ss->nargs; i++) {
+            char ab[64];
+            type_name(table, ss->args[i], ab, sizeof ab);
+            size_t pos = strlen(buf);
+            snprintf(buf + pos, size - pos, "%s%s%s", i == 0 ? "(" : ", ", ab,
+                     i + 1 == ss->nargs ? ")" : "");
         }
     } else if (type->kind == TYPE_KIND_MAP_PENDING) {
         snprintf(buf, size, "map(<pending#%" PRIu32 ">)", type->pending_id);

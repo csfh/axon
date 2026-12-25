@@ -1,0 +1,12 @@
+% none() {
+  $ a
+}
+% open(a {
+  $ a
+}
+% trailing(a,) {
+  $ a
+}
+% number(1) {
+  $ a
+}

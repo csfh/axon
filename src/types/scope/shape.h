@@ -58,7 +58,16 @@ typedef struct shape_member_t {
 
 typedef array_t(shape_member_t) shape_member_array_t;
 
-/* One named shape declared with `% name { ... }` and extended with `@ name { ... }`. */
+/*
+ * One named shape declared with `% name { ... }` and extended with `@ name { ... }`.
+ *
+ * `% name(a, b) { ... }` declares an open shape: fields `a` and `b` have no one
+ * type. The declaration itself is never the type of a value. Each combination
+ * of types that literals give the open fields makes a version of the shape,
+ * which the checker adds to `resolve_t.shapes` as an entry of its own (see
+ * ck_shape_version()). It shares the members of its declaration, and its
+ * methods are specialized for it like for any receiver type.
+ */
 typedef struct shape_info_t {
     /* Shape name, aliasing `ast->src`. */
     str_t name;
@@ -75,6 +84,12 @@ typedef struct shape_info_t {
     /* Number of MEMBER_FIELD members. */
     uint32_t nfields;
 
+    /* Per field index: whether it is open. NULL when no field is. */
+    const bool *open;
+
+    /* For a version, the open shape it is of; else SHAPE_NONE. */
+    shape_id_t decl_shape;
+
     /* True when check detected a value-containment cycle through this shape. */
     bool cyclic;
 
@@ -83,6 +98,11 @@ typedef struct shape_info_t {
 } shape_info_t;
 
 typedef array_t(shape_info_t) shape_info_array_t;
+
+/* True for the declaration of an open shape, which no value has as its type. */
+static inline bool shape_is_open(const shape_info_t *shape) {
+    return shape->open != nullptr && shape->decl_shape == SHAPE_NONE;
+}
 
 /* Index of a symbol in `resolve_t.symbols`, or SYMBOL_NONE. */
 typedef uint32_t symbol_id_t;

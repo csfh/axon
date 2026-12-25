@@ -25,7 +25,8 @@
  *   tilde/dollar/hash bind  kids = bind items
  *   bind_item               a = name ident, b = initializer or NODE_NONE
  *   percent/at shape        a = name ident, b = block; percent only:
- *                           c = contracts (invariants) or NODE_NONE
+ *                           c = contracts (invariants) or NODE_NONE,
+ *                           kids = idents of the open fields, if any
  *   if                      a = condition, b = block
  *   else                    a = condition or NODE_NONE, b = block
  *   return                  a = expression or NODE_NONE

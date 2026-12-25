@@ -116,6 +116,40 @@ void sc_resolve_named_struct(resolver_t *r, node_id_t id, const ast_node_t *node
 }
 
 
+/* Marks the fields that `% name(a, b)` lists as open. */
+static void collect_open_fields(resolver_t *r, node_id_t decl) {
+    shape_id_t sid = r->out->shape_of[decl];
+    node_list_t names = ast_kids(r->ast, decl);
+    if (sid == SHAPE_NONE || names.len == 0) {
+        return;
+    }
+    shape_info_t *shape = &r->out->shapes.items[sid];
+    bool *open = arena_alloc_zeroed(r->arena, shape->nfields + 1);
+    if (open == nullptr) {
+        sc_set_oom(r);
+        return;
+    }
+    for (uint32_t i = 0; i < names.len; i++) {
+        str_t name = sc_ident_name(r->ast, names.items[i]);
+        if (name.ptr == nullptr) {
+            continue;
+        }
+        const shape_member_t *mem = resolve_find_member(r->out, sid, name);
+        if (mem == nullptr) {
+            REPORT(r, names.items[i], "shape '%.*s' has no field '%.*s'", STR_ARG(shape->name),
+                   STR_ARG(name));
+        } else if (mem->kind == MEMBER_METHOD) {
+            REPORT(r, names.items[i], "'%.*s' of shape '%.*s' is a method, not a field",
+                   STR_ARG(name), STR_ARG(shape->name));
+        } else if (open[mem->field_index]) {
+            REPORT(r, names.items[i], "field '%.*s' is listed twice", STR_ARG(name));
+        } else {
+            open[mem->field_index] = true;
+            shape->open = open;
+        }
+    }
+}
+
 /*
  * Collects all top-level `%` shape declarations and `@` extension blocks
  * before file-scope statements are walked, so shapes and their members are
@@ -146,7 +180,7 @@ void sc_collect_shapes(resolver_t *r, node_id_t file_block) {
             return;
         }
         shape_id_t sid = (shape_id_t)r->out->shapes.len;
-        shape_info_t info = {.name = name, .decl = sid_node};
+        shape_info_t info = {.name = name, .decl = sid_node, .decl_shape = SHAPE_NONE};
         map_init(&info.member_map, r->arena);
         if (!array_push(r->arena, &r->out->shapes, info) ||
             !map_put(smap, name, (void *)(uintptr_t)sid)) {
@@ -256,6 +290,13 @@ void sc_collect_shapes(resolver_t *r, node_id_t file_block) {
                 r->out->shape_of[item_id] = sid;
                 r->out->member_of[item_id] = midx;
             }
+        }
+    }
+
+    for (uint32_t i = 0; i < stmts.len && !r->out->oom; i++) {
+        const ast_node_t *stmt = ast_get(r->ast, stmts.items[i]);
+        if (stmt != nullptr && stmt->kind == AST_PERCENT_SHAPE) {
+            collect_open_fields(r, stmts.items[i]);
         }
     }
 

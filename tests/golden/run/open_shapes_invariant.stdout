@@ -1,0 +1,4 @@
+r:1..7/2
+r:1..4/1
+b
+range{ lo: 4, hi: 4, name: "r", step: 0 }

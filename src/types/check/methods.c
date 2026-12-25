@@ -203,14 +203,7 @@ type_id_t ck_check_method_call_at(checker_t *k, node_id_t id, const ast_node_t *
         recv_ty = ck_result_value(k, node->a);
         name_node = callee->a;
     } else if (callee->kind == AST_RECEIVER) {
-        shape_id_t sid = k->c->names.shape_of[node->a];
-        if (sid != SHAPE_NONE) {
-            recv_ty = type_shape(&k->c->types, sid);
-            if (recv_ty == TYPE_NONE) {
-                ck_set_oom(k);
-                return TYPE_ERROR;
-            }
-        }
+        recv_ty = ck_receiver_type(k, node->a);
         name_node = callee->a;
     } else {
         recv_ty = ck_check_expr(k, callee->a);
@@ -223,13 +216,20 @@ type_id_t ck_check_method_call_at(checker_t *k, node_id_t id, const ast_node_t *
         return TYPE_ERROR;
     }
     k->arg_types.len = base + 1 + args.len;
+    recv_ty = ck_unwrap_pending(k, recv_ty);
+    if (ck_type_has_pending(&k->c->types, recv_ty)) {
+        ck_saw_unknown(k);
+    }
     k->arg_types.items[base] = recv_ty;
 
     bool any_error = false;
     bool any_unknown = false;
     for (uint32_t i = 0; i < args.len; i++) {
-        type_id_t type = ck_check_expr(k, args.items[i]);
+        type_id_t type = ck_unwrap_pending(k, ck_check_expr(k, args.items[i]));
         k->arg_types.items[base + 1 + i] = type;
+        if (ck_type_has_pending(&k->c->types, type)) {
+            ck_saw_unknown(k);
+        }
         any_error = any_error || type == TYPE_ERROR;
         any_unknown = any_unknown || type == TYPE_UNKNOWN;
     }
@@ -267,7 +267,7 @@ type_id_t ck_check_method_call_at(checker_t *k, node_id_t id, const ast_node_t *
     }
     if (mem->kind != MEMBER_METHOD) {
         /* Allow calling a field holding a function/closure value (`h.cb(args)`). */
-        type_id_t ft = k->c->shape_field_types[sid][mem->field_index];
+        type_id_t ft = ck_field_type(k, sid, mem->field_index);
         if (ft == TYPE_UNKNOWN) {
             ck_set_type(k, node->a, TYPE_UNKNOWN);
             ck_saw_unknown(k);
@@ -384,10 +384,11 @@ type_id_t ck_check_method_call_at(checker_t *k, node_id_t id, const ast_node_t *
     if (!k->in_spawn_call) {
         ck_propagate_callee_spawns(k, callee_inst);
     }
-    if (callee_inst->return_type == TYPE_UNKNOWN) {
+    type_id_t ret = ck_unwrap_pending(k, callee_inst->return_type);
+    if (ret == TYPE_UNKNOWN || ck_type_has_pending(&k->c->types, ret)) {
         ck_saw_unknown(k);
     }
-    return callee_inst->return_type;
+    return ret;
 }
 
 /*
@@ -419,16 +420,12 @@ void ck_check_field_assign(checker_t *k, const ast_node_t *node) {
     bool last_is_index = false;
 
     if (cur->kind == AST_RECEIVER) {
-        shape_id_t sid = k->c->names.shape_of[cur_id];
-        if (sid == SHAPE_NONE || cur->a == NODE_NONE) {
+        cur_ty = ck_receiver_type(k, cur_id);
+        if (!type_is_shape(&k->c->types, cur_ty) || cur->a == NODE_NONE) {
             (void)ck_check_expr(k, node->b);
             return;
         }
-        cur_ty = type_shape(&k->c->types, sid);
-        if (cur_ty == TYPE_NONE) {
-            ck_set_oom(k);
-            return;
-        }
+        shape_id_t sid = type_shape_id(&k->c->types, cur_ty);
         str_t fname = ast_node_text(k->c->ast, cur->a);
         const shape_info_t *shape = &k->c->names.shapes.items[sid];
         const shape_member_t *mem = resolve_find_member(&k->c->names, sid, fname);
@@ -457,7 +454,7 @@ void ck_check_field_assign(checker_t *k, const ast_node_t *node) {
         }
         last_sid = sid;
         last_mem = mem;
-        cur_ty = k->c->shape_field_types[sid][mem->field_index];
+        cur_ty = ck_field_type(k, sid, mem->field_index);
         ck_set_type(k, cur_id, cur_ty);
     } else if (cur->kind == AST_IDENT) {
         cur_ty = ck_symbol_type(k, k->c->names.symbol_of[cur_id]);
@@ -548,7 +545,7 @@ void ck_check_field_assign(checker_t *k, const ast_node_t *node) {
         last_sid = sid;
         last_mem = mem;
         last_is_index = false;
-        cur_ty = k->c->shape_field_types[sid][mem->field_index];
+        cur_ty = ck_field_type(k, sid, mem->field_index);
         ck_set_type(k, step_id, cur_ty);
     }
 

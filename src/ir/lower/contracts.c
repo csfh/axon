@@ -388,6 +388,23 @@ void lw_add_loop(lower_t *l, ir_loop_t loop) {
     }
 }
 
+/*
+ * The instance of invariant `clause` for shape type `self`. A version whose
+ * types were settled last was checked under the version it replaced, which the
+ * index of the instances still has it under.
+ */
+static instance_id_t invariant_instance(const lower_t *l, node_id_t clause, type_id_t self) {
+    inst_key_t key = {.fn = {.node = clause}, .args = &self, .nargs = 1};
+    instance_id_t found = check_find_instance(l->check, key);
+    for (size_t i = 0; found == INSTANCE_NONE && i < l->check->instances.len; i++) {
+        const fn_instance_t *inst = l->check->instances.items[i];
+        if (inst->key.fn.node == clause && inst->key.nargs == 1 && inst->key.args[0] == self) {
+            found = inst->id;
+        }
+    }
+    return found;
+}
+
 void lw_register_shape_invariants(lower_t *l) {
     const resolve_t *names = &l->check->names;
     size_t nshapes = names->shapes.len;
@@ -401,13 +418,16 @@ void lw_register_shape_invariants(lower_t *l) {
     }
     for (size_t s = 0; s < nshapes && !l->oom && l->error == nullptr; s++) {
         node_list_t clauses = resolve_shape_invariants(names, (shape_id_t)s);
-        if (clauses.len == 0) {
+        if (clauses.len == 0 || shape_is_open(&names->shapes.items[s])) {
             continue;
         }
         type_id_t self = lw_lookup_shape_type(l, (shape_id_t)s);
         for (uint32_t i = 0; i < clauses.len && !l->oom; i++) {
-            inst_key_t key = {.fn = {.node = clauses.items[i]}, .args = &self, .nargs = 1};
-            instance_id_t method = check_find_instance(l->check, key);
+            instance_id_t method = invariant_instance(l, clauses.items[i], self);
+            if (method == INSTANCE_NONE && names->shapes.items[s].decl_shape != SHAPE_NONE) {
+                /* The version that was replaced: no value has it as its type. */
+                break;
+            }
             if (method == INSTANCE_NONE) {
                 lw_fail(l, "missing shape invariant instance for node #%" PRIu32,
                         clauses.items[i]);

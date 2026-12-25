@@ -1,0 +1,30 @@
+; Versions in tasks and as values that change.
+
+/ std/io
+
+% job(input) {
+  $ input
+  ~ runs = 0
+}
+
+@ job {
+  $ twice = () {
+    ^ (.input, .input)
+  }
+  $ mark = () {
+    ~ .runs = .runs + 1
+  }
+}
+
++ a = job{ input: 1 }.twice()
++ b = job{ input: 'x' }.twice()
+- x = a
+- y = b
+io.print((x, y))
+~ j = job{ input: [1] }
+~ j = j.mark().mark()
+io.print(j)
+~ js = [job{ input: 1 }]
+~ js[] = job{ input: 2 }
+~ js[0] = js[0].mark()
+io.print(js)

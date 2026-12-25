@@ -273,6 +273,31 @@ io.print(p)`,
         ],
       },
       {
+        title: "Open shapes",
+        blocks: [
+          {
+            kind: "p",
+            text: "A field has one type in the whole program. List a field in parentheses after the name to let its type vary: each type it is given makes its own version of the shape, with its own methods. Versions are different types, so they cannot be mixed in one list or variable.",
+          },
+          {
+            kind: "code",
+            code: `% box(v) {
+  $ v
+}
+
+@ box {
+  $ then = (f) {
+    ^ box{ v: f(.v) }
+  }
+}
+
+io.print(box{ v: 2 }.then((x) {
+  ^ "{x}"
+}))`,
+          },
+        ],
+      },
+      {
         title: "Anonymous objects",
         blocks: [
           {

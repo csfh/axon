@@ -562,9 +562,9 @@ symbol_id_t lw_cur_symbol_of(const lower_t *l, node_id_t id) {
 
 shape_id_t lw_cur_shape_of(const lower_t *l, node_id_t id) {
     if (l->hole_ast != nullptr) {
-        return id < l->hole_count ? l->hole_shapes[id] : SHAPE_NONE;
+        return id < l->hole_count ? lw_receiver_shape(l, l->hole_shapes[id]) : SHAPE_NONE;
     }
-    return l->check->names.shape_of[id];
+    return lw_receiver_shape(l, l->check->names.shape_of[id]);
 }
 
 uint16_t lw_cur_flags_of(const lower_t *l, node_id_t id) {

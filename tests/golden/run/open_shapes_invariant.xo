@@ -1,0 +1,33 @@
+; The invariant of an open shape holds for each of its versions, and its other
+; fields have one type in all of them.
+
+/ std/io
+
+% range(lo, hi) [? .lo <= .hi] {
+  ~ lo
+  ~ hi
+  $ name = 'r'
+  ~ step
+}
+
+@ range {
+  $ widen = (n) {
+    ~ .hi = .hi + n
+  }
+  $ step_name = () {
+    ^ "{.name}:{.lo}..{.hi}/{.step}"
+  }
+}
+
+$ a = range{ lo: 1, hi: 3, step: 2 }
+$ b = range{ lo: 1.0, hi: 3.5, step: 1 }
+io.print(a.widen(4).step_name())
+io.print(b.widen(0.5).step_name())
+$ c = range{ lo: 'a', hi: 'b', step: 3 }
+io.print(c.hi)
+$ make = (x) {
+  ^ range{ lo: x, hi: x, step: 0 }
+}
+io.print(make(<i32> 4))
+$ bad = make(2)
+io.print(bad.widen(-1))

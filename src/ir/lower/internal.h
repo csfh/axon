@@ -220,6 +220,8 @@ ir_val_t lw_lower_named_struct(lower_t *l, node_id_t id, const ast_node_t *node,
 ir_val_t lw_lower_object(lower_t *l, node_id_t id, type_id_t ty);
 ir_val_t lw_load_receiver(lower_t *l, shape_id_t sid);
 type_id_t lw_lookup_shape_type(const lower_t *l, shape_id_t sid);
+/* The version of open shape `sid` that `.` is here; any other shape is returned as it is. */
+shape_id_t lw_receiver_shape(const lower_t *l, shape_id_t sid);
 void lw_lower_field_assign(lower_t *l, const ast_node_t *node);
 
 /* lower_ctrl.c */

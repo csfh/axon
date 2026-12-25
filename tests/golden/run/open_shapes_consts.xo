@@ -1,0 +1,20 @@
+; Open fields with defaults, and versions as constants.
+
+/ std/io
+
+% box(v) {
+  $ v = 7
+  $ tag = 'd'
+}
+
+# ONE = box{ v: 1 }
+# TWO = box{ v: 'two', tag: 'x' }
+# DEF = box{}
+$ read = () {
+  ^ "{ONE.v} {TWO.v} {DEF.v} {TWO}"
+}
+io.print(read())
+io.print(DEF)
+io.print(box{})
+io.print(box{ v: [1, 2] })
+io.print("{box{ v: 2.5 }.v} {box{ v: 'in' }}")

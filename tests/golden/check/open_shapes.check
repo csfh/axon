@@ -1,0 +1,38 @@
+shape pair
+  $ field a: open
+  ~ field b: open
+  $ field n: i32
+  $ method swap
+shape pair(i64, str)
+  $ field a: i64
+  ~ field b: str
+  $ field n: i32
+  $ method swap
+shape pair(str, i64)
+  $ field a: str
+  ~ field b: i64
+  $ field n: i32
+  $ method swap
+shape pair(bool, i64)
+  $ field a: bool
+  ~ field b: i64
+  $ field n: i32
+  $ method swap
+instance 0 <main>() -> unit
+  #41 bind_item: pair(str, i64) $ sym 1 p slot 0:0
+  #48 number: i64
+  #51 string: str
+  #54 number: i32
+  #55 named_struct: pair(i64, str)
+  #56 field: fn#21
+  #58 call: pair(str, i64) -> instance 1
+  #60 bind_item: pair(bool, i64) $ sym 2 q slot 0:1
+  #67 true: bool
+  #70 number: i64
+  #74 tagged: i32
+  #75 named_struct: pair(bool, i64)
+instance 1 pair.swap(pair(i64, str)) -> pair(str, i64)
+  #29 receiver: str
+  #33 receiver: i64
+  #37 receiver: i32
+  #39 named_struct: pair(str, i64)

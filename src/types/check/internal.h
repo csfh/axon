@@ -165,6 +165,15 @@ typedef struct checker_t {
     /* Structural canonicalization map for anonymous `{ k: v }` objects -> shape_id_t. */
     map_t anon_shapes;
 
+    /* Versions of open shapes: the declaration's id and the open types -> shape_id_t. */
+    map_t shape_versions;
+
+    /* Shapes whose invariants ck_specialize_invariants() has specialized. */
+    size_t invariants_done;
+
+    /* The types that the enclosing `%` match arms matched, innermost last. */
+    type_id_array_t arm_shapes;
+
     /* Allocated capacity of `c->shape_field_types`, `field_saw_literal`, and `shape_names`. */
     size_t shape_cap;
 
@@ -312,7 +321,7 @@ void ck_map_mark_needed(checker_t *k, type_id_t mty, node_id_t at, bool need_k, 
 type_id_t ck_unify_map_types(checker_t *k, node_id_t at, type_id_t a, type_id_t b);
 bool ck_is_printable_type(const type_table_t *types, type_id_t ty);
 bool ck_sum_supports_eq(const checker_t *k, type_id_t ty);
-type_id_t ck_unify_shape_types(checker_t *k, type_id_t a, type_id_t b);
+type_id_t ck_unify_shape_types(checker_t *k, node_id_t at, type_id_t a, type_id_t b);
 bool ck_is_empty_list(const checker_t *k, node_id_t id);
 type_id_t ck_check_literal_as(checker_t *k, node_id_t id, type_id_t type);
 node_id_t ck_int_literal(const checker_t *k, node_id_t id);
@@ -333,7 +342,16 @@ void ck_check_block(checker_t *k, node_id_t id);
 /* check_shapes.c */
 type_id_t ck_check_field_value(checker_t *k, shape_id_t sid, const shape_member_t *mem,
                                node_id_t val_id, bool is_default);
-type_id_t ck_check_named_struct(checker_t *k, node_id_t id, const ast_node_t *node);
+type_id_t ck_check_named_struct(checker_t *k, node_id_t id, const ast_node_t *node,
+                                type_id_t hint);
+/* The type of field `field` of shape `sid`; a version reads its other fields' from the declaration. */
+type_id_t ck_field_type(const checker_t *k, shape_id_t sid, uint32_t field);
+/* The version of open shape `decl` whose open fields have the types in `open_types`, by field. */
+type_id_t ck_shape_version(checker_t *k, shape_id_t decl, const type_id_t *open_types);
+/* The open shape that `sid` is a version of, or `sid` itself. */
+shape_id_t ck_decl_shape(const checker_t *k, shape_id_t sid);
+/* The type of `.` at node `id` when it is a receiver, or TYPE_ERROR outside a method. */
+type_id_t ck_receiver_type(checker_t *k, node_id_t id);
 type_id_t ck_check_object(checker_t *k, node_id_t id, const ast_node_t *node, type_id_t hint);
 type_id_t ck_check_field_or_receiver(checker_t *k, node_id_t id, const ast_node_t *node);
 type_id_t ck_check_method_call_at(checker_t *k, node_id_t id, const ast_node_t *node,
