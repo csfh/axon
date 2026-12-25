@@ -1,6 +1,7 @@
 ; A precondition that a library function breaks is not hidden by it.
 / std/io
 / std/list
+/ std/collect
 
 $ half = (n) [
   ? n >= 0
@@ -8,6 +9,6 @@ $ half = (n) [
   ^ n / 2
 }
 $ halves = (xs) {
-  ^ list.map(xs, half)
+  ^ collect(xs).map(half).items
 }
 io.print(halves([-4]))

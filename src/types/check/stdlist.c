@@ -1,17 +1,19 @@
 /*
- * types/check/stdlist.c - What the functions of `std/list` need of their
+ * types/check/stdlist.c - What `std/list` and `std/collect` need of their
  * arguments, checked where they are called.
  *
  * Functions have no declared parameter types, so an argument of the wrong type
  * is normally reported in the body that uses it, with the calls that led there
  * as notes. For the library that would point into a file the caller did not
- * write. Its functions are therefore described here, and a call that does not
- * fit is reported at the argument before the function is specialized for it.
+ * write. Its functions and methods are therefore described here, and a call
+ * that does not fit is reported at the argument before the function is
+ * specialized for it.
  */
 
 #include "types/check/internal.h"
 
 #include <inttypes.h>
+#include <string.h>
 
 #include "modules/loader.h"
 
@@ -34,6 +36,7 @@ typedef enum : uint8_t {
 } arg_need_t;
 
 typedef struct list_fn_t {
+    /* What messages call it. */
     const char *name;
     elem_need_t elem;
     arg_need_t arg;
@@ -41,37 +44,66 @@ typedef struct list_fn_t {
 
 /* The exports of std/list.xo. */
 static const list_fn_t list_fns[] = {
-    {"len", ELEM_ANY, ARG_NONE},      {"is_empty", ELEM_ANY, ARG_NONE},
-    {"get", ELEM_ANY, ARG_INDEX},     {"contains", ELEM_EQ, ARG_ELEM},
-    {"sort", ELEM_ORDER, ARG_NONE},   {"sort_by", ELEM_ANY, ARG_LESS},
-    {"map", ELEM_ANY, ARG_MAP},       {"filter", ELEM_ANY, ARG_KEEP},
-    {"reduce", ELEM_ANY, ARG_REDUCE},
+    {"list.len", ELEM_ANY, ARG_NONE},    {"list.is_empty", ELEM_ANY, ARG_NONE},
+    {"list.get", ELEM_ANY, ARG_INDEX},   {"list.contains", ELEM_EQ, ARG_ELEM},
+    {"list.sort", ELEM_ORDER, ARG_NONE},
 };
 
-/* The row of function `fn`, or nullptr when it is not an export of std/list. */
+/* The export of std/collect.xo, and the methods of its shape that need something. */
+static const list_fn_t collect_fns[] = {
+    {"collect", ELEM_ANY, ARG_NONE},
+    {"collection.get", ELEM_ANY, ARG_INDEX},   {"collection.contains", ELEM_EQ, ARG_ELEM},
+    {"collection.map", ELEM_ANY, ARG_MAP},     {"collection.filter", ELEM_ANY, ARG_KEEP},
+    {"collection.sort", ELEM_ORDER, ARG_NONE}, {"collection.sort_by", ELEM_ANY, ARG_LESS},
+    {"collection.reduce", ELEM_ANY, ARG_REDUCE},
+};
+
+/* The row of function or method `fn`, or nullptr when it has none. */
 static const list_fn_t *find_list_fn(const checker_t *k, node_id_t fn) {
     const module_graph_t *mods = k->c->names.mods;
     uint32_t fi = k->c->names.fn_index[fn];
     if (mods == nullptr || fi == UINT32_MAX) {
         return nullptr;
     }
-    for (size_t i = 0; i < mods->file_spans.len; i++) {
+    const xo_module_t *mod = nullptr;
+    for (size_t i = 0; mod == nullptr && i < mods->file_spans.len; i++) {
         const mod_src_span_t *span = &mods->file_spans.items[i];
-        if (fn < span->node_lo || fn >= span->node_hi) {
-            continue;
+        if (fn >= span->node_lo && fn < span->node_hi) {
+            mod = &mods->modules.items[span->mod_id];
         }
-        const xo_module_t *mod = &mods->modules.items[span->mod_id];
-        if (!mod->is_std || !str_eq_cstr(str_from_cstr(mod->key), "std/list")) {
-            return nullptr;
-        }
-        for (size_t f = 0; f < sizeof list_fns / sizeof list_fns[0]; f++) {
-            if (str_eq_cstr(k->c->names.fns.items[fi].name, list_fns[f].name)) {
-                return &list_fns[f];
-            }
-        }
+    }
+    if (mod == nullptr || !mod->is_std) {
         return nullptr;
     }
+    /* The name of a method has that of its shape; the others are as their file binds them. */
+    str_t key = str_from_cstr(mod->key);
+    str_t name = k->c->names.fns.items[fi].name;
+    if (str_eq_cstr(key, "std/list")) {
+        for (size_t i = 0; i < sizeof list_fns / sizeof list_fns[0]; i++) {
+            if (str_eq_cstr(name, list_fns[i].name + strlen("list."))) {
+                return &list_fns[i];
+            }
+        }
+    } else if (str_eq_cstr(key, "std/collect")) {
+        for (size_t i = 0; i < sizeof collect_fns / sizeof collect_fns[0]; i++) {
+            if (str_eq_cstr(name, collect_fns[i].name)) {
+                return &collect_fns[i];
+            }
+        }
+    }
     return nullptr;
+}
+
+/* One call that is checked. */
+typedef struct list_call_t {
+    const list_fn_t *fn;
+    /* Whether it is a method, whose first argument is the receiver. */
+    bool method;
+} list_call_t;
+
+/* The number of argument `index` as the caller counts them, from 1. */
+static uint32_t shown_index(const list_call_t *call, uint32_t index) {
+    return call->method ? index : index + 1;
 }
 
 /* Whether T is what `lf` needs, reported at `at` when it is not. */
@@ -85,9 +117,8 @@ static bool elem_fits(checker_t *k, node_id_t at, const list_fn_t *lf, type_id_t
                ck_check_comparable(k, at, STR("=="), elem);
     case ELEM_ORDER:
         if (!ck_sum_supports_eq(k, elem)) {
-            REPORT(k, at, "list.sort cannot order elements of type %s: functions and tasks have no "
-                          "order",
-                   ck_tname(k, elem, a));
+            REPORT(k, at, "%s cannot order elements of type %s: functions and tasks have no order",
+                   lf->name, ck_tname(k, elem, a));
             return false;
         }
         break;
@@ -95,12 +126,12 @@ static bool elem_fits(checker_t *k, node_id_t at, const list_fn_t *lf, type_id_t
     return true;
 }
 
-static bool wrong_arg(checker_t *k, node_id_t at, const list_fn_t *lf, uint32_t index,
+static bool wrong_arg(checker_t *k, node_id_t at, const list_call_t *call, uint32_t index,
                       type_id_t found, type_id_t expected) {
     char a[32];
     char b[32];
-    REPORT(k, at, "argument %" PRIu32 " to 'list.%s' has type %s, expected %s", index + 1,
-           lf->name, ck_tname(k, found, a), ck_tname(k, expected, b));
+    REPORT(k, at, "argument %" PRIu32 " to '%s' has type %s, expected %s", shown_index(call, index),
+           call->fn->name, ck_tname(k, found, a), ck_tname(k, expected, b));
     return false;
 }
 
@@ -109,7 +140,7 @@ static bool wrong_arg(checker_t *k, node_id_t at, const list_fn_t *lf, uint32_t 
  * returns `want`, or for TYPE_NONE any type that a list can hold. A type that
  * is not known yet passes: the caller is checked again once it is.
  */
-static bool callback_fits(checker_t *k, node_id_t at, const list_fn_t *lf, uint32_t index,
+static bool callback_fits(checker_t *k, node_id_t at, const list_call_t *call, uint32_t index,
                           type_id_t type, const type_id_t *params, uint32_t nparams,
                           type_id_t want) {
     type_table_t *types = &k->c->types;
@@ -129,14 +160,14 @@ static bool callback_fits(checker_t *k, node_id_t at, const list_fn_t *lf, uint3
                 ck_set_oom(k);
                 return false;
             }
-            return wrong_arg(k, at, lf, index, type, expected);
+            return wrong_arg(k, at, call, index, type, expected);
         }
     } else if (fn != NODE_NONE) {
         uint32_t takes = k->c->names.fns.items[k->c->names.fn_index[fn]].nparams;
         if (takes != nparams) {
             REPORT(k, at,
-                   "argument %" PRIu32 " to 'list.%s' takes %" PRIu32 " argument%s, expected %" PRIu32,
-                   index + 1, lf->name, takes, takes == 1 ? "" : "s", nparams);
+                   "argument %" PRIu32 " to '%s' takes %" PRIu32 " argument%s, expected %" PRIu32,
+                   shown_index(call, index), call->fn->name, takes, takes == 1 ? "" : "s", nparams);
             return false;
         }
         size_t reported = k->inst->diags.len;
@@ -150,8 +181,8 @@ static bool callback_fits(checker_t *k, node_id_t at, const list_fn_t *lf, uint3
         ret = ck_call_pending_group(k, at, type, params, nparams);
     } else {
         char a[32];
-        REPORT(k, at, "argument %" PRIu32 " to 'list.%s' must be a function, found %s", index + 1,
-               lf->name, ck_tname(k, type, a));
+        REPORT(k, at, "argument %" PRIu32 " to '%s' must be a function, found %s", shown_index(call, index),
+               call->fn->name, ck_tname(k, type, a));
         return false;
     }
     ret = ck_unwrap_pending(k, ret);
@@ -173,8 +204,8 @@ static bool callback_fits(checker_t *k, node_id_t at, const list_fn_t *lf, uint3
     if (ret != want && !ck_type_has_pending(types, want)) {
         char a[32];
         char b[32];
-        REPORT(k, at, "argument %" PRIu32 " to 'list.%s' returns %s, expected %s", index + 1,
-               lf->name, ck_tname(k, ret, a), ck_tname(k, want, b));
+        REPORT(k, at, "argument %" PRIu32 " to '%s' returns %s, expected %s", shown_index(call, index),
+               call->fn->name, ck_tname(k, ret, a), ck_tname(k, want, b));
         return false;
     }
     return true;
@@ -191,21 +222,31 @@ bool ck_check_std_list(checker_t *k, node_id_t at, node_id_t fn, const type_id_t
             return true;
         }
     }
+    const type_table_t *types = &k->c->types;
+    const list_call_t call = {.fn = lf, .method = type_is_shape(types, args[0]) &&
+                                                  k->c->names.fns.items[k->c->names.fn_index[fn]].is_method};
     /* The argument nodes of a call; anything else is reported at `at` itself. */
     node_id_t nodes[3] = {at, at, at};
-    const ast_node_t *call = ast_get(k->c->ast, at);
-    if (call != nullptr && call->kind == AST_CALL) {
+    const ast_node_t *node = ast_get(k->c->ast, at);
+    if (node != nullptr && node->kind == AST_CALL) {
         node_list_t kids = ast_kids(k->c->ast, at);
-        for (uint32_t i = 0; kids.len == nargs && i < nargs && i < 3; i++) {
-            nodes[i] = kids.items[i];
+        uint32_t recv = call.method ? 1 : 0;
+        for (uint32_t i = 0; kids.len + recv == nargs && i + recv < nargs && i + recv < 3; i++) {
+            nodes[i + recv] = kids.items[i];
+        }
+        const ast_node_t *callee = ast_get(k->c->ast, node->a);
+        if (call.method && callee != nullptr && callee->kind == AST_FIELD) {
+            nodes[0] = callee->b;
         }
     }
-    if (!type_is_list(&k->c->types, args[0])) {
+    type_id_t list = call.method ? ck_field_type(k, type_shape_id(types, args[0]), 0) : args[0];
+    list = ck_unwrap_pending(k, list);
+    if (!type_is_list(types, list)) {
         char a[32];
-        REPORT(k, nodes[0], "list.%s needs a list, found %s", lf->name, ck_tname(k, args[0], a));
+        REPORT(k, nodes[0], "%s needs a list, found %s", lf->name, ck_tname(k, list, a));
         return false;
     }
-    type_id_t elem = ck_unwrap_pending(k, type_list_elem(&k->c->types, args[0]));
+    type_id_t elem = ck_unwrap_pending(k, type_list_elem(types, list));
     if (!elem_fits(k, nodes[0], lf, elem)) {
         return false;
     }
@@ -213,21 +254,21 @@ bool ck_check_std_list(checker_t *k, node_id_t at, node_id_t fn, const type_id_t
     case ARG_NONE:
         return true;
     case ARG_INDEX:
-        return args[1] == TYPE_I64 || wrong_arg(k, nodes[1], lf, 1, args[1], TYPE_I64);
+        return args[1] == TYPE_I64 || wrong_arg(k, nodes[1], &call, 1, args[1], TYPE_I64);
     case ARG_ELEM:
         /* Maps whose types are not settled yet settle on each other in the body. */
-        return args[1] == elem || ck_type_has_pending(&k->c->types, elem) ||
-               ck_type_has_pending(&k->c->types, args[1]) ||
-               wrong_arg(k, nodes[1], lf, 1, args[1], elem);
+        return args[1] == elem || ck_type_has_pending(types, elem) ||
+               ck_type_has_pending(types, args[1]) ||
+               wrong_arg(k, nodes[1], &call, 1, args[1], elem);
     case ARG_LESS:
-        return callback_fits(k, nodes[1], lf, 1, args[1], (type_id_t[]){elem, elem}, 2,
+        return callback_fits(k, nodes[1], &call, 1, args[1], (type_id_t[]){elem, elem}, 2,
                              TYPE_BOOL);
     case ARG_KEEP:
-        return callback_fits(k, nodes[1], lf, 1, args[1], &elem, 1, TYPE_BOOL);
+        return callback_fits(k, nodes[1], &call, 1, args[1], &elem, 1, TYPE_BOOL);
     case ARG_MAP:
-        return callback_fits(k, nodes[1], lf, 1, args[1], &elem, 1, TYPE_NONE);
+        return callback_fits(k, nodes[1], &call, 1, args[1], &elem, 1, TYPE_NONE);
     case ARG_REDUCE:
-        return callback_fits(k, nodes[2], lf, 2, args[2], (type_id_t[]){args[1], elem}, 2,
+        return callback_fits(k, nodes[2], &call, 2, args[2], (type_id_t[]){args[1], elem}, 2,
                              args[1]);
     }
     return true;

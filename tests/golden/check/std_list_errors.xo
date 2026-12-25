@@ -2,6 +2,7 @@
 ; and never inside std/list.xo.
 / std/io
 / std/list
+/ std/collect
 
 $ inc = (x) {
   ^ x + 1
@@ -41,32 +42,32 @@ io.print(list.get([1], <ui64> 0))
 io.print(list.get([1], 1.0))
 
 ; function arguments: not a function, arity, parameters, and result
-io.print(list.sort_by([1], 3))
-io.print(list.sort_by([1], inc))
-io.print(list.sort_by([1], (a, b) {
+io.print(collect([1]).sort_by(3).items)
+io.print(collect([1]).sort_by(inc).items)
+io.print(collect([1]).sort_by((a, b) {
   ^ a - b
-}))
-io.print(list.sort_by([(1, 2)], less))
-io.print(list.map([1], less))
-io.print(list.map([1], io.print))
-io.print(list.map(['a'], inc))
-io.print(list.filter([1], inc))
-io.print(list.filter([1], less))
-io.print(list.reduce([1], 0.5, (acc, x) {
+}).items)
+io.print(collect([(1, 2)]).sort_by(less).items)
+io.print(collect([1]).map(less).items)
+io.print(collect([1]).map(io.print).items)
+io.print(collect(['a']).map(inc).items)
+io.print(collect([1]).filter(inc).items)
+io.print(collect([1]).filter(less).items)
+io.print(collect([1]).reduce(0.5, (acc, x) {
   ^ x
 }))
-io.print(list.reduce([1], 0, inc))
+io.print(collect([1]).reduce(0, inc))
 $ dec = (x) {
   ^ x - 1
 }
 $ steps = [inc, dec]
 io.print(steps[0](1))
-io.print(list.map(['a'], steps[0]))
-io.print(list.filter([1], steps[1]))
+io.print(collect(['a']).map(steps[0]).items)
+io.print(collect([1]).filter(steps[1]).items)
 
 ; not a list, and an empty list that nothing gives a type
 io.print(list.len('abc'))
-io.print(list.map(1, inc))
+io.print(collect(1).map(inc).items)
 io.print(list.sort([]))
 io.print(list.len())
 
@@ -78,12 +79,12 @@ $ in_order = (xs) {
   ^ list.sort(xs)
 }
 io.print(in_order([inc]))
-io.print(list.map([[inc]], list.sort))
+io.print(collect([[inc]]).map(list.sort).items)
 
 ; a function whose type is known only after the call was checked once
 $ count = (n) {
   ? n > 0 {
-    ^ list.len(list.filter([n - 1], count)) + 1
+    ^ list.len(collect([n - 1]).filter(count).items) + 1
   }
   ^ 0
 }

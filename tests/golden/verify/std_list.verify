@@ -1,25 +1,25 @@
 unknown main
-  std_list.xo:65: a call of a function value: the preconditions of an unknown function cannot be checked
-  std_list.xo:66: index is in bounds: cannot be proven; it depends on what a function value changed
-  std_list.xo:66: a call of 'map': it calls a function that reads a list concurrently written by a task
-  std_list.xo:74: a call of 'reduce': it calls a function that reads a list concurrently written by a task
+  std_list.xo:66: a call of a function value: the preconditions of an unknown function cannot be checked
+  std_list.xo:67: index is in bounds: cannot be proven; it depends on what a function value changed
+  std_list.xo:67: a call of 'collection.map': it calls a function that reads a list concurrently written by a task
+  std_list.xo:75: a call of 'collection.reduce': it calls a function that reads a list concurrently written by a task
 ok      average([i64]): 2 obligations
 ok      fn(i64, i64): 0 obligations
 ok      first([i64]): 3 obligations
 unknown in_order([i64])
-  std_list.xo:22: postcondition of 'in_order': ^ .len == xs.len, at std_list.xo:24: cannot be proven; it depends on what 'sort_by' does, which no postcondition states
+  std_list.xo:23: postcondition of 'in_order': ^ .len == xs.len, at std_list.xo:25: cannot be proven; it depends on what 'sorted' does, which no postcondition states
 ok      fn(i64): 0 obligations
 ok      fn(i64): 0 obligations
 ok      fn(i64, i64): 0 obligations
 ok      halves([i64]): 0 obligations
 ok      half(i64): 2 obligations
-unknown map([i64], fn)
-  std_list.xo:44: precondition of 'half': ? n >= 0, called at list.xo:118: cannot be proven; the library calls it with any value
+unknown mapped([i64], fn)
+  std_list.xo:45: precondition of 'half': ? n >= 0, called at collect.xo:39: cannot be proven; the library calls it with any value
 ok      signs([i64]): 0 obligations
 ok      sign(i64): 0 obligations
-unknown map([i64], fn)
-  list.xo:118: a call of a function value: the preconditions of an unknown function cannot be checked
+unknown mapped([i64], fn)
+  collect.xo:39: a call of a function value: the preconditions of an unknown function cannot be checked
 ok      add(i64, i64): 0 obligations
-unknown reduce([i64], i64, fn)
-  std_list.xo:70: precondition of 'add': ? acc == 0, called at list.xo:147: cannot be proven; the library calls it with any value
+unknown collection.reduce(i64, fn)
+  std_list.xo:71: precondition of 'add': ? acc == 0, called at collect.xo:157: cannot be proven; the library calls it with any value
 11 ok, 0 failed, 5 unknown

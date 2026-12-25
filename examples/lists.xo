@@ -1,8 +1,9 @@
-; std/list: finding, sorting, and transforming. Every function leaves its input
-; as it is and returns a new list or a value.
+; std/list has the basics of lists, and std/collect the operations that chain.
+; None of them changes the list it is given.
 
 / std/io
 / std/list
+/ std/collect
 
 $ scores = [72, 95, 88, 95]
 
@@ -15,30 +16,29 @@ io.print("has 88: {list.contains(scores, 88)}, has 60: {list.contains(scores, 60
 io.print(list.sort(scores))
 io.print(list.sort([(95, 'Cy'), (72, 'Bo'), (95, 'Ada')]))
 
+; collect(xs) wraps a list, and `items` is the list inside. A function argument
+; can capture variables, and map may change the element type.
+$ limit = 80
+io.print(collect(scores).filter((score) {
+  ^ score > limit
+}).sort().reverse().map((score) {
+  ^ "{score} points"
+}).items)
+
 ; sort_by takes less(a, b): whether `a` must come before `b`. Ada and Cy have the
 ; same score and stay in the order they had.
-$ results = [('Ada', 95), ('Bo', 72), ('Cy', 95)]
-io.print(list.sort_by(results, (a, b) {
+$ results = collect([('Ada', 95), ('Bo', 72), ('Cy', 95)]).sort_by((a, b) {
   ^ a.1 > b.1
-}))
+})
+io.print(results.items)
+io.print("best: {results.first()}, last: {results.last()}")
 
-; map may change the element type.
-io.print(list.map(scores, (score) {
-  ^ "{score} points"
-}))
-
-; A function argument can capture variables.
-$ limit = 80
-io.print(list.filter(scores, (score) {
-  ^ score > limit
-}))
-
-; reduce turns a list into one value, starting from the one it is given: here a
-; sum and a string.
-io.print(list.reduce(scores, 0, (total, score) {
+; reduce turns the elements into one value, starting from the one it is given:
+; here a sum and a string.
+io.print(collect(scores).reduce(0, (total, score) {
   ^ total + score
 }))
-io.print(list.reduce(results, 'names:', (line, result) {
+io.print(results.reduce('names:', (line, result) {
   ^ "{line} {result.0}"
 }))
 

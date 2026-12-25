@@ -1,25 +1,13 @@
-; std/list - Searching, sorting, and transforming lists.
+; std/list - The basics of lists. For more, and to chain, see std/collect.
 ;
 ; Public API:
-;   \ len, is_empty, get, contains, sort, sort_by, map, filter, reduce
+;   \ len, is_empty, get, contains, sort
 ;
-; Every function leaves its input as it is, and those that return a list return
-; a new one. A function argument is a named function, a function literal, or a
-; closure. T is the element type of the list. Whether it can be compared or put
-; in order, and what a function argument takes and returns, is checked where the
-; function is called (src/types/check/stdlist.c).
-;
-; sort and sort_by are stable: elements that come neither before nor after each
-; other stay in the order they had.
+; Every function leaves its input as it is. T is the element type of the list.
+; Whether it can be compared or put in order is checked where the function is
+; called (src/types/check/stdlist.c).
 
-/ runtime
-
-; A new empty list of the type of `xs`; a bare `[]` has no element type.
-$ empty_like = (xs) {
-  ~ out = xs
-  ~ out = []
-  ^ out
-}
+/ std/collect
 
 ; The number of elements, an i64.
 $ len = (xs) {
@@ -34,119 +22,18 @@ $ is_empty = (xs) {
 ; The element at index `i` (an i64), or none when there is none at it. Unlike
 ; xs[i] it does not trap.
 $ get = (xs, i) {
-  ? i < 0 || i >= xs.len {
-    ^
-  }
-  ^ xs[i]
+  ^ collect(xs).get(i)
 }
 
 ; Whether an element equals `x`, with the `==` of T.
 $ contains = (xs, x) {
-  * v: xs {
-    ? v == x {
-      ^ |
-    }
-  }
-  ^ _
+  ^ collect(xs).contains(x)
 }
 
-; The elements in the order of `less`: less(a, b) is | when `a` must come before
-; `b`. A merge sort from the bottom up, which merges sorted runs of `width`
-; elements into runs of twice that until one is left. It ends whatever `less`
-; answers, since every step moves an element.
-$ sort_by = (xs, less) {
-  ~ from = empty_like(xs)
-  * x: xs {
-    ~ from[] = x
-  }
-  $ n = from.len
-  ~ width = 1
-  * width < n {
-    ~ to = empty_like(xs)
-    ~ start = 0
-    * start < n {
-      ~ mid = start + width
-      ? mid > n {
-        ~ mid = n
-      }
-      ~ end = mid + width
-      ? end > n {
-        ~ end = n
-      }
-      ~ i = start
-      ~ k = mid
-      * i < mid || k < end {
-        ; On a tie the left one goes first, which keeps the sort stable.
-        ? i < mid && (k >= end || !less(from[k], from[i])) {
-          ~ to[] = from[i]
-          ~ i = i + 1
-        }
-        : {
-          ~ to[] = from[k]
-          ~ k = k + 1
-        }
-      }
-      ~ start = end
-    }
-    ~ from = to
-    ~ width = width * 2
-  }
-  ^ from
-}
-
-; The elements in ascending order. T is anything that `==` compares, so not a
-; function or a task, or something with one inside:
-;   - numbers and durations go by value, with NaN after every other float
-;   - _ comes before |, none before any value, and ok before err
-;   - str, bytes, and locators go by their bytes, and a prefix comes first
-;   - lists go by the first element that differs, and a prefix comes first
-;   - tuples and shapes go by the first field that differs; { b: 1, a: 2 } has
-;     no declared order, so its fields go by name
-;   - different shapes in one list go in the order they are declared
-;   - maps go by how many entries they have, then by the least key that only
-;     one has, whose map comes first, or that has different values
+; A new list of the elements in ascending order. T is anything that `==`
+; compares; std/collect describes the order.
 $ sort = (xs) {
-  ^ sort_by(xs, (a, b) {
-    ^ runtime.before(a, b)
-  })
+  ^ collect(xs).sort().items
 }
 
-; f(x) for each element, in order. The type `f` returns is the element type of
-; the result.
-$ map = (xs, f) {
-  ? xs.len > 0 {
-    ~ out = [f(xs[0])]
-    ~ i = 1
-    * i < xs.len {
-      ~ out[] = f(xs[i])
-      ~ i = i + 1
-    }
-    ^ out
-  }
-  ; The return above gives this one its element type.
-  ^ []
-}
-
-; The elements `keep` answers | for, in order.
-$ filter = (xs, keep) {
-  ~ out = empty_like(xs)
-  * x: xs {
-    ? keep(x) {
-      ~ out[] = x
-    }
-  }
-  ^ out
-}
-
-; One value from all elements: starts with `init`, and replaces it by
-; f(value, x) for each element in order. With 0 and an `f` that adds, it is the
-; sum. A list without elements gives `init`.
-$ reduce = (xs, init, f) {
-  ~ acc = init
-  * x: xs {
-    ~ acc = f(acc, x)
-  }
-  ^ acc
-}
-
-\ len, is_empty, get, contains, sort, sort_by, map, filter, reduce
+\ len, is_empty, get, contains, sort

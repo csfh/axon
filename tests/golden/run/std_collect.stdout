@@ -1,0 +1,17 @@
+["Cy", "Ada"]
+collection{ items: [3, 2, 1] }
+6
+3 some(person{ name: "Ada", age: 36 }) some(person{ name: "Cy", age: 20 }) _
+collection{ items: [[1, 2], [3]] }
+collection{ items: [map{ "x": 1 }, map{ "x": 1 }] }
+[5, 40]
+[40, 5]
+collection{ items: [collection{ items: [0] }, collection{ items: [1, 2] }] }
+["a", "b"]
+333333000
+collection{ items: [] }
+none none collection{ items: [] } collection{ items: [] } | 0
+1
+5
+|
+collection{ items: [1, 3] }
