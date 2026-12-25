@@ -1,5 +1,5 @@
 /*
- * types/check/stdlist.c - What `std/list` and `std/collect` need of their
+ * types/check/stdlist.c - What `std/list` and `std/collection` need of their
  * arguments, checked where they are called.
  *
  * Functions have no declared parameter types, so an argument of the wrong type
@@ -49,14 +49,24 @@ static const list_fn_t list_fns[] = {
     {"list.sort", ELEM_ORDER, ARG_NONE},
 };
 
-/* The export of std/collect.xo, and the methods of its shape that need something. */
-static const list_fn_t collect_fns[] = {
-    {"collect", ELEM_ANY, ARG_NONE},
+/* The export of std/collection.xo, and the methods of its shape that need something. */
+static const list_fn_t collection_fns[] = {
+    {"collection.from", ELEM_ANY, ARG_NONE},
     {"collection.get", ELEM_ANY, ARG_INDEX},   {"collection.contains", ELEM_EQ, ARG_ELEM},
     {"collection.map", ELEM_ANY, ARG_MAP},     {"collection.filter", ELEM_ANY, ARG_KEEP},
     {"collection.sort", ELEM_ORDER, ARG_NONE}, {"collection.sort_by", ELEM_ANY, ARG_LESS},
     {"collection.reduce", ELEM_ANY, ARG_REDUCE},
 };
+
+/* The row of `fns` for function `name`, where rows write `skip` bytes before it; or nullptr. */
+static const list_fn_t *find_row(const list_fn_t *fns, size_t n, size_t skip, str_t name) {
+    for (size_t i = 0; i < n; i++) {
+        if (str_eq_cstr(name, fns[i].name + skip)) {
+            return &fns[i];
+        }
+    }
+    return nullptr;
+}
 
 /* The row of function or method `fn`, or nullptr when it has none. */
 static const list_fn_t *find_list_fn(const checker_t *k, node_id_t fn) {
@@ -75,21 +85,16 @@ static const list_fn_t *find_list_fn(const checker_t *k, node_id_t fn) {
     if (mod == nullptr || !mod->is_std) {
         return nullptr;
     }
-    /* The name of a method has that of its shape; the others are as their file binds them. */
     str_t key = str_from_cstr(mod->key);
-    str_t name = k->c->names.fns.items[fi].name;
+    const fn_info_t *info = &k->c->names.fns.items[fi];
     if (str_eq_cstr(key, "std/list")) {
-        for (size_t i = 0; i < sizeof list_fns / sizeof list_fns[0]; i++) {
-            if (str_eq_cstr(name, list_fns[i].name + strlen("list."))) {
-                return &list_fns[i];
-            }
-        }
-    } else if (str_eq_cstr(key, "std/collect")) {
-        for (size_t i = 0; i < sizeof collect_fns / sizeof collect_fns[0]; i++) {
-            if (str_eq_cstr(name, collect_fns[i].name)) {
-                return &collect_fns[i];
-            }
-        }
+        return find_row(list_fns, sizeof list_fns / sizeof list_fns[0], strlen("list."),
+                        info->name);
+    }
+    if (str_eq_cstr(key, "std/collection")) {
+        /* The name of a method already has that of its shape, which is that of the module. */
+        return find_row(collection_fns, sizeof collection_fns / sizeof collection_fns[0],
+                        info->is_method ? 0 : strlen("collection."), info->name);
     }
     return nullptr;
 }

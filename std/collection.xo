@@ -1,12 +1,12 @@
-; std/collect - Operations on a list that can be chained.
+; std/collection - Operations on a list that can be chained.
 ;
 ; Public API:
-;   \ collect
+;   \ from
 ;
-; collect(xs) wraps a list in a collection. Most of its methods return another
-; collection, so that one can follow the other; `items` is the list inside:
+; collection.from(xs) wraps a list in a collection. Most of its methods return
+; another collection, so that one can follow the other; `items` is the list inside:
 ;
-;   collect([3, 1, 2]).filter((x) {
+;   collection.from([3, 1, 2]).filter((x) {
 ;     ^ x > 1
 ;   }).sort().items                      ; [2, 3]
 ;
@@ -22,7 +22,7 @@
   $ items
 }
 
-$ collect = (xs) {
+$ from = (xs) {
   ^ collection{ items: xs }
 }
 
@@ -52,11 +52,11 @@ $ mapped = (xs, f) {
 ; into runs of twice that until one is left. It ends whatever `less` answers,
 ; since every step moves an element.
 $ sorted = (xs, less) {
-  ~ from = empty_like(xs)
+  ~ runs = empty_like(xs)
   * x: xs {
-    ~ from[] = x
+    ~ runs[] = x
   }
-  $ n = from.len
+  $ n = runs.len
   ~ width = 1
   * width < n {
     ~ to = empty_like(xs)
@@ -74,21 +74,21 @@ $ sorted = (xs, less) {
       ~ k = mid
       * i < mid || k < end {
         ; On a tie the left one goes first, which keeps the sort stable.
-        ? i < mid && (k >= end || !less(from[k], from[i])) {
-          ~ to[] = from[i]
+        ? i < mid && (k >= end || !less(runs[k], runs[i])) {
+          ~ to[] = runs[i]
           ~ i = i + 1
         }
         : {
-          ~ to[] = from[k]
+          ~ to[] = runs[k]
           ~ k = k + 1
         }
       }
       ~ start = end
     }
-    ~ from = to
+    ~ runs = to
     ~ width = width * 2
   }
-  ^ from
+  ^ runs
 }
 
 @ collection {
@@ -134,7 +134,7 @@ $ sorted = (xs, less) {
   ; f(x) for each element, in order. The type `f` returns is the element type of
   ; the result.
   $ map = (f) {
-    ^ collect(mapped(.items, f))
+    ^ from(mapped(.items, f))
   }
 
   ; The elements `keep` answers | for, in order.
@@ -145,7 +145,7 @@ $ sorted = (xs, less) {
         ~ out[] = x
       }
     }
-    ^ collect(out)
+    ^ from(out)
   }
 
   ; One value from all elements: starts with `init`, and replaces it by
@@ -180,7 +180,7 @@ $ sorted = (xs, less) {
   ; before `b`. Elements that come neither before nor after each other stay in
   ; the order they had, as in `sort`.
   $ sort_by = (less) {
-    ^ collect(sorted(.items, less))
+    ^ from(sorted(.items, less))
   }
 
   ; The elements from the last to the first.
@@ -191,8 +191,8 @@ $ sorted = (xs, less) {
       ~ i = i - 1
       ~ out[] = .items[i]
     }
-    ^ collect(out)
+    ^ from(out)
   }
 }
 
-\ collect
+\ from

@@ -345,20 +345,19 @@ The rules it enforces:
   (`/ std/io` binds `io`, `/ ./math` binds `math`). Relative imports resolve to
   `<path>.xo` or a directory module (sorted `*.xo` files with unioned exports).
   Private names stay module-local; only `\ name` / `\ a, b` exports are visible
-  via `mod.name` (or `mod.shape{ ... }`). The name of a module that exports a
-  function of the same name is that function (`/ std/collect`, then
-  `collect(xs)`). Standard library modules (`std/io`,
-  `std/str`, `std/list`, `std/collect`, `std/os`, `std/fs`, `std/time`, `std/regex`, `std/collections/map`) are versioned with the compiler
+  via `mod.name` (or `mod.shape{ ... }`). Standard library modules (`std/io`,
+  `std/str`, `std/list`, `std/collection`, `std/os`, `std/fs`, `std/time`, `std/regex`, `std/collections/map`) are versioned with the compiler
   and embedded via C23 `#embed` (override with `XO_STD_DIR`). `std/str` exports
   `from`, `len`, `is_empty`, `cat`, `contains`, `starts_with`, `ends_with`,
   `get`, `slice`, `trim`, `to_lower`, `to_upper`, `split`, `replace`, `join`,
   `repeat`, `parse_int`, `parse_float`, `find`, `find_byte`, `find_last_byte`, `count_byte`, `cut`,
   `of_byte`, and `decode`.
   `std/list` exports `len`, `is_empty`, `get`, `contains`, and `sort` for lists
-  of any element type. They leave the list they are given as it is. `std/collect`
-  has the rest, as methods that can be chained: `collect(xs)` wraps a list in a
-  collection with `len`, `is_empty`, `get`, `first`, `last`, `contains`, `map`,
-  `filter`, `reduce`, `sort`, `sort_by`, and `reverse`, and `.items` is the list
+  of any element type. They leave the list they are given as it is.
+  `std/collection` has the rest, as methods that can be chained:
+  `collection.from(xs)` wraps a list in a collection with `len`, `is_empty`,
+  `get`, `first`, `last`, `contains`, `map`, `filter`, `reduce`, `sort`,
+  `sort_by`, and `reverse`, and `.items` is the list
   inside. `sort` orders everything that `==` compares: tuples and shapes by the
   first field that differs, lists by the first element that does, `_` before `|`,
   `none` before any value, and NaN last (`src/llvmgen/order.c`). Both sorts are
@@ -368,14 +367,14 @@ The rules it enforces:
   ```
   $ pairs = [(2, 'b'), (1, 'a')]
   list.sort(pairs)               ; [(1, "a"), (2, "b")]
-  collect([5, 3, 8]).filter((x) {
+  collection.from([5, 3, 8]).filter((x) {
     ^ x > 4
   }).sort_by((a, b) {
     ^ a > b                      ; whether a must come before b
   }).map((x) {
     ^ "#{x}"
   }).items                       ; ["#8", "#5"]
-  collect([1, 2, 3]).reduce(0, (acc, x) {   ; 6
+  collection.from([1, 2, 3]).reduce(0, (acc, x) {   ; 6
     ^ acc + x
   })
   ```
@@ -567,7 +566,7 @@ invariant said too little), the obligation is `unknown`. What it assumes:
   a caller can read `ok` while its callee reads `FAIL`; the exit status covers
   both. A standard library function is reported, as `unknown`, only when it calls
   a function of yours whose contract is not proven for every value
-  (`collect(xs).map(half)` with a precondition on `half`).
+  (`collection.from(xs).map(half)` with a precondition on `half`).
 - A list holds at most 2^62 elements.
 - Printing and sleeping change no value.
 
@@ -617,7 +616,7 @@ src/base/      arena allocator, string slices, growable arrays, hash map, BLAKE3
 src/cache/     per-function content-addressed on-disk `.o` cache, and proven verdicts (`cache`)
 src/smt/       SMT-LIB2 verifier behind `xo verify`: `sorts`, `effects`, `encode`, `inst`, `calls`, `run`, `solver`
 src/modules/   module loader (`loader/{io,resolve,loader}`), and C23 `#embed` stdlib (`std_embed`)
-std/           versioned xo standard library (`std/io.xo`, `std/str.xo`, `std/list.xo`, `std/collect.xo`, `std/os.xo`, `std/fs.xo`, `std/time.xo`, `std/regex.xo`, `std/collections/map.xo`)
+std/           versioned xo standard library (`std/io.xo`, `std/str.xo`, `std/list.xo`, `std/collection.xo`, `std/os.xo`, `std/fs.xo`, `std/time.xo`, `std/regex.xo`, `std/collections/map.xo`)
 examples/      small programs, and `ripgrep/`, a port of ripgrep in several modules
 src/syntax/    `lexer/{lexer,scan}`, `parser/{parser,nodes,expr,stmt}`, and `ast`
 src/types/     `types/{types,literal,string}`, `rtcall`, `scope/{table,expr,const,stmt,scope,interp,reach,shapes}`, `check/{sym,expr,expr_list,stmt,stdlist,specialize,diag,interp,print,shapes,methods,check}` (umbrella headers stay at `src/types/{types,scope,check}.h`)

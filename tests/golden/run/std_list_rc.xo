@@ -3,40 +3,40 @@
 
 / std/io
 / std/list
-/ std/collect
+/ std/collection
 % p {
   $ name = ''
   $ age = 0
 }
 $ work = (n) {
-  $ words = collect([5, 3, 9, 1, n]).map((x) {
+  $ words = collection.from([5, 3, 9, 1, n]).map((x) {
     ^ "word-{x}-{n}"
   }).items
   $ sorted = list.sort(words)
-  $ nested = collect(sorted).map((w) {
+  $ nested = collection.from(sorted).map((w) {
     ^ [w, "{w}!"]
   }).items
-  $ people = collect(sorted).map((w) {
+  $ people = collection.from(sorted).map((w) {
     ^ p{ name: w, age: w.len }
   }).items
-  $ shuffled = list.sort(collect(nested).map((xs) {
+  $ shuffled = list.sort(collection.from(nested).map((xs) {
     ^ (xs[1].len % 2, list.get(xs, xs[0].len % 3), p{ name: xs[1] }, [xs])
   }).items)
-  $ old = collect(people).sort_by((a, b) {
+  $ old = collection.from(people).sort_by((a, b) {
     ^ a.name > b.name
   }).items
-  $ kept = collect(nested).filter((xs) {
+  $ kept = collection.from(nested).filter((xs) {
     ^ list.contains(xs, "word-9-{n}")
   }).items
-  $ joined = collect(kept).reduce("", (acc, xs) {
+  $ joined = collection.from(kept).reduce("", (acc, xs) {
     ^ acc + xs[0] + xs[1]
   })
-  $ fns = collect(sorted).map((w) {
+  $ fns = collection.from(sorted).map((w) {
     ^ (x) {
       ^ w + x
     }
   }).items
-  $ called = collect(fns).map((f) {
+  $ called = collection.from(fns).map((f) {
     ^ f(joined)
   }).items
   | list.get(called, 1) {
@@ -57,11 +57,11 @@ $ work = (n) {
 io.print(bytes)
 io.print(work(4))
 $ xss = [[3, 1], [2], [1, 2]]
-$ by_len = collect(xss).sort_by((a, b) {
+$ by_len = collection.from(xss).sort_by((a, b) {
   ^ a.len < b.len
 }).items
 io.print("{xss} {by_len} {list.contains(xss, [2])} {list.contains(xss, [9])}")
-io.print(collect(xss).map(list.len).items)
-io.print(collect(collect(xss).map(list.sort).items).sort_by((a, b) {
+io.print(collection.from(xss).map(list.len).items)
+io.print(collection.from(collection.from(xss).map(list.sort).items).sort_by((a, b) {
   ^ a[0] > b[0]
 }).items)

@@ -32,7 +32,7 @@ static void test_embedded_std_modules_present(void) {
     CHECK(std_lookup_module(arena, STR("std/list"), &src, &path));
     CHECK(src.len > 0 && strstr(src.ptr, "contains") != nullptr);
 
-    CHECK(std_lookup_module(arena, STR("std/collect"), &src, &path));
+    CHECK(std_lookup_module(arena, STR("std/collection"), &src, &path));
     CHECK(src.len > 0 && strstr(src.ptr, "sort_by") != nullptr);
 
     CHECK(std_lookup_module(arena, STR("std/regex"), &src, &path));

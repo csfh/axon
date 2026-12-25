@@ -2,12 +2,12 @@
 
 / std/io
 / std/list
-/ std/collect
+/ std/collection
 
 $ average = (xs) [
   ? xs.len > 0
 ] {
-  ^ collect(xs).reduce(0, (total, x) {
+  ^ collection.from(xs).reduce(0, (total, x) {
     ^ total + x
   }) / xs.len
 }
@@ -28,10 +28,10 @@ $ in_order = (xs) [
 io.print(average([1, 2, 3]))
 io.print(first([4, 5]))
 io.print(in_order([3, 1, 2]))
-io.print(collect([1, 2]).map((x) {
+io.print(collection.from([1, 2]).map((x) {
   ^ x * 2
 }).items)
-io.print(collect(collect([1, 2, 3]).filter((x) {
+io.print(collection.from(collection.from([1, 2, 3]).filter((x) {
   ^ x > 1
 }).items).reduce(0, (acc, x) {
   ^ acc + x
@@ -55,16 +55,16 @@ $ sign = (n) [
   ^ 1
 }
 $ halves = (xs) {
-  ^ collect(xs).map(half).items
+  ^ collection.from(xs).map(half).items
 }
 $ signs = (xs) {
-  ^ collect(xs).map(sign).items
+  ^ collection.from(xs).map(sign).items
 }
 io.print(halves([4, 6]))
 io.print(signs([4, -6]))
 $ either = [half, sign]
 io.print(either[0](2))
-io.print(collect([4]).map(either[0]).items)
+io.print(collection.from([4]).map(either[0]).items)
 
 ; A contract on the accumulator: the first call keeps it, later ones need not.
 $ add = (acc, x) [
@@ -72,4 +72,4 @@ $ add = (acc, x) [
 ] {
   ^ acc + x
 }
-io.print(collect([5]).reduce(0, add))
+io.print(collection.from([5]).reduce(0, add))

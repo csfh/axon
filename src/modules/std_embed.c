@@ -28,8 +28,8 @@ static const uint8_t std_list_src[] = {
 #embed "../../std/list.xo"
 };
 
-static const uint8_t std_collect_src[] = {
-#embed "../../std/collect.xo"
+static const uint8_t std_collection_src[] = {
+#embed "../../std/collection.xo"
 };
 
 static const uint8_t std_regex_src[] = {
@@ -76,10 +76,10 @@ static const std_file_t std_files[] = {
         .len = sizeof std_list_src,
     },
     {
-        .module_name = "std/collect",
-        .rel_path = "std/collect.xo",
-        .data = std_collect_src,
-        .len = sizeof std_collect_src,
+        .module_name = "std/collection",
+        .rel_path = "std/collection.xo",
+        .data = std_collection_src,
+        .len = sizeof std_collection_src,
     },
     {
         .module_name = "std/regex",

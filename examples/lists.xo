@@ -1,9 +1,9 @@
-; std/list has the basics of lists, and std/collect the operations that chain.
+; std/list has the basics of lists, and std/collection the operations that chain.
 ; None of them changes the list it is given.
 
 / std/io
 / std/list
-/ std/collect
+/ std/collection
 
 $ scores = [72, 95, 88, 95]
 
@@ -16,10 +16,10 @@ io.print("has 88: {list.contains(scores, 88)}, has 60: {list.contains(scores, 60
 io.print(list.sort(scores))
 io.print(list.sort([(95, 'Cy'), (72, 'Bo'), (95, 'Ada')]))
 
-; collect(xs) wraps a list, and `items` is the list inside. A function argument
+; collection.from(xs) wraps a list, and `items` is the list inside. A function argument
 ; can capture variables, and map may change the element type.
 $ limit = 80
-io.print(collect(scores).filter((score) {
+io.print(collection.from(scores).filter((score) {
   ^ score > limit
 }).sort().reverse().map((score) {
   ^ "{score} points"
@@ -27,7 +27,7 @@ io.print(collect(scores).filter((score) {
 
 ; sort_by takes less(a, b): whether `a` must come before `b`. Ada and Cy have the
 ; same score and stay in the order they had.
-$ results = collect([('Ada', 95), ('Bo', 72), ('Cy', 95)]).sort_by((a, b) {
+$ results = collection.from([('Ada', 95), ('Bo', 72), ('Cy', 95)]).sort_by((a, b) {
   ^ a.1 > b.1
 })
 io.print(results.items)
@@ -35,7 +35,7 @@ io.print("best: {results.first()}, last: {results.last()}")
 
 ; reduce turns the elements into one value, starting from the one it is given:
 ; here a sum and a string.
-io.print(collect(scores).reduce(0, (total, score) {
+io.print(collection.from(scores).reduce(0, (total, score) {
   ^ total + score
 }))
 io.print(results.reduce('names:', (line, result) {

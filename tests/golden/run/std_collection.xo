@@ -1,15 +1,15 @@
-; std/collect: every method, on collections of maps, functions, collections and
+; std/collection: every method, on collections of maps, functions, collections and
 ; shapes, in tasks and in loops. tests/golden/run/std_list.xo has more elements.
 
 / std/io
-/ std/collect
+/ std/collection
 / std/collections/map
 
 % person {
   $ name = ''
   $ age = 0
 }
-$ people = collect([person{ name: 'Ada', age: 36 }, person{ name: 'Bo', age: 12 }, person{ name: 'Cy', age: 20 }])
+$ people = collection.from([person{ name: 'Ada', age: 36 }, person{ name: 'Bo', age: 12 }, person{ name: 'Cy', age: 20 }])
 io.print(people.filter((p) {
   ^ p.age >= 18
 }).sort_by((a, b) {
@@ -17,21 +17,21 @@ io.print(people.filter((p) {
 }).map((p) {
   ^ p.name
 }).items)
-io.print(collect([3, 1, 2]).sort().reverse())
-io.print(collect([3, 1, 2]).reduce(0, (t, x) {
+io.print(collection.from([3, 1, 2]).sort().reverse())
+io.print(collection.from([3, 1, 2]).reduce(0, (t, x) {
   ^ t + x
 }))
 io.print("{people.len()} {people.first()} {people.last()} {people.is_empty()}")
-io.print(collect([[2, 1], [3]]).map(collect).map((c) {
+io.print(collection.from([[2, 1], [3]]).map(collection.from).map((c) {
   ^ c.sort().items
 }))
 
 ; collections of maps, functions, options, collections, in tasks, in loops
 $ m = map.make()
-$ c = collect([m, m])
+$ c = collection.from([m, m])
 c.items[0].put('x', 1)
 io.print(c)
-$ fs = collect([(x) {
+$ fs = collection.from([(x) {
   ^ x + 1
 }, (x) {
   ^ x * 10
@@ -42,11 +42,11 @@ io.print(fs.map((f) {
 io.print(fs.reverse().map((f) {
   ^ f(4)
 }).items)
-$ cc = collect([collect([2, 1]), collect([0])])
+$ cc = collection.from([collection.from([2, 1]), collection.from([0])])
 io.print(cc.map((c) {
   ^ c.sort()
 }).sort())
-+ t = collect(['b', 'a']).sort()
++ t = collection.from(['b', 'a']).sort()
 - r = t
 io.print(r.items)
 $ total = (c) {
@@ -57,22 +57,22 @@ $ total = (c) {
 ~ i = 0
 ~ sum = 0
 * i < 1000 {
-  ~ sum = sum + total(collect([i, 1]).map((x) {
+  ~ sum = sum + total(collection.from([i, 1]).map((x) {
     ^ x * i
   }))
   ~ i = i + 1
 }
 io.print(sum)
-$ none = collect([1]).filter((x) {
+$ none = collection.from([1]).filter((x) {
   ^ _
 })
 io.print(none.map((x) {
   ^ "{x}"
 }))
 io.print("{none.first()} {none.last()} {none.reverse()} {none.sort()} {none.is_empty()} {none.len()}")
-$ by = collect
+$ by = collection.from
 io.print(by([1]).len())
-| collect([5]).first() {
+| collection.from([5]).first() {
   $ v {
     io.print(v)
   }
@@ -80,8 +80,8 @@ io.print(by([1]).len())
     io.print('none')
   }
 }
-$ same = collect([1, 2]) == collect([1, 2])
+$ same = collection.from([1, 2]) == collection.from([1, 2])
 io.print(same)
-~ v = collect([3, 1])
+~ v = collection.from([3, 1])
 ~ v = v.sort()
 io.print(v)

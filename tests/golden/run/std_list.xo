@@ -3,7 +3,7 @@
 
 / std/io
 / std/list
-/ std/collect
+/ std/collection
 / std/collections/map
 
 % person {
@@ -34,11 +34,11 @@ $ people = [person{ name: 'Ada', age: 36 }, person{ name: 'Bo', age: 20 }, perso
 $ pairs = [(2, 'a'), (1, 'b'), (2, 'c'), (1, 'd')]
 $ nested = [[3, 1], [2], [1, 2]]
 
-$ no_ints = collect(ints).filter(nothing).items
-$ no_floats = collect(floats).filter(nothing).items
-$ no_strs = collect(strs).filter(nothing).items
-$ no_pairs = collect(pairs).filter(nothing).items
-$ no_nested = collect(nested).filter(nothing).items
+$ no_ints = collection.from(ints).filter(nothing).items
+$ no_floats = collection.from(floats).filter(nothing).items
+$ no_strs = collection.from(strs).filter(nothing).items
+$ no_pairs = collection.from(pairs).filter(nothing).items
+$ no_nested = collection.from(nested).filter(nothing).items
 
 io.print('-- len, is_empty')
 io.print("{list.len(ints)} {list.len(strs)} {list.len(nested)} {list.len(no_ints)} {list.len(no_nested)}")
@@ -68,7 +68,7 @@ io.print("{list.contains(paths, p'/a')} {list.contains(paths, p'/c')}")
 io.print("{list.contains(people, person{ name: 'Bo', age: 20 })} {list.contains(people, person{ name: 'Bo', age: 21 })}")
 io.print("{list.contains(pairs, (1, 'd'))} {list.contains(pairs, (1, 'a'))}")
 io.print("{list.contains(nested, [2])} {list.contains(nested, [2, 1])}")
-$ maybe = collect([0, 1]).map((i) {
+$ maybe = collection.from([0, 1]).map((i) {
   ^ list.get([7], i)
 }).items
 io.print("{maybe} {list.contains(maybe, list.get([7], 0))} {list.contains(maybe, list.get([8], 0))}")
@@ -95,7 +95,7 @@ $ named = [person{ name: 'Bo', age: 3 }, person{ name: 'Al', age: 9 }, person{ n
 io.print(list.sort(named))
 io.print(list.sort([{ b: 1, a: 2 }, { b: 2, a: 1 }, { b: 0, a: 2 }]))
 ; none, then values; ok, then err; shapes of a union as they are declared.
-io.print(list.sort(collect([1, 9, 0, 9]).map((i) {
+io.print(list.sort(collection.from([1, 9, 0, 9]).map((i) {
   ^ list.get([8, 7], i)
 }).items))
 $ even = (n) {
@@ -104,7 +104,7 @@ $ even = (n) {
   }
   ! "odd {n}"
 }
-io.print(list.sort(collect([3, 4, 1, 2]).map(even).items))
+io.print(list.sort(collection.from([3, 4, 1, 2]).map(even).items))
 % zebra {
   $ stripes = 0
 }
@@ -117,7 +117,7 @@ $ animal = (n) {
   }
   ^ ant{ legs: n }
 }
-io.print(list.sort(collect([2, 4, 1, 3]).map(animal).items))
+io.print(list.sort(collection.from([2, 4, 1, 3]).map(animal).items))
 ; Maps: fewer entries, then the least key that tells them apart, whatever the
 ; order they were put in.
 $ map_of = (entries) {
@@ -127,81 +127,81 @@ $ map_of = (entries) {
   }
   ^ m
 }
-$ maps = collect([[(3, 'c'), (1, 'a')], [(2, 'a')], [(1, 'a'), (2, 'z')], [(1, 'b'), (9, 'a')], [(1, 'a'), (3, 'b')]]).map(map_of).items
+$ maps = collection.from([[(3, 'c'), (1, 'a')], [(2, 'a')], [(1, 'a'), (2, 'z')], [(1, 'b'), (9, 'a')], [(1, 'a'), (3, 'b')]]).map(map_of).items
 io.print(list.sort(maps))
 ; All of it at once, ties by a value that `==` tells apart included.
 io.print(list.sort([({ k: [2, 1] }, 'x', _), ({ k: [2] }, 'y', |), ({ k: [2] }, 'y', _), ({ k: [2] }, 'x', |)]))
 
 io.print('-- sort_by')
-io.print(collect(ints).sort_by((a, b) {
+io.print(collection.from(ints).sort_by((a, b) {
   ^ a > b
 }).items)
 $ by_first = (a, b) {
   ^ a.0 < b.0
 }
-io.print(collect(pairs).sort_by(by_first).items)
-io.print("{collect(no_pairs).sort_by(by_first).items} {collect([(1, 'z')]).sort_by(by_first).items}")
-$ by_age = collect(people).sort_by((a, b) {
+io.print(collection.from(pairs).sort_by(by_first).items)
+io.print("{collection.from(no_pairs).sort_by(by_first).items} {collection.from([(1, 'z')]).sort_by(by_first).items}")
+$ by_age = collection.from(people).sort_by((a, b) {
   ^ a.age < b.age
 }).items
-io.print(collect(by_age).map((p) {
+io.print(collection.from(by_age).map((p) {
   ^ p.name
 }).items)
-io.print(collect(nested).sort_by((a, b) {
+io.print(collection.from(nested).sort_by((a, b) {
   ^ a.len < b.len
 }).items)
 ; Whatever the function answers, the sort ends with the same elements.
-io.print(collect(ints).sort_by((a, b) {
+io.print(collection.from(ints).sort_by((a, b) {
   ^ _
 }).items)
-io.print(list.len(collect(ints).sort_by((a, b) {
+io.print(list.len(collection.from(ints).sort_by((a, b) {
   ^ |
 }).items))
 
 io.print('-- map')
-io.print("{collect(ints).map(double).items} {collect(strs).map(double).items} {collect(no_ints).map(double).items}")
-io.print(collect(ints).map((x) {
+io.print("{collection.from(ints).map(double).items} {collection.from(strs).map(double).items} {collection.from(no_ints).map(double).items}")
+io.print(collection.from(ints).map((x) {
   ^ "#{x}"
 }).items)
-io.print(collect(no_ints).map((x) {
+io.print(collection.from(no_ints).map((x) {
   ^ "#{x}"
 }).items)
-io.print(collect(nested).map(list.len).items)
-io.print(collect(spans).map((d) {
+io.print(collection.from(nested).map(list.len).items)
+io.print(collection.from(spans).map((d) {
   ^ d > 1s
 }).items)
-io.print(collect(ints).map((x) {
+io.print(collection.from(ints).map((x) {
   ^ (x, [x])
 }).items)
 
 io.print('-- filter')
-io.print("{collect(ints).filter(anything).items} {collect(ints).filter(nothing).items} {collect(no_ints).filter(anything).items}")
-io.print(collect(strs).filter((s) {
+io.print("{collection.from(ints).filter(anything).items} {collection.from(ints).filter(nothing).items} {collection.from(no_ints).filter(anything).items}")
+io.print(collection.from(strs).filter((s) {
   ^ s.len > 3
 }).items)
-io.print(collect(pairs).filter((p) {
+io.print(collection.from(pairs).filter((p) {
   ^ p.0 == 2
 }).items)
 
 io.print('-- reduce')
-io.print("{collect(ints).reduce(0, add)} {collect(floats).reduce(0.0, add)} {collect(spans).reduce(0s, add)} {collect(strs).reduce('', add)}")
-io.print("{collect(no_ints).reduce(0, add)} {collect(no_floats).reduce(0.0, add)} {collect(no_strs).reduce('none', add)}")
-io.print(collect(ints).reduce(ints[0], (most, x) {
+io.print("{collection.from(ints).reduce(0, add)} {collection.from(floats).reduce(0.0, add)} {collection.from(spans).reduce(0s, add)} {collection.from(strs).reduce('', add)}")
+io.print("{collection.from(no_ints).reduce(0, add)} {collection.from(no_floats).reduce(0.0, add)} {collection.from(no_strs).reduce('none', add)}")
+io.print(collection.from(ints).reduce(ints[0], (most, x) {
   ? x > most {
     ^ x
   }
   ^ most
 }))
-io.print(collect(ints).reduce(100, (acc, x) {
+io.print(collection.from(ints).reduce(100, (acc, x) {
   ^ acc - x
 }))
-io.print(collect(ints).reduce('', (acc, x) {
+io.print(collection.from(ints).reduce('', (acc, x) {
   ^ "{acc}<{x}>"
 }))
-io.print(collect(no_ints).reduce('none left', (acc, x) {
+io.print(collection.from(no_ints).reduce('none left', (acc, x) {
   ^ "{acc}<{x}>"
 }))
-io.print(collect(strs).reduce(map.make(), (seen, s) {
+io.print(collection.from(strs).reduce(map.make(), (seen, s) {
   seen.put(s, s.len)
   ^ seen
 }))
@@ -212,22 +212,22 @@ $ word = "k{base}"
 $ above = (x) {
   ^ x + base > 11
 }
-io.print(collect(ints).filter(above).items)
-io.print(collect(ints).map((x) {
+io.print(collection.from(ints).filter(above).items)
+io.print(collection.from(ints).map((x) {
   ^ "{word}:{x}"
 }).items)
-io.print(collect(ints).reduce(0, (acc, x) {
+io.print(collection.from(ints).reduce(0, (acc, x) {
   ^ acc + x * base
 }))
-io.print(collect(ints).sort_by((a, b) {
+io.print(collection.from(ints).sort_by((a, b) {
   ^ a * base < b * base
 }).items)
-$ adders = collect(ints).map((n) {
+$ adders = collection.from(ints).map((n) {
   ^ (x) {
     ^ x + n
   }
 }).items
-io.print(collect(adders).map((add) {
+io.print(collection.from(adders).map((add) {
   ^ add(base)
 }).items)
 
@@ -236,14 +236,14 @@ $ paths_down = (n) {
   ? n <= 0 {
     ^ 1
   }
-  ^ collect(collect([n - 1, n - 2]).map(paths_down).items).reduce(0, add)
+  ^ collection.from(collection.from([n - 1, n - 2]).map(paths_down).items).reduce(0, add)
 }
 io.print(paths_down(6))
 $ is_even = (n) {
   ? n < 2 {
     ^ n == 0
   }
-  ^ list.is_empty(collect([n - 1]).filter(is_even).items)
+  ^ list.is_empty(collection.from([n - 1]).filter(is_even).items)
 }
 io.print("{is_even(6)} {is_even(7)}")
 
@@ -252,13 +252,13 @@ $ push = (xs, x) {
   ~ xs[] = x
 }
 $ log = [0]
-$ same = collect(ints).map((x) {
+$ same = collection.from(ints).map((x) {
   push(log, x)
   ^ x
 }).items
 io.print("{same} {log}")
 ~ grown = [1, 2]
-$ copied = collect(grown).map((x) {
+$ copied = collection.from(grown).map((x) {
   ? grown.len < 5 {
     push(grown, x * 10)
   }
@@ -270,9 +270,9 @@ io.print('-- results are new lists')
 $ one = [7]
 ~ sorted = list.sort(one)
 ~ sorted[] = 8
-~ kept = collect(one).filter(anything).items
+~ kept = collection.from(one).filter(anything).items
 ~ kept[0] = 9
-~ ordered = collect(one).sort_by((a, b) {
+~ ordered = collection.from(one).sort_by((a, b) {
   ^ a < b
 }).items
 ~ ordered[] = 6
@@ -287,6 +287,6 @@ io.print('-- the inputs')
 io.print("{ints} {floats} {strs}")
 io.print("{blobs} {spans} {paths}")
 io.print("{pairs} {nested}")
-io.print(collect(people).map((p) {
+io.print(collection.from(people).map((p) {
   ^ p.name
 }).items)

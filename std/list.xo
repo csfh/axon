@@ -1,4 +1,4 @@
-; std/list - The basics of lists. For more, and to chain, see std/collect.
+; std/list - The basics of lists. For more, and to chain, see std/collection.
 ;
 ; Public API:
 ;   \ len, is_empty, get, contains, sort
@@ -7,7 +7,7 @@
 ; Whether it can be compared or put in order is checked where the function is
 ; called (src/types/check/stdlist.c).
 
-/ std/collect
+/ std/collection
 
 ; The number of elements, an i64.
 $ len = (xs) {
@@ -22,18 +22,18 @@ $ is_empty = (xs) {
 ; The element at index `i` (an i64), or none when there is none at it. Unlike
 ; xs[i] it does not trap.
 $ get = (xs, i) {
-  ^ collect(xs).get(i)
+  ^ collection.from(xs).get(i)
 }
 
 ; Whether an element equals `x`, with the `==` of T.
 $ contains = (xs, x) {
-  ^ collect(xs).contains(x)
+  ^ collection.from(xs).contains(x)
 }
 
 ; A new list of the elements in ascending order. T is anything that `==`
-; compares; std/collect describes the order.
+; compares; std/collection describes the order.
 $ sort = (xs) {
-  ^ collect(xs).sort().items
+  ^ collection.from(xs).sort().items
 }
 
 \ len, is_empty, get, contains, sort

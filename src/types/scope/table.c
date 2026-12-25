@@ -536,26 +536,6 @@ void sc_report_missing(resolver_t *r, node_id_t at, str_t name, bool assign) {
     }
 }
 
-/*
- * The function that the name of module `mod` alone stands for: the one it
- * exports under its own name, as in `collect(xs)` for `/ std/collect`.
- */
-static symbol_id_t module_main(const resolver_t *r, const symbol_t *mod) {
-    void *raw = nullptr;
-    if (r->mods == nullptr || r->mod_exports == nullptr ||
-        mod->mod_id >= r->mods->modules.len ||
-        r->mods->modules.items[mod->mod_id].is_virtual_runtime ||
-        !map_lookup(&r->mod_exports[mod->mod_id], mod->name, &raw)) {
-        return SYMBOL_NONE;
-    }
-    const mod_export_t *exp = raw;
-    if (exp == nullptr || exp->is_shape ||
-        r->out->symbols.items[exp->sym].fn_value == NODE_NONE) {
-        return SYMBOL_NONE;
-    }
-    return exp->sym;
-}
-
 /* Resolves the identifier use `id`. */
 void sc_resolve_use(resolver_t *r, node_id_t id) {
     str_t name = sc_ident_name(r->ast, id);
@@ -565,11 +545,6 @@ void sc_resolve_use(resolver_t *r, node_id_t id) {
     case LOOKUP_OUTER: {
         const symbol_t *sym = &r->out->symbols.items[symbol];
         if (sym->kind == BIND_MODULE) {
-            symbol_id_t main = module_main(r, sym);
-            if (main != SYMBOL_NONE) {
-                r->out->symbol_of[id] = main;
-                break;
-            }
             REPORT(r, id, "'%.*s' is a module; use '%.*s.<name>'",
                    STR_ARG(name), STR_ARG(name));
         } else {

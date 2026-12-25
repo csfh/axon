@@ -14,12 +14,12 @@ ok      fn(i64, i64): 0 obligations
 ok      halves([i64]): 0 obligations
 ok      half(i64): 2 obligations
 unknown mapped([i64], fn)
-  std_list.xo:45: precondition of 'half': ? n >= 0, called at collect.xo:39: cannot be proven; the library calls it with any value
+  std_list.xo:45: precondition of 'half': ? n >= 0, called at collection.xo:39: cannot be proven; the library calls it with any value
 ok      signs([i64]): 0 obligations
 ok      sign(i64): 0 obligations
 unknown mapped([i64], fn)
-  collect.xo:39: a call of a function value: the preconditions of an unknown function cannot be checked
+  collection.xo:39: a call of a function value: the preconditions of an unknown function cannot be checked
 ok      add(i64, i64): 0 obligations
 unknown collection.reduce(i64, fn)
-  std_list.xo:71: precondition of 'add': ? acc == 0, called at collect.xo:157: cannot be proven; the library calls it with any value
+  std_list.xo:71: precondition of 'add': ? acc == 0, called at collection.xo:157: cannot be proven; the library calls it with any value
 11 ok, 0 failed, 5 unknown
