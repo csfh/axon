@@ -1,0 +1,58 @@
+; An LSD radix sort for lists of i64, one byte per pass. Stable.
+
+; The elements by key(x), an i64, in ascending order. Leaves `xs` as it is.
+$ sort_by_key = (xs, key) {
+  ~ from = xs
+  ~ from = []
+  ~ to = xs
+  ~ to = []
+  * x: xs {
+    ~ from[] = x
+    ~ to[] = x
+  }
+  ~ shift = 0
+  * shift < 64 {
+    ; The sign bit is in the last byte. Moving that byte up by 128 puts the
+    ; negative keys first.
+    ~ bias = 0
+    ? shift == 56 {
+      ~ bias = 128
+    }
+    ~ at = [0]
+    * i: 1..255 {
+      ~ at[] = 0
+    }
+    * x: from {
+      $ b = (key(x) >> shift) + bias & 255
+      ~ at[b] = at[b] + 1
+    }
+    ; A byte that is the same in every key moves nothing.
+    ? from.len > 0 && at[(key(from[0]) >> shift) + bias & 255] < from.len {
+      ; From counts to the index where each byte starts.
+      ~ sum = 0
+      * i: 0..255 {
+        $ n = at[i]
+        ~ at[i] = sum
+        ~ sum = sum + n
+      }
+      * x: from {
+        $ b = (key(x) >> shift) + bias & 255
+        ~ to[at[b]] = x
+        ~ at[b] = at[b] + 1
+      }
+      $ done = to
+      ~ to = from
+      ~ from = done
+    }
+    ~ shift = shift + 8
+  }
+  ^ from
+}
+
+$ sort = (xs) {
+  ^ sort_by_key(xs, (x) {
+    ^ x
+  })
+}
+
+\ sort, sort_by_key
