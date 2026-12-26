@@ -43,6 +43,31 @@ static uint64_t hash_i64(const xo_map_t *m, int64_t k) {
     return xo_map_siphash24(m->k0, m->k1, 1, &k, sizeof k);
 }
 
+/* Lengths around the ends of words, which the tag shifts by one byte. */
+static void test_siphash_values(void) {
+    static const struct {
+        uint64_t len;
+        uint64_t hash;
+    } want[] = {
+        {0, UINT64_C(0xa8048f752197f8cb)},
+        {1, UINT64_C(0xa41a828442baa772)},
+        {6, UINT64_C(0x2c3a8a6230ac4a1f)},
+        {7, UINT64_C(0x167ae177f3833fe4)},
+        {8, UINT64_C(0xb7f0d8d246f4a8b6)},
+        {14, UINT64_C(0xa844d3fe648dad64)},
+        {15, UINT64_C(0xbd1433d8a2ac4d2b)},
+        {16, UINT64_C(0x886e5403605db91a)},
+        {23, UINT64_C(0x3580dcdec7eecede)},
+    };
+    uint8_t data[24];
+    for (size_t i = 0; i < sizeof data; i++) {
+        data[i] = (uint8_t)(i * 37 + 200);
+    }
+    for (size_t i = 0; i < sizeof want / sizeof want[0]; i++) {
+        CHECK(xo_map_siphash24(10, 20, 3, data + 1, want[i].len) == want[i].hash);
+    }
+}
+
 static void test_siphash_and_seed_rules(void) {
     int64_t k = 1;
     const char *s = "1";
@@ -390,6 +415,7 @@ static void test_list_order(void) {
 }
 
 int main(void) {
+    RUN(test_siphash_values);
     RUN(test_siphash_and_seed_rules);
     RUN(test_growth_and_tombstone_compaction);
     RUN(test_rc_element_callbacks_and_region_map);

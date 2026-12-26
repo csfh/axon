@@ -45,6 +45,19 @@ static inline uint64_t load_le64(const uint8_t *p) {
     return v;
 }
 
+/* The `n` bytes at `p`, 1 to 7 of them, as the low bytes of a word. */
+static inline uint64_t load_le_tail(const uint8_t *p, size_t n) {
+    uint64_t v = 0;
+    for (size_t i = 0; i < n; i++) {
+        v |= (uint64_t)p[i] << (8 * i);
+    }
+    return v;
+}
+
+/*
+ * What is hashed is the byte `tag` and then `data`. So each word that goes in has the
+ * last byte of the word before it, or the tag, below the first 7 bytes of its own.
+ */
 uint64_t xo_map_siphash24(uint64_t k0, uint64_t k1, uint8_t tag, const void *data,
                           uint64_t len) {
     uint64_t v0 = UINT64_C(0x736f6d6570736575) ^ k0;
@@ -52,36 +65,30 @@ uint64_t xo_map_siphash24(uint64_t k0, uint64_t k1, uint8_t tag, const void *dat
     uint64_t v2 = UINT64_C(0x6c7967656e657261) ^ k0;
     uint64_t v3 = UINT64_C(0x7465646279746573) ^ k1;
 
-    uint64_t total_len = len + 1;
-    uint64_t b = total_len << 56;
     const uint8_t *bytes = data;
-
-    /* Feed 1-byte kind tag followed by `len` payload bytes. */
-    uint8_t buf[8];
-    size_t in_buf = 0;
-    buf[in_buf++] = tag;
-    uint64_t off = 0;
-    while (off < len) {
-        size_t take = 8 - in_buf;
-        if (take > (size_t)(len - off)) {
-            take = (size_t)(len - off);
-        }
-        memcpy(buf + in_buf, bytes + off, take);
-        in_buf += take;
-        off += take;
-        if (in_buf == 8) {
-            uint64_t m = load_le64(buf);
-            v3 ^= m;
-            sipround(&v0, &v1, &v2, &v3);
-            sipround(&v0, &v1, &v2, &v3);
-            v0 ^= m;
-            in_buf = 0;
-        }
+    uint64_t left = len;
+    uint64_t low = tag;
+    for (; left >= 8; left -= 8, bytes += 8) {
+        uint64_t word = load_le64(bytes);
+        uint64_t m = low | word << 8;
+        low = word >> 56;
+        v3 ^= m;
+        sipround(&v0, &v1, &v2, &v3);
+        sipround(&v0, &v1, &v2, &v3);
+        v0 ^= m;
     }
-    for (size_t i = in_buf; i < 8; i++) {
-        buf[i] = 0;
+    uint64_t b = (len + 1) << 56;
+    if (left > 0) {
+        low |= load_le_tail(bytes, (size_t)left) << 8;
     }
-    b |= load_le64(buf);
+    if (left == 7) {
+        v3 ^= low;
+        sipround(&v0, &v1, &v2, &v3);
+        sipround(&v0, &v1, &v2, &v3);
+        v0 ^= low;
+    } else {
+        b |= low;
+    }
     v3 ^= b;
     sipround(&v0, &v1, &v2, &v3);
     sipround(&v0, &v1, &v2, &v3);
