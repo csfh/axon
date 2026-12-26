@@ -186,6 +186,13 @@ enum : uint16_t {
 
     /* Call node: `runtime.before(a, b)`, the order that `list.sort` sorts by. */
     RESOLVE_F_BEFORE = 1u << 13,
+
+    /*
+     * Call node: `runtime.sort_numbers(to, from)`. If the lists hold numbers, it puts
+     * those of `from` in the empty list `to`, in that order, and is `|`. Otherwise it
+     * does nothing and is `_`.
+     */
+    RESOLVE_F_SORT_NUMBERS = 1u << 14,
 };
 
 /*

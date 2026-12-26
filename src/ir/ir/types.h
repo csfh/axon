@@ -48,6 +48,7 @@ typedef enum : uint8_t {
      * (`ir_inst_allocates()` returns true). `IR_LIST_GET` and `IR_LIST_SET`
      * trap on out-of-bounds or negative indices. `IR_LIST_PUSH` appends and
      * grows using the list's owning region (or `realloc` for RC lists).
+     * `IR_LIST_SORT` fills an empty list with the numbers of another, in order.
      */
     IR_LIST_NEW,
     IR_LIST_LEN,
@@ -55,6 +56,7 @@ typedef enum : uint8_t {
     IR_LIST_SET,
     IR_LIST_PUSH,
     IR_LIST_RESERVE,
+    IR_LIST_SORT,
     /*
      * Builds an interpolated (computed) `str` from literal string-pool pieces
      * and formatted hole expressions (`ir_inst_allocates()` returns true).

@@ -1147,7 +1147,7 @@ static void scan_future_writes_in_fn(smt_enc_t *e, const ir_fn_t *fn, uint32_t s
                 if (list < nlists) {
                     write_data[list] = true;
                 }
-            } else if (in->op == IR_LIST_PUSH) {
+            } else if (in->op == IR_LIST_PUSH || in->op == IR_LIST_SORT) {
                 uint32_t list = smt_list_index(e->prog, in->aux_type);
                 if (list < nlists) {
                     write_data[list] = true;

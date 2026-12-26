@@ -86,7 +86,7 @@ collide at link or JIT time. A small uncached per-invocation glue object emits
 `xo.main_print`/`xo.main_bench` (JIT, only when `<main>` returns `str`, `[T]`,
 or a shape) or C `main()` (AOT).
 
-Entries live at `$XO_CACHE_DIR/v16/fn/<hh>/<64-hex>.o` (default
+Entries live at `$XO_CACHE_DIR/v17/fn/<hh>/<64-hex>.o` (default
 `$XDG_CACHE_HOME/xo` or `$HOME/.cache/xo`). Pass `--no-cache` or set
 `XO_NO_CACHE=1` to bypass the cache. `xo cache stats` reports both new `.o`
 entries and any leftover legacy `v1/*.xoc` files; `xo cache clear` deletes

@@ -1438,7 +1438,7 @@ static bool loop_overwrites_list_elem(const smt_program_t *prog, const ir_fn_t *
         const ir_block_t *blk = &fn->blocks.items[b];
         for (uint32_t i = 0; i < blk->inst_count; i++) {
             const ir_inst_t *in = &fn->insts.items[blk->first_inst + i];
-            if (in->op == IR_LIST_SET && in->aux_type == elem) {
+            if ((in->op == IR_LIST_SET || in->op == IR_LIST_SORT) && in->aux_type == elem) {
                 return true;
             }
             if (in->op == IR_CALL_INDIRECT) {

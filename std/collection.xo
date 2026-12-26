@@ -171,6 +171,11 @@ $ sorted = (xs, less) {
   ;   - maps go by how many entries they have, then by the least key that only
   ;     one has, whose map comes first, or that has different values
   $ sort = () {
+    ; The runtime does this for a list of numbers, and much faster.
+    $ out = empty_like(.items)
+    ? runtime.sort_numbers(out, .items) {
+      ^ from(out)
+    }
     ^ .sort_by((a, b) {
       ^ runtime.before(a, b)
     })

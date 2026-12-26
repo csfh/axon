@@ -54,6 +54,7 @@
  *       list.set <T> %<xs>, %<i>, %<v>
  *       list.push <T> %<xs>, %<v>
  *       list.reserve <T> %<xs>, %<cap>
+ *       list.sort <T> %<to>, %<from>
  *       %<val> = str.build(<part>, ...) [region <scope_id> | rc]
  *       retain <type> %<val>
  *       release <type> %<val>

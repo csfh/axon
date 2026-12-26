@@ -1,0 +1,95 @@
+; list.sort has a sort of its own for lists of numbers. For every type of number it
+; has to give what the merge sort gives, which a list of tuples goes through.
+
+/ std/io
+/ std/list
+/ std/collection
+
+$ same = (xs) {
+  $ pairs = collection.from(xs).map((x) {
+    ^ (x, 0)
+  }).items
+  $ want = collection.from(list.sort(pairs)).map((pair) {
+    ^ pair.0
+  }).items
+  ; As text, so that -0.0 is not 0.0 and NaN is itself.
+  ^ "{list.sort(xs)}" == "{want}"
+}
+
+; `n` numbers with no pattern, all bits in use.
+$ noise = (n) {
+  ~ out = [0]
+  ~ out = []
+  ~ x = 88172645463325252
+  * i: 0..n {
+    ~ x = x ^ (x << 13)
+    ~ x = x ^ ((x >> 7) & 0x1ffffffffffffff)
+    ~ x = x ^ (x << 17)
+    ~ out[] = x
+  }
+  ^ out
+}
+
+$ check = (n) {
+  $ xs = collection.from(noise(n))
+  $ nan = 0.0 / 0.0
+  $ results = [
+    same(xs.items),
+    same(xs.map((x) {
+      ^ <i32> (x & 0x7fffffff) - <i32> 0x3fffffff
+    }).items),
+    same(xs.map((x) {
+      ^ <i16> (x % 32768)
+    }).items),
+    same(xs.map((x) {
+      ^ <i8> (x % 128)
+    }).items),
+    same(xs.map((x) {
+      ^ <ui64> (x & 0x7fffffffffffffff) * <ui64> 2
+    }).items),
+    same(xs.map((x) {
+      ^ <ui32> (x & 0xffffffff)
+    }).items),
+    same(xs.map((x) {
+      ^ <ui16> (x & 0xffff)
+    }).items),
+    same(xs.map((x) {
+      ^ <ui8> (x & 0xff)
+    }).items),
+    same(xs.map((x) {
+      ^ x % 10
+    }).items),
+    same(xs.map((x) {
+      ^ [3s, -1ms, 0s, 5us, 2h, -4m, 3000ms, 1s][x & 7]
+    }).items),
+    same(xs.map((x) {
+      ^ <f64> x
+    }).items),
+    same(xs.map((x) {
+      ^ <f64> (x % 1000) / 1000.0
+    }).items),
+    same(xs.map((x) {
+      ^ <f32> (x % 1000)
+    }).items),
+    same(xs.map((x) {
+      ? x % 5 == 0 {
+        ^ nan
+      }
+      ? x % 5 == 1 {
+        ^ -0.0
+      }
+      ^ <f64> (x % 5 - 2)
+    }).items)
+  ]
+  io.print("{n} {results}")
+}
+
+* n: [0, 1, 2, 31, 32, 33, 100, 1000] {
+  check(n)
+}
+
+; The list itself stays as it was, and the result can grow.
+$ xs = [3, 1, 2]
+~ sorted = list.sort(xs)
+~ sorted[] = 9
+io.print("{xs} {sorted}")

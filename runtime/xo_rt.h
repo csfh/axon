@@ -215,6 +215,25 @@ void xo_list_free_data(void *data);
  */
 int32_t xo_list_cmp(const xo_list_t *a, const xo_list_t *b, uint64_t elem_size,
                     int32_t (*elem_cmp)(const void *a, const void *b));
+/* The types of number that xo_list_sort() takes. */
+typedef enum xo_num_t : uint32_t {
+    XO_NUM_I8,
+    XO_NUM_I16,
+    XO_NUM_I32,
+    XO_NUM_I64,
+    XO_NUM_U8,
+    XO_NUM_U16,
+    XO_NUM_U32,
+    XO_NUM_U64,
+    XO_NUM_F32,
+    XO_NUM_F64,
+} xo_num_t;
+
+/*
+ * Puts the elements of `from`, numbers of the xo_num_t `kind`, into the empty list
+ * `to` in the order of `runtime.before`. Equal ones stay in order.
+ */
+void xo_list_sort(xo_list_t *to, const xo_list_t *from, uint32_t kind);
 
 /*
  * Heap map header (`xo_map_t`).

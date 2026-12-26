@@ -288,6 +288,7 @@ bool bounds_clone_loop_unchecked(arena_t *arena, ir_fn_t *fn,
             case IR_LIST_GET:
             case IR_LIST_PUSH:
             case IR_LIST_RESERVE:
+            case IR_LIST_SORT:
             case IR_PTR_STORE:
             case IR_BINOP:
                 in.binop.lhs = RM(in.binop.lhs);

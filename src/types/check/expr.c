@@ -337,6 +337,23 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
         }
         return TYPE_BOOL;
     }
+    if ((k->c->names.flags[id] & RESOLVE_F_SORT_NUMBERS) != 0) {
+        node_list_t args = ast_kids(k->c->ast, id);
+        type_id_t types[2] = {TYPE_ERROR, TYPE_ERROR};
+        for (uint32_t i = 0; i < args.len; i++) {
+            type_id_t aty = ck_check_expr(k, args.items[i]);
+            if (aty == TYPE_UNKNOWN) {
+                ck_saw_unknown(k);
+            }
+            types[i < 2 ? i : 1] = aty;
+        }
+        if (!type_is_sentinel(types[0]) && !type_is_sentinel(types[1]) &&
+            (types[0] != types[1] || !type_is_list(&k->c->types, types[0]))) {
+            REPORT(k, id, "'runtime.sort_numbers' expects two lists of one type");
+            return TYPE_ERROR;
+        }
+        return TYPE_BOOL;
+    }
     if ((k->c->names.flags[id] & RESOLVE_F_RTCALL) != 0) {
         return check_rtcall(k, id, node);
     }

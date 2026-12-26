@@ -491,6 +491,7 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
             case IR_LIST_GET:
             case IR_LIST_PUSH:
             case IR_LIST_RESERVE:
+            case IR_LIST_SORT:
             case IR_PTR_STORE:
             case IR_BINOP:
                 xo_blake3_u32(h, canon_id(&vals, in->binop.lhs));

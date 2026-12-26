@@ -237,6 +237,7 @@ static bool compact_values(arena_t *arena, ir_fn_t *fn, bool *oom) {
             case IR_LIST_GET:
             case IR_LIST_PUSH:
             case IR_LIST_RESERVE:
+            case IR_LIST_SORT:
             case IR_PTR_STORE:
             case IR_BINOP:
                 in->binop.lhs = RM(in->binop.lhs);

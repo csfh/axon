@@ -13,6 +13,7 @@
 #include <inttypes.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "xo_rt.h"
@@ -854,6 +855,44 @@ static bool values_equal(const ir_module_t *mod, type_id_t ty, run_val_t a, run_
         return vty == TYPE_UNIT || values_equal(mod, vty, *a.sum.payload, *b.sum.payload);
     }
     return false;
+}
+
+static int compare_signed(const void *pa, const void *pb) {
+    int64_t a = sign_ext(((const run_val_t *)pa)->u, TYPE_I64);
+    int64_t b = sign_ext(((const run_val_t *)pb)->u, TYPE_I64);
+    return (a > b) - (a < b);
+}
+
+static int compare_unsigned(const void *pa, const void *pb) {
+    uint64_t a = ((const run_val_t *)pa)->u;
+    uint64_t b = ((const run_val_t *)pb)->u;
+    return (a > b) - (a < b);
+}
+
+/* Fills `to` with the integers or durations of `from`, in order. False if it cannot. */
+static bool sort_ints(run_ctx_t *ctx, run_list_t *to, const run_list_t *from, type_id_t elem) {
+    if (to == nullptr || from == nullptr || (!type_is_int(elem) && elem != TYPE_DURATION)) {
+        return false;
+    }
+    if (from->len == 0) {
+        return true;
+    }
+    run_val_t *items = arena_alloc(ctx->arena, from->len * sizeof *items);
+    if (items == nullptr) {
+        return false;
+    }
+    bool is_signed = !type_is_unsigned_int(elem);
+    for (size_t i = 0; i < from->len; i++) {
+        uint64_t u = from->items[i].u;
+        items[i] = from->items[i];
+        items[i].u = is_signed ? (uint64_t)sign_ext(u, elem) : mask_int(u, elem);
+    }
+    qsort(items, from->len, sizeof *items, is_signed ? compare_signed : compare_unsigned);
+    for (size_t i = 0; i < from->len; i++) {
+        items[i].u = mask_int(items[i].u, elem);
+    }
+    *to = (run_list_t){.items = items, .len = from->len, .cap = from->len};
+    return true;
 }
 
 static bool eval_binop(run_ctx_t *ctx, bool active, uint32_t fn_id, uint32_t inst,
@@ -1767,6 +1806,12 @@ static bool exec_fn(run_ctx_t *ctx, const ir_fn_t *fn, const run_val_t *args, ui
                 list->items[list->len++] = vals[in->binop.rhs];
                 break;
             }
+            case IR_LIST_SORT:
+                if (!sort_ints(ctx, vals[in->binop.lhs].list, vals[in->binop.rhs].list,
+                               in->aux_type)) {
+                    stop_run(ctx, SMT_RUN_INCONCLUSIVE);
+                }
+                break;
             case IR_STR_BUILD: {
                 xo_strbuf_t sb;
                 xo_strbuf_init(&sb);

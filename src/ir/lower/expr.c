@@ -589,6 +589,27 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
             return lw_emit_binop(l, IR_OP_BEFORE, lw_cur_type_of(l, args.items[0]), TYPE_BOOL,
                                  lhs, rhs);
         }
+        if ((lw_cur_flags_of(l, id) & RESOLVE_F_SORT_NUMBERS) != 0) {
+            node_list_t args = ast_kids(ast, id);
+            ir_val_t to = lw_lower_expr(l, args.items[0]);
+            ir_val_t from = lw_lower_expr(l, args.items[1]);
+            if (l->oom || l->error != nullptr) {
+                return IR_VAL_NONE;
+            }
+            type_id_t elem = type_list_elem(l->mod->types, lw_cur_type_of(l, args.items[0]));
+            bool numbers = type_is_numeric(elem) || elem == TYPE_DURATION;
+            if (numbers) {
+                ir_inst_t in = {
+                    .op = IR_LIST_SORT,
+                    .tok_op = TOK_EOF,
+                    .type = TYPE_UNIT,
+                    .aux_type = elem,
+                    .binop = {.lhs = to, .rhs = from},
+                };
+                (void)lw_emit_inst(l, in, false);
+            }
+            return lw_emit_const_bool(l, numbers);
+        }
         if ((lw_cur_flags_of(l, id) & RESOLVE_F_RTCALL) != 0) {
             node_list_t arg_nodes = ast_kids(ast, id);
             uint32_t rid = rtcall_find(ast_node_text(ast, ast_get(ast, node->a)->b));

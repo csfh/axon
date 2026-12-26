@@ -71,14 +71,14 @@ shape collection([[fn(i64) -> i64]])
   $ method sort_by
   $ method reverse
 instance 0 <main>() -> unit
-  #17 bind_item: fn#19 $ sym 85 inc slot 52:19
+  #17 bind_item: fn#19 $ sym 86 inc slot 53:19
   #19 function: fn#19
-  #27 bind_item: fn#29 $ sym 86 less slot 52:20
+  #27 bind_item: fn#29 $ sym 87 less slot 53:20
   #29 function: fn#29
-  #51 bind_item: [fn(i64) -> i64] $ sym 95 fns slot 52:24
+  #51 bind_item: [fn(i64) -> i64] $ sym 96 fns slot 53:24
   #53 list: [fn(i64) -> i64]
-  #54 ident: fn(i64) -> i64 sym 85 inc
-  #56 ident: [fn(i64) -> i64] sym 95 fns
+  #54 ident: fn(i64) -> i64 sym 86 inc
+  #56 ident: [fn(i64) -> i64] sym 96 fns
   #57 index: fn(i64) -> i64
   #58 number: i64
   #59 call: i64
@@ -87,8 +87,8 @@ instance 0 <main>() -> unit
   #65 call: <error>
   #67 field: fn#850
   #69 call: <error>
-  #70 ident: [fn(i64) -> i64] sym 95 fns
-  #71 ident: fn#19 sym 85 inc
+  #70 ident: [fn(i64) -> i64] sym 96 fns
+  #71 ident: fn#19 sym 86 inc
   #74 field: fn#661
   #76 call: <error>
   #78 field: fn#850
@@ -96,12 +96,12 @@ instance 0 <main>() -> unit
   #81 list: [(i64, fn#19)]
   #82 tuple: (i64, fn#19)
   #83 number: i64
-  #84 ident: fn#19 sym 85 inc
+  #84 ident: fn#19 sym 86 inc
   #85 tuple: (i64, fn#19)
   #86 number: i64
-  #87 ident: fn#19 sym 85 inc
-  #88 spawn: task(i64, never) $ sym 96 task slot 52:25
-  #90 ident: fn#19 sym 85 inc
+  #87 ident: fn#19 sym 86 inc
+  #88 spawn: task(i64, never) $ sym 97 task slot 53:25
+  #90 ident: fn#19 sym 86 inc
   #91 call: i64 -> instance 1
   #92 number: i64
   #95 field: fn#661
@@ -109,10 +109,10 @@ instance 0 <main>() -> unit
   #99 field: fn#850
   #101 call: <error>
   #102 list: [task(i64, never)]
-  #103 ident: task(i64, never) sym 96 task
-  #104 ident: task(i64, never) sym 96 task
-  #105 join: i64 $ sym 97 done slot 52:26
-  #107 ident: task(i64, never) sym 96 task
+  #103 ident: task(i64, never) sym 97 task
+  #104 ident: task(i64, never) sym 97 task
+  #105 join: i64 $ sym 98 done slot 53:26
+  #107 ident: task(i64, never) sym 97 task
   #110 field: fn#661
   #112 call: <error>
   #114 field: fn#850
@@ -132,7 +132,7 @@ instance 0 <main>() -> unit
   #139 field: fn#867
   #141 call: <error>
   #142 list: [fn(i64) -> i64]
-  #143 ident: fn(i64) -> i64 sym 85 inc
+  #143 ident: fn(i64) -> i64 sym 86 inc
   #146 field: fn#661
   #148 call: <error>
   #150 field: fn#867
@@ -140,23 +140,23 @@ instance 0 <main>() -> unit
   #153 list: [(i64, fn#19)]
   #154 tuple: (i64, fn#19)
   #155 number: i64
-  #156 ident: fn#19 sym 85 inc
+  #156 ident: fn#19 sym 86 inc
   #159 field: fn#661
   #161 call: <error>
   #163 field: fn#867
   #165 call: <error>
   #166 list: [[fn(i64) -> i64]]
   #167 list: [fn(i64) -> i64]
-  #168 ident: fn(i64) -> i64 sym 85 inc
+  #168 ident: fn(i64) -> i64 sym 86 inc
   #171 field: fn#661
   #173 call: <error>
   #175 field: fn#867
   #177 call: <error>
   #178 list: [{ f: fn(i64) -> i64 }]
   #179 object: { f: fn(i64) -> i64 }
-  #182 ident: fn(i64) -> i64 sym 85 inc
-  #183 spawn: task(i64, never) $ sym 98 other slot 52:27
-  #185 ident: fn#19 sym 85 inc
+  #182 ident: fn(i64) -> i64 sym 86 inc
+  #183 spawn: task(i64, never) $ sym 99 other slot 53:27
+  #185 ident: fn#19 sym 86 inc
   #186 call: i64 -> instance 1
   #187 number: i64
   #190 field: fn#661
@@ -164,9 +164,9 @@ instance 0 <main>() -> unit
   #194 field: fn#867
   #196 call: <error>
   #197 list: [task(i64, never)]
-  #198 ident: task(i64, never) sym 98 other
-  #199 join: i64 $ sym 99 finished slot 52:28
-  #201 ident: task(i64, never) sym 98 other
+  #198 ident: task(i64, never) sym 99 other
+  #199 join: i64 $ sym 100 finished slot 53:28
+  #201 ident: task(i64, never) sym 99 other
   #204 field: fn#661
   #206 call: <error>
   #208 field: fn#833
@@ -194,7 +194,7 @@ instance 0 <main>() -> unit
   #248 call: collection([i64]) -> instance 2
   #249 list: [i64]
   #250 number: i64
-  #251 field: fn#1327
+  #251 field: fn#1347
   #253 call: <error>
   #254 number: i64
   #255 field: <error>
@@ -204,9 +204,9 @@ instance 0 <main>() -> unit
   #265 call: collection([i64]) -> instance 2
   #266 list: [i64]
   #267 number: i64
-  #268 field: fn#1327
+  #268 field: fn#1347
   #270 call: <error>
-  #271 ident: fn#19 sym 85 inc
+  #271 ident: fn#19 sym 86 inc
   #272 field: <error>
   #276 field: fn#661
   #278 call: <error>
@@ -214,7 +214,7 @@ instance 0 <main>() -> unit
   #282 call: collection([i64]) -> instance 2
   #283 list: [i64]
   #284 number: i64
-  #285 field: fn#1327
+  #285 field: fn#1347
   #287 call: <error>
   #288 function: fn#288
   #296 field: <error>
@@ -226,9 +226,9 @@ instance 0 <main>() -> unit
   #308 tuple: (i64, i64)
   #309 number: i64
   #310 number: i64
-  #311 field: fn#1327
+  #311 field: fn#1347
   #313 call: collection([(i64, i64)]) -> instance 6
-  #314 ident: fn#29 sym 86 less
+  #314 ident: fn#29 sym 87 less
   #315 field: [(i64, i64)]
   #319 field: fn#661
   #321 call: <error>
@@ -238,7 +238,7 @@ instance 0 <main>() -> unit
   #327 number: i64
   #328 field: fn#1237
   #330 call: <error>
-  #331 ident: fn#29 sym 86 less
+  #331 ident: fn#29 sym 87 less
   #332 field: <error>
   #336 field: fn#661
   #338 call: <error>
@@ -258,7 +258,7 @@ instance 0 <main>() -> unit
   #363 string: str
   #364 field: fn#1237
   #366 call: <error>
-  #367 ident: fn#19 sym 85 inc
+  #367 ident: fn#19 sym 86 inc
   #368 field: <error>
   #372 field: fn#661
   #374 call: <error>
@@ -268,7 +268,7 @@ instance 0 <main>() -> unit
   #380 number: i64
   #381 field: fn#1251
   #383 call: <error>
-  #384 ident: fn#19 sym 85 inc
+  #384 ident: fn#19 sym 86 inc
   #385 field: <error>
   #389 field: fn#661
   #391 call: <error>
@@ -278,7 +278,7 @@ instance 0 <main>() -> unit
   #397 number: i64
   #398 field: fn#1251
   #400 call: <error>
-  #401 ident: fn#29 sym 86 less
+  #401 ident: fn#29 sym 87 less
   #402 field: <error>
   #406 field: fn#661
   #408 call: <error>
@@ -299,16 +299,16 @@ instance 0 <main>() -> unit
   #436 field: fn#1282
   #438 call: <error>
   #439 number: i64
-  #440 ident: fn#19 sym 85 inc
-  #442 bind_item: fn#444 $ sym 87 dec slot 52:21
+  #440 ident: fn#19 sym 86 inc
+  #442 bind_item: fn#444 $ sym 88 dec slot 53:21
   #444 function: fn#444
-  #452 bind_item: [fn(i64) -> i64] $ sym 105 steps slot 52:29
+  #452 bind_item: [fn(i64) -> i64] $ sym 106 steps slot 53:29
   #454 list: [fn(i64) -> i64]
-  #455 ident: fn(i64) -> i64 sym 85 inc
-  #456 ident: fn(i64) -> i64 sym 87 dec
+  #455 ident: fn(i64) -> i64 sym 86 inc
+  #456 ident: fn(i64) -> i64 sym 88 dec
   #459 field: fn#661
   #461 call: unit -> instance 10
-  #462 ident: [fn(i64) -> i64] sym 105 steps
+  #462 ident: [fn(i64) -> i64] sym 106 steps
   #463 index: fn(i64) -> i64
   #464 number: i64
   #465 call: i64
@@ -321,7 +321,7 @@ instance 0 <main>() -> unit
   #477 string: str
   #478 field: fn#1237
   #480 call: <error>
-  #481 ident: [fn(i64) -> i64] sym 105 steps
+  #481 ident: [fn(i64) -> i64] sym 106 steps
   #482 index: fn(i64) -> i64
   #483 number: i64
   #484 field: <error>
@@ -333,7 +333,7 @@ instance 0 <main>() -> unit
   #496 number: i64
   #497 field: fn#1251
   #499 call: <error>
-  #500 ident: [fn(i64) -> i64] sym 105 steps
+  #500 ident: [fn(i64) -> i64] sym 106 steps
   #501 index: fn(i64) -> i64
   #502 number: i64
   #503 field: <error>
@@ -348,7 +348,7 @@ instance 0 <main>() -> unit
   #523 call: <error>
   #524 number: i64
   #527 call: <error>
-  #528 ident: fn#19 sym 85 inc
+  #528 ident: fn#19 sym 86 inc
   #529 field: <error>
   #533 field: fn#661
   #535 call: <error>
@@ -359,41 +359,41 @@ instance 0 <main>() -> unit
   #545 call: <error>
   #547 field: fn#811
   #549 call: <error>
-  #551 bind_item: fn#867 $ sym 106 ordered slot 52:30
+  #551 bind_item: fn#867 $ sym 107 ordered slot 53:30
   #554 field: fn#867
   #558 field: fn#661
   #560 call: <error>
-  #561 ident: fn#867 sym 106 ordered
+  #561 ident: fn#867 sym 107 ordered
   #562 call: <error>
   #563 list: [fn(i64) -> i64]
-  #564 ident: fn(i64) -> i64 sym 85 inc
+  #564 ident: fn(i64) -> i64 sym 86 inc
   #567 field: fn#661
   #569 call: unit -> instance 15
   #570 string: str
-  #572 bind_item: fn#574 $ sym 88 in_order slot 52:22
+  #572 bind_item: fn#574 $ sym 89 in_order slot 53:22
   #574 function: fn#574
   #585 field: fn#661
   #587 call: <error>
-  #588 ident: fn#574 sym 88 in_order
+  #588 ident: fn#574 sym 89 in_order
   #589 call: <error> -> instance 16
   #590 list: [fn(i64) -> i64]
-  #591 ident: fn(i64) -> i64 sym 85 inc
+  #591 ident: fn(i64) -> i64 sym 86 inc
   #594 field: fn#661
   #596 call: <error>
   #598 field: fn#901
   #600 call: collection([[fn(i64) -> i64]]) -> instance 17
   #601 list: [[fn(i64) -> i64]]
   #602 list: [fn(i64) -> i64]
-  #603 ident: fn(i64) -> i64 sym 85 inc
+  #603 ident: fn(i64) -> i64 sym 86 inc
   #604 field: fn#1237
   #606 call: <error>
   #608 field: fn#867
   #610 field: <error>
-  #613 bind_item: fn#615 $ sym 89 count slot 52:23
+  #613 bind_item: fn#615 $ sym 90 count slot 53:23
   #615 function: fn#615
   #648 field: fn#661
   #650 call: unit -> instance 10
-  #651 ident: fn#615 sym 89 count
+  #651 ident: fn#615 sym 90 count
   #652 call: i64 -> instance 18
   #653 number: i64
   #659 bind_item: fn#661 $ sym 1 print slot 0:0
@@ -416,15 +416,15 @@ instance 0 <main>() -> unit
   #768 function: fn#768
   #779 bind_item: fn#781 $ sym 10 is_stdout_tty slot 0:9
   #781 function: fn#781
-  #809 bind_item: fn#811 $ sym 70 len slot 46:14
+  #809 bind_item: fn#811 $ sym 71 len slot 47:14
   #811 function: fn#811
-  #819 bind_item: fn#821 $ sym 71 is_empty slot 46:15
+  #819 bind_item: fn#821 $ sym 72 is_empty slot 47:15
   #821 function: fn#821
-  #831 bind_item: fn#833 $ sym 72 get slot 46:16
+  #831 bind_item: fn#833 $ sym 73 get slot 47:16
   #833 function: fn#833
-  #848 bind_item: fn#850 $ sym 73 contains slot 46:17
+  #848 bind_item: fn#850 $ sym 74 contains slot 47:17
   #850 function: fn#850
-  #865 bind_item: fn#867 $ sym 74 sort slot 46:18
+  #865 bind_item: fn#867 $ sym 75 sort slot 47:18
   #867 function: fn#867
   #899 bind_item: fn#901 $ sym 18 from slot 11:10
   #901 function: fn#901
@@ -435,8 +435,8 @@ instance 0 <main>() -> unit
   #981 bind_item: fn#983 $ sym 21 sorted slot 11:13
   #983 function: fn#983
 instance 1 inc(i64) -> i64
-  #20 ident: i64 param sym 90 x slot 53:0
-  #23 ident: i64 sym 90 x
+  #20 ident: i64 param sym 91 x slot 54:0
+  #23 ident: i64 sym 91 x
   #24 number: i64
   #25 binary: i64
 instance 2 from([i64]) -> collection([i64])
@@ -444,29 +444,29 @@ instance 2 from([i64]) -> collection([i64])
   #910 ident: [i64] sym 22 xs
   #911 named_struct: collection([i64])
 instance 3 <fn#288>(i64, i64) -> i64
-  #289 ident: i64 param sym 100 a slot 56:0
-  #290 ident: i64 param sym 101 b slot 56:1
-  #293 ident: i64 sym 100 a
-  #294 ident: i64 sym 101 b
+  #289 ident: i64 param sym 101 a slot 57:0
+  #290 ident: i64 param sym 102 b slot 57:1
+  #293 ident: i64 sym 101 a
+  #294 ident: i64 sym 102 b
   #295 binary: i64
 instance 4 from([(i64, i64)]) -> collection([(i64, i64)])
   #902 ident: [(i64, i64)] param sym 22 xs slot 12:0
   #910 ident: [(i64, i64)] sym 22 xs
   #911 named_struct: collection([(i64, i64)])
 instance 5 less((i64, i64), (i64, i64)) -> bool
-  #30 ident: (i64, i64) param sym 91 a slot 54:0
-  #31 ident: (i64, i64) param sym 92 b slot 54:1
-  #34 ident: (i64, i64) sym 91 a
-  #35 ident: (i64, i64) sym 92 b
+  #30 ident: (i64, i64) param sym 92 a slot 55:0
+  #31 ident: (i64, i64) param sym 93 b slot 55:1
+  #34 ident: (i64, i64) sym 92 a
+  #35 ident: (i64, i64) sym 93 b
   #36 binary: bool
 instance 6 collection.sort_by(collection([(i64, i64)]), fn#29) -> collection([(i64, i64)])
-  #1328 ident: fn#29 param sym 65 less slot 43:1
-  #1331 ident: fn#901 sym 18 from
-  #1332 call: collection([(i64, i64)]) -> instance 4
-  #1333 ident: fn#983 sym 21 sorted
-  #1334 call: [(i64, i64)] -> instance 7
-  #1335 receiver: [(i64, i64)]
-  #1337 ident: fn#29 sym 65 less
+  #1348 ident: fn#29 param sym 66 less slot 44:1
+  #1351 ident: fn#901 sym 18 from
+  #1352 call: collection([(i64, i64)]) -> instance 4
+  #1353 ident: fn#983 sym 21 sorted
+  #1354 call: [(i64, i64)] -> instance 7
+  #1355 receiver: [(i64, i64)]
+  #1357 ident: fn#29 sym 66 less
 instance 7 sorted([(i64, i64)], fn#29) -> [(i64, i64)]
   #984 ident: [(i64, i64)] param sym 29 xs slot 17:0
   #985 ident: fn#29 param sym 30 less slot 17:1
@@ -590,17 +590,17 @@ instance 11 from([str]) -> collection([str])
   #910 ident: [str] sym 22 xs
   #911 named_struct: collection([str])
 instance 12 inc(str) -> <error>
-  #20 ident: str param sym 90 x slot 53:0
-  #23 ident: str sym 90 x
+  #20 ident: str param sym 91 x slot 54:0
+  #23 ident: str sym 91 x
   #24 number: i64
   #25 binary: <error>
 instance 13 <fn#419>(f64, i64) -> i64
-  #420 ident: f64 param sym 102 acc slot 57:0
-  #421 ident: i64 param sym 103 x slot 57:1
-  #424 ident: i64 sym 103 x
+  #420 ident: f64 param sym 103 acc slot 58:0
+  #421 ident: i64 param sym 104 x slot 58:1
+  #424 ident: i64 sym 104 x
 instance 14 dec(i64) -> i64
-  #445 ident: i64 param sym 104 x slot 58:0
-  #448 ident: i64 sym 104 x
+  #445 ident: i64 param sym 105 x slot 59:0
+  #448 ident: i64 sym 105 x
   #449 number: i64
   #450 binary: i64
 instance 15 print(str) -> unit
@@ -608,17 +608,17 @@ instance 15 print(str) -> unit
   #668 call: unit
   #669 ident: str sym 11 x
 instance 16 in_order([fn(i64) -> i64]) -> <error>
-  #575 ident: [fn(i64) -> i64] param sym 107 xs slot 59:0
+  #575 ident: [fn(i64) -> i64] param sym 108 xs slot 60:0
   #579 field: fn#867
   #581 call: <error>
-  #582 ident: [fn(i64) -> i64] sym 107 xs
+  #582 ident: [fn(i64) -> i64] sym 108 xs
 instance 17 from([[fn(i64) -> i64]]) -> collection([[fn(i64) -> i64]])
   #902 ident: [[fn(i64) -> i64]] param sym 22 xs slot 12:0
   #910 ident: [[fn(i64) -> i64]] sym 22 xs
   #911 named_struct: collection([[fn(i64) -> i64]])
 instance 18 count(i64) -> i64
-  #616 ident: i64 param sym 108 n slot 60:0
-  #619 ident: i64 sym 108 n
+  #616 ident: i64 param sym 109 n slot 61:0
+  #619 ident: i64 sym 109 n
   #620 number: i64
   #621 binary: bool
   #625 field: fn#811
@@ -626,12 +626,12 @@ instance 18 count(i64) -> i64
   #629 field: fn#901
   #631 call: collection([i64]) -> instance 2
   #632 list: [i64]
-  #633 ident: i64 sym 108 n
+  #633 ident: i64 sym 109 n
   #634 number: i64
   #635 binary: i64
   #636 field: fn#1251
   #638 call: <error>
-  #639 ident: fn#615 sym 89 count
+  #639 ident: fn#615 sym 90 count
   #640 field: <error>
   #642 number: i64
   #643 binary: <error>
@@ -661,6 +661,6 @@ instance 20 empty_like([i64]) -> [i64]
   #925 list: [i64]
   #927 ident: [i64] sym 24 out
 instance 21 len([i64]) -> i64
-  #812 ident: [i64] param sym 75 xs slot 47:0
-  #815 ident: [i64] sym 75 xs
+  #812 ident: [i64] param sym 76 xs slot 48:0
+  #815 ident: [i64] sym 76 xs
   #816 field: i64

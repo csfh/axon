@@ -114,6 +114,24 @@ bool ir_verify_inst_mem(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t
             *ok = false;
         }
         break;
+    case IR_LIST_SORT: {
+        *produces_val = false;
+        type_id_t list_ty = in->binop.lhs < fn->nvalues ? val_ty[in->binop.lhs] : TYPE_NONE;
+        if (type_list_elem(mod->types, list_ty) != in->aux_type ||
+            (!type_is_numeric(in->aux_type) && in->aux_type != TYPE_DURATION)) {
+            ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32
+                      " list.sort invalid list or element type", fn->id);
+            *ok = false;
+            break;
+        }
+        if (!ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->binop.lhs, list_ty, diags,
+                           "list.sort to") ||
+            !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->binop.rhs, list_ty, diags,
+                           "list.sort from")) {
+            *ok = false;
+        }
+        break;
+    }
     case IR_MAP_NEW: {
         const map_sig_t *ms = type_map_sig(mod->types, in->type);
         if (ms == nullptr || type_is_sentinel(ms->key) || type_is_sentinel(ms->val) ||

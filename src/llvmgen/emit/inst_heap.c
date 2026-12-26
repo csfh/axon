@@ -18,6 +18,7 @@
 
 #include "base/blake3.h"
 #include "llvmgen/inline_list.h"
+#include "xo_rt.h"
 
 /* A stack slot of type `ty` in the current function's entry block. */
 LLVMValueRef lg_entry_alloca(gen_t *g, LLVMTypeRef ty, const char *name) {
@@ -35,6 +36,22 @@ LLVMValueRef lg_entry_alloca(gen_t *g, LLVMTypeRef ty, const char *name) {
 }
 
 /* Emits a call in the convention of types/rtcall.h and returns its xo value. */
+/* The xo_num_t of the values of `ty`, a type of number or a duration. */
+static xo_num_t number_kind(type_id_t ty) {
+    switch (ty) {
+    case TYPE_I8: return XO_NUM_I8;
+    case TYPE_I16: return XO_NUM_I16;
+    case TYPE_I32: return XO_NUM_I32;
+    case TYPE_UI8: return XO_NUM_U8;
+    case TYPE_UI16: return XO_NUM_U16;
+    case TYPE_UI32: return XO_NUM_U32;
+    case TYPE_UI64: return XO_NUM_U64;
+    case TYPE_F32: return XO_NUM_F32;
+    case TYPE_F64: return XO_NUM_F64;
+    default: return XO_NUM_I64;
+    }
+}
+
 static LLVMValueRef emit_rtcall(gen_t *g, const ir_inst_t *in) {
     const rtcall_t *call = rtcall_get(in->rtcall.id);
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
@@ -324,6 +341,21 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
             LLVMConstInt(i64_ty, elem_align, 0),
         };
         LLVMBuildCall2(g->builder, rty, rfn, rargs, 4, "");
+        return true;
+    }
+    case IR_LIST_SORT: {
+        LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
+        LLVMTypeRef i32_ty = LLVMInt32TypeInContext(g->ctx);
+        LLVMTypeRef params[3] = {ptr_ty, ptr_ty, i32_ty};
+        LLVMTypeRef fn_ty = nullptr;
+        LLVMValueRef sort_fn =
+            lg_get_rt_helper(g->mod, g->ctx, "xo_list_sort", params, 3, &fn_ty);
+        LLVMValueRef args[3] = {
+            g->vals[in->binop.lhs],
+            g->vals[in->binop.rhs],
+            LLVMConstInt(i32_ty, number_kind(in->aux_type), 0),
+        };
+        LLVMBuildCall2(g->builder, fn_ty, sort_fn, args, 3, "");
         return true;
     }
     case IR_LIST_PUSH: {

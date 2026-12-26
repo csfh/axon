@@ -107,6 +107,7 @@ bool rc_inst_uses(arena_t *arena, const ir_module_t *mod, const ir_fn_t *fn, con
         USE(in->binop.rhs, true);
         break;
     case IR_LIST_GET:
+    case IR_LIST_SORT:
     case IR_STR_GET:
     case IR_BINOP:
         USE(in->binop.lhs, false);

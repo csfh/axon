@@ -319,7 +319,9 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                             in->binop.lhs, in->binop.rhs);
                     break;
                 case IR_LIST_RESERVE:
-                    fprintf(out, "list.reserve %s %%%" PRIu32 ", %%%" PRIu32,
+                case IR_LIST_SORT:
+                    fprintf(out, "list.%s %s %%%" PRIu32 ", %%%" PRIu32,
+                            in->op == IR_LIST_SORT ? "sort" : "reserve",
                             type_name(mod->types, in->aux_type, a, sizeof a),
                             in->binop.lhs, in->binop.rhs);
                     break;

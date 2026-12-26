@@ -167,6 +167,7 @@ static void carry_operands(lower_t *l, ir_inst_t *in) {
     case IR_STR_GET:
     case IR_LIST_PUSH:
     case IR_LIST_RESERVE:
+    case IR_LIST_SORT:
     case IR_PTR_STORE:
     case IR_BINOP:
         carry_operand(l, &in->binop.lhs);

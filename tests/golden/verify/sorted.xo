@@ -1,0 +1,22 @@
+; A sorted list of numbers comes from the runtime, so nothing is known of it. The
+; list that was sorted is still as it was.
+
+/ std/list
+
+$ kept = (xs) [
+  ? xs.len > 0,
+  ^ . == xs[0]
+] {
+  $ ys = list.sort(xs)
+  ^ xs[0]
+}
+
+$ least = (xs) [
+  ? xs.len > 0
+] {
+  $ ys = list.sort(xs)
+  ^ ys[0]
+}
+
+kept([2, 1])
+least([2, 1])

@@ -117,6 +117,7 @@ bool smt_inst_writes(smt_program_t *prog, const ir_fn_t *fn, const uint32_t *def
     arena_t *arena = prog->arena;
     switch (in->op) {
     case IR_LIST_PUSH:
+    case IR_LIST_SORT:
         return add_at(arena, out, smt_origin(fn, defs, slots, in->binop.lhs), in->aux_type,
                       true);
     case IR_LIST_SET:
@@ -509,13 +510,15 @@ static smt_origin_t *summary_slots(smt_program_t *prog, const ir_fn_t *fn,
 static bool reads_list_len(const ir_inst_t *in) {
     return in->op == IR_LIST_LEN || in->op == IR_MAP_LEN || in->op == IR_MAP_SEED ||
            in->op == IR_MAP_PUT || in->op == IR_MAP_REMOVE || in->op == IR_MAP_KEYS ||
-           in->op == IR_MAP_VALUES || in->op == IR_MAP_ENTRIES || in->op == IR_STR_JOIN;
+           in->op == IR_MAP_VALUES || in->op == IR_MAP_ENTRIES || in->op == IR_STR_JOIN ||
+           in->op == IR_LIST_SORT;
 }
 
 static bool reads_list_data(const ir_module_t *mod, const ir_inst_t *in) {
     if (in->op == IR_LIST_GET || in->op == IR_MAP_GET || in->op == IR_MAP_HAS ||
         in->op == IR_MAP_REMOVE || in->op == IR_MAP_PUT || in->op == IR_MAP_KEYS ||
-        in->op == IR_MAP_VALUES || in->op == IR_MAP_ENTRIES || in->op == IR_STR_JOIN) {
+        in->op == IR_MAP_VALUES || in->op == IR_MAP_ENTRIES || in->op == IR_STR_JOIN ||
+        in->op == IR_LIST_SORT) {
         return true;
     }
     return in->op == IR_BINOP && smt_type_has_heap(mod, in->aux_type);
@@ -973,6 +976,7 @@ static bool shares(const ir_fn_t *fn, const bool *held, const ir_inst_t *in) {
     case IR_LIST_LEN:
     case IR_LIST_GET:
     case IR_LIST_RESERVE:
+    case IR_LIST_SORT:
     case IR_MAP_LEN:
     case IR_MAP_GET:
     case IR_MAP_HAS:

@@ -532,6 +532,20 @@ static void exec_list_push(smt_frame_t *f, const ir_inst_t *in) {
                          "depends on a list concurrently written while a task runs");
 }
 
+/* What the runtime sorted into a list is not modelled: nothing is known of it. */
+static void exec_list_sort(smt_frame_t *f, const ir_inst_t *in) {
+    smt_sym_t to = value(f, in->binop.lhs);
+    uint32_t list = list_of(f, in->aux_type);
+    if (list == UINT32_MAX) {
+        return;
+    }
+    const char *why = "depends on a list that was sorted";
+    smt_forget_arr_ref(f, list, true, to.term, why);
+    smt_forget_arr_ref(f, list, false, to.term, why);
+    smt_invalidate_tasks(f, list, to.term,
+                         "depends on a list concurrently written while a task runs");
+}
+
 /* ---- Map operations ---- */
 
 static uint32_t map_of(const smt_frame_t *f, type_id_t map_type) {
@@ -1196,6 +1210,9 @@ void smt_exec(smt_frame_t *f, const ir_inst_t *in) {
         break;
     case IR_LIST_PUSH:
         exec_list_push(f, in);
+        break;
+    case IR_LIST_SORT:
+        exec_list_sort(f, in);
         break;
     case IR_STR_BUILD:
         exec_str_build(f, in);
