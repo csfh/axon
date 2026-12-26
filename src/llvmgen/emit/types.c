@@ -1793,7 +1793,7 @@ LLVMTargetDataRef lg_get_alloc_datalayout(gen_t *g) {
     if (g->alloc_dl != nullptr) {
         return g->alloc_dl;
     }
-    LLVMInitializeNativeTarget();
+    lg_init_native_target();
     char *triple = LLVMGetDefaultTargetTriple();
     char *cpu = LLVMGetHostCPUName();
     char *features = LLVMGetHostCPUFeatures();

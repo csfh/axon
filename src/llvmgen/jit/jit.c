@@ -32,8 +32,7 @@ bool llvmgen_jit_run(arena_t *arena, llvmgen_result_t *res, FILE *out, const cha
 
 bool lg_create_jit_with_rt(arena_t *arena, LLVMOrcLLJITRef *jit_out,
                            LLVMOrcJITDylibRef *jd_out, const char **err_out) {
-    LLVMInitializeNativeTarget();
-    LLVMInitializeNativeAsmPrinter();
+    lg_init_native_target();
 
     LLVMOrcLLJITRef jit = nullptr;
     LLVMErrorRef err = LLVMOrcCreateLLJIT(&jit, nullptr);

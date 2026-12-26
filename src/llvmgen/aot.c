@@ -4,6 +4,7 @@
 
 #include "llvmgen/internal.h"
 
+#include <pthread.h>
 #include <string.h>
 
 #include <llvm-c/Analysis.h>
@@ -13,9 +14,19 @@
 static const char *const AOT_OPT_PIPELINE = "default<O2>";
 static bool emit_c_main(arena_t *arena, llvmgen_result_t *res);
 
+static void init_native_target(void) {
+    LLVMInitializeNativeTarget();
+    LLVMInitializeNativeAsmPrinter();
+}
+
+void lg_init_native_target(void) {
+    static pthread_once_t once = PTHREAD_ONCE_INIT;
+    (void)pthread_once(&once, init_native_target);
+}
+
 bool llvmgen_host_info(arena_t *arena, const char **triple_out,
                        const char **cpu_out, const char **features_out) {
-    LLVMInitializeNativeTarget();
+    lg_init_native_target();
     char *triple = LLVMGetDefaultTargetTriple();
     char *cpu = LLVMGetHostCPUName();
     char *features = LLVMGetHostCPUFeatures();
@@ -32,8 +43,7 @@ bool llvmgen_host_info(arena_t *arena, const char **triple_out,
 
 bool lg_create_host_tm(arena_t *arena, LLVMTargetMachineRef *tm_out,
                        char **triple_out, const char **err_out) {
-    LLVMInitializeNativeTarget();
-    LLVMInitializeNativeAsmPrinter();
+    lg_init_native_target();
 
     char *triple = LLVMGetDefaultTargetTriple();
     char *cpu = LLVMGetHostCPUName();
@@ -225,8 +235,7 @@ bool llvmgen_emit_object_ex(arena_t *arena, llvmgen_result_t *res, const char *o
         return false;
     }
 
-    LLVMInitializeNativeTarget();
-    LLVMInitializeNativeAsmPrinter();
+    lg_init_native_target();
 
     char *triple = LLVMGetDefaultTargetTriple();
     char *cpu = LLVMGetHostCPUName();

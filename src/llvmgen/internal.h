@@ -147,6 +147,8 @@ void lg_emit_rc_op_raw(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef bui
                        type_id_t *const *sft, const node_id_t *cap_fn_nodes,
                        uint32_t n_cap_fn_nodes, type_id_t ty, LLVMValueRef val,
                        bool is_retain);
+/* Sets up LLVM for this machine, once. Any thread may call it. */
+void lg_init_native_target(void);
 bool lg_create_host_tm(arena_t *arena, LLVMTargetMachineRef *tm_out,
                        char **triple_out, const char **err_out);
 bool lg_create_jit_with_rt(arena_t *arena, LLVMOrcLLJITRef *jit_out,

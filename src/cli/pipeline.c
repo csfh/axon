@@ -7,6 +7,8 @@
 
 #include <errno.h>
 #include <inttypes.h>
+#include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -284,6 +286,148 @@ bool xo_cli_collect_reachable_fns(arena_t *arena, const ir_module_t *ir,
     return true;
 }
 
+/* The most threads that compile at once, and the memory each takes at a time. */
+static constexpr size_t COMPILE_MAX_THREADS = 16;
+static constexpr size_t COMPILE_ARENA_BLOCK = (size_t)256 << 10;
+static constexpr size_t COMPILE_STACK = (size_t)8 << 20;
+
+/* The functions to compile, which the threads take one by one. */
+typedef struct compile_jobs_t {
+    const ir_module_t *ir;
+    const uint8_t (*hashes)[XO_BLAKE3_OUT_LEN];
+    const uint32_t *fns; /* function of each job */
+    size_t njobs;
+    llvmgen_obj_t *objs; /* object of each job, in the arena of its thread */
+    const char **errs;   /* why a job failed, or nullptr */
+    atomic_size_t next;
+    atomic_bool failed;
+} compile_jobs_t;
+
+typedef struct compile_thread_t {
+    compile_jobs_t *jobs;
+    arena_t *arena;
+    pthread_t thread;
+    bool started;
+    bool timed;
+    xo_profile_t prof;
+} compile_thread_t;
+
+static void *compile_thread_main(void *arg) {
+    compile_thread_t *self = arg;
+    compile_jobs_t *jobs = self->jobs;
+    while (!atomic_load(&jobs->failed)) {
+        size_t i = atomic_fetch_add(&jobs->next, 1);
+        if (i >= jobs->njobs) {
+            break;
+        }
+        const char *err = nullptr;
+        if (!llvmgen_emit_fn_object(self->arena, jobs->ir, jobs->fns[i], jobs->hashes,
+                                    &jobs->objs[i].bytes, &jobs->objs[i].size, &err,
+                                    self->timed ? &self->prof : nullptr)) {
+            jobs->errs[i] = err != nullptr ? err : "LLVM codegen error";
+            atomic_store(&jobs->failed, true);
+        }
+    }
+    return nullptr;
+}
+
+/* Adds the time that passed to `prof`, split the way the threads spent theirs. */
+static void add_thread_times(xo_profile_t *prof, const compile_thread_t *threads,
+                             size_t nthreads, uint64_t passed) {
+    uint64_t emit = 0;
+    uint64_t opt = 0;
+    uint64_t codegen = 0;
+    for (size_t t = 0; t < nthreads; t++) {
+        emit += threads[t].prof.llvm_emit_ns;
+        opt += threads[t].prof.llvm_opt_ns;
+        codegen += threads[t].prof.llvm_codegen_ns;
+    }
+    double all = (double)(emit + opt + codegen);
+    if (all > 0.0) {
+        prof->llvm_emit_ns += (uint64_t)((double)passed * ((double)emit / all));
+        prof->llvm_opt_ns += (uint64_t)((double)passed * ((double)opt / all));
+        prof->llvm_codegen_ns += (uint64_t)((double)passed * ((double)codegen / all));
+    }
+}
+
+/*
+ * Compiles `fns[0..njobs)` on as many threads as there are processors, this one
+ * among them. Copies the objects to `arena`. Returns false and sets `*err_out` to
+ * the first error, in the order of `fns`, if one cannot be compiled.
+ */
+static bool compile_functions(arena_t *arena, const ir_module_t *ir,
+                              const uint8_t (*hashes)[XO_BLAKE3_OUT_LEN], const uint32_t *fns,
+                              size_t njobs, llvmgen_obj_t *objs, const char **err_out,
+                              xo_profile_t *prof) {
+    long ncpu = sysconf(_SC_NPROCESSORS_ONLN);
+    size_t nthreads = ncpu > 0 ? (size_t)ncpu : 1;
+    if (nthreads > COMPILE_MAX_THREADS) nthreads = COMPILE_MAX_THREADS;
+    if (nthreads > njobs) nthreads = njobs;
+
+    *err_out = "out of memory";
+    compile_thread_t *threads = arena_alloc_zeroed(arena, nthreads * sizeof *threads);
+    const char **errs = arena_alloc_zeroed(arena, njobs * sizeof *errs);
+    if (threads == nullptr || errs == nullptr) {
+        return false;
+    }
+    uint64_t t0 = prof != nullptr ? xo_now_ns() : 0;
+    compile_jobs_t jobs = {
+        .ir = ir, .hashes = hashes, .fns = fns, .njobs = njobs, .objs = objs, .errs = errs,
+    };
+    pthread_attr_t attr;
+    bool have_attr = pthread_attr_init(&attr) == 0;
+    if (have_attr) {
+        (void)pthread_attr_setstacksize(&attr, COMPILE_STACK);
+    }
+    for (size_t t = 0; t < nthreads; t++) {
+        threads[t].jobs = &jobs;
+        threads[t].timed = prof != nullptr;
+        threads[t].arena = arena_create(COMPILE_ARENA_BLOCK);
+        /* A thread that cannot start leaves its share to the others. */
+        threads[t].started =
+            t > 0 && threads[t].arena != nullptr &&
+            pthread_create(&threads[t].thread, have_attr ? &attr : nullptr, compile_thread_main,
+                           &threads[t]) == 0;
+    }
+    if (have_attr) {
+        (void)pthread_attr_destroy(&attr);
+    }
+    bool ok = threads[0].arena != nullptr;
+    if (ok) {
+        (void)compile_thread_main(&threads[0]);
+    } else {
+        atomic_store(&jobs.failed, true);
+    }
+    for (size_t t = 1; t < nthreads; t++) {
+        if (threads[t].started) {
+            (void)pthread_join(threads[t].thread, nullptr);
+        }
+    }
+    if (prof != nullptr) {
+        add_thread_times(prof, threads, nthreads, xo_now_ns() - t0);
+    }
+    for (size_t i = 0; i < njobs && ok; i++) {
+        if (errs[i] != nullptr) {
+            const char *err = arena_strdup(arena, errs[i]);
+            *err_out = err != nullptr ? err : "out of memory";
+            ok = false;
+        }
+    }
+    for (size_t i = 0; i < njobs && ok; i++) {
+        uint8_t *copy = arena_alloc(arena, objs[i].size);
+        if (copy == nullptr) {
+            ok = false;
+            break;
+        }
+        memcpy(copy, objs[i].bytes, objs[i].size);
+        objs[i].bytes = copy;
+    }
+    for (size_t t = 0; t < nthreads; t++) {
+        arena_destroy(threads[t].arena);
+    }
+    return ok;
+}
+
 int xo_cli_compile_reachable_objects(arena_t *arena, const char *command,
                                      const ir_module_t *ir, bool use_cache,
                                      fn_obj_bundle_t *out, xo_profile_t *prof) {
@@ -364,31 +508,39 @@ int xo_cli_compile_reachable_objects(arena_t *arena, const char *command,
         prof->cache_hit = cache_enabled && misses == 0;
     }
 
+    uint32_t *fns = arena_alloc(arena, n_uniq * sizeof *fns);
+    llvmgen_obj_t *objs = arena_alloc_zeroed(arena, n_uniq * sizeof *objs);
+    if (fns == nullptr || objs == nullptr) {
+        fprintf(stderr, "xo %s: out of memory\n", command);
+        return 1;
+    }
+    size_t njobs = 0;
+    for (size_t i = 0; i < n_uniq; i++) {
+        if (!out->was_hit[i]) {
+            fns[njobs++] = uniq[i];
+        }
+    }
+    const char *err = nullptr;
+    if (njobs > 0 &&
+        !compile_functions(arena, ir, out->all_hashes, fns, njobs, objs, &err, prof)) {
+        fprintf(stderr, "xo %s: %s\n", command, err);
+        return 1;
+    }
+    size_t job = 0;
     for (size_t i = 0; i < n_uniq; i++) {
         if (out->was_hit[i]) {
             continue;
         }
         uint32_t fi = uniq[i];
-        const uint8_t *obj_bytes = nullptr;
-        size_t obj_size = 0;
-        const char *err = nullptr;
-        if (!llvmgen_emit_fn_object(arena, ir, fi, out->all_hashes,
-                                    &obj_bytes, &obj_size, &err, prof)) {
-            fprintf(stderr, "xo %s: %s\n", command, err != nullptr ? err : "LLVM codegen error");
-            return 1;
-        }
+        out->objs[i] = objs[job++];
         char *label = arena_alloc(arena, 70);
         if (label != nullptr) {
             llvmgen_fn_symbol(out->all_hashes[fi], label);
         }
-        out->objs[i] = (llvmgen_obj_t){
-            .bytes = obj_bytes,
-            .size = obj_size,
-            .path = nullptr,
-            .name = label,
-        };
+        out->objs[i].name = label;
         if (cache_enabled) {
-            (void)xo_cache_put_fn(arena, out->all_hashes[fi], obj_bytes, obj_size);
+            (void)xo_cache_put_fn(arena, out->all_hashes[fi], out->objs[i].bytes,
+                                  out->objs[i].size);
         }
     }
     out->n_objs = n_uniq;
