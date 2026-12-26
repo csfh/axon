@@ -409,6 +409,11 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
         return;
     }
     case IR_BINOP:
+        if ((in->flags & IR_F_BY_ADDRESS) != 0) {
+            out = LLVMBuildICmp(g->builder, LLVMIntEQ, g->vals[in->binop.lhs],
+                                g->vals[in->binop.rhs], "same");
+            break;
+        }
         out = lg_emit_binary_op(g, in->tok_op, g->vals[in->binop.lhs], g->vals[in->binop.rhs],
                              in->aux_type);
         break;

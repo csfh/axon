@@ -442,7 +442,8 @@ bool bounds_clone_loop_unchecked(arena_t *arena, ir_fn_t *fn,
                 break;
             }
 
-            if ((in.op == IR_LIST_GET || in.op == IR_LIST_SET) && is_marked(marks, ob, k)) {
+            if ((in.op == IR_LIST_GET || in.op == IR_LIST_SET || in.op == IR_LIST_PUSH) &&
+                is_marked(marks, ob, k)) {
                 in.flags |= IR_F_UNCHECKED;
             }
 

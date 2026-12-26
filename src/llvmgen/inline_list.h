@@ -36,6 +36,8 @@ static inline void llvmgen_set_tbaa(LLVMValueRef inst, unsigned md_kind, LLVMVal
  *   data[len] = val;
  *   len = len + 1;
  *
+ * Without `reserve_fn` the list has room for sure, and there is no check.
+ *
  * Avoids calling into `xo_rt.c` on the common path where spare capacity exists,
  * keeping `data`, `len`, and `cap` visible to LLVM optimization passes.
  */

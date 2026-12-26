@@ -1,0 +1,40 @@
+; Loops that reserve room for what they append, also when two names are one list.
+
+/ std/io
+$ fill = (a, b, n) {
+  * i: 1..n {
+    ~ a[] = i
+    ~ b[] = i * 10
+  }
+}
+$ copy = (xs, out) {
+  * x: xs {
+    ~ out[] = x + 1
+  }
+}
+$ pick = (xs, lo, hi) {
+  ~ out = [0]
+  ~ out = []
+  * i: lo..hi {
+    ~ out[] = xs[i]
+  }
+  ^ out
+}
+~ a = [0]
+~ a = []
+~ b = [7]
+fill(a, b, 5)
+io.print(a)
+io.print(b)
+fill(a, a, 9)
+io.print(a)
+io.print(a.len)
+copy(a, b)
+io.print(b.len)
+io.print(pick(b, 3, 6))
+io.print(pick(b, 6, 3))
+~ names = ["x"]
+* i: 1..3 {
+  ~ names[] = "n{i}"
+}
+io.print(names)

@@ -374,7 +374,10 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
         LLVMTypeRef hdr_ty = lg_llvm_list_header_type(g->ctx);
         LLVMTypeRef rparams[4] = {ptr_ty, i64_ty, i64_ty, i64_ty};
         LLVMTypeRef rty = nullptr;
-        LLVMValueRef rfn = lg_get_rt_helper(g->mod, g->ctx, "xo_list_reserve", rparams, 4, &rty);
+        LLVMValueRef rfn = nullptr;
+        if ((in->flags & IR_F_UNCHECKED) == 0) {
+            rfn = lg_get_rt_helper(g->mod, g->ctx, "xo_list_reserve", rparams, 4, &rty);
+        }
         if (!g->has_list_tbaa) {
             llvmgen_init_list_tbaa(g->ctx, &g->list_tbaa);
             g->has_list_tbaa = true;

@@ -2,7 +2,7 @@
  * ir/bounds.h - Sound bounds-check elimination and loop versioning on xo IR.
  *
  * Runs inside `ir_infer_regions()` after `ir_insert_rc()` and
- * `ir_presize_lists()`, and before `ir_verify()`. Three targeted passes mark
+ * `ir_presize_lists()`, and before `ir_verify()`. The first three passes here mark
  * provably in-bounds `IR_LIST_GET` and `IR_LIST_SET` operations with
  * `IR_F_UNCHECKED` so `llvmgen` skips the length load, unsigned compare, and
  * `llvm.trap` branch while preserving exact trap and side-effect semantics:
@@ -27,6 +27,11 @@
  *      When every guard holds, execution takes a cloned fast loop (`ver.*`)
  *      with matched `list.get`/`list.set` marked `IR_F_UNCHECKED`; otherwise
  *      it falls into the original checked loop.
+ *
+ *   4. Appends in loops that `ir_presize_lists()` reserved room for
+ *      (`* i: lo..hi { ~ out[] = ... }`), which runs before pass 2: marks each
+ *      `list.push` with `IR_F_UNCHECKED` in a copy of the loop that is only entered
+ *      if the lists appended to, and the one the loop goes over, are different ones.
  */
 
 #ifndef XO_IR_BOUNDS_H

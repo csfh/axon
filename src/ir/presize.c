@@ -1,5 +1,8 @@
 /*
  * ir/presize.c - Automatic list pre-sizing for `for-in` loops that append.
+ *
+ * bounds/push.c looks for the `for.res` blocks written here, and relies on the room for
+ * one more element per round in each list that they reserve.
  */
 
 #include "ir/presize.h"

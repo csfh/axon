@@ -40,31 +40,35 @@ void llvmgen_emit_list_push(LLVMContextRef ctx, LLVMBuilderRef builder,
     LLVMValueRef cur_fn = LLVMGetBasicBlockParent(cur_bb);
 
     LLVMValueRef lenp = LLVMBuildStructGEP2(builder, hdr_ty, lp, 1, "lenp");
-    LLVMValueRef capp = LLVMBuildStructGEP2(builder, hdr_ty, lp, 2, "capp");
     LLVMValueRef len = LLVMBuildLoad2(builder, i64_ty, lenp, "len");
-    LLVMValueRef cap = LLVMBuildLoad2(builder, i64_ty, capp, "cap");
     if (tbaa != nullptr) {
         llvmgen_set_tbaa(len, tbaa->md_kind, tbaa->len);
-        llvmgen_set_tbaa(cap, tbaa->md_kind, tbaa->cap);
     }
     LLVMValueRef need = LLVMBuildAdd(builder, len, LLVMConstInt(i64_ty, 1, 0), "need");
-    LLVMValueRef full = LLVMBuildICmp(builder, LLVMIntSGE, len, cap, "lfull");
 
-    LLVMBasicBlockRef grow_bb = LLVMAppendBasicBlockInContext(ctx, cur_fn, "list.grow");
-    LLVMBasicBlockRef store_bb = LLVMAppendBasicBlockInContext(ctx, cur_fn, "list.store");
-    LLVMBuildCondBr(builder, full, grow_bb, store_bb);
+    if (reserve_fn != nullptr) {
+        LLVMValueRef capp = LLVMBuildStructGEP2(builder, hdr_ty, lp, 2, "capp");
+        LLVMValueRef cap = LLVMBuildLoad2(builder, i64_ty, capp, "cap");
+        if (tbaa != nullptr) {
+            llvmgen_set_tbaa(cap, tbaa->md_kind, tbaa->cap);
+        }
+        LLVMValueRef full = LLVMBuildICmp(builder, LLVMIntSGE, len, cap, "lfull");
+        LLVMBasicBlockRef grow_bb = LLVMAppendBasicBlockInContext(ctx, cur_fn, "list.grow");
+        LLVMBasicBlockRef store_bb = LLVMAppendBasicBlockInContext(ctx, cur_fn, "list.store");
+        LLVMBuildCondBr(builder, full, grow_bb, store_bb);
 
-    LLVMPositionBuilderAtEnd(builder, grow_bb);
-    LLVMValueRef rargs[4] = {
-        lp,
-        need,
-        LLVMConstInt(i64_ty, elem_size, 0),
-        LLVMConstInt(i64_ty, elem_align, 0),
-    };
-    LLVMBuildCall2(builder, reserve_ty, reserve_fn, rargs, 4, "");
-    LLVMBuildBr(builder, store_bb);
+        LLVMPositionBuilderAtEnd(builder, grow_bb);
+        LLVMValueRef rargs[4] = {
+            lp,
+            need,
+            LLVMConstInt(i64_ty, elem_size, 0),
+            LLVMConstInt(i64_ty, elem_align, 0),
+        };
+        LLVMBuildCall2(builder, reserve_ty, reserve_fn, rargs, 4, "");
+        LLVMBuildBr(builder, store_bb);
 
-    LLVMPositionBuilderAtEnd(builder, store_bb);
+        LLVMPositionBuilderAtEnd(builder, store_bb);
+    }
     LLVMValueRef data = LLVMBuildLoad2(
         builder, ptr_ty, LLVMBuildStructGEP2(builder, hdr_ty, lp, 0, "dp"), "data");
     LLVMValueRef ep = LLVMBuildGEP2(builder, elem_ty, data, &len, 1, "ep");

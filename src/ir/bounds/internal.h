@@ -77,6 +77,9 @@ bool bounds_check_monotonic_cursor(arena_t *arena, const ir_fn_t *fn,
                                    ir_slot_id_t cand_slot, type_id_t elem_ty,
                                    cursor_info_t *out, bool *oom);
 
+/* Appends without a capacity check in loops that reserved room for them. */
+[[nodiscard]] bool bounds_version_push_loops(arena_t *arena, ir_fn_t *fn, bool *oom);
+
 [[nodiscard]] bool bounds_version_range_loops(arena_t *arena, const ir_module_t *mod,
                                               ir_fn_t *fn, bool *oom);
 

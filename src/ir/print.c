@@ -314,9 +314,10 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                             (in->flags & IR_F_UNCHECKED) != 0 ? " unchecked" : "");
                     break;
                 case IR_LIST_PUSH:
-                    fprintf(out, "list.push %s %%%" PRIu32 ", %%%" PRIu32,
+                    fprintf(out, "list.push %s %%%" PRIu32 ", %%%" PRIu32 "%s",
                             type_name(mod->types, in->aux_type, a, sizeof a),
-                            in->binop.lhs, in->binop.rhs);
+                            in->binop.lhs, in->binop.rhs,
+                            (in->flags & IR_F_UNCHECKED) != 0 ? " unchecked" : "");
                     break;
                 case IR_LIST_RESERVE:
                 case IR_LIST_SORT:
@@ -485,7 +486,8 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                 }
                 case IR_BINOP:
                     fprintf(out, "%%%" PRIu32 " = binop %s %s %%%" PRIu32 ", %%%" PRIu32,
-                            in->result, op_symbol(in->tok_op),
+                            in->result,
+                            (in->flags & IR_F_BY_ADDRESS) != 0 ? "same" : op_symbol(in->tok_op),
                             type_name(mod->types, in->aux_type, a, sizeof a),
                             in->binop.lhs, in->binop.rhs);
                     break;

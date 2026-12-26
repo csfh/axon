@@ -138,10 +138,10 @@ static void test_moves(void) {
                         "$ x = f(1)\n^ x.0.len\n";
     CHECK(count_ops(twice, IR_RETAIN, false) == 1);
     CHECK(count_ops(twice, IR_RELEASE_SLOT, true) == 2);
-    /* In a loop the read happens again. */
+    /* In a loop the read happens again. There are two copies of it: see bounds/push.c. */
     const char *loop = "$ f = (n) {\n  $ s = \"a{n}\"\n  ~ l = ['']\n  * i: 0..n {\n"
                        "    ~ l[] = s\n  }\n  ^ l\n}\n^ f(3).len\n";
-    CHECK(count_ops(loop, IR_RETAIN, false) == 1);
+    CHECK(count_ops(loop, IR_RETAIN, false) == 2);
 }
 
 int main(void) {
