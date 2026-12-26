@@ -33,7 +33,9 @@ python3 benchmarks/run.py --check-only                    # fast build + stdout 
 - **Same algorithm, idiomatic code:** Each language implements the same algorithm
   as the corresponding `examples/*.xo` file using 64-bit signed integers
   (keeping intermediate values within IEEE-754 safe-integer range `< 2^53` so JS
-  `Number` stays exact without `BigInt`).
+  `Number` stays exact without `BigInt`). `sort` is the exception: it compares the
+  sorts that the languages come with, whatever their algorithms (`qsort`, Rust's
+  `sort`, `slices.Sort`, `Float64Array.prototype.sort`, `sorted`).
 - **Isolated artifacts & cache:** Compiled binaries and the warm `xo-run` object
   cache live under `build/benchmarks/` (gitignored). `xo-aot` builds with
   `--no-cache` so reported compile time reflects a cold build.
@@ -51,6 +53,8 @@ python3 benchmarks/run.py --check-only                    # fast build + stdout 
 | `fib_iter` | `examples/fib_iter.xo` | 1,000,000 data-dependent iterative `fib_iter(40..75)` rounds |
 | `sieve` | `examples/sieve.xo` | Sieve of Eratosthenes up to 5,000,000, collecting primes and summing them |
 | `quicksort` | `examples/quicksort.xo` | In-place Lomuto quicksort of 200,000 MINSTD pseudo-random integers |
+| `radix` | `examples/radix/` | LSD radix sort of 200,000 31-bit integers, 11 times |
+| `sort` | `list.sort` | The sort each language comes with, on 1,000,000 integers of 52 bits, 6 times |
 | `maps` | `examples/maps.xo` | 100,000 integer map inserts, overwrites, lookups, and removals |
 
 ## Adding a benchmark

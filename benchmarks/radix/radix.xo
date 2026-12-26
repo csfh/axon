@@ -1,0 +1,60 @@
+; Scaled LSD radix sort benchmark (modeled on examples/radix/), one byte per pass.
+; The numbers are those of a MINSTD PRNG, which have 31 bits, so four passes do.
+/ std/io
+
+# N = 200000
+# ROUNDS = 10
+
+$ radix_sort = (xs) {
+  ~ from = [0]
+  ~ from = []
+  ~ to = [0]
+  ~ to = []
+  * x: xs {
+    ~ from[] = x
+    ~ to[] = 0
+  }
+  ~ shift = 0
+  * shift < 32 {
+    ~ at = [0]
+    * i: 1..255 {
+      ~ at[] = 0
+    }
+    * x: from {
+      $ b = (x >> shift) & 255
+      ~ at[b] = at[b] + 1
+    }
+    ~ sum = 0
+    * i: 0..255 {
+      $ n = at[i]
+      ~ at[i] = sum
+      ~ sum = sum + n
+    }
+    * x: from {
+      $ b = (x >> shift) & 255
+      ~ to[at[b]] = x
+      ~ at[b] = at[b] + 1
+    }
+    $ done = to
+    ~ to = from
+    ~ from = done
+    ~ shift = shift + 8
+  }
+  ^ from
+}
+
+~ data = [0]
+~ data = []
+~ state = 1
+* i: 0..N - 1 {
+  ~ state = (state * 48271) % 2147483647
+  ~ data[] = state
+}
+
+~ check = 0
+* round: 0..ROUNDS - 1 {
+  $ sorted = radix_sort(data)
+  ~ check = check + sorted[round * 19999]
+}
+$ sorted = radix_sort(data)
+io.print("radix({N}): first={sorted[0]} mid={sorted[N / 2]} last={sorted[N - 1]} check={check}")

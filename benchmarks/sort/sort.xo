@@ -1,0 +1,24 @@
+; The sort that each language comes with, on 1,000,000 numbers of 52 bits on both
+; sides of 0. Six times, so that sorting takes longer than making the numbers.
+/ std/io
+/ std/list
+
+# N = 1000000
+# ROUNDS = 5
+
+~ data = [0]
+~ data = []
+~ state = 1
+* i: 0..N - 1 {
+  $ high = (state * 48271) % 2147483647
+  ~ state = (high * 48271) % 2147483647
+  ~ data[] = high * 2097152 + state % 2097152 - 2251799813685248
+}
+
+~ check = 0
+* round: 0..ROUNDS - 1 {
+  $ sorted = list.sort(data)
+  ~ check = check + sorted[round * 199999] % 1000003
+}
+$ sorted = list.sort(data)
+io.print("sort({N}): first={sorted[0]} mid={sorted[N / 2]} last={sorted[N - 1]} check={check}")

@@ -27,7 +27,7 @@ node id), typed CFG IR (`xo ir`), and LLVM code generator/ORC LLJIT runner
     straight to LLVM-C (typed non-SSA CFG with lexical scope markers, region
     inference/escape analysis, per-scope bump arenas, refcount fallback with
     explicit `retain`/`release`, lists, ranges, `for-in`, interpolated
-    strings, range-fill pre-sizing, IR leaf inlining, and bounds-check
+    strings, pre-sizing of lists filled in loops, IR leaf inlining, and bounds-check
     elimination).
   - **Later:** Erlang-style live hot swap through a function-pointer table
     (the `xo.h.<64-hex>` symbols give each specialized function a stable
@@ -125,9 +125,11 @@ memory cap of 50% of available Linux/cgroup v2 RAM (floored at 256 MiB when at
 least 256 MiB is available). Pass `--mem-limit <limit>` or set `XO_MEM_LIMIT`
 (`512M`, `2G`, `50%`, or `0` / `off` / `unlimited` to disable; `--mem-limit`
 overrides `XO_MEM_LIMIT`). Executables produced by `xo build` run uncapped by
-default and honor `XO_MEM_LIMIT` when set. Non-ASan builds also install a
-`sigaltstack` guard that reports `xo runtime: stack overflow` and exits `1` on
-runaway recursion.
+default and honor `XO_MEM_LIMIT` when set. With glibc, a program keeps memory it
+has freed for its next large lists: up to 256 MiB in the main thread, and about
+64 MiB in each worker thread that had some. The cap counts only what is in use.
+Non-ASan builds also install a `sigaltstack` guard that reports
+`xo runtime: stack overflow` and exits `1` on runaway recursion.
 All three print diagnostics with notes exactly as `xo check` does and exit 1
 on any error. Integer division and remainder trap on zero (and signed
 `INT_MIN / -1`, `INT_MIN % -1`); shift counts are masked to `bit_width - 1`;
@@ -360,7 +362,9 @@ The rules it enforces:
   `sort_by`, and `reverse`, and `.items` is the list
   inside. `sort` orders everything that `==` compares: tuples and shapes by the
   first field that differs, lists by the first element that does, `_` before `|`,
-  `none` before any value, and NaN last (`src/llvmgen/order.c`). Both sorts are
+  `none` before any value, and NaN last (`src/llvmgen/order.c`). It sorts numbers
+  and durations with a radix sort in the runtime (`runtime/xo_sort.c`), and
+  everything else, like `sort_by`, with a merge sort. Both sorts are
   stable, and `get` returns an option instead of trapping. An argument that does
   not fit is reported at the call (`src/types/check/stdlist.c`):
 
@@ -617,12 +621,12 @@ src/cache/     per-function content-addressed on-disk `.o` cache, and proven ver
 src/smt/       SMT-LIB2 verifier behind `xo verify`: `sorts`, `effects`, `encode`, `inst`, `calls`, `run`, `solver`
 src/modules/   module loader (`loader/{io,resolve,loader}`), and C23 `#embed` stdlib (`std_embed`)
 std/           versioned xo standard library (`std/io.xo`, `std/str.xo`, `std/list.xo`, `std/collection.xo`, `std/os.xo`, `std/fs.xo`, `std/time.xo`, `std/regex.xo`, `std/collections/map.xo`)
-examples/      small programs, and `ripgrep/`, a port of ripgrep in several modules
+examples/      small programs, `radix/`, a radix sort, and `ripgrep/`, a port of ripgrep in several modules
 src/syntax/    `lexer/{lexer,scan}`, `parser/{parser,nodes,expr,stmt}`, and `ast`
 src/types/     `types/{types,literal,string}`, `rtcall`, `scope/{table,expr,const,stmt,scope,interp,reach,shapes}`, `check/{sym,expr,expr_list,stmt,stdlist,specialize,diag,interp,print,shapes,methods,check}` (umbrella headers stay at `src/types/{types,scope,check}.h`)
 src/ir/        `ir/{types,inst,module}.h` (re-exported by `ir.h`), `lower/`, `region/`, `rc/`, `borrow`, `presize`, `inline/`, `bounds/`, `hash/`, `verify/`, and `print`
 src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,fn,object}`, `ops`, `order`, `print/{fmt,compound}`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, and `aot`
-runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_sys`, public `xo_rt.h`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
+runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_sys`, public `xo_rt.h`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
 tests/unit/    unit tests mirroring every `.c` file under `src/` and `runtime/` (`tests/unit/<dir>/<name>.c`)
 tests/golden/  golden test suites and fixtures (`lex`, `parse`, `check`, `ir`, `emit`, `run`, `verify`, `*.sh`)
 tests/         shared harness (`test.h`, `run_suites.sh`) and CLI/cache/watch/mem_limit/verify integration tests (`{cli,cache,watch,mem_limit,verify,ripgrep}.sh`); the verify ones that need a solver are skipped without `z3`
