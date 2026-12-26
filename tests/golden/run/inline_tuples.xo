@@ -1,0 +1,29 @@
+; Small functions that build a tuple or a shape, called from a function that
+; has tuples of its own: each keeps its own values when it is inlined.
+/ std/io
+
+% spot(label) {
+  $ at
+  $ label
+}
+
+$ entry = (xs, i) {
+  ^ (i, xs[i])
+}
+$ swapped = (pair) {
+  ^ (pair.1, pair.0)
+}
+$ marked = (xs, i) {
+  ^ spot{ at: i, label: xs[i] }
+}
+
+$ show = () {
+  $ xs = [10, 20, 30]
+  $ far = (100, 200)
+  $ words = ['a', 'b']
+  $ first = entry(xs, 1)
+  $ mixed = entry(words, 0)
+  io.print("{far} {first} {swapped(first)} {mixed} {swapped(far)}")
+  io.print(marked(xs, 2))
+}
+show()

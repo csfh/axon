@@ -414,7 +414,9 @@ bool inline_block(arena_t *arena, const ir_module_t *mod, ir_fn_t *caller,
                 }
                 cin.field_set.path_start = start;
             }
-            if (cin.op == IR_STRUCT_INIT && cin.struct_init.arg_count > 0) {
+            /* The arguments are in the callee's table, so emit_remapped() can't find them. */
+            if ((cin.op == IR_STRUCT_INIT || cin.op == IR_TUPLE_INIT) &&
+                cin.struct_init.arg_count > 0) {
                 uint32_t start = (uint32_t)caller->args.len;
                 for (uint32_t a = 0; a < cin.struct_init.arg_count; a++) {
                     ir_val_t av = callee->args.items[cin.struct_init.arg_start + a];
