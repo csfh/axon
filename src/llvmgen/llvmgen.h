@@ -17,8 +17,9 @@
  * --------------------------------------------
  * Cached per-function `.o` (llvmgen_emit_fn_object):
  *   xo.h.<64-hex>       ExternalLinkage, default visibility — defined function
- *                       (and external declarations for callees; never inlined
- *                       across objects by default<O2>)
+ *                       (and external declarations for callees)
+ *   xo.h.<64-hex>       AvailableExternallyLinkage — body of a small callee, only
+ *                       there for default<O2> to inline; not in the object
  *   xo.print.<sid>      InternalLinkage — shape stdout printer (on demand)
  *   xo.print.list.<tid> InternalLinkage — list stdout printer (on demand)
  *   xo.fmt.shape.<sid>  InternalLinkage — shape strbuf formatter (on demand)
@@ -276,8 +277,9 @@ void llvmgen_fn_symbol(const uint8_t hash[XO_BLAKE3_OUT_LEN], char buf[70]);
  * PIC relocatable object file in `arena`.
  *
  * The defined symbol is `xo.h.<hex of fn_hashes[fn_index]>` with external
- * linkage; direct calls to other xo functions reference `xo.h.<callee_hex>`
- * as external declarations so `default<O2>` cannot inline across objects.
+ * linkage; direct calls to other xo functions reference `xo.h.<callee_hex>`.
+ * The bodies of small callees are in the module as `available_externally`, so
+ * that `default<O2>` can inline them; the hash covers them too.
  * Helpers (printers, formatters, drop, eq, string constants) are emitted with
  * internal or private linkage into the same object.
  */

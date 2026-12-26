@@ -79,12 +79,17 @@ its transitive callers while unrelated and unchanged imported `std/` functions
 remain cache hits.
 
 Each cached object defines `xo.h.<64-hex>` with external linkage, calls other
-xo functions as external `xo.h.<callee_hex>` declarations (preventing
-cross-object inlining under `default<O2>`), and keeps printers, formatters,
+xo functions as `xo.h.<callee_hex>`, and keeps printers, formatters,
 list drop/eq helpers, and string globals internal/private so objects never
 collide at link or JIT time. A small uncached per-invocation glue object emits
 `xo.main_print`/`xo.main_bench` (JIT, only when `<main>` returns `str`, `[T]`,
 or a shape) or C `main()` (AOT).
+
+So that `default<O2>` can inline small functions, an object is compiled with the
+bodies of those that it calls (up to 60 instructions each and 300 in all) as
+`available_externally`: they are never emitted into it. Its hash covers theirs, so
+a change to one of them compiles its callers again, as any change to a callee does.
+Hot swap (`--watch`) leaves this out, since it can replace each function by itself.
 
 Entries live at `$XO_CACHE_DIR/v17/fn/<hh>/<64-hex>.o` (default
 `$XDG_CACHE_HOME/xo` or `$HOME/.cache/xo`). Pass `--no-cache` or set

@@ -21,6 +21,68 @@
 #include "llvmgen/inline_rc.h"
 #include "xo_rt.h"
 
+/*
+ * The most instructions that a function may have for others to get its body, and
+ * that all the bodies in one object may have.
+ */
+static constexpr uint32_t IMPORT_FN_INSTS = 60;
+static constexpr uint32_t IMPORT_ALL_INSTS = 300;
+
+static uint32_t count_insts(const ir_fn_t *fn) {
+    uint32_t n = 0;
+    for (size_t b = 0; b < fn->blocks.len; b++) {
+        n += fn->blocks.items[b].inst_count;
+    }
+    return n;
+}
+
+/*
+ * Gives LLVM the bodies of the small functions that `root` calls, and that those
+ * call, so that it can inline them. They are only there to be inlined: a call that
+ * is left goes to the object of the function itself.
+ *
+ * The hash of `root` covers that of every function it calls, and what is chosen here
+ * depends on nothing else. So the cached object stays right.
+ */
+static void import_callees(gen_t *g, uint32_t root) {
+    array_t(uint32_t) todo = {0};
+    if (!array_push(g->arena, &todo, root)) {
+        g->oom = true;
+        return;
+    }
+    uint32_t total = 0;
+    for (size_t next = 0; next < todo.len; next++) {
+        const ir_fn_t *fn = &g->ir->fns.items[todo.items[next]];
+        for (size_t b = 0; b < fn->blocks.len; b++) {
+            const ir_block_t *blk = &fn->blocks.items[b];
+            for (uint32_t i = 0; i < blk->inst_count; i++) {
+                const ir_inst_t *in = &fn->insts.items[blk->first_inst + i];
+                if (in->op != IR_CALL || in->call.target >= g->ir->fns.len) {
+                    continue;
+                }
+                const ir_fn_t *callee = &g->ir->fns.items[in->call.target];
+                uint32_t size = count_insts(callee);
+                /* Functions with the same hash are one function here. */
+                if (size > IMPORT_FN_INSTS || total + size > IMPORT_ALL_INSTS ||
+                    !lg_declare_fn(g, callee) ||
+                    LLVMCountBasicBlocks(g->fn_vals[callee->id]) > 0) {
+                    continue;
+                }
+                total += size;
+                lg_emit_fn(g, callee);
+                if (g->oom || g->error != nullptr) {
+                    return;
+                }
+                LLVMSetLinkage(g->fn_vals[callee->id], LLVMAvailableExternallyLinkage);
+                if (!array_push(g->arena, &todo, callee->id)) {
+                    g->oom = true;
+                    return;
+                }
+            }
+        }
+    }
+}
+
 static bool emit_fn_object_impl(arena_t *arena, const ir_module_t *mod_ir,
                                 uint32_t fn_index,
                                 const uint8_t (*fn_hashes)[XO_BLAKE3_OUT_LEN],
@@ -81,6 +143,10 @@ static bool emit_fn_object_impl(arena_t *arena, const ir_module_t *mod_ir,
     if (!g.oom && g.error == nullptr && lg_init_shapes(&g) &&
         lg_declare_fn(&g, &mod_ir->fns.items[fn_index])) {
         lg_emit_fn(&g, &mod_ir->fns.items[fn_index]);
+        /* A hot swap can replace any function, so no other may have its body. */
+        if (!hotswap_mode && !g.oom && g.error == nullptr) {
+            import_callees(&g, fn_index);
+        }
     }
 
     LLVMDisposeBuilder(builder);
