@@ -150,30 +150,12 @@ void lw_lower_index_assign(lower_t *l, const ast_node_t *node) {
     if (l->oom || l->error != nullptr) {
         return;
     }
-    /* Spill LHS values across CFG edges when RHS is an auto-unwrapped result call. */
-    bool spill = will_unwrap_call(l, node->b);
-    ir_slot_id_t list_slot = UINT32_MAX;
-    ir_slot_id_t idx_slot = UINT32_MAX;
-    if (spill) {
-        list_slot = lw_alloc_temp_slot(l, list_ty);
-        lw_emit_store_slot(l, list_slot, list_val);
-        if (!is_append) {
-            idx_slot = lw_alloc_temp_slot(l, idx_ty);
-            lw_emit_store_slot(l, idx_slot, idx_val);
-        }
-    }
     type_id_t rhs_ty = TYPE_NONE;
     ir_val_t rhs = lw_lower_effect_rhs(l, node->b, &rhs_ty, true);
     if (l->oom || l->error != nullptr) {
         return;
     }
     rhs = lw_maybe_wrap_sum(l, rhs, rhs_ty, elem_ty);
-    if (spill) {
-        list_val = lw_emit_load_slot(l, list_slot, list_ty);
-        if (!is_append) {
-            idx_val = lw_emit_load_slot(l, idx_slot, idx_ty);
-        }
-    }
     if (is_append) {
         ir_inst_t in = {
             .op = IR_LIST_PUSH,

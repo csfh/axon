@@ -84,7 +84,7 @@ bool lw_cur_terminated(const lower_t *l) {
  * (`f(g(x), p && q)`). Such a value is stored to a temp slot at the end of its
  * own block, whose terminator is kept apart, and loaded back here.
  */
-static void carry_operand(lower_t *l, ir_val_t *v) {
+void lw_carry_operand(lower_t *l, ir_val_t *v) {
     if (*v >= l->defs.len || l->defs.items[*v].bb == l->cur_bb) {
         return;
     }
@@ -100,7 +100,7 @@ static void carry_operand(lower_t *l, ir_val_t *v) {
 static void carry_args(lower_t *l, uint32_t start, uint32_t count) {
     for (uint32_t i = 0; i < count; i++) {
         /* Carrying emits no args, so the pool does not move. */
-        carry_operand(l, &l->fn->args.items[start + i]);
+        lw_carry_operand(l, &l->fn->args.items[start + i]);
     }
 }
 
@@ -126,7 +126,7 @@ static void carry_operands(lower_t *l, ir_inst_t *in) {
         break;
     case IR_UNION_WRAP:
     case IR_UNION_UNWRAP:
-        carry_operand(l, &in->union_op.operand);
+        lw_carry_operand(l, &in->union_op.operand);
         break;
     case IR_UNION_TAG:
     case IR_LIST_LEN:
@@ -141,11 +141,11 @@ static void carry_operands(lower_t *l, ir_inst_t *in) {
     case IR_PRINT:
     case IR_SLEEP_MS:
     case IR_JOIN:
-        carry_operand(l, &in->unop.operand);
+        lw_carry_operand(l, &in->unop.operand);
         break;
     case IR_RTCALL:
         for (uint32_t i = 0; i < in->rtcall.nargs; i++) {
-            carry_operand(l, &in->rtcall.args[i]);
+            lw_carry_operand(l, &in->rtcall.args[i]);
         }
         break;
     case IR_MAP_PUT:
@@ -159,9 +159,9 @@ static void carry_operands(lower_t *l, ir_inst_t *in) {
     case IR_MAP_KEYS:
     case IR_MAP_VALUES:
     case IR_MAP_ENTRIES:
-        carry_operand(l, &in->map_op.map);
-        carry_operand(l, &in->map_op.key);
-        carry_operand(l, &in->map_op.val);
+        lw_carry_operand(l, &in->map_op.map);
+        lw_carry_operand(l, &in->map_op.key);
+        lw_carry_operand(l, &in->map_op.val);
         break;
     case IR_LIST_GET:
     case IR_STR_GET:
@@ -170,26 +170,26 @@ static void carry_operands(lower_t *l, ir_inst_t *in) {
     case IR_LIST_SORT:
     case IR_PTR_STORE:
     case IR_BINOP:
-        carry_operand(l, &in->binop.lhs);
-        carry_operand(l, &in->binop.rhs);
+        lw_carry_operand(l, &in->binop.lhs);
+        lw_carry_operand(l, &in->binop.rhs);
         break;
     case IR_LIST_SET:
-        carry_operand(l, &in->list_set.list);
-        carry_operand(l, &in->list_set.index);
-        carry_operand(l, &in->list_set.val);
+        lw_carry_operand(l, &in->list_set.list);
+        lw_carry_operand(l, &in->list_set.index);
+        lw_carry_operand(l, &in->list_set.val);
         break;
     case IR_CHECK:
-        carry_operand(l, &in->check.operand);
+        lw_carry_operand(l, &in->check.operand);
         break;
     case IR_STORE_SLOT:
-        carry_operand(l, &in->slot_op.val);
+        lw_carry_operand(l, &in->slot_op.val);
         break;
     case IR_TUPLE_GET:
     case IR_FIELD_GET:
-        carry_operand(l, &in->field_get.base);
+        lw_carry_operand(l, &in->field_get.base);
         break;
     case IR_FIELD_SET:
-        carry_operand(l, &in->field_set.val);
+        lw_carry_operand(l, &in->field_set.val);
         break;
     case IR_LIST_NEW:
         carry_args(l, in->list_new.arg_start, in->list_new.arg_count);
@@ -199,7 +199,7 @@ static void carry_operands(lower_t *l, ir_inst_t *in) {
         carry_args(l, in->struct_init.arg_start, in->struct_init.arg_count);
         break;
     case IR_CALL:
-        carry_operand(l, &in->call.env);
+        lw_carry_operand(l, &in->call.env);
         carry_args(l, in->call.arg_start, in->call.arg_count);
         break;
     case IR_CLOSURE_NEW:
@@ -209,27 +209,27 @@ static void carry_operands(lower_t *l, ir_inst_t *in) {
         carry_args(l, in->spawn.arg_start, in->spawn.arg_count);
         break;
     case IR_CALL_INDIRECT:
-        carry_operand(l, &in->call_indirect.callee);
+        lw_carry_operand(l, &in->call_indirect.callee);
         carry_args(l, in->call_indirect.arg_start, in->call_indirect.arg_count);
         break;
     case IR_STR_BUILD:
         for (uint32_t i = 0; i < in->str_build.part_count; i++) {
             ir_str_part_t *part = &l->fn->str_parts.items[in->str_build.part_start + i];
             if (part->is_hole) {
-                carry_operand(l, &part->val);
+                lw_carry_operand(l, &part->val);
             }
         }
         break;
     case IR_STR_SLICE:
-        carry_operand(l, &in->str_slice.str);
-        carry_operand(l, &in->str_slice.start);
-        carry_operand(l, &in->str_slice.end);
+        lw_carry_operand(l, &in->str_slice.str);
+        lw_carry_operand(l, &in->str_slice.start);
+        lw_carry_operand(l, &in->str_slice.end);
         break;
     case IR_STR_CASE:
     case IR_STR_REPEAT:
     case IR_STR_JOIN:
-        carry_operand(l, &in->str_alloc.a);
-        carry_operand(l, &in->str_alloc.b);
+        lw_carry_operand(l, &in->str_alloc.a);
+        lw_carry_operand(l, &in->str_alloc.b);
         break;
     }
 }
@@ -307,8 +307,8 @@ void lw_set_term(lower_t *l, ir_term_t term) {
     if (bb->has_term) {
         return;
     }
-    carry_operand(l, &term.cond);
-    carry_operand(l, &term.ret_val);
+    lw_carry_operand(l, &term.cond);
+    lw_carry_operand(l, &term.ret_val);
     bb->term = term;
     bb->has_term = true;
 }

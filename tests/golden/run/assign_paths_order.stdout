@@ -1,0 +1,7 @@
+item{ x: 5, name: "renamed 1", tags: ["a1", "b"] }
+item{ x: 6, name: "old", tags: ["dd"] }
+item{ x: 40, name: "new 1", tags: ["cc"] }
+item{ x: 40, name: "new 1", tags: ["cc"] }
+[{ on: |, text: "kept" }]
+err("too big: 3")
+item{ x: 2, name: "two", tags: ["a1", "b"] }

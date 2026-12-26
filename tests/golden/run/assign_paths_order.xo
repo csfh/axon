@@ -1,0 +1,53 @@
+; `~ xs[i].f = v` reads the element after `v` has run, so what `v` writes to it stays.
+
+/ std/io
+
+% item {
+  ~ x = 0
+  ~ name = ""
+  ~ tags
+}
+
+$ rename = (items) {
+  ~ items[0].name = "re" + "named {items.len}"
+  ~ items[0].tags = ["a" + "{items.len}", "b"]
+  ^ 5
+}
+~ items = [item{ x: 1, name: "old", tags: [""] }]
+~ items[0].x = rename(items)
+io.print(items[0])
+
+; The right side replaces the inner list: the write goes to the one that was named.
+$ swap = (rows) {
+  ~ rows[0] = [item{ x: 40, name: "new {rows.len}", tags: ["c" + "c"] }]
+  ^ 6
+}
+~ rows = [[item{ x: 1, name: "ol" + "d", tags: ["d" + "d"] }]]
+$ first = rows[0]
+~ rows[0][0].x = swap(rows)
+io.print(first[0])
+io.print(rows[0][0])
+~ rows[0][0].x = swap(rows)
+io.print(rows[0][0])
+
+; The right side ends in another block than the list and the index began in.
+~ flags = [{ on: _, text: "k" + "ept" }]
+$ yes = |
+~ flags[flags.len - 1].on = yes && flags.len > 0
+io.print(flags)
+
+; The right side leaves early.
+$ fetch = (n) {
+  ? n > 2 {
+    ! "too big: {n}"
+  }
+  ^ n
+}
+& r = {
+  ~ items[0].x = fetch(2)
+  ~ items[0].name = "t" + "wo"
+  ~ items[0].x = fetch(3)
+  ^ items[0].x
+}
+io.print(r)
+io.print(items[0])

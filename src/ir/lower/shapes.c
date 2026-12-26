@@ -210,10 +210,13 @@ void lw_lower_field_assign(lower_t *l, const ast_node_t *node) {
     type_id_t field_ty = TYPE_NONE;
     array_t(uint32_t) path = {0};
 
-    /* When an index step precedes `.field` steps, read-modify-write the element. */
+    /*
+     * When an index step precedes `.field` steps, read-modify-write the element. It
+     * is read after the right side has run, which may write to the same element.
+     */
     bool indexed_root = false;
-    ir_slot_id_t list_slot = UINT32_MAX;
-    ir_slot_id_t idx_slot = UINT32_MAX;
+    ir_val_t list_val = IR_VAL_NONE;
+    ir_val_t idx_val = IR_VAL_NONE;
     type_id_t list_ty = TYPE_NONE;
     type_id_t elem_ty = TYPE_NONE;
     type_id_t idx_ty = TYPE_NONE;
@@ -223,25 +226,12 @@ void lw_lower_field_assign(lower_t *l, const ast_node_t *node) {
         list_ty = check_type_of(l->check, l->inst->id, cur->a);
         elem_ty = type_list_elem(&l->check->types, list_ty);
         idx_ty = check_type_of(l->check, l->inst->id, cur->b);
-        ir_val_t list_val = lw_lower_expr(l, cur->a);
-        ir_val_t idx_val = lw_lower_expr(l, cur->b);
+        list_val = lw_lower_expr(l, cur->a);
+        idx_val = lw_lower_expr(l, cur->b);
         if (l->oom || l->error != nullptr) {
             return;
         }
-        ir_inst_t get_in = {
-            .op = IR_LIST_GET,
-            .tok_op = TOK_EOF,
-            .type = elem_ty,
-            .aux_type = idx_ty,
-            .binop = {.lhs = list_val, .rhs = idx_val},
-        };
-        ir_val_t elem_val = lw_emit_inst(l, get_in, true);
-        list_slot = lw_alloc_temp_slot(l, list_ty);
-        idx_slot = lw_alloc_temp_slot(l, idx_ty);
         root_slot = lw_alloc_temp_slot(l, elem_ty);
-        lw_emit_store_slot(l, list_slot, list_val);
-        lw_emit_store_slot(l, idx_slot, idx_val);
-        lw_emit_store_slot(l, root_slot, elem_val);
         sid = type_shape_id(&l->check->types, elem_ty);
     } else if (cur->kind == AST_RECEIVER) {
         if (!l->info->is_method || l->info->recv_sym == SYMBOL_NONE) {
@@ -302,6 +292,18 @@ void lw_lower_field_assign(lower_t *l, const ast_node_t *node) {
     if (field_ty != TYPE_NONE) {
         val = lw_maybe_wrap_sum(l, val, val_ty, field_ty);
     }
+    if (indexed_root) {
+        lw_carry_operand(l, &list_val);
+        lw_carry_operand(l, &idx_val);
+        ir_inst_t get_in = {
+            .op = IR_LIST_GET,
+            .tok_op = TOK_EOF,
+            .type = elem_ty,
+            .aux_type = idx_ty,
+            .binop = {.lhs = list_val, .rhs = idx_val},
+        };
+        lw_emit_store_slot(l, root_slot, lw_emit_inst(l, get_in, true));
+    }
 
     uint32_t path_start = (uint32_t)l->fn->field_paths.len;
     for (size_t i = 0; i < path.len; i++) {
@@ -325,8 +327,6 @@ void lw_lower_field_assign(lower_t *l, const ast_node_t *node) {
     (void)lw_emit_inst(l, in, false);
     lw_check_shape_path(l, root_slot, path.items, (uint32_t)path.len);
     if (indexed_root) {
-        ir_val_t lv = lw_emit_load_slot(l, list_slot, list_ty);
-        ir_val_t iv = lw_emit_load_slot(l, idx_slot, idx_ty);
         ir_val_t updated = lw_emit_load_slot(l, root_slot, elem_ty);
         ir_inst_t set_in = {
             .op = IR_LIST_SET,
@@ -334,8 +334,8 @@ void lw_lower_field_assign(lower_t *l, const ast_node_t *node) {
             .type = TYPE_UNIT,
             .aux_type = elem_ty,
             .list_set = {
-                .list = lv,
-                .index = iv,
+                .list = list_val,
+                .index = idx_val,
                 .val = updated,
                 .index_type = idx_ty,
             },

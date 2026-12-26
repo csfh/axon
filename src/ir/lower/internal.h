@@ -163,6 +163,8 @@ void lw_emit_cond_br(lower_t *l, ir_val_t cond, ir_block_id_t then_bb, ir_block_
 void lw_emit_ret(lower_t *l, ir_val_t val);
 void lw_emit_unreachable(lower_t *l);
 ir_slot_id_t lw_alloc_temp_slot(lower_t *l, type_id_t ty);
+/* Makes `*v` usable in the current block, by way of a slot if it is from another one. */
+void lw_carry_operand(lower_t *l, ir_val_t *v);
 ir_val_t lw_emit_load_slot(lower_t *l, ir_slot_id_t slot, type_id_t ty);
 void lw_emit_store_slot(lower_t *l, ir_slot_id_t slot, ir_val_t val);
 ir_val_t lw_emit_const_bool(lower_t *l, bool b);
