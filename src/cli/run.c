@@ -157,6 +157,7 @@ int xo_cli_cmd_llvm(const char *command, bool run, int argc, char **argv) {
             return 2;
         }
         xo_rt_install_stack_guard();
+        xo_rt_keep_freed_memory();
         xo_rt_mem_reset();
         xo_rt_mem_set_limit(mem_limit);
         if (watch) {
@@ -310,6 +311,7 @@ int xo_cli_cmd_bench(int argc, char **argv) {
         return 2;
     }
     xo_rt_install_stack_guard();
+    xo_rt_keep_freed_memory();
     xo_rt_mem_reset();
     xo_rt_mem_set_limit(mem_limit);
 

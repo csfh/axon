@@ -21,6 +21,10 @@
 #include <sys/resource.h>
 #include <unistd.h>
 
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
+
 #if defined(__SANITIZE_ADDRESS__)
 #define XO_ASAN_ACTIVE 1
 #elif defined(__has_feature)
@@ -524,8 +528,17 @@ void xo_rt_worker_stack_guard_destroy(void *alt_mem) {
 #endif
 }
 
+void xo_rt_keep_freed_memory(void) {
+#if defined(__GLIBC__) && !defined(XO_ASAN_ACTIVE)
+    /* Larger blocks always get pages of their own: glibc takes no more than this. */
+    (void)mallopt(M_MMAP_THRESHOLD, 32 * 1024 * 1024);
+    (void)mallopt(M_TRIM_THRESHOLD, 256 * 1024 * 1024);
+#endif
+}
+
 void xo_rt_aot_init(void) {
     xo_rt_install_stack_guard();
+    xo_rt_keep_freed_memory();
     const char *env = getenv("XO_MEM_LIMIT");
     if (env == nullptr || env[0] == '\0') {
         return;

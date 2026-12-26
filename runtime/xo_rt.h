@@ -380,6 +380,14 @@ uint64_t xo_rt_detect_avail_mem(void);
 size_t xo_rt_default_run_mem_limit(void);
 
 void xo_rt_install_stack_guard(void);
+
+/*
+ * Keeps memory of large lists that are freed for the next ones, up to 256 MiB.
+ * By default glibc gives it back, and the kernel has to clear each page again.
+ * The memory limit still counts only what is in use.
+ */
+void xo_rt_keep_freed_memory(void);
+
 void xo_rt_aot_init(void);
 
 /*
