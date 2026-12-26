@@ -8,12 +8,9 @@ entry:
   %slot.2 = alloca double, align 8
   %slot.3 = alloca i1, align 1
   %main.result = alloca i64, align 8
-  %call = call i64 @xo.1(i64 1)
-  store i64 %call, ptr %slot.1, align 4
-  %call1 = call double @xo.2(double 2.500000e+00)
-  store double %call1, ptr %slot.2, align 8
-  %call2 = call i1 @xo.3(i1 true)
-  store i1 %call2, ptr %slot.3, align 1
+  store i64 1, ptr %slot.1, align 4
+  store double 2.500000e+00, ptr %slot.2, align 8
+  store i1 true, ptr %slot.3, align 1
   %load = load i64, ptr %slot.1, align 4
   store i64 %load, ptr %main.result, align 4
   br label %main.exit

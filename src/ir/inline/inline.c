@@ -9,6 +9,10 @@
  *   - No calls, allocations, region markers, prints, or RC retain/release ops
  *   - No `IR_LIST_NEW` / `IR_STRUCT_INIT` / `IR_STR_BUILD` (already excluded)
  *
+ * Each function is compiled to an object of its own, so LLVM cannot inline a call
+ * that is left here. In a loop it also has to read the length and data pointer
+ * of every list again after the call.
+ *
  * Read-only parameter slots are substituted directly with the caller's argument
  * `ir_val_t` so subsequent passes (notably `bounds/range.c`) can trace list and
  * index operands straight back to the caller's frame slots.
@@ -41,14 +45,9 @@ bool inline_analyze_leaf(arena_t *arena, const ir_fn_t *fn, leaf_info_t *out, bo
         }
     }
 
-    bool has_list_access = false;
     for (uint32_t k = start; k < end; k++) {
         const ir_inst_t *in = &fn->insts.items[blk->first_inst + k];
         switch (in->op) {
-        case IR_LIST_GET:
-        case IR_LIST_SET:
-            has_list_access = true;
-            break;
         case IR_CALL:
         case IR_CLOSURE_NEW:
         case IR_CALL_INDIRECT:
@@ -99,10 +98,6 @@ bool inline_analyze_leaf(arena_t *arena, const ir_fn_t *fn, leaf_info_t *out, bo
             break;
         }
     }
-    if (!has_list_access) {
-        return true;
-    }
-
     bool *ro = nullptr;
     if (fn->nparams > 0) {
         ro = arena_alloc_zeroed(arena, fn->nparams * sizeof(bool));
@@ -130,6 +125,28 @@ bool inline_analyze_leaf(arena_t *arena, const ir_fn_t *fn, leaf_info_t *out, bo
     out->body_start = blk->first_inst + start;
     out->body_end = blk->first_inst + end;
     out->param_readonly = ro;
+    return true;
+}
+
+/*
+ * Drops the instructions that no block of `fn` has anymore, which are those that
+ * inline_block() wrote again elsewhere. Later passes go over all instructions,
+ * and would take the old ones for part of the function.
+ */
+static bool drop_dead_insts(arena_t *arena, ir_fn_t *fn, bool *oom) {
+    ir_inst_array_t live = {0};
+    for (size_t b = 0; b < fn->blocks.len; b++) {
+        ir_block_t *blk = &fn->blocks.items[b];
+        uint32_t first = (uint32_t)live.len;
+        for (uint32_t k = 0; k < blk->inst_count; k++) {
+            if (!array_push(arena, &live, fn->insts.items[blk->first_inst + k])) {
+                *oom = true;
+                return false;
+            }
+        }
+        blk->first_inst = first;
+    }
+    fn->insts = live;
     return true;
 }
 
@@ -367,7 +384,8 @@ bool ir_inline_leaves(ir_module_t *mod) {
                 return false;
             }
         }
-        if (did_inline && !compact_values(mod->arena, caller, &oom)) {
+        if (did_inline && (!drop_dead_insts(mod->arena, caller, &oom) ||
+                           !compact_values(mod->arena, caller, &oom))) {
             if (oom) {
                 mod->oom = true;
             }

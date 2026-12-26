@@ -2,10 +2,11 @@
  * ir/inline.h - Small leaf-function inliner on xo IR.
  *
  * Runs inside `ir_infer_regions()` after `ir_presize_lists()` and before
- * `ir_elim_bounds_checks()`. Inlining tiny, straight-line, non-allocating leaf
- * helpers (such as `swap(xs, i, j)` in `quicksort.xo`) exposes their
- * `IR_LIST_GET` and `IR_LIST_SET` operations directly inside the caller's loop
- * so bounds-check versioning can prove them in bounds in pure xo IR.
+ * `ir_elim_bounds_checks()`. Inlines tiny, straight-line, non-allocating leaf
+ * functions, such as the `key` or `less` that a sort calls for every element.
+ * With those that use lists (`swap(xs, i, j)` in `quicksort.xo`) it also puts
+ * their `IR_LIST_GET` and `IR_LIST_SET` operations inside the caller's loop, so
+ * bounds-check versioning can prove them in bounds in pure xo IR.
  */
 
 #ifndef XO_IR_INLINE_H

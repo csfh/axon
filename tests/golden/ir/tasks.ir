@@ -101,6 +101,6 @@ fn 4 <task#4>() -> i64
     scope.enter 0
     %0 = load i64 slot 0
     %1 = load i64 slot 1
-    %2 = call fn 2(%0, %1)
+    %2 = binop + i64 %0, %1
     scope.exit 0
     ret %2

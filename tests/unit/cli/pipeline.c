@@ -22,13 +22,16 @@ static void test_pipeline_salt_and_hashes(void) {
     char path[] = "/tmp/xo_unit_pipe_XXXXXX";
     int fd = mkstemp(path);
     REQUIRE(fd >= 0);
-    const char *src = "$ add = (a, b) {\n  ^ a + b\n}\n^ add(2, 3)\n";
+    /* `add` is inlined, and `larger` has a branch and stays a function. */
+    const char *src = "$ add = (a, b) {\n  ^ a + b\n}\n"
+                      "$ larger = (a, b) {\n  ? a > b {\n    ^ a\n  }\n  ^ b\n}\n"
+                      "^ larger(add(2, 3), 4)\n";
     REQUIRE(write(fd, src, strlen(src)) == (ssize_t)strlen(src));
     close(fd);
 
     ir_module_t ir = {0};
     CHECK(xo_cli_compile_to_ir(arena, "hash", path, &ir, nullptr) == 0);
-    CHECK(ir.fns.len >= 2);
+    CHECK(ir.fns.len >= 3);
     uint8_t (*hashes)[XO_BLAKE3_OUT_LEN] = nullptr;
     CHECK(xo_cli_compute_fn_hashes(arena, &ir, &hashes));
     REQUIRE(hashes != nullptr);
