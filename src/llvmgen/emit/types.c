@@ -433,25 +433,102 @@ void lg_emit_trap_if(gen_t *g, LLVMValueRef cond, const char *reason) {
     LLVMPositionBuilderAtEnd(g->builder, cont_bb);
 }
 
+static void add_attr(LLVMContextRef ctx, LLVMValueRef fn, LLVMAttributeIndex at,
+                     const char *name, uint64_t value) {
+    unsigned kind = LLVMGetEnumAttributeKindForName(name, strlen(name));
+    LLVMAddAttributeAtIndex(fn, at, LLVMCreateEnumAttribute(ctx, kind, value));
+}
+
+/* The size of what a list or map points to, its header, or 0 for any other type. */
+static uint64_t header_size(const type_table_t *types, type_id_t type) {
+    if (type_is_list(types, type)) return sizeof(xo_list_t);
+    if (type_is_map(types, type)) return sizeof(xo_map_t);
+    return 0;
+}
+
+/*
+ * A list or map is never null, and its header can always be read. With this LLVM can
+ * move the loads of the length and the data pointer out of a loop.
+ *
+ */
+void lg_add_ref_attrs(gen_t *g, LLVMValueRef fn, LLVMAttributeIndex at, type_id_t type) {
+    uint64_t size = header_size(g->ir->types, type);
+    if (size > 0) {
+        add_attr(g->ctx, fn, at, "nonnull", 0);
+        add_attr(g->ctx, fn, at, "noundef", 0);
+        add_attr(g->ctx, fn, at, "align", alignof(void *));
+        add_attr(g->ctx, fn, at, "dereferenceable", size);
+    }
+}
+
+void lg_add_ref_metadata(gen_t *g, LLVMValueRef load, type_id_t type) {
+    uint64_t size = header_size(g->ir->types, type);
+    if (size == 0) {
+        return;
+    }
+    LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
+    const struct {
+        const char *name;
+        uint64_t value; /* 0: none */
+    } facts[] = {{"nonnull", 0}, {"noundef", 0}, {"align", alignof(void *)},
+                 {"dereferenceable", size}};
+    for (size_t i = 0; i < sizeof facts / sizeof facts[0]; i++) {
+        LLVMMetadataRef op = LLVMValueAsMetadata(LLVMConstInt(i64_ty, facts[i].value, 0));
+        LLVMMetadataRef node = LLVMMDNodeInContext2(g->ctx, &op, facts[i].value > 0 ? 1 : 0);
+        LLVMSetMetadata(load,
+                        LLVMGetMDKindIDInContext(g->ctx, facts[i].name,
+                                                 (unsigned)strlen(facts[i].name)),
+                        LLVMMetadataAsValue(g->ctx, node));
+    }
+}
+
+void lg_add_fn_attr(gen_t *g, LLVMValueRef fn, const char *name) {
+    add_attr(g->ctx, fn, LLVMAttributeFunctionIndex, name, 0);
+}
+
+/* What LLVM cannot see about a function of the runtime. */
+static void add_rt_attrs(LLVMContextRef ctx, LLVMValueRef fn, const char *name) {
+    static const char *const FAILS[] = {
+        "xo_rc_bad_retain", "xo_rc_bad_overflow", "xo_rc_bad_release", "xo_rt_contract_fail",
+    };
+    add_attr(ctx, fn, LLVMAttributeFunctionIndex, "nounwind", 0);
+    for (size_t i = 0; i < sizeof FAILS / sizeof FAILS[0]; i++) {
+        if (strcmp(name, FAILS[i]) == 0) {
+            add_attr(ctx, fn, LLVMAttributeFunctionIndex, "noreturn", 0);
+            add_attr(ctx, fn, LLVMAttributeFunctionIndex, "cold", 0);
+        }
+    }
+    if (strcmp(name, "xo_list_new_rc") == 0 || strcmp(name, "xo_list_new_region") == 0) {
+        add_attr(ctx, fn, LLVMAttributeReturnIndex, "nonnull", 0);
+        add_attr(ctx, fn, LLVMAttributeReturnIndex, "noundef", 0);
+        add_attr(ctx, fn, LLVMAttributeReturnIndex, "align", alignof(xo_list_t));
+        add_attr(ctx, fn, LLVMAttributeReturnIndex, "dereferenceable", sizeof(xo_list_t));
+    }
+    /*
+     * Not so for a counted list: its release goes through the `owner` in the header,
+     * and reads the header by way of that.
+     */
+    if (strcmp(name, "xo_list_new_region") == 0) {
+        add_attr(ctx, fn, LLVMAttributeReturnIndex, "noalias", 0);
+    }
+    if (strcmp(name, "xo_list_reserve") == 0) {
+        add_attr(ctx, fn, 1, "captures", 0); /* 0: none of it */
+    }
+}
+
 LLVMValueRef lg_get_rt_helper(LLVMModuleRef mod, LLVMContextRef ctx, const char *name,
                                   LLVMTypeRef *params, unsigned nparams, LLVMTypeRef *ty_out) {
-    LLVMValueRef fn = LLVMGetNamedFunction(mod, name);
-    LLVMTypeRef fn_ty = LLVMFunctionType(LLVMVoidTypeInContext(ctx), params, nparams, 0);
-    if (fn == nullptr) {
-        fn = LLVMAddFunction(mod, name, fn_ty);
-    }
-    *ty_out = fn_ty;
-    return fn;
+    return lg_get_rt_fn(mod, ctx, name, LLVMVoidTypeInContext(ctx), params, nparams, ty_out);
 }
 
 LLVMValueRef lg_get_rt_fn(LLVMModuleRef mod, LLVMContextRef ctx, const char *name,
                               LLVMTypeRef ret_ty, LLVMTypeRef *params, unsigned nparams,
                               LLVMTypeRef *ty_out) {
-    (void)ctx;
     LLVMValueRef fn = LLVMGetNamedFunction(mod, name);
     LLVMTypeRef fn_ty = LLVMFunctionType(ret_ty, params, nparams, 0);
     if (fn == nullptr) {
         fn = LLVMAddFunction(mod, name, fn_ty);
+        add_rt_attrs(ctx, fn, name);
     }
     *ty_out = fn_ty;
     return fn;

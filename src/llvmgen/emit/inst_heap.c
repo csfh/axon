@@ -283,6 +283,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
         LLVMValueRef ep = LLVMBuildGEP2(g->builder, elem_ty, data, &idx64, 1, "ep");
         out = LLVMBuildLoad2(g->builder, elem_ty, ep, "lelm");
         llvmgen_set_tbaa(out, g->list_tbaa.md_kind, g->list_tbaa.elem);
+        lg_add_ref_metadata(g, out, in->type);
         break;
     }
     case IR_LIST_SET: {
@@ -340,7 +341,18 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
             LLVMConstInt(i64_ty, elem_size, 0),
             LLVMConstInt(i64_ty, elem_align, 0),
         };
+        /* The length stays, which LLVM only knows if it sees it written back. */
+        LLVMValueRef lenp = LLVMBuildStructGEP2(g->builder, lg_llvm_list_header_type(g->ctx),
+                                                rargs[0], 1, "lenp");
+        LLVMValueRef len = LLVMBuildLoad2(g->builder, i64_ty, lenp, "len");
         LLVMBuildCall2(g->builder, rty, rfn, rargs, 4, "");
+        LLVMValueRef same = LLVMBuildStore(g->builder, len, lenp);
+        if (!g->has_list_tbaa) {
+            llvmgen_init_list_tbaa(g->ctx, &g->list_tbaa);
+            g->has_list_tbaa = true;
+        }
+        llvmgen_set_tbaa(len, g->list_tbaa.md_kind, g->list_tbaa.len);
+        llvmgen_set_tbaa(same, g->list_tbaa.md_kind, g->list_tbaa.len);
         return true;
     }
     case IR_LIST_SORT: {

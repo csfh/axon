@@ -55,7 +55,15 @@ void llvmgen_emit_list_push(LLVMContextRef ctx, LLVMBuilderRef builder,
         LLVMValueRef full = LLVMBuildICmp(builder, LLVMIntSGE, len, cap, "lfull");
         LLVMBasicBlockRef grow_bb = LLVMAppendBasicBlockInContext(ctx, cur_fn, "list.grow");
         LLVMBasicBlockRef store_bb = LLVMAppendBasicBlockInContext(ctx, cur_fn, "list.store");
-        LLVMBuildCondBr(builder, full, grow_bb, store_bb);
+        LLVMValueRef br = LLVMBuildCondBr(builder, full, grow_bb, store_bb);
+        LLVMTypeRef i32_ty = LLVMInt32TypeInContext(ctx);
+        LLVMMetadataRef weights[3] = {
+            LLVMMDStringInContext2(ctx, "branch_weights", 14),
+            LLVMValueAsMetadata(LLVMConstInt(i32_ty, 1, 0)),
+            LLVMValueAsMetadata(LLVMConstInt(i32_ty, 2000, 0)),
+        };
+        LLVMSetMetadata(br, LLVMGetMDKindIDInContext(ctx, "prof", 4),
+                        LLVMMetadataAsValue(ctx, LLVMMDNodeInContext2(ctx, weights, 3)));
 
         LLVMPositionBuilderAtEnd(builder, grow_bb);
         LLVMValueRef rargs[4] = {

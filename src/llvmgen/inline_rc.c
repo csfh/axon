@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "llvmgen/internal.h"
 #include "xo_rt.h"
 
 static LLVMValueRef get_stats_flag(LLVMModuleRef mod, LLVMContextRef ctx) {
@@ -18,29 +19,6 @@ static LLVMValueRef get_stats_flag(LLVMModuleRef mod, LLVMContextRef ctx) {
     g = LLVMAddGlobal(mod, i8_ty, "xo_rt_stats_enabled");
     LLVMSetLinkage(g, LLVMExternalLinkage);
     return g;
-}
-
-static LLVMValueRef get_rt_noreturn(LLVMModuleRef mod, LLVMContextRef ctx, const char *name,
-                                    LLVMTypeRef *fn_ty_out) {
-    LLVMValueRef fn = LLVMGetNamedFunction(mod, name);
-    LLVMTypeRef ty = LLVMFunctionType(LLVMVoidTypeInContext(ctx), nullptr, 0, 0);
-    if (fn == nullptr) {
-        fn = LLVMAddFunction(mod, name, ty);
-    }
-    *fn_ty_out = ty;
-    return fn;
-}
-
-static LLVMValueRef get_rt_ptr_void(LLVMModuleRef mod, LLVMContextRef ctx, const char *name,
-                                    LLVMTypeRef *fn_ty_out) {
-    LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
-    LLVMValueRef fn = LLVMGetNamedFunction(mod, name);
-    LLVMTypeRef ty = LLVMFunctionType(LLVMVoidTypeInContext(ctx), &ptr_ty, 1, 0);
-    if (fn == nullptr) {
-        fn = LLVMAddFunction(mod, name, ty);
-    }
-    *fn_ty_out = ty;
-    return fn;
 }
 
 void llvmgen_emit_rc_update(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef builder,
@@ -96,7 +74,7 @@ void llvmgen_emit_rc_update(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRe
 
         LLVMPositionBuilderAtEnd(builder, bad_zero_bb);
         LLVMTypeRef bz_ty = nullptr;
-        LLVMValueRef bz_fn = get_rt_noreturn(mod, ctx, "xo_rc_bad_retain", &bz_ty);
+        LLVMValueRef bz_fn = lg_get_rt_helper(mod, ctx, "xo_rc_bad_retain", nullptr, 0, &bz_ty);
         LLVMBuildCall2(builder, bz_ty, bz_fn, nullptr, 0, "");
         LLVMBuildUnreachable(builder);
 
@@ -107,7 +85,7 @@ void llvmgen_emit_rc_update(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRe
 
         LLVMPositionBuilderAtEnd(builder, bad_max_bb);
         LLVMTypeRef bm_ty = nullptr;
-        LLVMValueRef bm_fn = get_rt_noreturn(mod, ctx, "xo_rc_bad_overflow", &bm_ty);
+        LLVMValueRef bm_fn = lg_get_rt_helper(mod, ctx, "xo_rc_bad_overflow", nullptr, 0, &bm_ty);
         LLVMBuildCall2(builder, bm_ty, bm_fn, nullptr, 0, "");
         LLVMBuildUnreachable(builder);
     } else {
@@ -124,7 +102,7 @@ void llvmgen_emit_rc_update(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRe
 
         LLVMPositionBuilderAtEnd(builder, free_bb);
         LLVMTypeRef rz_ty = nullptr;
-        LLVMValueRef rz_fn = get_rt_ptr_void(mod, ctx, "xo_rc_release_zero", &rz_ty);
+        LLVMValueRef rz_fn = lg_get_rt_helper(mod, ctx, "xo_rc_release_zero", &ptr_ty, 1, &rz_ty);
         LLVMBuildCall2(builder, rz_ty, rz_fn, &owner, 1, "");
         LLVMBuildBr(builder, done_bb);
 
@@ -134,7 +112,7 @@ void llvmgen_emit_rc_update(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRe
 
         LLVMPositionBuilderAtEnd(builder, bad_rel_bb);
         LLVMTypeRef br_ty = nullptr;
-        LLVMValueRef br_fn = get_rt_noreturn(mod, ctx, "xo_rc_bad_release", &br_ty);
+        LLVMValueRef br_fn = lg_get_rt_helper(mod, ctx, "xo_rc_bad_release", nullptr, 0, &br_ty);
         LLVMBuildCall2(builder, br_ty, br_fn, nullptr, 0, "");
         LLVMBuildUnreachable(builder);
     }

@@ -127,6 +127,10 @@ void lg_emit_trap_if(gen_t *g, LLVMValueRef cond, const char *reason);
 LLVMValueRef lg_get_rt_fn(LLVMModuleRef mod, LLVMContextRef ctx, const char *name,
                           LLVMTypeRef ret_ty, LLVMTypeRef *params, unsigned nparams,
                           LLVMTypeRef *fn_ty_out);
+/* Tells LLVM that a parameter or the result `at`, or what `load` reads, is a list or map. */
+void lg_add_ref_attrs(gen_t *g, LLVMValueRef fn, LLVMAttributeIndex at, type_id_t type);
+void lg_add_ref_metadata(gen_t *g, LLVMValueRef load, type_id_t type);
+void lg_add_fn_attr(gen_t *g, LLVMValueRef fn, const char *name);
 LLVMValueRef lg_get_rt_helper(LLVMModuleRef mod, LLVMContextRef ctx, const char *name,
                               LLVMTypeRef *params, unsigned nparams, LLVMTypeRef *fn_ty_out);
 bool lg_run_passes(arena_t *arena, llvmgen_result_t *res, const char *pipeline,

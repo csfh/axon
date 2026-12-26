@@ -1,7 +1,8 @@
 ; ModuleID = 'tests/golden/emit/fib.xo'
 source_filename = "tests/golden/emit/fib.xo"
 
-define i64 @xo.0() {
+; Function Attrs: nounwind
+define i64 @xo.0() #0 {
 entry:
   %slot.0 = alloca ptr, align 8
   %main.result = alloca i64, align 8
@@ -14,7 +15,8 @@ main.exit:                                        ; preds = %entry
   ret i64 %result
 }
 
-define i64 @xo.1(i64 %0) {
+; Function Attrs: nounwind
+define i64 @xo.1(i64 %0) #0 {
 entry:
   %slot.0 = alloca i64, align 8
   store i64 %0, ptr %slot.0, align 4
@@ -36,3 +38,5 @@ if.next:                                          ; preds = %entry
   %add = add i64 %call, %call5
   ret i64 %add
 }
+
+attributes #0 = { nounwind }

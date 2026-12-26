@@ -3,7 +3,8 @@ source_filename = "tests/golden/emit/strings.xo"
 
 @.str.0 = private unnamed_addr constant [2 x i8] c"hi"
 
-define i1 @xo.0() {
+; Function Attrs: nounwind
+define i1 @xo.0() #0 {
 entry:
   %slot.0 = alloca { ptr, i64, ptr }, align 8
   %slot.1 = alloca { ptr, i64, ptr }, align 8
@@ -26,4 +27,7 @@ main.exit:                                        ; preds = %entry
   ret i1 %result
 }
 
-declare i8 @xo_str_eq(ptr, i64, ptr, i64)
+; Function Attrs: nounwind
+declare i8 @xo_str_eq(ptr, i64, ptr, i64) #0
+
+attributes #0 = { nounwind }

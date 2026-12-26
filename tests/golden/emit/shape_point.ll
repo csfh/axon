@@ -3,7 +3,8 @@ source_filename = "tests/golden/emit/shape_point.xo"
 
 %xo.shape.0 = type { i64, i64 }
 
-define i64 @xo.0() {
+; Function Attrs: nounwind
+define i64 @xo.0() #0 {
 entry:
   %slot.0 = alloca %xo.shape.0, align 8
   %slot.1 = alloca %xo.shape.0, align 8
@@ -25,7 +26,8 @@ main.exit:                                        ; preds = %entry
   ret i64 %result
 }
 
-define %xo.shape.0 @xo.1(%xo.shape.0 %0, i64 %1, i64 %2) {
+; Function Attrs: nounwind
+define %xo.shape.0 @xo.1(%xo.shape.0 %0, i64 %1, i64 %2) #0 {
 entry:
   %slot.0 = alloca %xo.shape.0, align 8
   %slot.1 = alloca i64, align 8
@@ -48,3 +50,5 @@ entry:
   %self6 = load %xo.shape.0, ptr %slot.0, align 4
   ret %xo.shape.0 %self6
 }
+
+attributes #0 = { nounwind }

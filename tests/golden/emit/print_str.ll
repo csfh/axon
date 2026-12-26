@@ -9,7 +9,8 @@ source_filename = "tests/golden/emit/print_str.xo"
 @str.1 = private unnamed_addr constant [7 x i8] c"text: \00", align 1
 @str.2 = private unnamed_addr constant [3 x i8] c" }\00", align 1
 
-define void @xo.0() {
+; Function Attrs: nounwind
+define void @xo.0() #0 {
 entry:
   %slot.0 = alloca ptr, align 8
   %slot.1 = alloca ptr, align 8
@@ -26,7 +27,8 @@ entry:
   ret void
 }
 
-define void @xo.1({ ptr, i64, ptr } %0) {
+; Function Attrs: nounwind
+define void @xo.1({ ptr, i64, ptr } %0) #0 {
 entry:
   %slot.0 = alloca { ptr, i64, ptr }, align 8
   store { ptr, i64, ptr } %0, ptr %slot.0, align 8
@@ -37,7 +39,8 @@ entry:
   ret void
 }
 
-define void @xo.2(%xo.shape.0 %0) {
+; Function Attrs: nounwind
+define void @xo.2(%xo.shape.0 %0) #0 {
 entry:
   %slot.0 = alloca %xo.shape.0, align 8
   store %xo.shape.0 %0, ptr %slot.0, align 8
@@ -49,7 +52,8 @@ entry:
   ret void
 }
 
-declare void @xo_print_bytes(ptr, i64)
+; Function Attrs: nounwind
+declare void @xo_print_bytes(ptr, i64) #0
 
 define internal void @xo.print.0(%xo.shape.0 %0) {
 entry:
@@ -63,12 +67,19 @@ entry:
   ret void
 }
 
-declare void @xo_write_str(ptr)
+; Function Attrs: nounwind
+declare void @xo_write_str(ptr) #0
 
-declare void @xo_write_str_quoted(ptr, i64)
+; Function Attrs: nounwind
+declare void @xo_write_str_quoted(ptr, i64) #0
 
-declare void @xo_print_lock()
+; Function Attrs: nounwind
+declare void @xo_print_lock() #0
 
-declare void @xo_print_unlock()
+; Function Attrs: nounwind
+declare void @xo_print_unlock() #0
 
-declare void @xo_write_nl()
+; Function Attrs: nounwind
+declare void @xo_write_nl() #0
+
+attributes #0 = { nounwind }

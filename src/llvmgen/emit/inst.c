@@ -121,9 +121,11 @@ bool lg_declare_fn(gen_t *g, const ir_fn_t *fn) {
     if (llvm_fn == nullptr) {
         llvm_fn = LLVMAddFunction(g->mod, name, fn_ty);
         LLVMSetLinkage(llvm_fn, LLVMExternalLinkage);
+        lg_add_fn_attr(g, llvm_fn, "nounwind");
         for (uint32_t i = 0; i < fn->nparams; i++) {
+            unsigned param = i + (fn->ncaptures > 0 ? 1 : 0);
+            lg_add_ref_attrs(g, llvm_fn, param + 1, fn->slots.items[fn->params[i]].type);
             if (lg_passes_address(g, fn->slots.items[fn->params[i]].type)) {
-                unsigned param = i + (fn->ncaptures > 0 ? 1 : 0);
                 add_param_attr(g, llvm_fn, param, "noalias");
                 add_param_attr(g, llvm_fn, param, "readonly");
                 add_param_attr(g, llvm_fn, param, "captures"); /* 0: none of it */
