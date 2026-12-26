@@ -1,5 +1,5 @@
 /*
- * ir/presize.c - Automatic list pre-sizing for range-fill `for-in` loops.
+ * ir/presize.c - Automatic list pre-sizing for `for-in` loops that append.
  */
 
 #include "ir/presize.h"
@@ -140,7 +140,180 @@ static ir_val_t emit_inst(arena_t *arena, ir_fn_t *fn, ir_inst_t in, bool yields
     return in.result;
 }
 
-static bool presize_fn(arena_t *arena, ir_fn_t *fn, bool *oom) {
+/*
+ * Finds the unique list slots that `body_bb`, the one block of a loop's body,
+ * appends to and does not overwrite. Returns false when out of memory.
+ */
+static bool find_push_targets(arena_t *arena, const ir_fn_t *fn, ir_block_id_t body_bb,
+                              push_target_array_t *targets) {
+    const ir_block_t *body = &fn->blocks.items[body_bb];
+    for (uint32_t i = 0; i < body->inst_count; i++) {
+        const ir_inst_t *in = &fn->insts.items[body->first_inst + i];
+        if (in->op != IR_LIST_PUSH) {
+            continue;
+        }
+        /* Trace `in->binop.lhs` back to its `IR_LOAD_SLOT` in the same block. */
+        ir_val_t lv = in->binop.lhs;
+        ir_slot_id_t list_slot = UINT32_MAX;
+        type_id_t list_ty = TYPE_NONE;
+        for (uint32_t j = i; j-- > 0; ) {
+            const ir_inst_t *def = &fn->insts.items[body->first_inst + j];
+            if (def->result == lv) {
+                if (def->op == IR_LOAD_SLOT) {
+                    list_slot = def->slot_op.slot;
+                    list_ty = def->type;
+                }
+                break;
+            }
+        }
+        if (list_slot == UINT32_MAX || list_slot >= fn->slots.len) {
+            continue;
+        }
+        /* Require the list slot itself not to be overwritten or released inside `body`. */
+        bool clobbered = false;
+        for (uint32_t k = 0; k < body->inst_count; k++) {
+            const ir_inst_t *op = &fn->insts.items[body->first_inst + k];
+            if ((op->op == IR_STORE_SLOT || op->op == IR_RELEASE_SLOT) &&
+                op->slot_op.slot == list_slot) {
+                clobbered = true;
+                break;
+            }
+        }
+        if (clobbered) {
+            continue;
+        }
+        bool dup = false;
+        for (size_t t = 0; t < targets->len; t++) {
+            if (targets->items[t].slot == list_slot) {
+                dup = true;
+                break;
+            }
+        }
+        if (!dup) {
+            push_target_t pt = {.slot = list_slot, .list_ty = list_ty, .elem_ty = in->aux_type};
+            if (!array_push(arena, targets, pt)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+/* Reserves room for `count` more elements in each of `targets`. */
+static void emit_reserves(arena_t *arena, ir_fn_t *fn, const push_target_array_t *targets,
+                          ir_val_t count, bool *oom) {
+    for (size_t t = 0; t < targets->len; t++) {
+        push_target_t pt = targets->items[t];
+        ir_val_t lv = emit_inst(arena, fn, (ir_inst_t){
+            .op = IR_LOAD_SLOT, .tok_op = TOK_EOF, .type = pt.list_ty, .aux_type = TYPE_NONE,
+            .slot_op = {.slot = pt.slot},
+        }, true, oom);
+        ir_val_t old_len = emit_inst(arena, fn, (ir_inst_t){
+            .op = IR_LIST_LEN, .tok_op = TOK_EOF, .type = TYPE_I64, .aux_type = pt.list_ty,
+            .unop = {.operand = lv},
+        }, true, oom);
+        ir_val_t need = emit_inst(arena, fn, (ir_inst_t){
+            .op = IR_BINOP, .tok_op = TOK_PLUS, .type = TYPE_I64, .aux_type = TYPE_I64,
+            .binop = {.lhs = old_len, .rhs = count},
+        }, true, oom);
+        (void)emit_inst(arena, fn, (ir_inst_t){
+            .op = IR_LIST_RESERVE, .tok_op = TOK_EOF, .type = TYPE_UNIT,
+            .aux_type = pt.elem_ty,
+            .binop = {.lhs = lv, .rhs = need},
+        }, false, oom);
+    }
+}
+
+/*
+ * The one block that enters the loop with header `cond_bb` and latch `latch_bb`,
+ * when all it does at its end is go there; else UINT32_MAX.
+ */
+static ir_block_id_t find_list_preheader(const ir_fn_t *fn, ir_block_id_t cond_bb,
+                                         ir_block_id_t latch_bb) {
+    ir_block_id_t pre_bb = UINT32_MAX;
+    for (size_t b = 0; b < fn->blocks.len; b++) {
+        const ir_block_t *blk = &fn->blocks.items[b];
+        if (b == latch_bb || !blk->has_term || blk->term.kind == IR_TERM_RET) {
+            continue;
+        }
+        if (blk->term.kind == IR_TERM_COND_BR &&
+            (blk->term.target == cond_bb || blk->term.else_bb == cond_bb)) {
+            return UINT32_MAX;
+        }
+        if (blk->term.kind == IR_TERM_BR && blk->term.target == cond_bb) {
+            if (pre_bb != UINT32_MAX) {
+                return UINT32_MAX;
+            }
+            pre_bb = (ir_block_id_t)b;
+        }
+    }
+    return pre_bb;
+}
+
+/*
+ * `* x: xs { ~ out[] = ... }`: reserves room for `xs.len` more elements in `out`
+ * in a block on the way into the loop.
+ */
+static bool presize_list_loops(arena_t *arena, ir_fn_t *fn, bool *oom) {
+    size_t orig_blocks = fn->blocks.len;
+    for (size_t b = 0; b < orig_blocks; b++) {
+        const ir_block_t *cond = &fn->blocks.items[b];
+        if (!is_label(cond, "for.cond") || !cond->has_term ||
+            cond->term.kind != IR_TERM_COND_BR || cond->inst_count != 4 ||
+            cond->term.target >= fn->blocks.len) {
+            continue;
+        }
+        /* The `for.cond` that lw_lower_for_in() writes: load xs, its length, load i, `<`. */
+        const ir_inst_t *c_list = &fn->insts.items[cond->first_inst];
+        const ir_inst_t *c_len = &fn->insts.items[cond->first_inst + 1];
+        if (c_list->op != IR_LOAD_SLOT || c_len->op != IR_LIST_LEN ||
+            c_len->unop.operand != c_list->result) {
+            continue;
+        }
+        /* One block that always runs to its end, so each append happens every time. */
+        ir_block_id_t body_bb = cond->term.target;
+        const ir_block_t *body = &fn->blocks.items[body_bb];
+        if (!is_label(body, "for.body") || !body->has_term || body->term.kind != IR_TERM_BR ||
+            body->term.target >= fn->blocks.len ||
+            !is_label(&fn->blocks.items[body->term.target], "for.latch")) {
+            continue;
+        }
+        ir_block_id_t pre_bb = find_list_preheader(fn, (ir_block_id_t)b, body->term.target);
+        if (pre_bb == UINT32_MAX) {
+            continue;
+        }
+        push_target_array_t targets = {0};
+        if (!find_push_targets(arena, fn, body_bb, &targets)) {
+            *oom = true;
+            return false;
+        }
+        if (targets.len == 0) {
+            continue;
+        }
+
+        ir_inst_t load = *c_list;
+        ir_inst_t len = *c_len;
+        ir_block_t res_blk = {.label = "for.res", .first_inst = (uint32_t)fn->insts.len};
+        len.unop.operand = emit_inst(arena, fn, load, true, oom);
+        ir_val_t count = emit_inst(arena, fn, len, true, oom);
+        emit_reserves(arena, fn, &targets, count, oom);
+        if (*oom) return false;
+
+        res_blk.inst_count = (uint32_t)fn->insts.len - res_blk.first_inst;
+        res_blk.has_term = true;
+        res_blk.term = (ir_term_t){.kind = IR_TERM_BR, .target = (ir_block_id_t)b};
+        ir_block_id_t res_bb = (ir_block_id_t)fn->blocks.len;
+        if (!array_push(arena, &fn->blocks, res_blk)) {
+            *oom = true;
+            return false;
+        }
+        fn->blocks.items[pre_bb].term.target = res_bb;
+    }
+    return true;
+}
+
+/* `* i: lo..hi { ~ out[] = ... }`: reserves room for `hi - lo + 1` more elements. */
+static bool presize_range_loops(arena_t *arena, ir_fn_t *fn, bool *oom) {
     /* Only scan blocks that existed before we append pre-sizing blocks. */
     size_t orig_blocks = fn->blocks.len;
     for (size_t b = 0; b < orig_blocks; b++) {
@@ -154,58 +327,10 @@ static bool presize_fn(arena_t *arena, ir_fn_t *fn, bool *oom) {
         (void)exit_bb;
         (void)latch_bb;
 
-        /* Find unique list slots appended directly inside `for.body`. */
-        const ir_block_t *body = &fn->blocks.items[body_bb];
         push_target_array_t targets = {0};
-        for (uint32_t i = 0; i < body->inst_count; i++) {
-            const ir_inst_t *in = &fn->insts.items[body->first_inst + i];
-            if (in->op != IR_LIST_PUSH) {
-                continue;
-            }
-            /* Trace `in->binop.lhs` back to its `IR_LOAD_SLOT` in the same block. */
-            ir_val_t lv = in->binop.lhs;
-            ir_slot_id_t list_slot = UINT32_MAX;
-            type_id_t list_ty = TYPE_NONE;
-            for (uint32_t j = i; j-- > 0; ) {
-                const ir_inst_t *def = &fn->insts.items[body->first_inst + j];
-                if (def->result == lv) {
-                    if (def->op == IR_LOAD_SLOT) {
-                        list_slot = def->slot_op.slot;
-                        list_ty = def->type;
-                    }
-                    break;
-                }
-            }
-            if (list_slot == UINT32_MAX || list_slot >= fn->slots.len) {
-                continue;
-            }
-            /* Require the list slot itself not to be overwritten or released inside `body`. */
-            bool clobbered = false;
-            for (uint32_t k = 0; k < body->inst_count; k++) {
-                const ir_inst_t *op = &fn->insts.items[body->first_inst + k];
-                if ((op->op == IR_STORE_SLOT || op->op == IR_RELEASE_SLOT) &&
-                    op->slot_op.slot == list_slot) {
-                    clobbered = true;
-                    break;
-                }
-            }
-            if (clobbered) {
-                continue;
-            }
-            bool dup = false;
-            for (size_t t = 0; t < targets.len; t++) {
-                if (targets.items[t].slot == list_slot) {
-                    dup = true;
-                    break;
-                }
-            }
-            if (!dup) {
-                push_target_t pt = {.slot = list_slot, .list_ty = list_ty, .elem_ty = in->aux_type};
-                if (!array_push(arena, &targets, pt)) {
-                    *oom = true;
-                    return false;
-                }
-            }
+        if (!find_push_targets(arena, fn, body_bb, &targets)) {
+            *oom = true;
+            return false;
         }
         if (targets.len == 0) {
             continue;
@@ -313,26 +438,7 @@ static bool presize_fn(arena_t *arena, ir_fn_t *fn, bool *oom) {
             .binop = {.lhs = r_span, .rhs = r_one},
         }, true, oom);
 
-        for (size_t t = 0; t < targets.len; t++) {
-            push_target_t pt = targets.items[t];
-            ir_val_t lv = emit_inst(arena, fn, (ir_inst_t){
-                .op = IR_LOAD_SLOT, .tok_op = TOK_EOF, .type = pt.list_ty, .aux_type = TYPE_NONE,
-                .slot_op = {.slot = pt.slot},
-            }, true, oom);
-            ir_val_t old_len = emit_inst(arena, fn, (ir_inst_t){
-                .op = IR_LIST_LEN, .tok_op = TOK_EOF, .type = TYPE_I64, .aux_type = pt.list_ty,
-                .unop = {.operand = lv},
-            }, true, oom);
-            ir_val_t need = emit_inst(arena, fn, (ir_inst_t){
-                .op = IR_BINOP, .tok_op = TOK_PLUS, .type = TYPE_I64, .aux_type = TYPE_I64,
-                .binop = {.lhs = old_len, .rhs = r_cnt},
-            }, true, oom);
-            (void)emit_inst(arena, fn, (ir_inst_t){
-                .op = IR_LIST_RESERVE, .tok_op = TOK_EOF, .type = TYPE_UNIT,
-                .aux_type = pt.elem_ty,
-                .binop = {.lhs = lv, .rhs = need},
-            }, false, oom);
-        }
+        emit_reserves(arena, fn, &targets, r_cnt, oom);
         if (*oom) return false;
 
         res_blk.inst_count = (uint32_t)fn->insts.len - res_blk.first_inst;
@@ -359,7 +465,9 @@ bool ir_presize_lists(ir_module_t *mod) {
     }
     bool oom = false;
     for (size_t f = 0; f < mod->fns.len; f++) {
-        if (!presize_fn(mod->arena, &mod->fns.items[f], &oom)) {
+        ir_fn_t *fn = &mod->fns.items[f];
+        if (!presize_range_loops(mod->arena, fn, &oom) ||
+            !presize_list_loops(mod->arena, fn, &oom)) {
             if (oom) mod->oom = true;
             return false;
         }

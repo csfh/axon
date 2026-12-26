@@ -1,5 +1,5 @@
 /*
- * ir/presize.h - Automatic list pre-sizing for range-fill `for-in` loops.
+ * ir/presize.h - Automatic list pre-sizing for `for-in` loops that append.
  *
  * Detects range `for-in` loops (`* i: lo..hi { ... }`) whose body executes
  * straight through to `for.latch` and appends unconditionally to one or more
@@ -11,6 +11,9 @@
  *
  * When `span >= PRESIZE_MAX_SPAN` (1 Gi elements, e.g. `0..ui64_max`), the
  * reserve is skipped cleanly to avoid overflow or bogus huge allocations.
+ *
+ * A loop over a list (`* x: xs { ... }`) with such a body gets one `for.res` on its
+ * way into `for.cond`, which reserves `list.len(out) + list.len(xs)`.
  *
  * This is purely a capacity hint: if a loop does not match the pattern (early
  * breaks/continues/returns, branching bodies, overwritten list slots), it keeps
@@ -24,7 +27,7 @@
 
 /*
  * Scans every function in `mod` and inserts `IR_LIST_RESERVE` pre-sizing blocks
- * for matching range-fill `for-in` loops.
+ * for matching `for-in` loops.
  *
  * Runs inside `ir_infer_regions()` after RC insertion and before `ir_verify()`.
  * Returns false only on OOM (setting `mod->oom`).
