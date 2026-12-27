@@ -11,10 +11,9 @@
  * Emits an inline retain/release fast path for `owner` (an opaque pointer that
  * may be NULL).
  *
- * When `owner == NULL` (static literals and region values), branches directly
- * to the continuation block. When `xo_rt_stats_enabled` is non-zero, or on
- * overflow / zero / invalid refcount, calls `slow_fn(owner)` so `xo_rt_stats`
- * stays exact and drops/fatals reuse `xo_rt.c`.
+ * Without an owner (static literals and region values) there is nothing to do. The count
+ * is updated in place, and atomically only while tasks run (`xo_rt_rc_mode`). While updates
+ * are being counted, `slow_fn(owner)` does it: `xo_rc_retain` or `xo_rc_release`.
  */
 void llvmgen_emit_rc_update(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef builder,
                             LLVMValueRef owner, bool is_retain, LLVMValueRef slow_fn,

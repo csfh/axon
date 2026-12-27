@@ -348,7 +348,9 @@ The rules it enforces:
   slot, field, or list is only borrowed until something keeps it. The last read
   of a slot moves its ref out and clears the slot, returns transfer ownership to
   the caller, overwrites release the old value, and scope exits release owned
-  RC slots (zeroed on entry and on release to prevent double-frees). Memory for
+  RC slots (zeroed on entry and on release to prevent double-frees). Counts are
+  updated atomically only while threads of tasks run (`xo_rt_rc_mode`), so a program
+  without tasks does not pay for them. Memory for
   these values comes from `runtime/xo_heap.c`, where each thread keeps what it
   frees, since tasks often free what another thread allocated.
 - Modules (`/` import, `\` export): each import binds its last path segment

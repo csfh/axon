@@ -6,6 +6,7 @@
  *   2. Bounded-queue overflow (>1024 queued tasks) inline helping without deadlock.
  *   3. Steal-on-join and nested join frames (spawn order, first error wins).
  *   4. Detached task cleanup and clean pool reset across multiple shutdown cycles.
+ *   5. How counts are updated: atomically from the first task until all threads ended.
  */
 
 #define _POSIX_C_SOURCE 200809L
@@ -103,6 +104,27 @@ static void run_fail_code(xo_task_t *task, void *env_ptr) {
     xo_task_complete_err(task, &env->code, sizeof env->code, 12345ULL, nullptr, &sb, 0);
 }
 
+static void run_check_mode(xo_task_t *task, void *env_ptr) {
+    (void)env_ptr;
+    int64_t out = xo_rt_rc_mode;
+    xo_task_complete_ok(task, &out, sizeof out, nullptr);
+}
+
+static void test_count_mode(void) {
+    CHECK(xo_rt_rc_mode == XO_RC_PLAIN);
+    xo_rc_release(xo_task_spawn(run_check_mode, xo_rc_alloc(8, 8, nullptr)));
+    CHECK(xo_rt_rc_mode == XO_RC_ATOMIC);
+
+    /* Counting the updates goes first, and what tasks need is back after it. */
+    xo_rt_stats_reset(true);
+    CHECK(xo_rt_rc_mode == XO_RC_STATS);
+    xo_rt_stats_reset(false);
+    CHECK(xo_rt_rc_mode == XO_RC_ATOMIC);
+
+    CHECK(xo_task_shutdown(0) == 0);
+    CHECK(xo_rt_rc_mode == XO_RC_PLAIN);
+}
+
 static void test_join_frame_first_error_order(void) {
     xo_join_frame_t frame;
     xo_task_frame_enter(&frame);
@@ -128,5 +150,6 @@ static void test_join_frame_first_error_order(void) {
 int main(void) {
     RUN(test_atomic_rc_and_overflow_helping);
     RUN(test_join_frame_first_error_order);
+    RUN(test_count_mode);
     return test_failures != 0;
 }

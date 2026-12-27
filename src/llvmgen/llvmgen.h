@@ -27,7 +27,7 @@
  *   xo.list.drop.<tid>  InternalLinkage — RC list element destructor (on demand)
  *   xo.eq.<tid>         InternalLinkage — deep list equality helper (on demand)
  *   .str.<n> / str      PrivateLinkage unnamed_addr — string literal bytes
- *   xo_* / xo_rt_stats_enabled
+ *   xo_* / xo_rt_rc_mode
  *                       ExternalLinkage declarations resolved by ORC LLJIT
  *                       symbol table or linked build/runtime/xo_rt.o
  *   llvm.trap / llvm.fptosi.sat.* / llvm.fptoui.sat.*

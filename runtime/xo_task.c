@@ -347,6 +347,7 @@ static void ensure_pool_started_locked(void) {
     }
     g_pool_started = true;
     g_nworkers = 0;
+    xo_rt_share(true);
     xo_rt_mem_share(true);
     for (uint32_t i = 0; i < want; i++) {
         if (pthread_create(&g_workers[g_nworkers], nullptr, worker_main, nullptr) == 0) {
@@ -734,6 +735,7 @@ int xo_task_shutdown(int exit_code) {
         (void)pthread_join(to_join[i], nullptr);
     }
     xo_rt_mem_share(false);
+    xo_rt_share(false);
 
     /* Take ownership of failed detached tasks and reset pool state for future runs. */
     pthread_mutex_lock(&g_pool_mu);

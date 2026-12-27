@@ -171,10 +171,18 @@ static_assert(offsetof(xo_rc_header_t, count) == 0 &&
 void *xo_rc_alloc(uint64_t size, uint64_t align, void (*drop_fn)(void *payload));
 void xo_rc_retain(void *payload);
 void xo_rc_release(void *payload);
-void xo_rc_release_zero(void *payload);
-[[noreturn]] void xo_rc_bad_retain(void);
-[[noreturn]] void xo_rc_bad_overflow(void);
-[[noreturn]] void xo_rc_bad_release(void);
+/*
+ * How compiled code updates counts in place. It calls these two when the count was 0 or
+ * the most there can be before a retain, and 0 or 1 before a release.
+ */
+enum {
+    XO_RC_PLAIN = 0,  /* no other thread runs xo code */
+    XO_RC_ATOMIC = 1, /* threads of tasks do */
+    XO_RC_STATS = 2,  /* not in place: the two functions above count the updates */
+};
+extern uint8_t xo_rt_rc_mode;
+[[noreturn]] void xo_rc_bad_retain(size_t prev);
+void xo_rc_release_last(void *payload, size_t prev);
 
 /*
  * Heap list header (`xo_list_t`).
@@ -365,9 +373,6 @@ typedef struct xo_rt_stats_t {
     uint64_t rc_frees;
     uint64_t peak_bytes;
 } xo_rt_stats_t;
-
-/* Exported so inline LLVM IR RC fast paths can keep stats exact when enabled. */
-extern uint8_t xo_rt_stats_enabled;
 
 void xo_rt_stats_reset(bool enable);
 xo_rt_stats_t xo_rt_stats_get(void);

@@ -28,6 +28,8 @@ void xo_heap_leave(void);
 
 void *xo_rc_resize(void *payload, size_t size);
 
+/* Says that threads of tasks are about to start, or that all of them have ended. */
+void xo_rt_share(bool on);
 /* Lets threads count memory in slabs of their own, or no longer. A thread that
  * ends calls this too, to give back what it has not used. */
 void xo_rt_mem_share(bool on);

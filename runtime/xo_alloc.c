@@ -41,6 +41,30 @@ static constexpr size_t XO_MEM_SLAB = 256 * 1024;
 static _Atomic(size_t) rt_mem_slab = 0;
 static thread_local size_t tls_mem_credit = 0;
 
+/*
+ * Whether threads of tasks run. Until then counts need no atomic updates, which take
+ * several times as long as plain ones. The first task sets this before it has a thread,
+ * and it is cleared once the last thread has ended, so no thread sees it change.
+ */
+static bool rt_shared = false;
+static bool xo_rt_stats_enabled = false;
+uint8_t xo_rt_rc_mode = XO_RC_PLAIN;
+
+void xo_rt_share(bool on) {
+    rt_shared = on;
+    xo_rt_rc_mode = xo_rt_stats_enabled ? XO_RC_STATS : rt_shared ? XO_RC_ATOMIC : XO_RC_PLAIN;
+}
+
+/* Sets `*at` from `*cur` to `next`. If another thread was first, `*cur` gets what it set. */
+static bool set_from(_Atomic(size_t) *at, size_t *cur, size_t next) {
+    if (!rt_shared) {
+        atomic_store_explicit(at, next, memory_order_relaxed);
+        return true;
+    }
+    return atomic_compare_exchange_weak_explicit(at, cur, next, memory_order_relaxed,
+                                                 memory_order_relaxed);
+}
+
 void xo_rt_mem_reserve(size_t bytes) {
     if (bytes <= tls_mem_credit) {
         tls_mem_credit -= bytes;
@@ -61,14 +85,10 @@ void xo_rt_mem_reserve(size_t bytes) {
         }
         slab = limit > 0 && cur + need + slab > limit ? 0 : slab;
         next = cur + need + slab;
-    } while (!atomic_compare_exchange_weak_explicit(&rt_mem_live, &cur, next, memory_order_relaxed,
-                                                    memory_order_relaxed));
+    } while (!set_from(&rt_mem_live, &cur, next));
     tls_mem_credit = slab;
     size_t peak = atomic_load_explicit(&rt_mem_peak, memory_order_relaxed);
-    while (next > peak &&
-           !atomic_compare_exchange_weak_explicit(&rt_mem_peak, &peak, next,
-                                                  memory_order_relaxed,
-                                                  memory_order_relaxed)) {
+    while (next > peak && !set_from(&rt_mem_peak, &peak, next)) {
     }
 }
 
@@ -78,10 +98,7 @@ static void return_credit(size_t keep) {
         size_t bytes = tls_mem_credit - keep;
         tls_mem_credit = keep;
         size_t cur = atomic_load_explicit(&rt_mem_live, memory_order_relaxed);
-        while (!atomic_compare_exchange_weak_explicit(&rt_mem_live, &cur,
-                                                      bytes <= cur ? cur - bytes : 0,
-                                                      memory_order_relaxed,
-                                                      memory_order_relaxed)) {
+        while (!set_from(&rt_mem_live, &cur, bytes <= cur ? cur - bytes : 0)) {
         }
     }
 }
@@ -200,7 +217,6 @@ typedef struct xo_rt_atomic_stats_t {
     _Atomic(uint64_t) rc_frees;
 } xo_rt_atomic_stats_t;
 
-uint8_t xo_rt_stats_enabled = 0;
 static xo_rt_atomic_stats_t xo_rt_stats = {0};
 
 void xo_rt_stats_reset(bool enable) {
@@ -213,7 +229,8 @@ void xo_rt_stats_reset(bool enable) {
     atomic_store_explicit(&xo_rt_stats.rc_retains, 0, memory_order_relaxed);
     atomic_store_explicit(&xo_rt_stats.rc_releases, 0, memory_order_relaxed);
     atomic_store_explicit(&xo_rt_stats.rc_frees, 0, memory_order_relaxed);
-    xo_rt_stats_enabled = enable ? 1u : 0u;
+    xo_rt_stats_enabled = enable;
+    xo_rt_share(rt_shared);
     if (enable) {
         xo_rt_mem_reset();
     }
@@ -409,21 +426,26 @@ void *xo_rc_resize(void *payload, size_t size) {
     return raw + before;
 }
 
-void xo_rc_bad_retain(void) {
-    xo_rt_fatal("xo_rc_retain on released object");
+/* Adds `by` to the count and returns what it was. */
+static size_t add_to_count(xo_rc_header_t *hdr, size_t by, memory_order order) {
+    if (rt_shared) {
+        return atomic_fetch_add_explicit(&hdr->count, by, order);
+    }
+    size_t prev = atomic_load_explicit(&hdr->count, memory_order_relaxed);
+    atomic_store_explicit(&hdr->count, prev + by, memory_order_relaxed);
+    return prev;
 }
 
-void xo_rc_bad_overflow(void) {
-    xo_rt_fatal("refcount overflow");
+void xo_rc_bad_retain(size_t prev) {
+    xo_rt_fatal(prev == 0 ? "xo_rc_retain on released object" : "refcount overflow");
 }
 
-void xo_rc_bad_release(void) {
-    xo_rt_fatal("xo_rc_release on already-released object");
-}
-
-void xo_rc_release_zero(void *payload) {
-    if (payload == nullptr) {
-        return;
+void xo_rc_release_last(void *payload, size_t prev) {
+    if (prev != 1) {
+        xo_rt_fatal("xo_rc_release on already-released object");
+    }
+    if (xo_rt_stats_enabled) {
+        atomic_fetch_add_explicit(&xo_rt_stats.rc_frees, 1, memory_order_relaxed);
     }
     xo_rc_header_t *hdr = ((xo_rc_header_t *)payload) - 1;
     void (*drop_fn)(void *) = hdr->drop_fn;
@@ -441,12 +463,9 @@ void xo_rc_retain(void *payload) {
         return;
     }
     xo_rc_header_t *hdr = ((xo_rc_header_t *)payload) - 1;
-    size_t prev = atomic_fetch_add_explicit(&hdr->count, 1, memory_order_relaxed);
-    if (prev == 0) {
-        xo_rc_bad_retain();
-    }
-    if (prev == SIZE_MAX) {
-        xo_rc_bad_overflow();
+    size_t prev = add_to_count(hdr, 1, memory_order_relaxed);
+    if (prev + 1 <= 1) {
+        xo_rc_bad_retain(prev);
     }
     if (xo_rt_stats_enabled) {
         atomic_fetch_add_explicit(&xo_rt_stats.rc_retains, 1, memory_order_relaxed);
@@ -461,15 +480,9 @@ void xo_rc_release(void *payload) {
     if (xo_rt_stats_enabled) {
         atomic_fetch_add_explicit(&xo_rt_stats.rc_releases, 1, memory_order_relaxed);
     }
-    size_t prev = atomic_fetch_sub_explicit(&hdr->count, 1, memory_order_acq_rel);
-    if (prev == 0) {
-        xo_rc_bad_release();
-    }
-    if (prev == 1) {
-        if (xo_rt_stats_enabled) {
-            atomic_fetch_add_explicit(&xo_rt_stats.rc_frees, 1, memory_order_relaxed);
-        }
-        xo_rc_release_zero(payload);
+    size_t prev = add_to_count(hdr, (size_t)-1, memory_order_acq_rel);
+    if (prev <= 1) {
+        xo_rc_release_last(payload, prev);
     }
 }
 

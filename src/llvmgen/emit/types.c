@@ -488,15 +488,10 @@ void lg_add_fn_attr(gen_t *g, LLVMValueRef fn, const char *name) {
 
 /* What LLVM cannot see about a function of the runtime. */
 static void add_rt_attrs(LLVMContextRef ctx, LLVMValueRef fn, const char *name) {
-    static const char *const FAILS[] = {
-        "xo_rc_bad_retain", "xo_rc_bad_overflow", "xo_rc_bad_release", "xo_rt_contract_fail",
-    };
     add_attr(ctx, fn, LLVMAttributeFunctionIndex, "nounwind", 0);
-    for (size_t i = 0; i < sizeof FAILS / sizeof FAILS[0]; i++) {
-        if (strcmp(name, FAILS[i]) == 0) {
-            add_attr(ctx, fn, LLVMAttributeFunctionIndex, "noreturn", 0);
-            add_attr(ctx, fn, LLVMAttributeFunctionIndex, "cold", 0);
-        }
+    if (strcmp(name, "xo_rt_contract_fail") == 0 || strcmp(name, "xo_rc_bad_retain") == 0) {
+        add_attr(ctx, fn, LLVMAttributeFunctionIndex, "noreturn", 0);
+        add_attr(ctx, fn, LLVMAttributeFunctionIndex, "cold", 0);
     }
     if (strcmp(name, "xo_list_new_rc") == 0 || strcmp(name, "xo_list_new_region") == 0) {
         add_attr(ctx, fn, LLVMAttributeReturnIndex, "nonnull", 0);
