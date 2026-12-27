@@ -145,13 +145,14 @@ void xo_list_reserve(xo_list_t *list, int64_t need, uint64_t elem_size, uint64_t
         list->cap = need;
         return;
     }
-    int64_t new_cap = list->cap > 0 ? list->cap : 4;
-    while (new_cap < need) {
-        if (new_cap > INT64_MAX / 2) {
-            new_cap = need;
-            break;
-        }
-        new_cap *= 2;
+    /* At least twice as much as before, so that appending one by one copies little. What is
+     * reserved beyond that is all that a loop will add, and gets no more room than that. */
+    int64_t new_cap = 4;
+    if (list->cap > 0) {
+        new_cap = list->cap <= INT64_MAX / 2 ? list->cap * 2 : need;
+    }
+    if (new_cap < need) {
+        new_cap = need;
     }
     size_t old_bytes = list->len > 0 ? xo_mul_size((size_t)list->len, (size_t)elem_size) : 0;
     size_t new_bytes = xo_mul_size((size_t)new_cap, (size_t)elem_size);
