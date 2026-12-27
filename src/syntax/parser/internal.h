@@ -7,6 +7,7 @@
 #define XO_SYNTAX_PARSER_INTERNAL_H
 
 #include "syntax/parser.h"
+#include "syntax/spec.h"
 
 /* Sets of token kinds. Every kind is below 64. */
 /* A kind outside token_kind_t, which lex_file() never makes, is in no set. */
@@ -21,8 +22,13 @@ constexpr uint64_t FUSED_LEADERS = K(PIPE_PIPE) | K(AMP_AMP) | K(BANG_EQ) | K(BA
                                    K(LT_EQ) | K(GT_EQ) | K(LT_LT) | K(GT_GT);
 constexpr uint64_t ARM_LEADERS = K(DOLLAR) | K(BANG) | K(PERCENT) | K(COLON) | K(PIPE);
 constexpr uint64_t ARM_FUSED_LEADERS = K(PIPE_PIPE) | K(BANG_EQ) | K(BANG_EQ_EQ);
-constexpr uint64_t STMT_LEADERS = LEADER_ONLY | ARM_LEADERS | K(TILDE) | K(CARET) | K(STAR) |
-                                  K(LT) | K(GT) | K(PLUS) | K(MINUS) | K(AMP) | K(SLASH);
+constexpr uint64_t STMT_LEADERS = 0
+#define XO_STMT_LEADER_BIT(kind) | K(kind)
+    XO_STMT_LEADERS(XO_STMT_LEADER_BIT)
+#undef XO_STMT_LEADER_BIT
+    ;
+static_assert((LEADER_ONLY & ~STMT_LEADERS) == 0 && (ARM_LEADERS & ~STMT_LEADERS) == 0,
+              "STMT_LEADERS must include LEADER_ONLY and ARM_LEADERS");
 /* The tokens that can start a condExpr. */
 constexpr uint64_t EXPR_START = K(IDENT) | K(NUMBER) | K(DURATION) | K(STRING) | K(BYTES) |
                                 K(LOCATOR) | K(FALSE) | K(PIPE) | K(DOT) | K(LPAREN) |

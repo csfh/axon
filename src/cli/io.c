@@ -50,6 +50,7 @@ void xo_cli_print_usage(FILE *out) {
           "  lex <file>                                                             print tokens for a source file\n"
           "  parse <file>                                                           print the syntax tree of a source file\n"
           "  check <file>                                                           infer types and print each function instance\n"
+          "  syntax [-o <file>]                                                     emit a TextMate grammar (.tmLanguage.json)\n"
           "  version                                                                print the xo and LLVM versions\n"
           "  help                                                                   show this help message\n",
           out);

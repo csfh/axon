@@ -3,6 +3,7 @@
  */
 
 #include "syntax/lexer/internal.h"
+#include "syntax/spec.h"
 
 #include <string.h>
 
@@ -74,7 +75,7 @@ static bool consume_escape(lexer_t *lx) {
         return false;
     }
     lx->pos++;
-    if (strchr("ntr\\\"{}", (int)c) != nullptr) {
+    if (strchr(XO_RICH_SIMPLE_ESCAPES, (int)c) != nullptr) {
         return true;
     }
     if ((c | 0x20) != 'x') {
@@ -144,6 +145,32 @@ static size_t skip_digits(const lexer_t *lx, size_t p) {
     return p;
 }
 
+static size_t match_duration_unit(unsigned u0, unsigned u1) {
+    static const char units2[][3] = {
+#define XO_DUR2(u) u,
+        XO_DURATION_UNITS_2(XO_DUR2)
+#undef XO_DUR2
+    };
+    for (size_t i = 0; i < sizeof units2 / sizeof units2[0]; i++) {
+        if (u0 == (unsigned char)units2[i][0] && u1 == (unsigned char)units2[i][1]) {
+            return 2;
+        }
+    }
+    if (!lx_is_name_char(u1)) {
+        static const char units1[][2] = {
+#define XO_DUR1(u) u,
+            XO_DURATION_UNITS_1(XO_DUR1)
+#undef XO_DUR1
+        };
+        for (size_t i = 0; i < sizeof units1 / sizeof units1[0]; i++) {
+            if (u0 == (unsigned char)units1[i][0]) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 /*
  * number   = digits, fraction, [ exponent ] | digits, exponent | integer ;
  * integer  = hexadecimal | binary | digits ;
@@ -180,14 +207,7 @@ void lx_scan_number(lexer_t *lx) {
             }
         }
     }
-    size_t unit = 0;
-    unsigned u0 = lx_byte_at(lx, p);
-    unsigned u1 = lx_byte_at(lx, p + 1);
-    if (integer && (u0 == 'u' || u0 == 'm') && u1 == 's') {
-        unit = 2;
-    } else if (integer && (u0 == 's' || u0 == 'm' || u0 == 'h') && !lx_is_name_char(u1)) {
-        unit = 1;
-    }
+    size_t unit = integer ? match_duration_unit(lx_byte_at(lx, p), lx_byte_at(lx, p + 1)) : 0;
     lx->pos = p + unit;
     lx_emit(lx, unit != 0 ? TOK_DURATION : TOK_NUMBER, start);
 }
@@ -198,20 +218,16 @@ static const struct {
     char text[4];
     token_kind_t kind;
 } LONG_OPERATORS[] = {
-    {"!==", TOK_BANG_EQ_EQ}, {"===", TOK_EQ_EQ_EQ}, {"||", TOK_PIPE_PIPE}, {"&&", TOK_AMP_AMP},
-    {"==", TOK_EQ_EQ},       {"!=", TOK_BANG_EQ},   {"<=", TOK_LT_EQ},     {">=", TOK_GT_EQ},
-    {"..", TOK_DOT_DOT},     {"<<", TOK_LT_LT},     {">>", TOK_GT_GT},
+#define XO_LONG_OP(text, kind) {text, TOK_##kind},
+    XO_LONG_OPERATORS(XO_LONG_OP)
+#undef XO_LONG_OP
 };
 
 /* One-byte operators and the five leader-only characters. TOK_EOF (0) is "none". */
 static const token_kind_t SHORT_OPERATORS[256] = {
-    ['|'] = TOK_PIPE,     ['^'] = TOK_CARET,    ['&'] = TOK_AMP,      ['<'] = TOK_LT,
-    ['>'] = TOK_GT,       ['+'] = TOK_PLUS,     ['-'] = TOK_MINUS,    ['*'] = TOK_STAR,
-    ['/'] = TOK_SLASH,    ['%'] = TOK_PERCENT,  ['!'] = TOK_BANG,     ['~'] = TOK_TILDE,
-    ['='] = TOK_EQ,       ['.'] = TOK_DOT,      [','] = TOK_COMMA,    [':'] = TOK_COLON,
-    ['('] = TOK_LPAREN,   [')'] = TOK_RPAREN,   ['{'] = TOK_LBRACE,   ['}'] = TOK_RBRACE,
-    ['['] = TOK_LBRACKET, [']'] = TOK_RBRACKET, ['$'] = TOK_DOLLAR,   ['#'] = TOK_HASH,
-    ['@'] = TOK_AT,       ['?'] = TOK_QUESTION, ['\\'] = TOK_BACKSLASH,
+#define XO_SHORT_OP(ch, kind) [(unsigned char)(ch)] = TOK_##kind,
+    XO_SHORT_OPERATORS(XO_SHORT_OP)
+#undef XO_SHORT_OP
 };
 
 /* Emits the longest operator at the cursor, or TOK_ERROR for a byte that

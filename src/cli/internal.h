@@ -77,5 +77,6 @@ int xo_cli_cmd_run_watch(const char *src_path, bool use_cache);
 int xo_cli_cmd_llvm(const char *command, bool run, int argc, char **argv);
 int xo_cli_cmd_bench(int argc, char **argv);
 int xo_cli_cmd_build(int argc, char **argv);
+int xo_cli_cmd_syntax(int argc, char **argv);
 
 #endif

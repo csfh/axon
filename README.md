@@ -47,6 +47,7 @@ xo ir <file>                                                 # lower, verify, an
 xo lex <file>                                                # print tokens for a source file
 xo parse <file>                                              # print the syntax tree of a source file
 xo check <file>                                              # resolve names, infer types, and print each function instance
+xo syntax [-o <file>]                                        # emit a TextMate grammar (.tmLanguage.json)
 xo version                                                   # print the xo and LLVM versions
 ```
 
@@ -96,6 +97,12 @@ function (`<main>` for fn 0). `xo run -p` / `xo build -p` report
 `"cache_hits"`, `"cache_misses"`, and `"cache_hit"` (true when every needed
 object was a hit). Use the release binary (`build/xo`, `-O2`) rather than the
 sanitized debug binary (`build/debug/xo`) for realistic timings.
+
+`xo syntax [-o <file>]` prints a TextMate JSON grammar (`source.xo`,
+`.tmLanguage.json`) generated directly from the compiler's lexical tables
+(`src/syntax/spec.h`) for use in VS Code, Cursor, Shiki, JetBrains TextMate
+Bundles, Sublime Text, and GitHub Linguist. Pass `-o xo.tmLanguage.json` to
+write it to a file instead of `stdout`.
 
 `xo ir` runs `lex` -> `parse` -> `check` -> `ir_lower` -> `ir_infer_regions` ->
 `ir_verify` and
@@ -559,7 +566,7 @@ just run version   # build, then run build/xo with the given arguments
 
 ```
 src/main.c     thin CLI entry point and command dispatch
-src/cli/       subcommand implementations (`io`, `cmds`, `pipeline`, `run`, `build`, `watch`, `verify`)
+src/cli/       subcommand implementations (`io`, `cmds`, `pipeline`, `run`, `build`, `watch`, `verify`, `syntax`)
 src/report.c   human-readable and JSON printers for profiling and `xo bench`
 src/base/      arena allocator, string slices, growable arrays, hash map, BLAKE3 (`blake3`), monotonic timer (`time.h`)
 src/cache/     per-function content-addressed on-disk `.o` cache, and proven verdicts (`cache`)
@@ -567,7 +574,7 @@ src/smt/       SMT-LIB2 verifier behind `xo verify`: `sorts`, `effects`, `encode
 src/modules/   module loader (`loader/{io,resolve,loader}`), and C23 `#embed` stdlib (`std_embed`)
 std/           versioned xo standard library (`std/io.xo`, `std/str.xo`, `std/os.xo`, `std/fs.xo`, `std/time.xo`, `std/regex.xo`, `std/collections/map.xo`)
 examples/      small programs, and `ripgrep/`, a port of ripgrep in several modules
-src/syntax/    `lexer/{lexer,scan}`, `parser/{parser,nodes,expr,stmt}`, and `ast`
+src/syntax/    `spec`, `lexer/{lexer,scan}`, `parser/{parser,nodes,expr,stmt,contracts}`, `ast`, and `textmate`
 src/types/     `types/{types,literal,string}`, `rtcall`, `scope/{table,expr,const,stmt,scope,interp,reach,shapes}`, `check/{sym,expr,expr_list,stmt,specialize,diag,interp,print,shapes,methods,check}` (umbrella headers stay at `src/types/{types,scope,check}.h`)
 src/ir/        `ir/{types,inst,module}.h` (re-exported by `ir.h`), `lower/`, `region/`, `rc/`, `borrow`, `presize`, `inline/`, `bounds/`, `hash/`, `verify/`, and `print`
 src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,fn,object}`, `ops`, `print/{fmt,compound}`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, and `aot`

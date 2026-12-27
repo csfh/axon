@@ -3,6 +3,7 @@
  */
 
 #include "types/types.h"
+#include "syntax/spec.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -715,9 +716,9 @@ type_id_t type_from_width_name(str_t name) {
         const char *name;
         type_id_t id;
     } widths[] = {
-        {"i8", TYPE_I8},     {"i16", TYPE_I16},   {"i32", TYPE_I32},   {"i64", TYPE_I64},
-        {"ui8", TYPE_UI8},   {"ui16", TYPE_UI16}, {"ui32", TYPE_UI32}, {"ui64", TYPE_UI64},
-        {"byte", TYPE_UI8},  {"f32", TYPE_F32},   {"f64", TYPE_F64},
+#define XO_WIDTH_ROW(text, type) {text, TYPE_##type},
+        XO_WIDTH_TAGS(XO_WIDTH_ROW)
+#undef XO_WIDTH_ROW
     };
     for (size_t i = 0; i < sizeof widths / sizeof widths[0]; i++) {
         if (str_eq_cstr(name, widths[i].name)) {
