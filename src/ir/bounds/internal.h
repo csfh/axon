@@ -23,6 +23,47 @@ typedef struct inst_mark_t {
 
 typedef array_t(inst_mark_t) inst_mark_array_t;
 
+/* The value `val`, computed in the block that starts at instruction `first`, before `before`. */
+typedef struct bounds_expr_t {
+    uint32_t first;
+    uint32_t before;
+    ir_val_t val;
+} bounds_expr_t;
+
+/* The slots that hold the current value of a range loop: its own, and the loop variable. */
+typedef struct loop_var_t {
+    ir_slot_id_t cur;
+    ir_slot_id_t idx; /* or UINT32_MAX */
+} loop_var_t;
+
+typedef array_t(type_id_t) elem_type_array_t;
+typedef array_t(uint32_t) inst_id_array_t;
+
+/* What the rounds of a loop write. */
+typedef struct loop_writes_t {
+    bool *slots;             /* per slot id */
+    elem_type_array_t elems; /* the types of the list elements that are replaced */
+    bool any_elem;           /* other code runs, which may replace elements of any type */
+} loop_writes_t;
+
+[[nodiscard]] bool bounds_find_writes(arena_t *arena, const ir_fn_t *fn,
+                                      const block_id_array_t *loop_bbs, loop_writes_t *out,
+                                      bool *oom);
+/* The instruction that computes `e`, or UINT32_MAX. */
+uint32_t bounds_expr_def(const ir_fn_t *fn, bounds_expr_t e);
+/* True if `e` is the same in every round, and can be computed before the loop. */
+bool bounds_expr_is_fixed(const ir_fn_t *fn, const loop_writes_t *w, bounds_expr_t e);
+/* 1 or -1 if `e` goes up or down by one per round (it may wrap around), 0 if not. */
+int bounds_expr_step(const ir_fn_t *fn, const loop_writes_t *w, loop_var_t var, bounds_expr_t e);
+/* The rest is for values that are fixed, or that have a step. */
+bool bounds_expr_same(const ir_fn_t *fn, loop_var_t var, bounds_expr_t a, bounds_expr_t b);
+/* Adds the list reads that `e` consists of, the innermost first. */
+[[nodiscard]] bool bounds_expr_gets(arena_t *arena, const ir_fn_t *fn, bounds_expr_t e,
+                                    inst_id_array_t *out, bool *oom);
+/* Computes `e` once more, without checks, as in the round for which slot `at` has the value. */
+ir_val_t bounds_expr_emit(arena_t *arena, ir_fn_t *fn, bounds_expr_t e, loop_var_t var,
+                          ir_slot_id_t at, bool *oom);
+
 bool bounds_is_label(const ir_block_t *blk, const char *name);
 bool bounds_slot_is_written(const ir_inst_t *in, ir_slot_id_t slot);
 ir_slot_id_t bounds_trace_load_slot(const ir_fn_t *fn, uint32_t first, uint32_t limit,

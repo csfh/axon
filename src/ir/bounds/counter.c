@@ -42,10 +42,12 @@ static bool emit_counter_guard_cmp(arena_t *arena, ir_fn_t *fn,
 }
 
 bool bounds_version_counter_loops(arena_t *arena, const ir_module_t *mod, ir_fn_t *fn, bool *oom) {
+    /* Includes the `ver.loop.*` in copies of range loops, but not the copies made here. */
     size_t orig_blocks = fn->blocks.len;
     for (size_t b = 0; b < orig_blocks; b++) {
         const ir_block_t *cond = &fn->blocks.items[b];
-        if (!bounds_is_label(cond, "loop.cond") || !cond->has_term ||
+        if ((!bounds_is_label(cond, "loop.cond") && !bounds_is_label(cond, "ver.loop.cond")) ||
+            !cond->has_term ||
             cond->term.kind != IR_TERM_COND_BR || cond->inst_count != 3) {
             continue;
         }
@@ -85,7 +87,8 @@ bool bounds_version_counter_loops(arena_t *arena, const ir_module_t *mod, ir_fn_
 
         /* Match single-block `loop.body` jumping directly back to `cond_bb`. */
         const ir_block_t *body = &fn->blocks.items[body_bb];
-        if (!bounds_is_label(body, "loop.body") || !body->has_term ||
+        if ((!bounds_is_label(body, "loop.body") && !bounds_is_label(body, "ver.loop.body")) ||
+            !body->has_term ||
             body->term.kind != IR_TERM_BR || body->term.target != cond_bb) {
             continue;
         }

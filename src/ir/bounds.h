@@ -15,11 +15,14 @@
  *   2. Range `for-in` loop versioning (`* i: lo..hi { ... xs[i] ... }`):
  *      Hoists `(ui64)cur < xs.len && (ui64)end < xs.len` (sign-extending
  *      narrow signed types to `i64` first, so negative bounds fail the
- *      unsigned compare) for each invariant list slot indexed by `i`. When
+ *      unsigned compare) for each list that the loop leaves as it is, be it a
+ *      slot, a field or a row (`a[k][i]`), and likewise for indexes at a fixed
+ *      distance from `i` (`xs[i - 1]`, `xs[y * w + i]`, `xs[n - i]`). When
  *      every guard holds, execution takes a cloned fast loop (`ver.*`) whose
  *      matched `list.get`/`list.set` instructions carry `IR_F_UNCHECKED`;
  *      otherwise execution falls into the original checked loop so earlier
- *      side effects and out-of-bounds traps behave identically.
+ *      side effects and out-of-bounds traps behave identically. The loops
+ *      inside a cloned loop are versioned in turn.
  *
  *   3. `i64` counter `while` loop versioning (`* m <= lim { ... xs[m] ... ~ m = m + step }`):
  *      Hoists `m >= 0 && step > 0 && lim <= INT64_MAX - step && (ui64)lim < xs.len`

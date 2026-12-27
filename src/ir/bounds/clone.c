@@ -214,6 +214,8 @@ bool bounds_clone_loop_unchecked(arena_t *arena, ir_fn_t *fn,
             else if (strcmp(orig_label, "for.inc") == 0) new_label = "ver.for.inc";
             else if (strcmp(orig_label, "loop.cond") == 0) new_label = "ver.loop.cond";
             else if (strcmp(orig_label, "loop.body") == 0) new_label = "ver.loop.body";
+            else if (strncmp(orig_label, "ver.for.", 8) == 0) new_label = orig_label;
+            else if (strncmp(orig_label, "ver.loop.", 9) == 0) new_label = orig_label;
         }
 
         ir_block_t nb = {.label = new_label, .first_inst = (uint32_t)fn->insts.len};

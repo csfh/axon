@@ -3,395 +3,641 @@
  * monotonic secondary cursors (e.g. `i` in `quicksort.xo`'s `partition`).
  *
  * Matches the preheader (`cur <= end`), `for.body` (optionally multi-block),
- * `for.latch` (`cur < end`), and `for.inc` (`cur = cur + 1`).
+ * `for.latch` (`cur < end`), and `for.inc` (`cur = cur + 1`), and copies the loop. In
+ * the copy, the list reads and writes that the guards in front of it cover are marked
+ * `IR_F_UNCHECKED`. Covered are lists that the loop leaves as they are (a slot, a field,
+ * or a row like `a[i]` while `j` runs), if the index is one of:
  *
- * For every invariant list slot indexed by `i` (or `cur`), emits short-circuit
- * guards:
- *   (ui64)cur < (ui64)xs.len && (ui64)end < (ui64)xs.len
+ *   - the loop variable:  (ui64)cur < len && (ui64)end < len
+ *   - with something fixed added or taken away, like `j - 1`, `i * w + j` or `n - j`. It
+ *     goes up or down by one per round, so it is in between its values in the first and
+ *     the last round, unless it wraps around, which makes the last one the smaller one:
+ *                         (ui64)first <= (ui64)last && (ui64)last < len
+ *   - something fixed:    (ui64)index < len
+ *   - a secondary cursor `c`: a distinct slot of the loop variable's type that is owned
+ *     outside the loop body, incremented exactly once in an acyclic block inside
+ *     `loop_bbs` via `c = c + 1` (and never written anywhere else in `loop_bbs`), and
+ *     used as an index only before that increment can run. One extra guard `c == cur`
+ *     then proves by induction that on every iteration (before `c` is incremented)
+ *     `lo <= c <= cur <= end < xs.len`.
  *
- * In addition, if a distinct slot `c` (same integer type `elem_ty`) is:
- *   - owned outside the loop body,
- *   - incremented exactly once in an acyclic block inside `loop_bbs` via
- *     `c = c + 1` (and never written anywhere else in `loop_bbs`), and
- *   - used to index an invariant list slot only before that increment can run,
- * then emitting one extra guard `c == cur` proves by induction that on every
- * iteration (before `c` is incremented) `lo <= c <= cur <= end < xs.len`, so
- * those `list.get`/`list.set` accesses are also marked `IR_F_UNCHECKED` inside
- * the cloned `ver.*` fast loop.
+ * If a guard fails, the loop runs as it was, with all its checks. A read that not every
+ * round gets to may be out of bounds without harm (`? i > 0 { xs[i - 1] }`), so the
+ * guards for those are in front of a second copy, which falls back to the first one.
+ *
+ * The loops inside a copy get copies of their own, but not those inside the loop that a
+ * copy falls back to: the number of copies would double with each loop around it.
  */
 
 #include "ir/bounds/internal.h"
 
 #include <string.h>
 
+/* With more to check before a loop than this, the rest is checked in the loop. */
+static constexpr size_t MAX_CHECKS = 16;
+
+/* A range loop as lower/ctrl.c makes them. */
+typedef struct range_loop_t {
+    ir_block_id_t body;
+    ir_block_id_t latch;
+    ir_block_id_t inc;
+    ir_block_id_t exit;
+    block_id_array_t blocks; /* `body` first */
+    bool *in_set;            /* per block id: whether it is one of `blocks` */
+    size_t nblocks;          /* the number of block ids in `in_set` */
+    type_id_t type;
+    loop_var_t var;
+    ir_slot_id_t end;
+    bool leaves_early; /* there is another way out than the last round */
+} range_loop_t;
+
+typedef enum : uint8_t {
+    INDEX_FIXED,
+    INDEX_VAR, /* the loop variable, or a cursor that is never ahead of it */
+    INDEX_UP,
+    INDEX_DOWN,
+} index_kind_t;
+
+/* Asks whether `index` is in bounds of `list` in all rounds. */
+typedef struct guard_t {
+    bounds_expr_t list;
+    bounds_expr_t index;
+    type_id_t index_type;
+    index_kind_t kind;
+} guard_t;
+
+typedef array_t(guard_t) guard_array_t;
+typedef array_t(bool) block_flag_array_t;
+
+/* A copy to make: its guards, and the reads and writes that need no check behind them. */
+typedef struct copy_plan_t {
+    guard_array_t guards;
+    cursor_array_t cursors;
+    inst_mark_array_t marks;
+    bool any_moving; /* a guard is about more than something fixed */
+    bool left_out;   /* a read was left out since not every round gets to it */
+} copy_plan_t;
+
+static uint32_t successors(const ir_block_t *blk, ir_block_id_t out[2]) {
+    if (blk->has_term && blk->term.kind == IR_TERM_BR) {
+        out[0] = blk->term.target;
+        return 1;
+    }
+    if (blk->has_term && blk->term.kind == IR_TERM_COND_BR) {
+        out[0] = blk->term.target;
+        out[1] = blk->term.else_bb;
+        return 2;
+    }
+    return 0;
+}
+
+/* Matches the block in front of a range loop, which ends in `cur <= end`. */
+static bool match_preheader(const ir_fn_t *fn, ir_block_id_t b, range_loop_t *loop) {
+    const ir_block_t *pre = &fn->blocks.items[b];
+    if (!pre->has_term || pre->term.kind != IR_TERM_COND_BR || pre->inst_count < 3 ||
+        pre->term.target >= fn->blocks.len || pre->term.else_bb >= fn->blocks.len) {
+        return false;
+    }
+    const ir_block_t *body = &fn->blocks.items[pre->term.target];
+    if (!bounds_is_label(body, "for.body") && !bounds_is_label(body, "ver.for.body")) {
+        /* Skips `presize` `for.pre` headers. */
+        return false;
+    }
+    const ir_inst_t *cmp = &fn->insts.items[pre->first_inst + pre->inst_count - 1];
+    const ir_inst_t *end = cmp - 1;
+    const ir_inst_t *cur = cmp - 2;
+    if (cmp->op != IR_BINOP || cmp->tok_op != TOK_LT_EQ || pre->term.cond != cmp->result ||
+        end->op != IR_LOAD_SLOT || cur->op != IR_LOAD_SLOT || cmp->binop.lhs != cur->result ||
+        cmp->binop.rhs != end->result || !type_is_int(cmp->aux_type) ||
+        cur->type != cmp->aux_type || end->type != cmp->aux_type ||
+        cur->slot_op.slot >= fn->slots.len || end->slot_op.slot >= fn->slots.len ||
+        cur->slot_op.slot == end->slot_op.slot) {
+        return false;
+    }
+    *loop = (range_loop_t){
+        .body = pre->term.target,
+        .latch = UINT32_MAX,
+        .inc = UINT32_MAX,
+        .exit = pre->term.else_bb,
+        .nblocks = fn->blocks.len,
+        .type = cmp->aux_type,
+        .var = {.cur = cur->slot_op.slot, .idx = UINT32_MAX},
+        .end = end->slot_op.slot,
+    };
+    return true;
+}
+
+static bool is_latch(const ir_fn_t *fn, const range_loop_t *loop, ir_block_id_t b) {
+    const ir_block_t *blk = &fn->blocks.items[b];
+    return (bounds_is_label(blk, "for.latch") || bounds_is_label(blk, "ver.for.latch")) &&
+           blk->has_term && blk->term.kind == IR_TERM_COND_BR &&
+           blk->term.else_bb == loop->exit && blk->inst_count == 3;
+}
+
+/* Collects the blocks from the body up to the latch. False if it is no such loop. */
+static bool collect_blocks(arena_t *arena, const ir_fn_t *fn, ir_block_id_t pre,
+                           range_loop_t *loop, bool *oom) {
+    loop->in_set = arena_alloc_zeroed(arena, loop->nblocks * sizeof(bool));
+    if (loop->in_set == nullptr || !array_push(arena, &loop->blocks, loop->body)) {
+        *oom = true;
+        return false;
+    }
+    loop->in_set[loop->body] = true;
+    for (size_t i = 0; i < loop->blocks.len; i++) {
+        const ir_block_t *blk = &fn->blocks.items[loop->blocks.items[i]];
+        if (blk->has_term && blk->term.kind == IR_TERM_RET) {
+            loop->leaves_early = true;
+        }
+        ir_block_id_t succs[2];
+        uint32_t n = successors(blk, succs);
+        for (uint32_t s = 0; s < n; s++) {
+            ir_block_id_t t = succs[s];
+            if (t >= loop->nblocks || t == pre) {
+                return false;
+            }
+            if (t == loop->exit) {
+                loop->leaves_early = true;
+            } else if (is_latch(fn, loop, t)) {
+                if (loop->latch != UINT32_MAX && loop->latch != t) {
+                    return false;
+                }
+                loop->latch = t;
+            } else if (!loop->in_set[t]) {
+                loop->in_set[t] = true;
+                if (!array_push(arena, &loop->blocks, t)) {
+                    *oom = true;
+                    return false;
+                }
+            }
+        }
+    }
+    return loop->latch != UINT32_MAX;
+}
+
+/* Matches `cur < end` in the latch, and then `cur = cur + 1` and back to the body. */
+static bool match_latch(arena_t *arena, const ir_fn_t *fn, range_loop_t *loop, bool *oom) {
+    const ir_block_t *latch = &fn->blocks.items[loop->latch];
+    const ir_inst_t *cur = &fn->insts.items[latch->first_inst];
+    const ir_inst_t *end = cur + 1;
+    const ir_inst_t *cmp = cur + 2;
+    loop->inc = latch->term.target;
+    if (cur->op != IR_LOAD_SLOT || cur->slot_op.slot != loop->var.cur ||
+        end->op != IR_LOAD_SLOT || end->slot_op.slot != loop->end || cmp->op != IR_BINOP ||
+        cmp->tok_op != TOK_LT || cmp->binop.lhs != cur->result ||
+        cmp->binop.rhs != end->result || latch->term.cond != cmp->result ||
+        loop->inc >= loop->nblocks || loop->in_set[loop->inc]) {
+        return false;
+    }
+    const ir_block_t *inc = &fn->blocks.items[loop->inc];
+    if ((!bounds_is_label(inc, "for.inc") && !bounds_is_label(inc, "ver.for.inc")) ||
+        !inc->has_term || inc->term.kind != IR_TERM_BR || inc->term.target != loop->body ||
+        inc->inst_count != 4) {
+        return false;
+    }
+    const ir_inst_t *load = &fn->insts.items[inc->first_inst];
+    const ir_inst_t *one = load + 1;
+    const ir_inst_t *add = load + 2;
+    const ir_inst_t *store = load + 3;
+    if (load->op != IR_LOAD_SLOT || load->slot_op.slot != loop->var.cur ||
+        one->op != IR_CONST_INT || one->ival != 1 || add->op != IR_BINOP ||
+        add->tok_op != TOK_PLUS || add->binop.lhs != load->result ||
+        add->binop.rhs != one->result || store->op != IR_STORE_SLOT ||
+        store->slot_op.slot != loop->var.cur || store->slot_op.val != add->result) {
+        return false;
+    }
+    loop->in_set[loop->latch] = true;
+    loop->in_set[loop->inc] = true;
+    if (!array_push(arena, &loop->blocks, loop->latch) ||
+        !array_push(arena, &loop->blocks, loop->inc)) {
+        *oom = true;
+        return false;
+    }
+    return true;
+}
+
+/* True if the body is the only block of the loop that is entered from outside. */
+static bool has_one_entry(const ir_fn_t *fn, const range_loop_t *loop) {
+    for (size_t p = 0; p < loop->nblocks; p++) {
+        ir_block_id_t succs[2];
+        uint32_t n = loop->in_set[p] ? 0 : successors(&fn->blocks.items[p], succs);
+        for (uint32_t s = 0; s < n; s++) {
+            if (succs[s] < loop->nblocks && loop->in_set[succs[s]] && succs[s] != loop->body) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+/*
+ * Finds the loop variable, which the body first sets to `cur`. False if the loop writes
+ * that, `cur` or `end` anywhere else.
+ */
+static bool match_var(const ir_fn_t *fn, range_loop_t *loop) {
+    const ir_block_t *body = &fn->blocks.items[loop->body];
+    uint32_t set_at = UINT32_MAX;
+    for (uint32_t k = 0; k < body->inst_count; k++) {
+        const ir_inst_t *in = &fn->insts.items[body->first_inst + k];
+        if (in->op == IR_STORE_SLOT && in->slot_op.slot != loop->var.cur &&
+            in->slot_op.slot != loop->end &&
+            bounds_trace_load_slot(fn, body->first_inst, k, in->slot_op.val) == loop->var.cur) {
+            loop->var.idx = in->slot_op.slot;
+            set_at = k;
+            break;
+        }
+        if (in->op == IR_LIST_GET || in->op == IR_LIST_SET || in->op == IR_CALL ||
+            in->op == IR_CALL_INDIRECT || in->op == IR_SPAWN || in->op == IR_JOIN ||
+            in->op == IR_JOIN_FRAME_ENTER || in->op == IR_JOIN_FRAME_EXIT) {
+            break;
+        }
+    }
+    for (size_t i = 0; i < loop->blocks.len; i++) {
+        ir_block_id_t b = loop->blocks.items[i];
+        const ir_block_t *blk = &fn->blocks.items[b];
+        for (uint32_t k = 0; k < blk->inst_count && b != loop->inc; k++) {
+            const ir_inst_t *in = &fn->insts.items[blk->first_inst + k];
+            if (bounds_slot_is_written(in, loop->var.cur) ||
+                bounds_slot_is_written(in, loop->end) ||
+                (loop->var.idx != UINT32_MAX && bounds_slot_is_written(in, loop->var.idx) &&
+                 !(b == loop->body && k == set_at))) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+static bool match_loop(arena_t *arena, const ir_fn_t *fn, ir_block_id_t pre, range_loop_t *loop,
+                       bool *oom) {
+    return match_preheader(fn, pre, loop) && collect_blocks(arena, fn, pre, loop, oom) &&
+           match_latch(arena, fn, loop, oom) && has_one_entry(fn, loop) && match_var(fn, loop);
+}
+
+/* True if no round ends without block `b`. */
+static bool runs_every_round(arena_t *arena, const ir_fn_t *fn, const range_loop_t *loop,
+                             ir_block_id_t b, bool *oom) {
+    if (loop->leaves_early) {
+        return false;
+    }
+    if (b == loop->body) {
+        return true;
+    }
+    /* Looks for a way from the body to the latch around `b`. */
+    bool *seen = arena_alloc_zeroed(arena, loop->nblocks * sizeof(bool));
+    block_id_array_t todo = {0};
+    if (seen == nullptr || !array_push(arena, &todo, loop->body)) {
+        *oom = true;
+        return false;
+    }
+    seen[b] = true;
+    seen[loop->body] = true;
+    for (size_t i = 0; i < todo.len; i++) {
+        ir_block_id_t succs[2];
+        uint32_t n = successors(&fn->blocks.items[todo.items[i]], succs);
+        for (uint32_t s = 0; s < n; s++) {
+            if (succs[s] == loop->latch) {
+                return false;
+            }
+            if (!seen[succs[s]]) {
+                seen[succs[s]] = true;
+                if (!array_push(arena, &todo, succs[s])) {
+                    *oom = true;
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+/*
+ * True if slot `s`, read in block `b` at instruction `k`, is a cursor that is not ahead of
+ * the loop variable there. The plan remembers it, as not used yet.
+ */
+static bool is_cursor(arena_t *arena, const ir_fn_t *fn, const range_loop_t *loop,
+                      ir_slot_id_t s, ir_block_id_t b, uint32_t k, copy_plan_t *plan, bool *oom) {
+    if (s == loop->end || s >= fn->slots.len) {
+        return false;
+    }
+    size_t c = 0;
+    while (c < plan->cursors.len && plan->cursors.items[c].slot != s) {
+        c++;
+    }
+    if (c == plan->cursors.len) {
+        cursor_info_t info = {0};
+        if (!bounds_check_monotonic_cursor(arena, fn, &loop->blocks, loop->in_set, loop->nblocks,
+                                           loop->latch, loop->inc, s, loop->type, &info, oom)) {
+            return false;
+        }
+        if (!array_push(arena, &plan->cursors, info)) {
+            *oom = true;
+            return false;
+        }
+    }
+    cursor_info_t *info = &plan->cursors.items[c];
+    bool before_inc = b == info->inc_bb
+                          ? k < info->inc_off
+                          : !bounds_reachable_in_body(arena, fn, loop->in_set, loop->nblocks,
+                                                      info->inc_bb, b, loop->latch, loop->inc,
+                                                      oom);
+    return !*oom && before_inc;
+}
+
+/* Adds a guard, unless there is one like it. False if there are too many. */
+static bool add_guard(arena_t *arena, const ir_fn_t *fn, const range_loop_t *loop, guard_t g,
+                      copy_plan_t *plan, bool *oom) {
+    for (size_t i = 0; i < plan->guards.len; i++) {
+        const guard_t *have = &plan->guards.items[i];
+        if (have->kind == g.kind && bounds_expr_same(fn, loop->var, have->list, g.list) &&
+            (g.kind == INDEX_VAR || bounds_expr_same(fn, loop->var, have->index, g.index))) {
+            return true;
+        }
+    }
+    if (plan->guards.len >= MAX_CHECKS) {
+        return false;
+    }
+    if (!array_push(arena, &plan->guards, g)) {
+        *oom = true;
+        return false;
+    }
+    plan->any_moving |= g.kind != INDEX_FIXED;
+    return true;
+}
+
+/* Adds guards for the list reads that `e` consists of, and marks those. */
+static bool add_inner_guards(arena_t *arena, const ir_fn_t *fn, const range_loop_t *loop,
+                             ir_block_id_t b, bounds_expr_t e, copy_plan_t *plan, bool *oom) {
+    inst_id_array_t gets = {0};
+    if (!bounds_expr_gets(arena, fn, e, &gets, oom)) {
+        return false;
+    }
+    for (size_t i = 0; i < gets.len; i++) {
+        const ir_inst_t *in = &fn->insts.items[gets.items[i]];
+        guard_t g = {
+            .list = {.first = e.first, .before = gets.items[i], .val = in->binop.lhs},
+            .index = {.first = e.first, .before = gets.items[i], .val = in->binop.rhs},
+            .index_type = in->aux_type,
+            .kind = INDEX_FIXED,
+        };
+        inst_mark_t mark = {.orig_bb = b, .offset = gets.items[i] - e.first};
+        if (!add_guard(arena, fn, loop, g, plan, oom)) {
+            return false;
+        }
+        if (!array_push(arena, &plan->marks, mark)) {
+            *oom = true;
+            return false;
+        }
+    }
+    return true;
+}
+
+/*
+ * Adds the read or write at instruction `k` of block `b` to the plan, if guards can cover
+ * it. With `all`, that is also if not every round gets to it.
+ */
+static void plan_access(arena_t *arena, const ir_module_t *mod, const ir_fn_t *fn,
+                        const range_loop_t *loop, const loop_writes_t *writes, ir_block_id_t b,
+                        uint32_t k, bool all, copy_plan_t *plan, bool *oom) {
+    const ir_block_t *blk = &fn->blocks.items[b];
+    const ir_inst_t *in = &fn->insts.items[blk->first_inst + k];
+    if ((in->op != IR_LIST_GET && in->op != IR_LIST_SET) || (in->flags & IR_F_UNCHECKED) != 0) {
+        return;
+    }
+    bool is_get = in->op == IR_LIST_GET;
+    guard_t g = {
+        .list = {.first = blk->first_inst, .before = blk->first_inst + k,
+                 .val = is_get ? in->binop.lhs : in->list_set.list},
+        .index = {.first = blk->first_inst, .before = blk->first_inst + k,
+                  .val = is_get ? in->binop.rhs : in->list_set.index},
+        .index_type = is_get ? in->aux_type : in->list_set.index_type,
+    };
+    if (!bounds_expr_is_fixed(fn, writes, g.list)) {
+        return;
+    }
+    ir_slot_id_t list_slot = bounds_trace_load_slot(fn, g.list.first, k, g.list.val);
+    ir_slot_id_t index_slot = bounds_trace_load_slot(fn, g.index.first, k, g.index.val);
+    bool same_type = g.index_type == loop->type;
+    if (list_slot != UINT32_MAX && !type_is_list(mod->types, fn->slots.items[list_slot].type)) {
+        return;
+    }
+    if (same_type && index_slot != UINT32_MAX &&
+        (index_slot == loop->var.cur || index_slot == loop->var.idx ||
+         is_cursor(arena, fn, loop, index_slot, b, k, plan, oom))) {
+        g.kind = INDEX_VAR;
+    } else if (bounds_expr_is_fixed(fn, writes, g.index)) {
+        g.kind = INDEX_FIXED;
+    } else {
+        int step = same_type ? bounds_expr_step(fn, writes, loop->var, g.index) : 0;
+        if (step == 0) {
+            return;
+        }
+        g.kind = step > 0 ? INDEX_UP : INDEX_DOWN;
+    }
+    if (*oom) {
+        return;
+    }
+    if (list_slot == UINT32_MAX || g.kind != INDEX_VAR) {
+        /* What a loop inside this one repeats is up to the guards of that loop. */
+        if (bounds_reachable_in_body(arena, fn, loop->in_set, loop->nblocks, b, b, loop->latch,
+                                     loop->inc, oom) || *oom) {
+            return;
+        }
+        if (!all && !runs_every_round(arena, fn, loop, b, oom)) {
+            plan->left_out = true;
+            return;
+        }
+    }
+    if (!add_inner_guards(arena, fn, loop, b, g.list, plan, oom) ||
+        !add_inner_guards(arena, fn, loop, b, g.index, plan, oom) ||
+        !add_guard(arena, fn, loop, g, plan, oom)) {
+        return;
+    }
+    if (!array_push(arena, &plan->marks, ((inst_mark_t){.orig_bb = b, .offset = k}))) {
+        *oom = true;
+    }
+    for (size_t i = 0; i < plan->cursors.len; i++) {
+        plan->cursors.items[i].used |= plan->cursors.items[i].slot == index_slot;
+    }
+}
+
+static bool plan_copy(arena_t *arena, const ir_module_t *mod, const ir_fn_t *fn,
+                      const range_loop_t *loop, const loop_writes_t *writes, bool all,
+                      copy_plan_t *plan, bool *oom) {
+    for (size_t i = 0; i < loop->blocks.len; i++) {
+        ir_block_id_t b = loop->blocks.items[i];
+        if (b == loop->latch || b == loop->inc) {
+            continue;
+        }
+        for (uint32_t k = 0; k < fn->blocks.items[b].inst_count; k++) {
+            plan_access(arena, mod, fn, loop, writes, b, k, all, plan, oom);
+            if (*oom) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+/* A side of a guard's comparison: the index when slot `at` is the loop variable, or the length. */
+static ir_val_t emit_index(arena_t *arena, ir_fn_t *fn, const range_loop_t *loop,
+                           const guard_t *g, ir_slot_id_t at, bool *oom) {
+    ir_val_t v = g->kind == INDEX_VAR
+                     ? bounds_emit_inst(arena, fn, (ir_inst_t){
+                           .op = IR_LOAD_SLOT, .tok_op = TOK_EOF, .type = loop->type,
+                           .aux_type = TYPE_NONE, .slot_op = {.slot = at},
+                       }, true, oom)
+                     : bounds_expr_emit(arena, fn, g->index, loop->var, at, oom);
+    return bounds_emit_to_ui64(arena, fn, v, g->index_type, oom);
+}
+
+static ir_val_t emit_len(arena_t *arena, ir_fn_t *fn, const range_loop_t *loop, const guard_t *g,
+                         bool *oom) {
+    type_id_t type = fn->insts.items[bounds_expr_def(fn, g->list)].type;
+    ir_val_t list = bounds_expr_emit(arena, fn, g->list, loop->var, loop->var.cur, oom);
+    ir_val_t len = bounds_emit_inst(arena, fn, (ir_inst_t){
+        .op = IR_LIST_LEN, .tok_op = TOK_EOF, .type = TYPE_I64, .aux_type = type,
+        .unop = {.operand = list},
+    }, true, oom);
+    return bounds_emit_to_ui64(arena, fn, len, TYPE_I64, oom);
+}
+
+/*
+ * Ends the block that starts at instruction `first`: on to the next one if `lhs op rhs`,
+ * else to `fail`.
+ */
+static bool end_guard(arena_t *arena, ir_fn_t *fn, uint32_t first, ir_val_t lhs,
+                      token_kind_t op, ir_val_t rhs, ir_block_id_t fail, bool *oom) {
+    ir_val_t ok = bounds_emit_inst(arena, fn, (ir_inst_t){
+        .op = IR_BINOP, .tok_op = op, .type = TYPE_BOOL, .aux_type = TYPE_UI64,
+        .binop = {.lhs = lhs, .rhs = rhs},
+    }, true, oom);
+    ir_block_t blk = {
+        .label = "ver.guard",
+        .first_inst = first,
+        .inst_count = (uint32_t)fn->insts.len - first,
+        .has_term = true,
+        .term = {.kind = IR_TERM_COND_BR, .cond = ok,
+                 .target = (ir_block_id_t)(fn->blocks.len + 1), .else_bb = fail},
+    };
+    if (*oom || !array_push(arena, &fn->blocks, blk)) {
+        *oom = true;
+        return false;
+    }
+    return true;
+}
+
+static bool emit_guard(arena_t *arena, ir_fn_t *fn, const range_loop_t *loop, const guard_t *g,
+                       ir_block_id_t fail, bool *oom) {
+    /* The slots that are the loop variable in the rounds with the smallest and largest index. */
+    ir_slot_id_t low = g->kind == INDEX_DOWN ? loop->end : loop->var.cur;
+    ir_slot_id_t high = g->kind == INDEX_DOWN ? loop->var.cur : loop->end;
+    uint32_t first = (uint32_t)fn->insts.len;
+    if (g->kind == INDEX_VAR) {
+        ir_val_t v = emit_index(arena, fn, loop, g, low, oom);
+        ir_val_t len = emit_len(arena, fn, loop, g, oom);
+        if (!end_guard(arena, fn, first, v, TOK_LT, len, fail, oom)) {
+            return false;
+        }
+    } else if (g->kind != INDEX_FIXED) {
+        ir_val_t v = emit_index(arena, fn, loop, g, low, oom);
+        ir_val_t w = emit_index(arena, fn, loop, g, high, oom);
+        if (!end_guard(arena, fn, first, v, TOK_LT_EQ, w, fail, oom)) {
+            return false;
+        }
+    }
+    first = (uint32_t)fn->insts.len;
+    ir_val_t v = emit_index(arena, fn, loop, g, high, oom);
+    ir_val_t len = emit_len(arena, fn, loop, g, oom);
+    return end_guard(arena, fn, first, v, TOK_LT, len, fail, oom);
+}
+
+/*
+ * Makes the planned copy and the guards in front of it, which go to `*entry` if one fails.
+ * Then sets `*entry` to the first guard.
+ */
+static bool make_copy(arena_t *arena, ir_fn_t *fn, const range_loop_t *loop,
+                      const copy_plan_t *plan, ir_block_id_t *entry, bool *oom) {
+    ir_block_id_t fast_bb = UINT32_MAX;
+    if (!bounds_clone_loop_unchecked(arena, fn, &loop->blocks, &plan->marks, &fast_bb, oom)) {
+        return false;
+    }
+    ir_block_id_t first_guard = (ir_block_id_t)fn->blocks.len;
+    for (size_t i = 0; i < plan->cursors.len; i++) {
+        const cursor_info_t *c = &plan->cursors.items[i];
+        if (c->used && !bounds_emit_guard_eq_slot(arena, fn, c->slot, loop->var.cur, loop->type,
+                                                  (ir_block_id_t)(fn->blocks.len + 1), *entry,
+                                                  oom)) {
+            return false;
+        }
+    }
+    for (size_t i = 0; i < plan->guards.len; i++) {
+        if (!emit_guard(arena, fn, loop, &plan->guards.items[i], *entry, oom)) {
+            return false;
+        }
+    }
+    fn->blocks.items[fn->blocks.len - 1].term.target = fast_bb;
+    *entry = first_guard;
+    return true;
+}
+
+/* Sets the flags of the blocks from `from` up to `to`. */
+static bool set_flags(arena_t *arena, block_flag_array_t *flags, size_t from, size_t to,
+                      bool *oom) {
+    while (flags->len < to) {
+        if (!array_push(arena, flags, false)) {
+            *oom = true;
+            return false;
+        }
+    }
+    for (size_t i = from; i < to; i++) {
+        flags->items[i] = true;
+    }
+    return true;
+}
+
 bool bounds_version_range_loops(arena_t *arena, const ir_module_t *mod, ir_fn_t *fn, bool *oom) {
-    size_t orig_blocks = fn->blocks.len;
-    for (size_t b = 0; b < orig_blocks; b++) {
-        const ir_block_t *pre = &fn->blocks.items[b];
-        if (!pre->has_term || pre->term.kind != IR_TERM_COND_BR || pre->inst_count < 3) {
+    /* The blocks whose loops get no copies. */
+    block_flag_array_t done = {0};
+    /* This gets to the copies too, which are added at the end. */
+    for (size_t b = 0; b < fn->blocks.len; b++) {
+        range_loop_t loop;
+        loop_writes_t writes;
+        if ((b < done.len && done.items[b]) ||
+            !match_loop(arena, fn, (ir_block_id_t)b, &loop, oom)) {
+            if (*oom) {
+                return false;
+            }
             continue;
         }
-        ir_block_id_t body_bb = pre->term.target;
-        ir_block_id_t exit_bb = pre->term.else_bb;
-        if (body_bb >= fn->blocks.len || exit_bb >= fn->blocks.len) {
-            continue;
-        }
-        const ir_block_t *body = &fn->blocks.items[body_bb];
-        if (!bounds_is_label(body, "for.body")) {
-            /* Skips already-versioned `ver.*` blocks and `presize` `for.pre` headers. */
-            continue;
-        }
-
-        /* Match the final 3 instructions of `pre`: load cur, load end, binop <=. */
-        const ir_inst_t *i_cmp = &fn->insts.items[pre->first_inst + pre->inst_count - 1];
-        const ir_inst_t *i_end = &fn->insts.items[pre->first_inst + pre->inst_count - 2];
-        const ir_inst_t *i_cur = &fn->insts.items[pre->first_inst + pre->inst_count - 3];
-        if (i_cmp->op != IR_BINOP || i_cmp->tok_op != TOK_LT_EQ ||
-            pre->term.cond != i_cmp->result ||
-            i_end->op != IR_LOAD_SLOT || i_cur->op != IR_LOAD_SLOT ||
-            i_cmp->binop.lhs != i_cur->result || i_cmp->binop.rhs != i_end->result) {
-            continue;
-        }
-        type_id_t elem_ty = i_cmp->aux_type;
-        if (!type_is_int(elem_ty) || i_cur->type != elem_ty || i_end->type != elem_ty) {
-            continue;
-        }
-        ir_slot_id_t cur_slot = i_cur->slot_op.slot;
-        ir_slot_id_t end_slot = i_end->slot_op.slot;
-        if (cur_slot >= fn->slots.len || end_slot >= fn->slots.len || cur_slot == end_slot) {
-            continue;
-        }
-
-        /* Collect loop body blocks via BFS from `body_bb`, stopping at `exit_bb`/`for.latch`. */
-        size_t nblocks = fn->blocks.len;
-        bool *in_set = arena_alloc_zeroed(arena, nblocks * sizeof(bool));
-        if (in_set == nullptr) {
-            *oom = true;
+        copy_plan_t sure = {0};
+        copy_plan_t all = {0};
+        if (!bounds_find_writes(arena, fn, &loop.blocks, &writes, oom) ||
+            !plan_copy(arena, mod, fn, &loop, &writes, false, &sure, oom) ||
+            (sure.left_out && !plan_copy(arena, mod, fn, &loop, &writes, true, &all, oom))) {
             return false;
         }
-        block_id_array_t loop_bbs = {0};
-        if (!array_push(arena, &loop_bbs, body_bb)) {
-            *oom = true;
+        bool is_copy = bounds_is_label(&fn->blocks.items[loop.body], "ver.for.body");
+        ir_block_id_t entry = loop.body;
+        if (sure.any_moving && !make_copy(arena, fn, &loop, &sure, &entry, oom)) {
             return false;
         }
-        in_set[body_bb] = true;
-
-        ir_block_id_t latch_bb = UINT32_MAX;
-        ir_block_id_t inc_bb = UINT32_MAX;
-        bool bad_cfg = false;
-
-        for (size_t qi = 0; qi < loop_bbs.len && !bad_cfg; qi++) {
-            ir_block_id_t cur_bb = loop_bbs.items[qi];
-            const ir_block_t *blk = &fn->blocks.items[cur_bb];
-            if (!blk->has_term) {
-                continue;
-            }
-            ir_block_id_t succs[2];
-            uint32_t ns = 0;
-            if (blk->term.kind == IR_TERM_BR) {
-                succs[ns++] = blk->term.target;
-            } else if (blk->term.kind == IR_TERM_COND_BR) {
-                succs[ns++] = blk->term.target;
-                succs[ns++] = blk->term.else_bb;
-            }
-            for (uint32_t s = 0; s < ns; s++) {
-                ir_block_id_t t = succs[s];
-                if (t >= nblocks || t == (ir_block_id_t)b) {
-                    bad_cfg = true;
-                    break;
-                }
-                if (t == exit_bb || in_set[t]) {
-                    continue;
-                }
-                const ir_block_t *tb = &fn->blocks.items[t];
-                if (bounds_is_label(tb, "for.latch") && tb->has_term &&
-                    tb->term.kind == IR_TERM_COND_BR && tb->term.else_bb == exit_bb &&
-                    tb->inst_count == 3) {
-                    if (latch_bb == UINT32_MAX) {
-                        latch_bb = t;
-                    } else if (latch_bb != t) {
-                        bad_cfg = true;
-                        break;
-                    }
-                    continue;
-                }
-                in_set[t] = true;
-                if (!array_push(arena, &loop_bbs, t)) {
-                    *oom = true;
-                    return false;
-                }
-            }
-        }
-        if (bad_cfg || latch_bb == UINT32_MAX) {
-            continue;
-        }
-
-        /* Verify `latch_bb` compares `cur_slot < end_slot` and branches to `for.inc`. */
-        const ir_block_t *latch = &fn->blocks.items[latch_bb];
-        const ir_inst_t *l_cur = &fn->insts.items[latch->first_inst];
-        const ir_inst_t *l_end = &fn->insts.items[latch->first_inst + 1];
-        const ir_inst_t *l_cmp = &fn->insts.items[latch->first_inst + 2];
-        inc_bb = latch->term.target;
-        if (l_cur->op != IR_LOAD_SLOT || l_cur->slot_op.slot != cur_slot ||
-            l_end->op != IR_LOAD_SLOT || l_end->slot_op.slot != end_slot ||
-            l_cmp->op != IR_BINOP || l_cmp->tok_op != TOK_LT ||
-            l_cmp->binop.lhs != l_cur->result || l_cmp->binop.rhs != l_end->result ||
-            latch->term.cond != l_cmp->result ||
-            inc_bb >= nblocks || in_set[inc_bb]) {
-            continue;
-        }
-
-        /* Verify `inc_bb` adds 1 to `cur_slot` and jumps back to `body_bb`. */
-        const ir_block_t *inc = &fn->blocks.items[inc_bb];
-        if (!bounds_is_label(inc, "for.inc") || !inc->has_term || inc->term.kind != IR_TERM_BR ||
-            inc->term.target != body_bb || inc->inst_count != 4) {
-            continue;
-        }
-        const ir_inst_t *n_ld = &fn->insts.items[inc->first_inst];
-        const ir_inst_t *n_one = &fn->insts.items[inc->first_inst + 1];
-        const ir_inst_t *n_add = &fn->insts.items[inc->first_inst + 2];
-        const ir_inst_t *n_st = &fn->insts.items[inc->first_inst + 3];
-        if (n_ld->op != IR_LOAD_SLOT || n_ld->slot_op.slot != cur_slot ||
-            n_one->op != IR_CONST_INT || n_one->ival != 1 ||
-            n_add->op != IR_BINOP || n_add->tok_op != TOK_PLUS ||
-            n_add->binop.lhs != n_ld->result || n_add->binop.rhs != n_one->result ||
-            n_st->op != IR_STORE_SLOT || n_st->slot_op.slot != cur_slot ||
-            n_st->slot_op.val != n_add->result) {
-            continue;
-        }
-
-        in_set[latch_bb] = true;
-        in_set[inc_bb] = true;
-        if (!array_push(arena, &loop_bbs, latch_bb) || !array_push(arena, &loop_bbs, inc_bb)) {
-            *oom = true;
-            return false;
-        }
-
-        /* Verify single entry: no block outside `in_set` enters any block except `body_bb`. */
-        for (size_t p = 0; p < nblocks && !bad_cfg; p++) {
-            if (in_set[p]) {
-                continue;
-            }
-            const ir_block_t *pb = &fn->blocks.items[p];
-            if (!pb->has_term) {
-                continue;
-            }
-            if (pb->term.kind == IR_TERM_BR) {
-                ir_block_id_t t = pb->term.target;
-                if (t < nblocks && in_set[t] && t != body_bb) {
-                    bad_cfg = true;
-                }
-            } else if (pb->term.kind == IR_TERM_COND_BR) {
-                ir_block_id_t t1 = pb->term.target;
-                ir_block_id_t t2 = pb->term.else_bb;
-                if ((t1 < nblocks && in_set[t1] && t1 != body_bb) ||
-                    (t2 < nblocks && in_set[t2] && t2 != body_bb)) {
-                    bad_cfg = true;
-                }
-            }
-        }
-        if (bad_cfg) {
-            continue;
-        }
-
-        /* Detect the loop variable initialization `idx_slot = cur_slot` in `body_bb`. */
-        ir_slot_id_t idx_slot = UINT32_MAX;
-        uint32_t idx_init_off = UINT32_MAX;
-        for (uint32_t k = 0; k < body->inst_count; k++) {
-            const ir_inst_t *in = &fn->insts.items[body->first_inst + k];
-            if (in->op == IR_STORE_SLOT && in->slot_op.slot != cur_slot &&
-                in->slot_op.slot != end_slot &&
-                bounds_trace_load_slot(fn, body->first_inst, k, in->slot_op.val) == cur_slot) {
-                idx_slot = in->slot_op.slot;
-                idx_init_off = k;
-                break;
-            }
-            if (in->op == IR_LIST_GET || in->op == IR_LIST_SET || in->op == IR_CALL ||
-                in->op == IR_CALL_INDIRECT || in->op == IR_SPAWN || in->op == IR_JOIN ||
-                in->op == IR_JOIN_FRAME_ENTER || in->op == IR_JOIN_FRAME_EXIT) {
-                break;
-            }
-        }
-
-        /* Verify `cur_slot`, `end_slot`, and `idx_slot` are never clobbered in the body. */
-        bool clobbered_idx = false;
-        for (size_t bi = 0; bi < loop_bbs.len && !clobbered_idx; bi++) {
-            ir_block_id_t cb = loop_bbs.items[bi];
-            if (cb == inc_bb) {
-                continue;
-            }
-            const ir_block_t *blk = &fn->blocks.items[cb];
-            for (uint32_t k = 0; k < blk->inst_count; k++) {
-                const ir_inst_t *in = &fn->insts.items[blk->first_inst + k];
-                if (bounds_slot_is_written(in, cur_slot) || bounds_slot_is_written(in, end_slot)) {
-                    clobbered_idx = true;
-                    break;
-                }
-                if (idx_slot != UINT32_MAX && bounds_slot_is_written(in, idx_slot) &&
-                    !(cb == body_bb && k == idx_init_off)) {
-                    clobbered_idx = true;
-                    break;
-                }
-            }
-        }
-        if (clobbered_idx) {
-            continue;
-        }
-
-        /* Match `IR_LIST_GET`/`IR_LIST_SET` indexed by `cur`, `idx`, or a monotonic cursor. */
-        slot_id_array_t list_slots = {0};
-        cursor_array_t cursors = {0};
-        inst_mark_array_t marks = {0};
-        for (size_t bi = 0; bi < loop_bbs.len; bi++) {
-            ir_block_id_t cb = loop_bbs.items[bi];
-            if (cb == latch_bb || cb == inc_bb) {
-                continue;
-            }
-            const ir_block_t *blk = &fn->blocks.items[cb];
-            for (uint32_t k = 0; k < blk->inst_count; k++) {
-                const ir_inst_t *in = &fn->insts.items[blk->first_inst + k];
-                if ((in->flags & IR_F_UNCHECKED) != 0) {
-                    continue;
-                }
-                ir_val_t list_v = IR_VAL_NONE;
-                ir_val_t idx_v = IR_VAL_NONE;
-                type_id_t idx_ty = TYPE_NONE;
-                if (in->op == IR_LIST_GET) {
-                    list_v = in->binop.lhs;
-                    idx_v = in->binop.rhs;
-                    idx_ty = in->aux_type;
-                } else if (in->op == IR_LIST_SET) {
-                    list_v = in->list_set.list;
-                    idx_v = in->list_set.index;
-                    idx_ty = in->list_set.index_type;
-                } else {
-                    continue;
-                }
-                if (idx_ty != elem_ty) {
-                    continue;
-                }
-                ir_slot_id_t lslot = bounds_trace_load_slot(fn, blk->first_inst, k, list_v);
-                ir_slot_id_t islot = bounds_trace_load_slot(fn, blk->first_inst, k, idx_v);
-                if (lslot == UINT32_MAX || islot == UINT32_MAX || lslot >= fn->slots.len ||
-                    !type_is_list(mod->types, fn->slots.items[lslot].type) ||
-                    bounds_list_slot_clobbered(fn, &loop_bbs, lslot)) {
-                    continue;
-                }
-
-                bool matched = false;
-                if (islot == cur_slot || (idx_slot != UINT32_MAX && islot == idx_slot)) {
-                    if (!(cb == body_bb && islot == idx_slot && k <= idx_init_off)) {
-                        matched = true;
-                    }
-                } else if (islot != end_slot) {
-                    /* Check cached monotonic cursor info or inspect `islot`. */
-                    size_t ci = SIZE_MAX;
-                    for (size_t j = 0; j < cursors.len; j++) {
-                        if (cursors.items[j].slot == islot) {
-                            ci = j;
-                            break;
-                        }
-                    }
-                    if (ci == SIZE_MAX) {
-                        cursor_info_t info = {0};
-                        if (bounds_check_monotonic_cursor(arena, fn, &loop_bbs, in_set, nblocks,
-                                                          latch_bb, inc_bb, islot, elem_ty,
-                                                          &info, oom)) {
-                            ci = cursors.len;
-                            if (!array_push(arena, &cursors, info)) {
-                                *oom = true;
-                                return false;
-                            }
-                        } else if (*oom) {
-                            return false;
-                        }
-                    }
-                    if (ci != SIZE_MAX) {
-                        const cursor_info_t *info = &cursors.items[ci];
-                        bool before_inc = (cb == info->inc_bb)
-                            ? (k < info->inc_off)
-                            : !bounds_reachable_in_body(arena, fn, in_set, nblocks, info->inc_bb,
-                                                        cb, latch_bb, inc_bb, oom);
-                        if (*oom) {
-                            return false;
-                        }
-                        if (before_inc) {
-                            cursors.items[ci].used = true;
-                            matched = true;
-                        }
-                    }
-                }
-
-                if (!matched) {
-                    continue;
-                }
-                if (!bounds_add_unique_slot(arena, &list_slots, lslot, oom)) {
-                    return false;
-                }
-                inst_mark_t mk = {.orig_bb = cb, .offset = k};
-                if (!array_push(arena, &marks, mk)) {
-                    *oom = true;
-                    return false;
-                }
-            }
-        }
-        if (marks.len == 0 || list_slots.len == 0) {
-            continue;
-        }
-
-        /* Clone the loop body into `ver.*` fast blocks with `IR_F_UNCHECKED`. */
-        ir_block_id_t fast_body_bb = UINT32_MAX;
-        if (!bounds_clone_loop_unchecked(arena, fn, &loop_bbs, &marks, &fast_body_bb, oom)) {
-            return false;
-        }
-
-        /*
-         * Emit short-circuit guard chain outside `for.body`'s scope:
-         *   for each used cursor c: c == cur
-         *   for each list slot xs:  (ui64)cur < (ui64)xs.len && (ui64)end < (ui64)xs.len
-         */
-        ir_block_id_t first_guard = (ir_block_id_t)fn->blocks.len;
-        size_t n_cursor_guards = 0;
-        for (size_t ci = 0; ci < cursors.len; ci++) {
-            if (cursors.items[ci].used) {
-                n_cursor_guards++;
-            }
-        }
-        size_t total_guards = n_cursor_guards + list_slots.len * 2;
-        size_t emitted = 0;
-
-        for (size_t ci = 0; ci < cursors.len; ci++) {
-            if (!cursors.items[ci].used) {
-                continue;
-            }
-            ir_block_id_t next_ok = (++emitted < total_guards)
-                ? (ir_block_id_t)(fn->blocks.len + 1)
-                : fast_body_bb;
-            if (!bounds_emit_guard_eq_slot(arena, fn, cursors.items[ci].slot, cur_slot, elem_ty,
-                                           next_ok, body_bb, oom)) {
+        if (all.any_moving) {
+            /* Only the loops inside the best copy get copies. */
+            if (!set_flags(arena, &done, loop.nblocks, fn->blocks.len, oom) ||
+                !make_copy(arena, fn, &loop, &all, &entry, oom)) {
                 return false;
             }
         }
-        for (size_t li = 0; li < list_slots.len; li++) {
-            ir_slot_id_t lslot = list_slots.items[li];
-            ir_block_id_t ok1 = (++emitted < total_guards)
-                ? (ir_block_id_t)(fn->blocks.len + 1)
-                : fast_body_bb;
-            if (!bounds_emit_guard_lt_len(arena, fn, cur_slot, elem_ty, false, 0, lslot,
-                                          ok1, body_bb, oom)) {
-                return false;
-            }
-            ir_block_id_t ok2 = (++emitted < total_guards)
-                ? (ir_block_id_t)(fn->blocks.len + 1)
-                : fast_body_bb;
-            if (!bounds_emit_guard_lt_len(arena, fn, end_slot, elem_ty, false, 0, lslot,
-                                          ok2, body_bb, oom)) {
+        if (entry == loop.body) {
+            continue;
+        }
+        fn->blocks.items[b].term.target = entry;
+        for (size_t i = 0; i < loop.blocks.len && is_copy; i++) {
+            size_t id = loop.blocks.items[i];
+            if (!set_flags(arena, &done, id, id + 1, oom)) {
                 return false;
             }
         }
-
-        /* Redirect preheader's entry edge through the guard chain. */
-        fn->blocks.items[b].term.target = first_guard;
     }
     return true;
 }

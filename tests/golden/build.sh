@@ -179,6 +179,71 @@ for case in \
     "trap_neg_write|~ xs = [1, 2, 3]
 ~ xs[-1] = 9
 ^ 0" \
+    "trap_row|\$ f = (a, i, n) {
+  ~ t = 0
+  * j: 0..n - 1 {
+    ~ t = t + a[i][j]
+  }
+  ^ t
+}
+^ f([[1, 2], [3, 4]], 1000000000000, 2)" \
+    "trap_row_replaced|\$ f = (a, n) {
+  ~ t = 0
+  * j: 0..n - 1 {
+    ~ t = t + a[1][j]
+    ? j == 1 {
+      ~ a[1] = [7]
+    }
+  }
+  ^ t
+}
+^ f([[1, 2, 3], [4, 5, 6]], 3)" \
+    "trap_row_replaced_by_call|\$ cut = (a, d) {
+  ? d > 0 {
+    ^ cut(a, d - 1)
+  }
+  ~ a[1] = [7]
+  ^ 0
+}
+\$ f = (a, n) {
+  ~ t = 0
+  * j: 0..n - 1 {
+    ~ t = t + a[1][j] + cut(a, 2)
+  }
+  ^ t
+}
+^ f([[1, 2, 3], [4, 5, 6]], 3)" \
+    "trap_field_replaced|% grid {
+  ~ rows
+}
+\$ f = (g0, n) {
+  ~ g = g0
+  ~ t = 0
+  * j: 0..n - 1 {
+    ~ t = t + g.rows[1][j]
+    ? j == 1 {
+      ~ g.rows = [[1], [2]]
+    }
+  }
+  ^ t
+}
+^ f(grid { rows: [[1, 2, 3], [4, 5, 6]] }, 3)" \
+    "trap_offset_below|\$ f = (xs, k, n) {
+  ~ t = 0
+  * j: 0..n - 1 {
+    ~ t = t + xs[j - k]
+  }
+  ^ t
+}
+^ f([1, 2, 3], 1, 3)" \
+    "trap_offset_down|\$ f = (xs, k, n) {
+  ~ t = 0
+  * j: 0..n - 1 {
+    ~ t = t + xs[k - j]
+  }
+  ^ t
+}
+^ f([1, 2, 3], 1, 3)" \
     "trap_str_oob|\$ s = 'abc'
 ^ s[3]" \
     "trap_str_neg|\$ s = 'abc'

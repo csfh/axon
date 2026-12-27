@@ -1,0 +1,89 @@
+; Loops over rows and with offsets, whose checks are done before the loop if they can be.
+
+/ std/io
+% grid {
+  ~ rows
+  ~ width
+}
+$ sum = (a, n) {
+  ~ t = 0
+  * i: 0..n - 1 {
+    * j: 0..n - 1 {
+      ~ t = t * 3 % 1000 + a[i][j]
+    }
+  }
+  ^ t
+}
+$ blur = (xs, n) {
+  ~ out = [0]
+  ~ out = []
+  * i: 0..n - 1 {
+    ~ v = xs[i]
+    ? i > 0 {
+      ~ v = v + xs[i - 1]
+    }
+    ? i < n - 1 {
+      ~ v = v + xs[i + 1]
+    }
+    ~ out[] = v
+  }
+  ^ out
+}
+$ flip = (g, xs) {
+  * y: 0..g.rows.len - 1 {
+    * x: 0..g.width - 1 {
+      ~ g.rows[y][g.width - 1 - x] = xs[y * g.width + x]
+    }
+  }
+}
+$ until = (xs, stop) {
+  ~ t = 0
+  * i: 0..100 {
+    ? xs[i + 1] == stop {
+      <
+    }
+    ~ t = t + xs[i + 1]
+  }
+  ^ t
+}
+$ swap = (a, n) {
+  ~ t = 0
+  * j: 0..n - 1 {
+    ~ t = t * 10 + a[1][j]
+    ? j == 0 {
+      ~ a[1] = [9, 8, 7]
+    }
+  }
+  ^ t
+}
+$ cut = (a, d) {
+  ? d > 0 {
+    ^ cut(a, d - 1)
+  }
+  ~ a[0] = [5, 5, 5]
+  ^ 0
+}
+$ calls = (a, n) {
+  ~ t = 0
+  * j: 0..n - 1 {
+    ~ t = t * 10 + a[0][j] + cut(a, 2)
+  }
+  ^ t
+}
+$ far = (xs) {
+  ~ t = 0
+  * i: 9223372036854775804..9223372036854775807 {
+    ~ t = t * 10 + xs[i - 9223372036854775804]
+  }
+  ^ t
+}
+$ a = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+io.print(sum(a, 3))
+io.print(blur([1, 2, 3, 4, 5], 5))
+$ g = grid { rows: [[0, 0, 0], [0, 0, 0]], width: 3 }
+flip(g, [1, 2, 3, 4, 5, 6])
+io.print(g.rows)
+io.print(until([1, 2, 3, 4, 5], 4))
+io.print(swap(a, 3))
+io.print(calls(a, 3))
+io.print(far([1, 2, 3, 4]))
