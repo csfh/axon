@@ -191,7 +191,7 @@ static bool can_move(const pass_t *p, size_t b, uint32_t i, ir_val_t v) {
 static bool stays_backed(const pass_t *p, const ir_block_t *blk, uint32_t i, const value_t *v) {
     for (uint32_t j = i + 1; j <= v->last_borrow; j++) {
         const ir_inst_t *in = inst_at(p, blk, j);
-        if ((v->in_list && rc_inst_may_change_list(in)) ||
+        if ((v->in_list && rc_inst_may_change_list(p->mod, in)) ||
             (v->slot != NOWHERE && j < v->last_borrow && rc_inst_may_clobber_slot(in, v->slot))) {
             return false;
         }

@@ -169,10 +169,14 @@ bool rc_inst_uses(arena_t *arena, const ir_module_t *mod, const ir_fn_t *fn, con
     return ok;
 }
 
-/* True if `in` can replace an element of a list, or let other code do so. */
-bool rc_inst_may_change_list(const ir_inst_t *in) {
+/*
+ * True if `in` can replace a counted element of a list, or let other code do so. A number
+ * that is stored in a list takes the place of a number, so nothing is dropped.
+ */
+bool rc_inst_may_change_list(const ir_module_t *mod, const ir_inst_t *in) {
     switch (in->op) {
     case IR_LIST_SET:
+        return ir_type_is_rc_capable(mod, in->aux_type);
     case IR_CALL:
     case IR_CALL_INDIRECT:
     case IR_SPAWN:

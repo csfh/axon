@@ -128,6 +128,15 @@ static void test_borrowed_reads(void) {
                     IR_RETAIN, false) == 1);
 }
 
+static void test_rows(void) {
+    /* A number stored in a row cannot drop the row. */
+    CHECK(count_ops("$ f = (m, i, v) {\n  ~ m[i][0] = v\n  ^ 0\n}\n^ f([[1], [2]], 1, 5)\n",
+                    IR_RETAIN, false) == 0);
+    /* What is stored in a list of counted values can, also through another list. */
+    CHECK(count_ops("$ f = (m, s) {\n  ~ m[0][0] = s\n  ^ 0\n}\n^ f([[\"a{1}\"]], \"b{2}\")\n",
+                    IR_RETAIN, false) == 2);
+}
+
 static void test_moves(void) {
     /* The last read of a slot takes its count, also into what is returned. */
     const char *last = "$ f = (n) {\n  $ s = \"a{n}\"\n  ^ (s, n)\n}\n$ x = f(1)\n^ x.1\n";
@@ -149,6 +158,7 @@ int main(void) {
     RUN(run_case);
     RUN(test_tuple_get_rc);
     RUN(test_borrowed_reads);
+    RUN(test_rows);
     RUN(test_moves);
     return test_failures != 0;
 }

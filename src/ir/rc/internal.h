@@ -24,7 +24,7 @@ bool rc_param_is_borrowed(const ir_fn_t *fn, const bool *const *param_borrowed,
                                 const ir_inst_t *in, const bool *const *param_borrowed,
                                 rc_use_array_t *uses);
 bool rc_inst_may_clobber_slot(const ir_inst_t *in, ir_slot_id_t s);
-bool rc_inst_may_change_list(const ir_inst_t *in);
+bool rc_inst_may_change_list(const ir_module_t *mod, const ir_inst_t *in);
 bool rc_compute_may_be_rc(arena_t *arena, const ir_module_t *mod,
                           bool ***val_rc_out, bool ***slot_rc_out);
 
