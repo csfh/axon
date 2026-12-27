@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include <llvm-c/Analysis.h>
+#include <llvm-c/Support.h>
 #include <llvm-c/Target.h>
 #include <llvm-c/TargetMachine.h>
 
@@ -18,6 +19,12 @@ static bool emit_c_main(arena_t *arena, llvmgen_result_t *res);
 static void init_native_target(void) {
     LLVMInitializeNativeTarget();
     LLVMInitializeNativeAsmPrinter();
+    /*
+     * LLVM unrolls a loop with a second way out only if told that it is hardly ever taken.
+     * In xo that is mostly a check that traps.
+     */
+    const char *const options[] = {"xo", "-unroll-runtime-other-exit-predictable"};
+    LLVMParseCommandLineOptions(2, options, nullptr);
 }
 
 void lg_init_native_target(void) {
