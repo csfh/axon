@@ -2,10 +2,10 @@
  * tests/unit/runtime/map.c - Unit tests for runtime/xo_map.c.
  *
  * Exercises:
- *   1. SipHash-2-4 determinism, tag differentiation, and seed sensitivity.
+ *   1. SipHash-2-4 and the fast hash: values, tag differentiation, and seed sensitivity.
  *   2. RC map lookup and multi-rehash growth.
  *   3. Dead tombstone compaction in xo_map_rehash (m->used == m->len).
- *   4. Reseeding rules (succeeds when empty, rejects when non-empty).
+ *   4. Seeding rules (succeeds when empty, rejects when non-empty, switches to SipHash).
  *   5. RC key/value drop and retain callbacks across snapshot builders (keys,
  *      values, entries).
  *   6. Region-backed maps and exact live-byte heap accounting.
@@ -43,7 +43,8 @@ static bool i64_eq(const void *a, const void *b) {
 }
 
 static uint64_t hash_i64(const xo_map_t *m, int64_t k) {
-    return xo_map_siphash24(m->k0, m->k1, 1, &k, sizeof k);
+    return m->seeded ? xo_map_siphash24(m->k0, m->k1, 1, &k, sizeof k)
+                     : xo_map_mix(1, &k, sizeof k);
 }
 
 /* Adds an entry with a key that `m` does not have. */
@@ -112,6 +113,52 @@ static void test_siphash_values(void) {
     }
 }
 
+/* Every length up to two rounds of 16 bytes, of zeros: only the length and the tag differ. */
+static void test_mix_values(void) {
+    static const uint8_t zeros[40];
+    uint64_t seen[2 * sizeof zeros];
+    size_t n = 0;
+    for (uint8_t tag = 3; tag < 5; tag++) {
+        for (uint64_t len = 0; len < sizeof zeros; len++) {
+            uint64_t h = xo_map_mix(tag, zeros, len);
+            for (size_t i = 0; i < n; i++) {
+                CHECK(seen[i] != h);
+            }
+            seen[n++] = h;
+        }
+    }
+    /* Each byte counts, at every length. */
+    for (size_t len = 1; len < sizeof zeros; len++) {
+        for (size_t at = 0; at < len; at++) {
+            uint8_t data[sizeof zeros] = {0};
+            data[at] = 1;
+            CHECK(xo_map_mix(3, data, len) != xo_map_mix(3, zeros, len));
+        }
+    }
+}
+
+/*
+ * Keys that differ only in bits that a weak hash would lose: searches take 2 steps or so in
+ * a table with random hashes, and would take hundreds if many keys got the same bucket.
+ */
+static void test_mix_spreads(void) {
+    constexpr int n = 700;
+    constexpr uint64_t mask = 1023;
+    for (int shift = 0; shift < 54; shift++) {
+        bool used[mask + 1] = {0};
+        int steps = 0;
+        for (uint64_t i = 0; i < n; i++) {
+            uint64_t key = i << shift;
+            uint64_t slot = xo_map_mix(1, &key, sizeof key) & mask;
+            for (steps++; used[slot]; steps++) {
+                slot = (slot + 1) & mask;
+            }
+            used[slot] = true;
+        }
+        CHECK(steps < 4 * n);
+    }
+}
+
 static void test_siphash_and_seed_rules(void) {
     int64_t k = 1;
     const char *s = "1";
@@ -128,9 +175,10 @@ static void test_siphash_and_seed_rules(void) {
     xo_map_t *m = xo_map_new_rc(sizeof(i64_entry_t), alignof(i64_entry_t), xo_map_drop_plain);
     REQUIRE(m != nullptr);
     CHECK(xo_map_len(m) == 0);
+    CHECK(!m->seeded);
 
     CHECK(xo_map_seed(m, 0x1111ULL, 0x2222ULL) == 1);
-    CHECK(m->k0 == 0x1111ULL && m->k1 == 0x2222ULL);
+    CHECK(m->seeded && m->k0 == 0x1111ULL && m->k1 == 0x2222ULL);
 
     add_i64(m, 42, 100);
     CHECK(xo_map_len(m) == 1);
@@ -138,6 +186,10 @@ static void test_siphash_and_seed_rules(void) {
     /* Non-empty map cannot be reseeded. */
     CHECK(xo_map_seed(m, 0x3333ULL, 0x4444ULL) == 0);
     CHECK(m->k0 == 0x1111ULL && m->k1 == 0x2222ULL);
+    xo_map_t *plain = xo_map_new_rc(sizeof(i64_entry_t), alignof(i64_entry_t), xo_map_drop_plain);
+    add_i64(plain, 42, 100);
+    CHECK(xo_map_seed(plain, 0, 0) == 0 && !plain->seeded);
+    xo_rc_release(plain);
 
     CHECK(take_i64(m, 42) == 100);
     CHECK(xo_map_len(m) == 0);
@@ -336,14 +388,18 @@ static int32_t i64_cmp(const void *a, const void *b) {
     return (x > y) - (x < y);
 }
 
-static uint64_t hash_key(uint64_t k0, uint64_t k1, const void *key) {
-    return xo_map_siphash24(k0, k1, 1, key, sizeof(int64_t));
+static uint64_t hash_key(const xo_map_t *m, const void *key) {
+    int64_t k = 0;
+    memcpy(&k, key, sizeof k);
+    return hash_i64(m, k);
 }
 
-/* A map of `n` pairs of key and value, with hashes of its own. */
+/* A map of `n` pairs of key and value, with hashes of its own, or the fast ones for seed 0. */
 static xo_map_t *map_of(uint64_t seed, const int64_t (*pairs)[2], int n) {
     xo_map_t *m = xo_map_new_rc(sizeof(i64_entry_t), alignof(i64_entry_t), xo_map_drop_plain);
-    xo_map_seed(m, seed, seed + 1);
+    if (seed != 0) {
+        xo_map_seed(m, seed, seed + 1);
+    }
     for (int i = 0; i < n; i++) {
         add_i64(m, pairs[i][0], pairs[i][1]);
     }
@@ -374,8 +430,8 @@ static void test_order(void) {
             CHECK((c > 0) - (c < 0) == (i > j) - (i < j));
         }
     }
-    /* The same entries, put in another order, and with one removed. */
-    xo_map_t *same = map_of(8, (const int64_t[][2]){{0, 0}, {1, 5}, {2, 5}}, 3);
+    /* The same entries, put in another order, with one removed, and without a seed. */
+    xo_map_t *same = map_of(0, (const int64_t[][2]){{0, 0}, {1, 5}, {2, 5}}, 3);
     CHECK(take_i64(same, 0) == 0);
     CHECK(map_cmp(same, maps[2]) == 0 && map_cmp(maps[2], same) == 0);
     CHECK(map_cmp(same, maps[3]) < 0 && map_cmp(maps[1], same) < 0);
@@ -409,6 +465,8 @@ static void test_list_order(void) {
 
 int main(void) {
     RUN(test_siphash_values);
+    RUN(test_mix_values);
+    RUN(test_mix_spreads);
     RUN(test_siphash_and_seed_rules);
     RUN(test_growth_and_tombstone_compaction);
     RUN(test_rc_element_callbacks_and_region_map);

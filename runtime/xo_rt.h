@@ -257,17 +257,27 @@ typedef struct xo_map_t {
     int64_t used;
     int64_t entry_cap;
     int64_t bucket_cap;
-    uint64_t k0;
+    uint64_t k0; /* the numbers for SipHash, if `seeded` */
     uint64_t k1;
     void *owner;
     xo_region_t *region;
+    bool seeded;
 } xo_map_t;
 
-static_assert(sizeof(xo_map_t) == 10 * sizeof(void *),
+static_assert(sizeof(xo_map_t) == 11 * sizeof(void *),
               "xo_map_t ABI layout changed; update llvmgen map type");
 
+/* Hashes the kind of a key and its bytes, in a map that was seeded. */
 uint64_t xo_map_siphash24(uint64_t k0, uint64_t k1, uint8_t tag, const void *data,
                           uint64_t len);
+/*
+ * The same in a map that was not: faster, but anyone can find keys with equal hashes.
+ * Compiled code hashes numbers itself, with the same steps and constants.
+ */
+static constexpr uint64_t XO_MIX_START = UINT64_C(0xa0761d6478bd642f);
+static constexpr uint64_t XO_MIX_STEP = UINT64_C(0xe7037ed1a0b428db);
+static constexpr uint64_t XO_MIX_END = UINT64_C(0x8ebc6af09c88c6e3);
+uint64_t xo_map_mix(uint8_t tag, const void *data, uint64_t len);
 xo_map_t *xo_map_new_region(xo_region_t *r, uint64_t entry_size, uint64_t entry_align);
 xo_map_t *xo_map_new_rc(uint64_t entry_size, uint64_t entry_align,
                         void (*drop_fn)(void *payload));
@@ -279,6 +289,7 @@ void xo_map_free_buffers(xo_map_t *m);
 void xo_map_drop_plain(void *payload);
 int64_t xo_map_len(const xo_map_t *m);
 int64_t xo_map_bucket_index(const xo_map_t *m, uint64_t hash);
+/* From here on `m`, which must be empty, hashes with SipHash and these numbers. */
 uint8_t xo_map_seed(xo_map_t *m, uint64_t k0, uint64_t k1);
 int32_t xo_map_find(const xo_map_t *m, uint64_t hash, uint64_t entry_size,
                     uint64_t key_off, const void *key_ptr,
@@ -289,7 +300,7 @@ int32_t xo_map_find(const xo_map_t *m, uint64_t hash, uint64_t entry_size,
  * first, or has values that differ.
  */
 int32_t xo_map_cmp(const xo_map_t *a, const xo_map_t *b, uint64_t entry_size, uint64_t key_off,
-                   uint64_t val_off, uint64_t (*hash_fn)(uint64_t k0, uint64_t k1, const void *key),
+                   uint64_t val_off, uint64_t (*hash_fn)(const xo_map_t *m, const void *key),
                    bool (*eq_fn)(const void *a, const void *b),
                    int32_t (*key_cmp)(const void *a, const void *b),
                    int32_t (*val_cmp)(const void *a, const void *b));

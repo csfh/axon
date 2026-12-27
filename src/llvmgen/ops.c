@@ -337,10 +337,6 @@ static LLVMValueRef get_map_val_eq_fn(gen_t *g, type_id_t map_ty) {
         LLVMBuildLoad2(b, ptr_ty, LLVMBuildStructGEP2(b, mhdr_ty, pa, 0, "aep"), "aent");
     LLVMValueRef aused =
         LLVMBuildLoad2(b, i64_ty, LLVMBuildStructGEP2(b, mhdr_ty, pa, 3, "aup"), "aused");
-    LLVMValueRef bk0 =
-        LLVMBuildLoad2(b, i64_ty, LLVMBuildStructGEP2(b, mhdr_ty, pb, 6, "bk0p"), "bk0");
-    LLVMValueRef bk1 =
-        LLVMBuildLoad2(b, i64_ty, LLVMBuildStructGEP2(b, mhdr_ty, pb, 7, "bk1p"), "bk1");
     LLVMBuildStore(b, LLVMConstInt(i64_ty, 0, 0), idx_slot);
     LLVMBuildBr(b, cond);
 
@@ -360,9 +356,9 @@ static LLVMValueRef get_map_val_eq_fn(gen_t *g, type_id_t map_ty) {
     LLVMValueRef akoff = LLVMBuildAdd(b, abase, LLVMConstInt(i64_ty, ml.key_off, 0), "akoff");
     LLVMValueRef ak =
         LLVMBuildLoad2(b, klt, LLVMBuildGEP2(b, i8_ty, aentries, &akoff, 1, "akptr"), "ak");
-    LLVMValueRef hargs[3] = {bk0, bk1, ak};
+    LLVMValueRef hargs[2] = {pb, ak};
     LLVMValueRef bh =
-        LLVMBuildCall2(b, LLVMGlobalGetValueType(hash_fn), hash_fn, hargs, 3, "bh");
+        LLVMBuildCall2(b, LLVMGlobalGetValueType(hash_fn), hash_fn, hargs, 2, "bh");
     LLVMValueRef fargs[3] = {pb, bh, ak};
     LLVMValueRef bentry =
         LLVMBuildCall2(b, LLVMGlobalGetValueType(find_fn), find_fn, fargs, 3, "bentry");

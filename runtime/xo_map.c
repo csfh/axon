@@ -1,6 +1,7 @@
 /*
  * runtime/xo_map.c - Reference-semantic open-addressed hash map with
- * compact insertion-ordered entries and SipHash-2-4 hashing.
+ * compact insertion-ordered entries. Keys are hashed with a few multiplications, or
+ * with SipHash-2-4 in a map that `xo_map_seed` gave numbers of its own.
  */
 
 #include "xo_internal.h"
@@ -8,8 +9,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-static constexpr uint64_t MAP_DEFAULT_K0 = UINT64_C(0x0706050403020100);
-static constexpr uint64_t MAP_DEFAULT_K1 = UINT64_C(0x0f0e0d0c0b0a0908);
 static constexpr int64_t MAP_INITIAL_BUCKETS = 16;
 static constexpr int64_t MAP_INITIAL_ENTRIES = 8;
 
@@ -99,6 +98,44 @@ uint64_t xo_map_siphash24(uint64_t k0, uint64_t k1, uint8_t tag, const void *dat
     sipround(&v0, &v1, &v2, &v3);
     sipround(&v0, &v1, &v2, &v3);
     return v0 ^ v1 ^ v2 ^ v3;
+}
+
+/* ---- The hash of maps that were not seeded, after wyhash ---- */
+
+__extension__ typedef unsigned __int128 xo_u128_t;
+
+/* Both halves of the product, so that every bit of `x` and `y` counts in the low bits too. */
+static inline uint64_t fold_mul(uint64_t x, uint64_t y) {
+    xo_u128_t p = (xo_u128_t)x * y;
+    return (uint64_t)p ^ (uint64_t)(p >> 64);
+}
+
+static inline uint64_t load_le32(const uint8_t *p) {
+    uint32_t v = 0;
+    memcpy(&v, p, sizeof v);
+    return v;
+}
+
+uint64_t xo_map_mix(uint8_t tag, const void *data, uint64_t len) {
+    const uint8_t *p = data;
+    uint64_t left = len;
+    uint64_t h = XO_MIX_START * (tag + 1u);
+    for (; left > 16; left -= 16, p += 16) {
+        h = fold_mul(h ^ load_le64(p), XO_MIX_STEP ^ load_le64(p + 8));
+    }
+    /* The rest as two words, which share bytes if there are fewer than 16. */
+    uint64_t a = 0;
+    uint64_t b = 0;
+    if (left >= 8) {
+        a = load_le64(p);
+        b = load_le64(p + left - 8);
+    } else if (left >= 4) {
+        a = load_le32(p);
+        b = load_le32(p + left - 4);
+    } else if (left > 0) {
+        a = (uint64_t)p[0] << 16 | (uint64_t)p[left >> 1] << 8 | p[left - 1];
+    }
+    return fold_mul(fold_mul(h ^ a, XO_MIX_STEP ^ b) ^ len, XO_MIX_END);
 }
 
 /* ---- Buffer helpers (with xo_rt_mem_* accounting) ---- */
@@ -213,8 +250,9 @@ xo_map_t *xo_map_new_region(xo_region_t *r, uint64_t entry_size, uint64_t entry_
     m->used = 0;
     m->entry_cap = 0;
     m->bucket_cap = MAP_INITIAL_BUCKETS;
-    m->k0 = MAP_DEFAULT_K0;
-    m->k1 = MAP_DEFAULT_K1;
+    m->k0 = 0;
+    m->k1 = 0;
+    m->seeded = false;
     m->owner = nullptr;
     m->region = r;
     if (entry_size > 0) {
@@ -238,8 +276,9 @@ xo_map_t *xo_map_new_rc(uint64_t entry_size, uint64_t entry_align,
     m->used = 0;
     m->entry_cap = 0;
     m->bucket_cap = MAP_INITIAL_BUCKETS;
-    m->k0 = MAP_DEFAULT_K0;
-    m->k1 = MAP_DEFAULT_K1;
+    m->k0 = 0;
+    m->k1 = 0;
+    m->seeded = false;
     m->owner = m;
     m->region = nullptr;
     if (entry_size > 0) {
@@ -352,6 +391,7 @@ uint8_t xo_map_seed(xo_map_t *m, uint64_t k0, uint64_t k1) {
     }
     m->k0 = k0;
     m->k1 = k1;
+    m->seeded = true;
     m->used = 0;
     if (m->buckets != nullptr && m->bucket_cap > 0) {
         init_buckets(m->buckets, m->bucket_cap);
@@ -385,7 +425,7 @@ int32_t xo_map_find(const xo_map_t *m, uint64_t hash, uint64_t entry_size,
 }
 
 int32_t xo_map_cmp(const xo_map_t *a, const xo_map_t *b, uint64_t entry_size, uint64_t key_off,
-                   uint64_t val_off, uint64_t (*hash_fn)(uint64_t k0, uint64_t k1, const void *key),
+                   uint64_t val_off, uint64_t (*hash_fn)(const xo_map_t *m, const void *key),
                    bool (*eq_fn)(const void *a, const void *b),
                    int32_t (*key_cmp)(const void *a, const void *b),
                    int32_t (*val_cmp)(const void *a, const void *b)) {
@@ -407,7 +447,7 @@ int32_t xo_map_cmp(const xo_map_t *a, const xo_map_t *b, uint64_t entry_size, ui
             if (ep[sizeof(uint64_t)] == 0 || (least != nullptr && key_cmp(key, least) >= 0)) {
                 continue;
             }
-            int32_t at = xo_map_find(other, hash_fn(other->k0, other->k1, key), entry_size, key_off,
+            int32_t at = xo_map_find(other, hash_fn(other, key), entry_size, key_off,
                                      key, eq_fn);
             /* Of as many entries, the map without this key has a greater one in its place. */
             int32_t c = -1;

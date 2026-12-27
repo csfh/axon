@@ -11,6 +11,54 @@
 #include "test.h"
 #include "types/check.h"
 
+#include <stdio.h>
+#include <string.h>
+
+static int count_calls(LLVMValueRef fn, const char *callee) {
+    int n = 0;
+    for (LLVMBasicBlockRef bb = LLVMGetFirstBasicBlock(fn); bb != nullptr;
+         bb = LLVMGetNextBasicBlock(bb)) {
+        for (LLVMValueRef in = LLVMGetFirstInstruction(bb); in != nullptr;
+             in = LLVMGetNextInstruction(in)) {
+            size_t len = 0;
+            n += LLVMIsACallInst(in) != nullptr &&
+                 strcmp(LLVMGetValueName2(LLVMGetCalledValue(in), &len), callee) == 0;
+        }
+    }
+    return n;
+}
+
+/* The function whose name starts with `prefix` and that calls `callee`. */
+static LLVMValueRef fn_calling(LLVMModuleRef mod, const char *prefix, const char *callee) {
+    for (LLVMValueRef fn = LLVMGetFirstFunction(mod); fn != nullptr; fn = LLVMGetNextFunction(fn)) {
+        size_t len = 0;
+        if (strncmp(LLVMGetValueName2(fn, &len), prefix, strlen(prefix)) == 0 &&
+            count_calls(fn, callee) == 1) {
+            return fn;
+        }
+    }
+    return nullptr;
+}
+
+/* The functions that call one hash or the other for the same type of key. */
+static int count_switches(LLVMModuleRef mod) {
+    static const char prefix[] = "xo.map.hash.";
+    int n = 0;
+    for (LLVMValueRef fn = LLVMGetFirstFunction(mod); fn != nullptr; fn = LLVMGetNextFunction(fn)) {
+        size_t len = 0;
+        const char *name = LLVMGetValueName2(fn, &len);
+        if (strncmp(name, prefix, sizeof prefix - 1) != 0) {
+            continue;
+        }
+        char sip[64];
+        char mix[64];
+        snprintf(sip, sizeof sip, "xo.map.sip.%s", name + sizeof prefix - 1);
+        snprintf(mix, sizeof mix, "xo.map.mix.%s", name + sizeof prefix - 1);
+        n += count_calls(fn, sip) == 1 && count_calls(fn, mix) == 1;
+    }
+    return n;
+}
+
 static void test_emit_map_ops_and_keys(void) {
     arena_t *arena = arena_create(256 * 1024);
     REQUIRE(arena != nullptr);
@@ -40,6 +88,10 @@ static void test_emit_map_ops_and_keys(void) {
     CHECK(ir_verify(&ir, &diags));
     llvmgen_result_t res = llvmgen_emit(arena, &ir, "unit_inst_map");
     REQUIRE(res.ok);
+    /* Text is hashed by the runtime: with SipHash for a map that was seeded, and if not, fast. */
+    CHECK(fn_calling(res.mod, "xo.map.sip.", "xo_map_siphash24") != nullptr);
+    CHECK(fn_calling(res.mod, "xo.map.mix.", "xo_map_mix") != nullptr);
+    CHECK(count_switches(res.mod) == 3);
     llvmgen_dispose(&res);
     arena_destroy(arena);
 }

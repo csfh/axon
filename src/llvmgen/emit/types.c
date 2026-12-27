@@ -131,13 +131,13 @@ LLVMTypeRef lg_llvm_list_header_type(LLVMContextRef ctx) {
     return LLVMStructTypeInContext(ctx, fields, 5, /*Packed=*/0);
 }
 
-/* `{ ptr entries, ptr buckets, i64 len, i64 used, i64 entry_cap, i64 bucket_cap, i64 k0, i64 k1, ptr owner, ptr region }` matching `xo_map_t`. */
+/* `{ ptr entries, ptr buckets, i64 len, i64 used, i64 entry_cap, i64 bucket_cap, i64 k0, i64 k1, ptr owner, ptr region, i8 seeded }` matching `xo_map_t`. */
 LLVMTypeRef lg_llvm_map_header_type(LLVMContextRef ctx) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(ctx);
-    LLVMTypeRef fields[10] = {ptr_ty, ptr_ty, i64_ty, i64_ty, i64_ty,
-                              i64_ty, i64_ty, i64_ty, ptr_ty, ptr_ty};
-    return LLVMStructTypeInContext(ctx, fields, 10, /*Packed=*/0);
+    LLVMTypeRef fields[11] = {ptr_ty, ptr_ty, i64_ty, i64_ty, i64_ty, i64_ty,
+                              i64_ty, i64_ty, ptr_ty, ptr_ty, LLVMInt8TypeInContext(ctx)};
+    return LLVMStructTypeInContext(ctx, fields, 11, /*Packed=*/0);
 }
 
 /* `{ ptr fn_ptr, ptr env }` representing closures and first-class functions. */

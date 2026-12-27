@@ -1,5 +1,5 @@
 ; Finding, putting and removing entries, for each kind of key. The compiler makes the code
-; for these from the type of the map, and the hashes are the ones of the runtime.
+; for these from the type of the map. In a map that was seeded, the hashes are SipHash.
 
 / std/io
 / std/collections/map
@@ -119,3 +119,49 @@ io.print("{a == b} {b.remove(4)} {b.get(4)} {a == b} {a.remove(4)} {a == b}")
 $ units = map.make()
 units.put(<ui8> 3, (1, 'x')).put(<ui8> 3, (2, 'y')).put(<ui8> 4, (3, 'z'))
 io.print("{units} {units.get(<ui8> 3)}")
+
+; `m.seed` switches to another hash, also with zeros, and also after the map was in use.
+; What is in a map, and whether two are equal, does not depend on it.
+$ plain = map.make()
+$ other = map.make()
+$ zeros = map.make()
+zeros.seed(0, 0)
+$ seeded = map.make()
+seeded.put((7, 'x'), 7).remove((7, 'x'))
+seeded.seed(5, 6)
+* i: 0..99 {
+  plain.put((i, "t{i}"), i)
+  other.put((99 - i, "t{99 - i}"), 99 - i)
+  zeros.put((i, "t{i}"), i)
+  seeded.put((99 - i, "t{99 - i}"), 99 - i)
+}
+$ key = (3, 't3')
+$ hashes = [plain.hash_key(key), other.hash_key(key), zeros.hash_key(key), seeded.hash_key(key)]
+io.print("{hashes[0] == hashes[1]} {hashes[0] == hashes[2]} {hashes[0] == hashes[3]} {hashes[2] == hashes[3]}")
+io.print("{plain == other} {plain == zeros} {zeros == seeded} {seeded == plain}")
+io.print("{plain.seed(5, 6)} {plain.hash_key(key) == hashes[0]} {seeded.get(key)}")
+seeded.put(key, 0)
+io.print("{seeded == plain} {plain == seeded}")
+
+; Keys that differ in their high bits only still go to many buckets: of the 1,024 there
+; are, 700 random numbers would use about 507.
+$ crowded = () {
+  $ m = map.make()
+  * i: 0..699 {
+    m.put(i, i)
+  }
+  ~ least = 1024
+  ~ step = 1
+  * shift: 0..53 {
+    $ used = map.make()
+    * i: 0..699 {
+      used.put(m.bucket_index(i * step), |)
+    }
+    ? used.len() < least {
+      ~ least = used.len()
+    }
+    ~ step = step * 2
+  }
+  ^ least > 400
+}
+io.print(crowded())

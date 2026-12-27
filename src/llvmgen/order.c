@@ -76,7 +76,7 @@ static LLVMValueRef call_cmp(gen_t *g, type_id_t ty, LLVMValueRef pa, LLVMValueR
 }
 
 /*
- * Emits (once) `internal i64 @xo.map.hashp.<key>(i64 %k0, i64 %k1, ptr %key)`:
+ * Emits (once) `internal i64 @xo.map.hashp.<key>(ptr %map, ptr %key)`:
  * the runtime cannot pass a key by value the way LLVM does.
  */
 static LLVMValueRef get_key_hash_fn(gen_t *g, type_id_t key_ty) {
@@ -88,17 +88,17 @@ static LLVMValueRef get_key_hash_fn(gen_t *g, type_id_t key_ty) {
         return fn;
     }
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
-    LLVMTypeRef params[3] = {i64_ty, i64_ty, LLVMPointerTypeInContext(g->ctx, 0)};
-    fn = LLVMAddFunction(g->mod, name, LLVMFunctionType(i64_ty, params, 3, 0));
+    LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
+    LLVMTypeRef params[2] = {ptr_ty, ptr_ty};
+    fn = LLVMAddFunction(g->mod, name, LLVMFunctionType(i64_ty, params, 2, 0));
     LLVMSetLinkage(fn, LLVMInternalLinkage);
     LLVMBuilderRef b = LLVMCreateBuilderInContext(g->ctx);
     LLVMPositionBuilderAtEnd(b, LLVMAppendBasicBlockInContext(g->ctx, fn, "entry"));
-    LLVMValueRef args[3] = {
+    LLVMValueRef args[2] = {
         LLVMGetParam(fn, 0),
-        LLVMGetParam(fn, 1),
-        LLVMBuildLoad2(b, lg_llvm_type_of(g, key_ty), LLVMGetParam(fn, 2), "key"),
+        LLVMBuildLoad2(b, lg_llvm_type_of(g, key_ty), LLVMGetParam(fn, 1), "key"),
     };
-    LLVMBuildRet(b, LLVMBuildCall2(b, LLVMGlobalGetValueType(hash_fn), hash_fn, args, 3, "hash"));
+    LLVMBuildRet(b, LLVMBuildCall2(b, LLVMGlobalGetValueType(hash_fn), hash_fn, args, 2, "hash"));
     LLVMDisposeBuilder(b);
     return fn;
 }

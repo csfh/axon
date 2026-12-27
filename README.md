@@ -308,7 +308,7 @@ The rules it enforces:
   when all element types are valid map keys.
 - Hash maps (`/ std/collections/map`) are standard-library reference-semantic
   heap objects (`xo_map_t`: compact insertion-ordered entry table plus a
-  power-of-two open-addressed index table hashed with kind-tagged SipHash-2-4;
+  power-of-two open-addressed index table hashed by kind and value;
   there is no map-literal syntax, keeping `{ k: v }` reserved for objects). The
   compiler makes the code that finds, puts, and removes entries for each map type
   (`src/llvmgen/emit/map_table.c`); the runtime makes room.
@@ -323,13 +323,18 @@ The rules it enforces:
   Methods: `m.put(k, v)` (fluent, returns `m`), `m.get(k)` -> `option(V)`,
   `m.remove(k)` -> `option(V)`, `m.has(k)` -> `bool`, `m.len()` -> `i64`,
   `m.is_empty()` -> `bool`, `m.seed(k0, k1)` -> `result(map(K, V), str)`
-  (`ok(m)` when empty, `err("cannot reseed non-empty map")` otherwise),
+  (`ok(m)` when empty, `err("cannot reseed non-empty map")` otherwise; see below),
   `m.keys()` -> `[K]`, `m.values()` -> `[V]`, `m.entries()` / `m.to_list()` ->
   `[(K, V)]`, `m.hash_key(k)` -> `ui64`, and `m.bucket_index(k)` -> `i64`.
   Maps allocate in the enclosing region when non-escaping without RC elements
   and promote to RC otherwise, print/interpolate in deterministic insertion
   order (`map{}` / `map{ "a": 1, "b": 2 }`), and support order-independent
   structural `==`/`!=`/`===`/`!==` when `V` is comparable.
+  Keys are hashed with a few multiplications (after wyhash), which is fast, but
+  lets anyone who picks the keys pick ones that collide and make the map slow. A
+  map that stores keys from strangers should call `m.seed(k0, k1)` first, with
+  secret random numbers: from then on it uses SipHash-2-4 with those, which is
+  slower. Only `hash_key` and `bucket_index` give other values for it.
 - Inclusive integer ranges (`a..b`) are valid only as `for-in` iterables;
   descending ranges iterate zero times, and iteration guards against overflow
   at the integer type's maximum (`cur < end` before incrementing).

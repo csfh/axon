@@ -23,19 +23,6 @@ static LLVMValueRef entry_alloca(gen_t *g, LLVMTypeRef ty, const char *name) {
     return slot;
 }
 
-static LLVMValueRef emit_siphash_call(gen_t *g, LLVMBuilderRef b, LLVMValueRef k0,
-                                      LLVMValueRef k1, uint8_t tag, LLVMValueRef data_ptr,
-                                      LLVMValueRef data_len) {
-    LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
-    LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
-    LLVMTypeRef i8_ty = LLVMInt8TypeInContext(g->ctx);
-    LLVMTypeRef params[5] = {i64_ty, i64_ty, i8_ty, ptr_ty, i64_ty};
-    LLVMTypeRef fn_ty = nullptr;
-    LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "xo_map_siphash24", i64_ty, params, 5, &fn_ty);
-    LLVMValueRef args[5] = {k0, k1, LLVMConstInt(i8_ty, tag, 0), data_ptr, data_len};
-    return LLVMBuildCall2(b, fn_ty, rfn, args, 5, "siphash");
-}
-
 static LLVMValueRef emit_rotl(LLVMBuilderRef b, LLVMValueRef x, uint64_t by) {
     LLVMTypeRef ty = LLVMTypeOf(x);
     return LLVMBuildOr(b, LLVMBuildShl(b, x, LLVMConstInt(ty, by, 0), "sip"),
@@ -97,21 +84,64 @@ static LLVMValueRef emit_siphash_words(LLVMBuilderRef b, LLVMValueRef k0, LLVMVa
                         "siphash");
 }
 
-/* Hashes an integer of `size` bytes. */
-static LLVMValueRef emit_siphash_int(LLVMBuilderRef b, LLVMValueRef k0, LLVMValueRef k1,
-                                     uint8_t tag, LLVMValueRef val, uint64_t size) {
-    LLVMValueRef word = LLVMBuildZExt(b, val, LLVMTypeOf(k0), "word");
-    return emit_siphash_words(b, k0, k1, tag, &word, size == 8 ? 1 : 0, word, size);
+/* Both halves of the product of `x` and `y`, one xor the other. */
+static LLVMValueRef emit_fold_mul(LLVMBuilderRef b, LLVMValueRef x, LLVMValueRef y) {
+    LLVMTypeRef i64_ty = LLVMTypeOf(x);
+    LLVMTypeRef i128_ty = LLVMInt128TypeInContext(LLVMGetTypeContext(i64_ty));
+    LLVMValueRef p = LLVMBuildMul(b, LLVMBuildZExt(b, x, i128_ty, "mix"),
+                                  LLVMBuildZExt(b, y, i128_ty, "mix"), "mix");
+    LLVMValueRef high = LLVMBuildLShr(b, p, LLVMConstInt(i128_ty, 64, 0), "mix");
+    return LLVMBuildXor(b, LLVMBuildTrunc(b, p, i64_ty, "mix"),
+                        LLVMBuildTrunc(b, high, i64_ty, "mix"), "mix");
+}
+
+/* The fast hash of `n` words. With one multiplication less, some patterns of keys collide. */
+static LLVMValueRef emit_mix_words(gen_t *g, LLVMBuilderRef b, uint8_t tag,
+                                   const LLVMValueRef *words, uint32_t n) {
+    LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
+    LLVMValueRef step = LLVMConstInt(i64_ty, XO_MIX_STEP, 0);
+    LLVMValueRef h = LLVMConstInt(i64_ty, XO_MIX_START * (tag + 1u), 0);
+    for (uint32_t i = 0; i < n; i++) {
+        h = emit_fold_mul(b, LLVMBuildXor(b, h, words[i], "mix"), step);
+    }
+    return emit_fold_mul(b, h, LLVMConstInt(i64_ty, XO_MIX_END, 0));
+}
+
+static bool is_word_key(type_id_t ty) {
+    return ty == TYPE_DURATION || ty == TYPE_BOOL || type_is_int(ty);
+}
+
+/* The numbers that a map was seeded with. */
+typedef struct sip_keys_t {
+    LLVMValueRef k0;
+    LLVMValueRef k1;
+} sip_keys_t;
+
+static LLVMValueRef get_hash_fn(gen_t *g, type_id_t key_ty, bool seeded);
+
+/* Hashes `key` with SipHash and `sip`, or with the fast hash if that is null. */
+static LLVMValueRef call_hash_fn(gen_t *g, LLVMBuilderRef b, type_id_t key_ty,
+                                 const sip_keys_t *sip, LLVMValueRef key) {
+    LLVMValueRef fn = get_hash_fn(g, key_ty, sip != nullptr);
+    if (fn == nullptr) {
+        return nullptr;
+    }
+    LLVMValueRef args[3] = {key};
+    if (sip != nullptr) {
+        args[1] = sip->k0;
+        args[2] = sip->k1;
+    }
+    return LLVMBuildCall2(b, LLVMGlobalGetValueType(fn), fn, args, sip != nullptr ? 3 : 1, "hash");
 }
 
 /*
- * Emits (once) `internal i64 @xo.map.hash.<key_ty>(i64 %k0, i64 %k1, Key %k)`
- * computing a structural, kind-tagged SipHash-2-4 digest without reading
- * struct/union padding or raw string pointers.
+ * Emits (once) `internal i64 @xo.map.sip.<key_ty>(Key %k, i64 %k0, i64 %k1)`, or
+ * `@xo.map.mix.<key_ty>(Key %k)` for the fast hash: a structural, kind-tagged digest that
+ * does not read struct/union padding or raw string pointers.
  */
-LLVMValueRef lg_get_map_key_hash_fn(gen_t *g, type_id_t key_ty) {
+static LLVMValueRef get_hash_fn(gen_t *g, type_id_t key_ty, bool seeded) {
     char hname[64];
-    snprintf(hname, sizeof hname, "xo.map.hash.%" PRIu32, key_ty);
+    snprintf(hname, sizeof hname, "xo.map.%s.%" PRIu32, seeded ? "sip" : "mix", key_ty);
     LLVMValueRef existing = LLVMGetNamedFunction(g->mod, hname);
     if (existing != nullptr) {
         return existing;
@@ -121,56 +151,76 @@ LLVMValueRef lg_get_map_key_hash_fn(gen_t *g, type_id_t key_ty) {
     if (klt == nullptr) {
         return nullptr;
     }
+    LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
     LLVMTypeRef i8_ty = LLVMInt8TypeInContext(g->ctx);
-    LLVMTypeRef params[3] = {i64_ty, i64_ty, klt};
-    LLVMTypeRef fn_ty = LLVMFunctionType(i64_ty, params, 3, 0);
-    LLVMValueRef fn = LLVMAddFunction(g->mod, hname, fn_ty);
+    LLVMTypeRef params[3] = {klt, i64_ty, i64_ty};
+    LLVMValueRef fn =
+        LLVMAddFunction(g->mod, hname, LLVMFunctionType(i64_ty, params, seeded ? 3 : 1, 0));
     LLVMSetLinkage(fn, LLVMInternalLinkage);
 
     LLVMBuilderRef b = LLVMCreateBuilderInContext(g->ctx);
     LLVMBasicBlockRef entry = LLVMAppendBasicBlockInContext(g->ctx, fn, "entry");
     LLVMPositionBuilderAtEnd(b, entry);
 
-    LLVMValueRef k0 = LLVMGetParam(fn, 0);
-    LLVMValueRef k1 = LLVMGetParam(fn, 1);
-    LLVMValueRef kval = LLVMGetParam(fn, 2);
+    LLVMValueRef kval = LLVMGetParam(fn, 0);
+    sip_keys_t keys = {0};
+    if (seeded) {
+        keys = (sip_keys_t){.k0 = LLVMGetParam(fn, 1), .k1 = LLVMGetParam(fn, 2)};
+    }
+    const sip_keys_t *sip = seeded ? &keys : nullptr;
 
     if (type_is_str_like(key_ty)) {
-        LLVMValueRef sptr = LLVMBuildExtractValue(b, kval, 0, "sptr");
-        LLVMValueRef slen = LLVMBuildExtractValue(b, kval, 1, "slen");
         uint8_t tag = key_ty == TYPE_STR ? 3 : (key_ty == TYPE_BYTES ? 4 : 5);
-        LLVMValueRef h = emit_siphash_call(g, b, k0, k1, tag, sptr, slen);
-        LLVMBuildRet(b, h);
+        LLVMTypeRef rt_params[5] = {i64_ty, i64_ty, i8_ty, ptr_ty, i64_ty};
+        LLVMValueRef args[5] = {
+            keys.k0,
+            keys.k1,
+            LLVMConstInt(i8_ty, tag, 0),
+            LLVMBuildExtractValue(b, kval, 0, "sptr"),
+            LLVMBuildExtractValue(b, kval, 1, "slen"),
+        };
+        /* Without the numbers of a seed, the arguments start at the tag. */
+        unsigned skip = seeded ? 0 : 2;
+        LLVMTypeRef rt_ty = nullptr;
+        LLVMValueRef rt_fn = lg_get_rt_fn(g->mod, g->ctx, seeded ? "xo_map_siphash24" : "xo_map_mix",
+                                          i64_ty, rt_params + skip, 5 - skip, &rt_ty);
+        LLVMBuildRet(b, LLVMBuildCall2(b, rt_ty, rt_fn, args + skip, 5 - skip, "hash"));
         LLVMDisposeBuilder(b);
         return fn;
     }
-    if (key_ty == TYPE_DURATION || key_ty == TYPE_BOOL || type_is_int(key_ty)) {
+    if (is_word_key(key_ty)) {
         uint64_t size = 1;
         uint64_t align = 1;
         lg_llvm_type_size_align(klt, &size, &align);
         uint8_t tag = key_ty == TYPE_BOOL       ? 2
                       : key_ty == TYPE_DURATION ? 6
                                                 : (uint8_t)(10u + (uint32_t)key_ty);
-        LLVMBuildRet(b, emit_siphash_int(b, k0, k1, tag, kval, size));
+        LLVMValueRef word = LLVMBuildZExt(b, kval, i64_ty, "word");
+        LLVMBuildRet(b, seeded ? emit_siphash_words(b, keys.k0, keys.k1, tag, &word,
+                                                    size == 8 ? 1 : 0, word, size)
+                               : emit_mix_words(g, b, tag, &word, 1));
         LLVMDisposeBuilder(b);
         return fn;
     }
     if (type_is_tuple(g->ir->types, key_ty)) {
         const tuple_sig_t *ts = type_tuple_sig(g->ir->types, key_ty);
         uint32_t n = ts != nullptr ? ts->nelems : 0;
-        LLVMValueRef *hashes = arena_alloc_zeroed(g->arena, (size_t)(n + 1) * sizeof *hashes);
+        LLVMValueRef *words = arena_alloc_zeroed(g->arena, (size_t)(n + 1) * sizeof *words);
         for (uint32_t i = 0; i < n; i++) {
-            LLVMValueRef eh_fn = lg_get_map_key_hash_fn(g, ts->elems[i]);
-            if (eh_fn == nullptr) {
+            LLVMValueRef elem = LLVMBuildExtractValue(b, kval, i, "tev");
+            /* The fast hash takes numbers as they are, which saves hashing each first. */
+            words[i] = !seeded && is_word_key(ts->elems[i])
+                           ? LLVMBuildZExt(b, elem, i64_ty, "word")
+                           : call_hash_fn(g, b, ts->elems[i], sip, elem);
+            if (words[i] == nullptr) {
                 LLVMDisposeBuilder(b);
                 return nullptr;
             }
-            LLVMValueRef hargs[3] = {k0, k1, LLVMBuildExtractValue(b, kval, i, "tev")};
-            hashes[i] = LLVMBuildCall2(b, LLVMGlobalGetValueType(eh_fn), eh_fn, hargs, 3, "teh");
         }
         LLVMValueRef none = LLVMConstInt(i64_ty, 0, 0);
-        LLVMBuildRet(b, emit_siphash_words(b, k0, k1, 4, hashes, n, none, 0));
+        LLVMBuildRet(b, seeded ? emit_siphash_words(b, keys.k0, keys.k1, 4, words, n, none, 0)
+                               : emit_mix_words(g, b, 4, words, n));
         LLVMDisposeBuilder(b);
         return fn;
     }
@@ -192,15 +242,14 @@ LLVMValueRef lg_get_map_key_hash_fn(gen_t *g, type_id_t key_ty) {
                 LLVMBuildRet(b, LLVMConstInt(i64_ty, 0, 0));
             } else {
                 LLVMTypeRef vlt = lg_llvm_type_of(g, vty);
-                LLVMValueRef vh_fn = lg_get_map_key_hash_fn(g, vty);
-                if (vlt == nullptr || vh_fn == nullptr) {
+                LLVMValueRef vh =
+                    vlt == nullptr ? nullptr
+                                   : call_hash_fn(g, b, vty, sip,
+                                                  LLVMBuildLoad2(b, vlt, pay_ptr, "uvv"));
+                if (vh == nullptr) {
                     LLVMDisposeBuilder(b);
                     return nullptr;
                 }
-                LLVMValueRef vv = LLVMBuildLoad2(b, vlt, pay_ptr, "uvv");
-                LLVMValueRef hargs[3] = {k0, k1, vv};
-                LLVMValueRef vh =
-                    LLVMBuildCall2(b, LLVMGlobalGetValueType(vh_fn), vh_fn, hargs, 3, "uvh");
                 LLVMBuildRet(b, vh);
             }
         }
@@ -214,6 +263,57 @@ LLVMValueRef lg_get_map_key_hash_fn(gen_t *g, type_id_t key_ty) {
     LLVMBuildRet(b, LLVMConstInt(i64_ty, 0, 0));
     LLVMDisposeBuilder(b);
     return fn;
+}
+
+/*
+ * Emits (once) `internal i64 @xo.map.hash.<key_ty>(ptr %map, Key %k)`: the hash of a key in
+ * a map, which is a fast one until `m.seed` is called, and SipHash-2-4 from then on.
+ */
+LLVMValueRef lg_get_map_key_hash_fn(gen_t *g, type_id_t key_ty) {
+    char name[64];
+    snprintf(name, sizeof name, "xo.map.hash.%" PRIu32, key_ty);
+    LLVMValueRef fn = LLVMGetNamedFunction(g->mod, name);
+    LLVMTypeRef klt = lg_llvm_type_of(g, key_ty);
+    if (fn != nullptr || klt == nullptr) {
+        return fn;
+    }
+    LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
+    LLVMTypeRef i8_ty = LLVMInt8TypeInContext(g->ctx);
+    LLVMTypeRef hdr_ty = lg_llvm_map_header_type(g->ctx);
+    LLVMTypeRef params[2] = {LLVMPointerTypeInContext(g->ctx, 0), klt};
+    fn = LLVMAddFunction(g->mod, name, LLVMFunctionType(i64_ty, params, 2, 0));
+    LLVMSetLinkage(fn, LLVMInternalLinkage);
+    lg_add_fn_attr(g, fn, "inlinehint");
+    LLVMValueRef map = LLVMGetParam(fn, 0);
+    LLVMValueRef key = LLVMGetParam(fn, 1);
+
+    LLVMBuilderRef b = LLVMCreateBuilderInContext(g->ctx);
+    LLVMPositionBuilderAtEnd(b, LLVMAppendBasicBlockInContext(g->ctx, fn, "entry"));
+    LLVMBasicBlockRef seeded_bb = LLVMAppendBasicBlockInContext(g->ctx, fn, "seeded");
+    LLVMBasicBlockRef plain_bb = LLVMAppendBasicBlockInContext(g->ctx, fn, "plain");
+    LLVMValueRef seeded =
+        LLVMBuildLoad2(b, i8_ty, LLVMBuildStructGEP2(b, hdr_ty, map, 10, "seededp"), "seeded");
+    LLVMBuildCondBr(b,
+                    LLVMBuildICmp(b, LLVMIntNE, seeded, LLVMConstInt(i8_ty, 0, 0), "is_seeded"),
+                    seeded_bb, plain_bb);
+
+    LLVMPositionBuilderAtEnd(b, seeded_bb);
+    sip_keys_t sip = {
+        .k0 = LLVMBuildLoad2(b, i64_ty, LLVMBuildStructGEP2(b, hdr_ty, map, 6, "k0p"), "k0"),
+        .k1 = LLVMBuildLoad2(b, i64_ty, LLVMBuildStructGEP2(b, hdr_ty, map, 7, "k1p"), "k1"),
+    };
+    LLVMValueRef sip_hash = call_hash_fn(g, b, key_ty, &sip, key);
+    if (sip_hash != nullptr) {
+        /* SipHash is long, and would keep LLVM from inlining the fast hash with it. */
+        unsigned noinline_kind = LLVMGetEnumAttributeKindForName("noinline", 8);
+        LLVMAddCallSiteAttribute(sip_hash, LLVMAttributeFunctionIndex,
+                                 LLVMCreateEnumAttribute(g->ctx, noinline_kind, 0));
+        LLVMBuildRet(b, sip_hash);
+        LLVMPositionBuilderAtEnd(b, plain_bb);
+        LLVMBuildRet(b, call_hash_fn(g, b, key_ty, nullptr, key));
+    }
+    LLVMDisposeBuilder(b);
+    return sip_hash != nullptr ? fn : nullptr;
 }
 
 /*
@@ -258,18 +358,12 @@ LLVMValueRef lg_get_map_key_eq_fn(gen_t *g, type_id_t key_ty) {
 
 static LLVMValueRef emit_map_hash(gen_t *g, LLVMValueRef mval, LLVMValueRef kval,
                                   type_id_t key_ty) {
-    LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
-    LLVMTypeRef hdr_ty = lg_llvm_map_header_type(g->ctx);
-    LLVMValueRef k0 = LLVMBuildLoad2(
-        g->builder, i64_ty, LLVMBuildStructGEP2(g->builder, hdr_ty, mval, 6, "k0p"), "k0");
-    LLVMValueRef k1 = LLVMBuildLoad2(
-        g->builder, i64_ty, LLVMBuildStructGEP2(g->builder, hdr_ty, mval, 7, "k1p"), "k1");
     LLVMValueRef hfn = lg_get_map_key_hash_fn(g, key_ty);
     if (hfn == nullptr) {
-        return LLVMConstInt(i64_ty, 0, 0);
+        return LLVMConstInt(LLVMInt64TypeInContext(g->ctx), 0, 0);
     }
-    LLVMValueRef args[3] = {k0, k1, kval};
-    return LLVMBuildCall2(g->builder, LLVMGlobalGetValueType(hfn), hfn, args, 3, "mhash");
+    LLVMValueRef args[2] = {mval, kval};
+    return LLVMBuildCall2(g->builder, LLVMGlobalGetValueType(hfn), hfn, args, 2, "mhash");
 }
 
 /*
