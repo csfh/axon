@@ -269,7 +269,7 @@ bool ir_infer_regions_ex(ir_module_t *mod, bool allow_inline) {
     if (!ir_insert_rc(mod->arena, mod, (const bool *const *)param_borrowed)) {
         return false;
     }
-    if (!ir_presize_lists(mod)) {
+    if (!ir_make_range_loops(mod) || !ir_presize_lists(mod)) {
         return false;
     }
     if (allow_inline && !ir_inline_leaves(mod)) {

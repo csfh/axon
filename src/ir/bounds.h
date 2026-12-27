@@ -49,4 +49,11 @@
  */
 [[nodiscard]] bool ir_elim_bounds_checks(ir_module_t *mod);
 
+/*
+ * Turns `while` loops that count by one (`* i < n { ... ~ i = i + 1 }`) into range loops,
+ * for `ir_presize_lists()` and the passes above. Runs before both. Returns false on arena
+ * OOM (setting `mod->oom = true`).
+ */
+[[nodiscard]] bool ir_make_range_loops(ir_module_t *mod);
+
 #endif

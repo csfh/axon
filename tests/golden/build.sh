@@ -244,6 +244,17 @@ for case in \
   ^ t
 }
 ^ f([1, 2, 3], 1, 3)" \
+    "trap_while|\$ f = (xs, n) {
+  ~ t = 0
+  ~ i = 0
+  * i < n {
+    ~ t = t + xs[i]
+    ~ i = i + 1
+  }
+  ^ t
+}
+\$ r = f([1, 2, 3], 1000000000000)
+^ 0" \
     "trap_wrapped_base|\$ f = (xs, k, n) {
   ~ t = 0
   * j: 0..n - 1 {

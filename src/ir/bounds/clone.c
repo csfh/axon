@@ -7,6 +7,19 @@
 
 #include <string.h>
 
+uint32_t bounds_successors(const ir_block_t *blk, ir_block_id_t out[2]) {
+    if (blk->has_term && blk->term.kind == IR_TERM_BR) {
+        out[0] = blk->term.target;
+        return 1;
+    }
+    if (blk->has_term && blk->term.kind == IR_TERM_COND_BR) {
+        out[0] = blk->term.target;
+        out[1] = blk->term.else_bb;
+        return 2;
+    }
+    return 0;
+}
+
 bool bounds_is_label(const ir_block_t *blk, const char *name) {
     return blk->label != nullptr && strcmp(blk->label, name) == 0;
 }
@@ -212,6 +225,7 @@ bool bounds_clone_loop_unchecked(arena_t *arena, ir_fn_t *fn,
             if (strcmp(orig_label, "for.body") == 0) new_label = "ver.for.body";
             else if (strcmp(orig_label, "for.latch") == 0) new_label = "ver.for.latch";
             else if (strcmp(orig_label, "for.inc") == 0) new_label = "ver.for.inc";
+            else if (strcmp(orig_label, "for.done") == 0) new_label = "ver.for.done";
             else if (strcmp(orig_label, "loop.cond") == 0) new_label = "ver.loop.cond";
             else if (strcmp(orig_label, "loop.body") == 0) new_label = "ver.loop.body";
             else if (strncmp(orig_label, "ver.for.", 8) == 0) new_label = orig_label;

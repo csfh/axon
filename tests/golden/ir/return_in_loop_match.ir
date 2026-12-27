@@ -10,6 +10,7 @@ fn 1 find(i64) -> i64
   slot 0 scope 1 i64 param n
   slot 1 scope 1 i64 ~ i
   slot 2 scope 2 i64 ~
+  slot 3 scope 1 i64 ~
   block 0 (entry):
     scope.enter 1
     %0 = const.int i64 0
@@ -19,8 +20,8 @@ fn 1 find(i64) -> i64
     %1 = load i64 slot 1
     %2 = load i64 slot 0
     %3 = binop < i64 %1, %2
-    cond_br %3, block 2, block 3
-  block 2 (loop.body):
+    cond_br %3, block 7, block 3
+  block 2 (for.body):
     scope.enter 2
     %4 = load i64 slot 1
     store slot 2, %4
@@ -36,9 +37,8 @@ fn 1 find(i64) -> i64
     %9 = load i64 slot 1
     %10 = const.int i64 1
     %11 = binop + i64 %9, %10
-    store slot 1, %11
     scope.exit 2
-    br block 1
+    br block 8
   block 5 (match.arm):
     scope.enter 3
     %8 = const.int i64 30
@@ -50,3 +50,29 @@ fn 1 find(i64) -> i64
     scope.enter 4
     scope.exit 4
     br block 4
+  block 7 (for.set):
+    %13 = load i64 slot 0
+    %14 = const.int i64 1
+    %15 = binop - i64 %13, %14
+    store slot 3, %15
+    %16 = load i64 slot 1
+    %17 = load i64 slot 3
+    %18 = binop <= i64 %16, %17
+    cond_br %18, block 2, block 10
+  block 8 (for.latch):
+    %19 = load i64 slot 1
+    %20 = load i64 slot 3
+    %21 = binop < i64 %19, %20
+    cond_br %21, block 9, block 10
+  block 9 (for.inc):
+    %22 = load i64 slot 1
+    %23 = const.int i64 1
+    %24 = binop + i64 %22, %23
+    store slot 1, %24
+    br block 2
+  block 10 (for.done):
+    %25 = load i64 slot 1
+    %26 = const.int i64 1
+    %27 = binop + i64 %25, %26
+    store slot 1, %27
+    br block 1

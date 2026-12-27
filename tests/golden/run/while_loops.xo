@@ -1,0 +1,74 @@
+; `while` loops that count, which become range loops, and indexes with a remainder.
+
+/ std/io
+$ double = (xs) {
+  ~ out = [0]
+  ~ i = 0
+  * i < xs.len {
+    ~ out[] = xs[i] * 2
+    ~ i = i + 1
+  }
+  ~ out[] = i
+  ^ out
+}
+; Appends to `b`, which may be `a`: then the limit moves along.
+$ copy = (a, b, most) {
+  ~ i = 0
+  * i < a.len {
+    ? i == most {
+      <
+    }
+    ~ b[] = a[i] + 1
+    ~ i = i + 1
+  }
+  ^ i
+}
+$ last = (from) {
+  ~ i = from
+  ~ rounds = 0
+  * i <= 9223372036854775807 {
+    ~ rounds = rounds + 1
+    ? rounds > 5 {
+      <
+    }
+    ~ i = i + 1
+  }
+  ^ i
+}
+$ ring = (xs, from, n) {
+  ~ t = 0
+  * i: 0..n - 1 {
+    ~ t = t * 10 + xs[(from + i) % n]
+  }
+  ^ t
+}
+$ around = (g, n) {
+  ~ out = [0]
+  ~ out = []
+  * r: 0..n - 1 {
+    * c: 0..n - 1 {
+      ~ out[] = g[((r + n - 1) % n) * n + (c + 1) % n] - g[r * n + c]
+    }
+  }
+  ^ out
+}
+$ backwards = (xs) {
+  ~ t = 0
+  * i: 0..xs.len - 1 {
+    ~ t = t * 10 + xs[xs.len - 1 - i]
+  }
+  ^ t
+}
+io.print(double([1, 2, 3]))
+~ a = [1, 2, 3]
+~ b = [0]
+io.print(copy(a, b, 100))
+io.print(b)
+io.print(copy(a, a, 10))
+io.print(a)
+io.print(last(5))
+io.print(last(9223372036854775805))
+io.print(ring([1, 2, 3, 4], 2, 4))
+io.print(ring([1, 2, 3, 4], -0, 3))
+io.print(around([1, 2, 3, 4, 5, 6, 7, 8, 9], 3))
+io.print(backwards([1, 2, 3, 4]))

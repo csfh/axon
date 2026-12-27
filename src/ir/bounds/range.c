@@ -45,6 +45,7 @@ typedef struct range_loop_t {
     ir_block_id_t latch;
     ir_block_id_t inc;
     ir_block_id_t exit;
+    ir_block_id_t broken;    /* where `<` goes: `exit`, or behind that in a `while` loop */
     block_id_array_t blocks; /* `body` first */
     bool *in_set;            /* per block id: whether it is one of `blocks` */
     size_t nblocks;          /* the number of block ids in `in_set` */
@@ -88,19 +89,6 @@ typedef struct copy_plan_t {
     bool left_out;   /* a read was left out since not every round gets to it */
 } copy_plan_t;
 
-static uint32_t successors(const ir_block_t *blk, ir_block_id_t out[2]) {
-    if (blk->has_term && blk->term.kind == IR_TERM_BR) {
-        out[0] = blk->term.target;
-        return 1;
-    }
-    if (blk->has_term && blk->term.kind == IR_TERM_COND_BR) {
-        out[0] = blk->term.target;
-        out[1] = blk->term.else_bb;
-        return 2;
-    }
-    return 0;
-}
-
 /* Matches the block in front of a range loop, which ends in `cur <= end`. */
 static bool match_preheader(const ir_fn_t *fn, ir_block_id_t b, range_loop_t *loop) {
     const ir_block_t *pre = &fn->blocks.items[b];
@@ -134,6 +122,12 @@ static bool match_preheader(const ir_fn_t *fn, ir_block_id_t b, range_loop_t *lo
         .var = {.cur = cur->slot_op.slot, .idx = UINT32_MAX},
         .end = end->slot_op.slot,
     };
+    loop->broken = loop->exit;
+    const ir_block_t *exit = &fn->blocks.items[loop->exit];
+    if (bounds_is_label(exit, "for.done") || bounds_is_label(exit, "ver.for.done")) {
+        /* From while.c: goes back to the condition of the loop. */
+        loop->broken = fn->blocks.items[exit->term.target].term.else_bb;
+    }
     return true;
 }
 
@@ -159,13 +153,13 @@ static bool collect_blocks(arena_t *arena, const ir_fn_t *fn, ir_block_id_t pre,
             loop->leaves_early = true;
         }
         ir_block_id_t succs[2];
-        uint32_t n = successors(blk, succs);
+        uint32_t n = bounds_successors(blk, succs);
         for (uint32_t s = 0; s < n; s++) {
             ir_block_id_t t = succs[s];
             if (t >= loop->nblocks || t == pre) {
                 return false;
             }
-            if (t == loop->exit) {
+            if (t == loop->exit || t == loop->broken) {
                 loop->leaves_early = true;
             } else if (is_latch(fn, loop, t)) {
                 if (loop->latch != UINT32_MAX && loop->latch != t) {
@@ -229,7 +223,7 @@ static bool match_latch(arena_t *arena, const ir_fn_t *fn, range_loop_t *loop, b
 static bool has_one_entry(const ir_fn_t *fn, const range_loop_t *loop) {
     for (size_t p = 0; p < loop->nblocks; p++) {
         ir_block_id_t succs[2];
-        uint32_t n = loop->in_set[p] ? 0 : successors(&fn->blocks.items[p], succs);
+        uint32_t n = loop->in_set[p] ? 0 : bounds_successors(&fn->blocks.items[p], succs);
         for (uint32_t s = 0; s < n; s++) {
             if (succs[s] < loop->nblocks && loop->in_set[succs[s]] && succs[s] != loop->body) {
                 return false;
@@ -239,39 +233,53 @@ static bool has_one_entry(const ir_fn_t *fn, const range_loop_t *loop) {
     return true;
 }
 
-/*
- * Finds the loop variable, which the body first sets to `cur`. False if the loop writes
- * that, `cur` or `end` anywhere else.
- */
-static bool match_var(const ir_fn_t *fn, range_loop_t *loop) {
-    const ir_block_t *body = &fn->blocks.items[loop->body];
-    uint32_t set_at = UINT32_MAX;
-    for (uint32_t k = 0; k < body->inst_count; k++) {
-        const ir_inst_t *in = &fn->insts.items[body->first_inst + k];
-        if (in->op == IR_STORE_SLOT && in->slot_op.slot != loop->var.cur &&
-            in->slot_op.slot != loop->end &&
-            bounds_trace_load_slot(fn, body->first_inst, k, in->slot_op.val) == loop->var.cur) {
-            loop->var.idx = in->slot_op.slot;
-            set_at = k;
-            break;
-        }
-        if (in->op == IR_LIST_GET || in->op == IR_LIST_SET || in->op == IR_CALL ||
-            in->op == IR_CALL_INDIRECT || in->op == IR_SPAWN || in->op == IR_JOIN ||
-            in->op == IR_JOIN_FRAME_ENTER || in->op == IR_JOIN_FRAME_EXIT) {
-            break;
+/* The one place in the loop, outside of `inc`, where `slot` is written, or false. */
+static bool find_only_write(const ir_fn_t *fn, const range_loop_t *loop, ir_slot_id_t slot,
+                            ir_block_id_t *bb, uint32_t *at) {
+    uint32_t writes = 0;
+    for (size_t i = 0; i < loop->blocks.len; i++) {
+        const ir_block_t *blk = &fn->blocks.items[loop->blocks.items[i]];
+        for (uint32_t k = 0; k < blk->inst_count && loop->blocks.items[i] != loop->inc; k++) {
+            if (bounds_slot_is_written(&fn->insts.items[blk->first_inst + k], slot)) {
+                *bb = loop->blocks.items[i];
+                *at = k;
+                writes++;
+            }
         }
     }
-    for (size_t i = 0; i < loop->blocks.len; i++) {
-        ir_block_id_t b = loop->blocks.items[i];
-        const ir_block_t *blk = &fn->blocks.items[b];
-        for (uint32_t k = 0; k < blk->inst_count && b != loop->inc; k++) {
-            const ir_inst_t *in = &fn->insts.items[blk->first_inst + k];
-            if (bounds_slot_is_written(in, loop->var.cur) ||
-                bounds_slot_is_written(in, loop->end) ||
-                (loop->var.idx != UINT32_MAX && bounds_slot_is_written(in, loop->var.idx) &&
-                 !(b == loop->body && k == set_at))) {
-                return false;
+    return writes == 1;
+}
+
+static bool is_written(const ir_fn_t *fn, const range_loop_t *loop, ir_slot_id_t slot) {
+    ir_block_id_t bb = UINT32_MAX;
+    uint32_t at = 0;
+    return find_only_write(fn, loop, slot, &bb, &at) || bb != UINT32_MAX;
+}
+
+/*
+ * Finds the loop variable, which the body first sets to `cur`, if there is one: a `while`
+ * loop reads `cur` itself. False if the loop writes `cur` or `end` anywhere else.
+ */
+static bool match_var(const ir_fn_t *fn, range_loop_t *loop) {
+    if (is_written(fn, loop, loop->var.cur) || is_written(fn, loop, loop->end)) {
+        return false;
+    }
+    const ir_block_t *body = &fn->blocks.items[loop->body];
+    for (uint32_t k = 0; k < body->inst_count; k++) {
+        const ir_inst_t *in = &fn->insts.items[body->first_inst + k];
+        if (in->op == IR_STORE_SLOT &&
+            bounds_trace_load_slot(fn, body->first_inst, k, in->slot_op.val) == loop->var.cur) {
+            ir_block_id_t bb = UINT32_MAX;
+            uint32_t at = 0;
+            if (find_only_write(fn, loop, in->slot_op.slot, &bb, &at)) {
+                loop->var.idx = in->slot_op.slot;
             }
+            return true;
+        }
+        if (in->op != IR_SCOPE_ENTER && in->op != IR_REGION_ENTER &&
+            !(in->op == IR_LOAD_SLOT && in->slot_op.slot == loop->var.cur)) {
+            /* From here on, something may read the slot as the last round left it. */
+            return true;
         }
     }
     return true;
@@ -303,7 +311,7 @@ static bool runs_every_round(arena_t *arena, const ir_fn_t *fn, const range_loop
     seen[loop->body] = true;
     for (size_t i = 0; i < todo.len; i++) {
         ir_block_id_t succs[2];
-        uint32_t n = successors(&fn->blocks.items[todo.items[i]], succs);
+        uint32_t n = bounds_successors(&fn->blocks.items[todo.items[i]], succs);
         for (uint32_t s = 0; s < n; s++) {
             if (succs[s] == loop->latch) {
                 return false;

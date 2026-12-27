@@ -78,6 +78,8 @@ bool bounds_expr_wrapped(const ir_fn_t *fn, const loop_writes_t *w, loop_var_t v
 ir_val_t bounds_expr_emit(arena_t *arena, ir_fn_t *fn, bounds_expr_t e, loop_var_t var,
                           ir_slot_id_t at, bool *oom);
 
+/* The blocks that `blk` goes to. Returns how many. */
+uint32_t bounds_successors(const ir_block_t *blk, ir_block_id_t out[2]);
 bool bounds_is_label(const ir_block_t *blk, const char *name);
 bool bounds_slot_is_written(const ir_inst_t *in, ir_slot_id_t slot);
 ir_slot_id_t bounds_trace_load_slot(const ir_fn_t *fn, uint32_t first, uint32_t limit,
