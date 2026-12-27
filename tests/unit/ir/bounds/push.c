@@ -83,6 +83,10 @@ static void test_kept_checks(void) {
     n = count("$ g = (a) {\n  * i: 1..9 {\n    ~ a[] = i\n  }\n  ^ 1\n}\n"
               "$ f = (a) {\n  * i: 1..9 {\n    ~ a[] = g(a)\n  }\n}\nf([1])\n");
     CHECK(n.pushes == 1 && n.unchecked == 0);
+    /* One that only appends to lists of another type cannot. */
+    n = count("$ g = (b) {\n  * i: 1..9 {\n    ~ b[] = 1.5\n  }\n  ^ 1\n}\n"
+              "$ f = (a, b) {\n  * i: 1..9 {\n    ~ a[] = g(b)\n  }\n}\nf([1], [2.5])\n");
+    CHECK(n.pushes == 1 && n.unchecked == 1);
 }
 
 int main(void) {

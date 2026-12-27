@@ -8,13 +8,17 @@
  */
 
 #include "ir/bounds/internal.h"
+#include "ir/effects.h"
 
 /* Longer computations than this are not followed. */
 static constexpr uint32_t MAX_DEPTH = 8;
 
-bool bounds_find_writes(arena_t *arena, const ir_fn_t *fn, const block_id_array_t *loop_bbs,
-                        loop_writes_t *out, bool *oom) {
-    *out = (loop_writes_t){.slots = arena_alloc_zeroed(arena, (fn->slots.len + 1) * sizeof(bool))};
+bool bounds_find_writes(arena_t *arena, const ir_module_t *mod, const ir_fn_t *fn,
+                        const block_id_array_t *loop_bbs, loop_writes_t *out, bool *oom) {
+    *out = (loop_writes_t){
+        .mod = mod,
+        .slots = arena_alloc_zeroed(arena, (fn->slots.len + 1) * sizeof(bool)),
+    };
     if (out->slots == nullptr) {
         *oom = true;
         return false;
@@ -23,45 +27,26 @@ bool bounds_find_writes(arena_t *arena, const ir_fn_t *fn, const block_id_array_
         const ir_block_t *blk = &fn->blocks.items[loop_bbs->items[b]];
         for (uint32_t k = 0; k < blk->inst_count; k++) {
             const ir_inst_t *in = &fn->insts.items[blk->first_inst + k];
-            switch (in->op) {
-            case IR_STORE_SLOT:
-            case IR_RELEASE_SLOT:
-            case IR_FIELD_SET:
+            if (in->op == IR_STORE_SLOT || in->op == IR_RELEASE_SLOT || in->op == IR_FIELD_SET) {
                 out->slots[in->slot_op.slot] = true;
-                break;
-            case IR_LIST_SET:
-                if (!array_push(arena, &out->elems, in->aux_type)) {
-                    *oom = true;
-                    return false;
-                }
-                break;
-            /* Other code can replace the elements of any list. */
-            case IR_CALL:
-            case IR_CALL_INDIRECT:
-            case IR_SPAWN:
-            case IR_JOIN:
-            case IR_JOIN_FRAME_ENTER:
-            case IR_JOIN_FRAME_EXIT:
-            case IR_SLEEP_MS:
-            case IR_LIST_SORT:
-            case IR_PTR_STORE:
-                out->any_elem = true;
-                break;
-            default:
-                break;
+            } else if ((in->op == IR_LIST_SET || in->op == IR_LIST_PUSH || in->op == IR_CALL ||
+                        ir_inst_may_set(mod, in, TYPE_NONE)) &&
+                       !array_push(arena, &out->lists, blk->first_inst + k)) {
+                *oom = true;
+                return false;
             }
         }
     }
     return true;
 }
 
-static bool elems_are_replaced(const loop_writes_t *w, type_id_t type) {
-    for (size_t i = 0; i < w->elems.len; i++) {
-        if (w->elems.items[i] == type) {
+static bool elems_are_replaced(const ir_fn_t *fn, const loop_writes_t *w, type_id_t type) {
+    for (size_t i = 0; i < w->lists.len; i++) {
+        if (ir_inst_may_set(w->mod, &fn->insts.items[w->lists.items[i]], type)) {
             return true;
         }
     }
-    return w->any_elem;
+    return false;
 }
 
 uint32_t bounds_expr_def(const ir_fn_t *fn, bounds_expr_t e) {
@@ -104,7 +89,7 @@ static bool is_fixed(const ir_fn_t *fn, const loop_writes_t *w, bounds_expr_t e,
     case IR_TUPLE_GET:
         return is_fixed(fn, w, operand(e, def, in->field_get.base), depth + 1);
     case IR_LIST_GET:
-        return !elems_are_replaced(w, in->type) &&
+        return !elems_are_replaced(fn, w, in->type) &&
                is_fixed(fn, w, operand(e, def, in->binop.lhs), depth + 1) &&
                is_fixed(fn, w, operand(e, def, in->binop.rhs), depth + 1);
     case IR_BINOP:

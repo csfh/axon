@@ -6,6 +6,7 @@
 
 #include "ir/borrow.h"
 #include "ir/bounds.h"
+#include "ir/effects.h"
 #include "ir/inline.h"
 #include "ir/presize.h"
 #include "ir/rc.h"
@@ -260,6 +261,10 @@ bool ir_infer_regions_ex(ir_module_t *mod, bool allow_inline) {
     }
     for (size_t f = 0; f < mod->fns.len; f++) {
         mod->fns.items[f].param_borrowed = param_borrowed[f];
+    }
+    /* Without inlining, any function may be replaced by another while the program runs. */
+    if (allow_inline && !ir_find_call_effects(mod)) {
+        return false;
     }
     if (!ir_insert_rc(mod->arena, mod, (const bool *const *)param_borrowed)) {
         return false;

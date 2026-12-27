@@ -611,7 +611,7 @@ bool bounds_version_range_loops(arena_t *arena, const ir_module_t *mod, ir_fn_t 
         }
         copy_plan_t sure = {0};
         copy_plan_t all = {0};
-        if (!bounds_find_writes(arena, fn, &loop.blocks, &writes, oom) ||
+        if (!bounds_find_writes(arena, mod, fn, &loop.blocks, &writes, oom) ||
             !plan_copy(arena, mod, fn, &loop, &writes, false, &sure, oom) ||
             (sure.left_out && !plan_copy(arena, mod, fn, &loop, &writes, true, &all, oom))) {
             return false;

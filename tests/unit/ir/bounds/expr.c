@@ -7,6 +7,7 @@
 
 #include "base/arena.h"
 #include "ir/bounds/internal.h"
+#include "ir/effects.h"
 #include "ir/ir.h"
 #include "ir/lower.h"
 #include "syntax/lexer.h"
@@ -35,7 +36,7 @@ static index_t kind_of(const char *index, const char *more) {
     check_t chk = check_file(arena, &ast, &diags);
     CHECK(!chk.oom && diags.len == 0);
     ir_module_t ir = ir_lower(arena, &chk);
-    CHECK(ir.ok);
+    CHECK(ir.ok && ir_find_call_effects(&ir));
     index_t kind = CHANGES;
     for (size_t f = 1; f < ir.fns.len; f++) {
         const ir_fn_t *fn = &ir.fns.items[f];
@@ -73,7 +74,7 @@ static index_t kind_of(const char *index, const char *more) {
         }
         loop_writes_t writes;
         bool oom = false;
-        CHECK(bounds_find_writes(arena, fn, &blocks, &writes, &oom));
+        CHECK(bounds_find_writes(arena, &ir, fn, &blocks, &writes, &oom));
         int step = bounds_expr_step(fn, &writes, var, at);
         kind = bounds_expr_is_fixed(fn, &writes, at) ? FIXED
                : step > 0                            ? UP
@@ -113,7 +114,8 @@ static void test_elements(void) {
     CHECK(kind_of("rows[k].len", "") == CHANGES); /* a list may get longer */
     /* An append replaces nothing; other code may. */
     CHECK(kind_of("xs[k]", "~ xs[] = 1") == FIXED);
-    CHECK(kind_of("xs[k]", "~ t = t + g(rows)") == CHANGES);
+    CHECK(kind_of("rows[k][0]", "~ t = t + g(rows)") == CHANGES);
+    CHECK(kind_of("xs[k]", "~ t = t + g(rows)") == FIXED);
 }
 
 int main(void) {

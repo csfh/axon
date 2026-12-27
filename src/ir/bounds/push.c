@@ -16,6 +16,7 @@
  */
 
 #include "ir/bounds/internal.h"
+#include "ir/effects.h"
 
 /* With more pairs of lists to compare than this, the loop stays as it is. */
 static constexpr size_t MAX_PAIRS = 6;
@@ -105,53 +106,6 @@ static bool match_loop(arena_t *arena, const ir_fn_t *fn, const ir_block_t *res,
     return true;
 }
 
-/* True if `in` cannot append to a list, run other code, or wait for it. */
-static bool leaves_lists_alone(const ir_inst_t *in) {
-    switch (in->op) {
-    case IR_CONST_INT:
-    case IR_CONST_FLOAT:
-    case IR_CONST_BOOL:
-    case IR_CONST_STR:
-    case IR_CONST_UNIT:
-    case IR_LOAD_SLOT:
-    case IR_STORE_SLOT:
-    case IR_RELEASE_SLOT:
-    case IR_RETAIN:
-    case IR_RELEASE:
-    case IR_LIST_NEW:
-    case IR_LIST_LEN:
-    case IR_LIST_GET:
-    case IR_LIST_SET:
-    case IR_STR_BUILD:
-    case IR_STR_LEN:
-    case IR_STR_GET:
-    case IR_STR_SLICE:
-    case IR_STR_CASE:
-    case IR_STR_REPEAT:
-    case IR_STR_JOIN:
-    case IR_STR_PARSE_INT:
-    case IR_STR_PARSE_FLOAT:
-    case IR_STRUCT_INIT:
-    case IR_FIELD_GET:
-    case IR_FIELD_SET:
-    case IR_TUPLE_INIT:
-    case IR_TUPLE_GET:
-    case IR_UNION_WRAP:
-    case IR_UNION_TAG:
-    case IR_UNION_UNWRAP:
-    case IR_BINOP:
-    case IR_UNOP:
-    case IR_CAST:
-    case IR_SCOPE_ENTER:
-    case IR_SCOPE_EXIT:
-    case IR_REGION_ENTER:
-    case IR_REGION_EXIT:
-        return true;
-    default:
-        return false;
-    }
-}
-
 static bool has_slot(const slot_id_array_t *slots, ir_slot_id_t s) {
     for (size_t i = 0; i < slots->len; i++) {
         if (slots->items[i] == s) {
@@ -161,13 +115,19 @@ static bool has_slot(const slot_id_array_t *slots, ir_slot_id_t s) {
     return false;
 }
 
+/* True if `in` may append to a list like the one in `slot`, or let other code do so. */
+static bool may_append(const ir_module_t *mod, const ir_fn_t *fn, const ir_inst_t *in,
+                       ir_slot_id_t slot) {
+    return ir_inst_may_push(mod, in, type_list_elem(mod->types, fn->slots.items[slot].type));
+}
+
 /*
  * Finds the appends of `loop` and the lists they go to. Returns false if one of the
  * lists may get more than the one element per round that `res` made room for.
  */
-static bool find_appends(arena_t *arena, const ir_fn_t *fn, const ir_block_t *res,
-                         const push_loop_t *loop, inst_mark_array_t *marks,
-                         slot_id_array_t *targets, bool *oom) {
+static bool find_appends(arena_t *arena, const ir_module_t *mod, const ir_fn_t *fn,
+                         const ir_block_t *res, const push_loop_t *loop,
+                         inst_mark_array_t *marks, slot_id_array_t *targets, bool *oom) {
     slot_id_array_t reserved = {0};
     for (uint32_t i = 0; i < res->inst_count; i++) {
         const ir_inst_t *in = inst_at(fn, res, i);
@@ -191,16 +151,22 @@ static bool find_appends(arena_t *arena, const ir_fn_t *fn, const ir_block_t *re
                 *oom = true;
                 return false;
             }
-        } else if (!leaves_lists_alone(in) || bounds_slot_is_written(in, loop->cur) ||
+        } else if (bounds_slot_is_written(in, loop->cur) ||
                    bounds_slot_is_written(in, loop->end)) {
             return false;
         }
     }
     for (uint32_t i = 0; i < body->inst_count; i++) {
+        const ir_inst_t *in = inst_at(fn, body, i);
         for (size_t t = 0; t < targets->len; t++) {
-            if (bounds_slot_is_written(inst_at(fn, body, i), targets->items[t])) {
+            if (bounds_slot_is_written(in, targets->items[t]) ||
+                (in->op != IR_LIST_PUSH && may_append(mod, fn, in, targets->items[t]))) {
                 return false;
             }
+        }
+        /* A longer list would mean more rounds than there is room for. */
+        if (!loop->is_range && in->op != IR_LIST_PUSH && may_append(mod, fn, in, loop->end)) {
+            return false;
         }
     }
     return targets->len > 0;
@@ -268,7 +234,7 @@ static bool emit_fast_entry(arena_t *arena, ir_fn_t *fn, const push_loop_t *loop
     return true;
 }
 
-bool bounds_version_push_loops(arena_t *arena, ir_fn_t *fn, bool *oom) {
+bool bounds_version_push_loops(arena_t *arena, const ir_module_t *mod, ir_fn_t *fn, bool *oom) {
     size_t orig_blocks = fn->blocks.len;
     for (size_t b = 0; b < orig_blocks; b++) {
         ir_block_t res = fn->blocks.items[b];
@@ -279,7 +245,7 @@ bool bounds_version_push_loops(arena_t *arena, ir_fn_t *fn, bool *oom) {
         inst_mark_array_t marks = {0};
         slot_id_array_t targets = {0};
         if (!match_loop(arena, fn, &res, &loop, oom) ||
-            !find_appends(arena, fn, &res, &loop, &marks, &targets, oom)) {
+            !find_appends(arena, mod, fn, &res, &loop, &marks, &targets, oom)) {
             if (*oom) return false;
             continue;
         }

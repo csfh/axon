@@ -77,7 +77,7 @@ bool ir_elim_bounds_checks(ir_module_t *mod) {
     for (size_t f = 0; f < mod->fns.len; f++) {
         ir_fn_t *fn = &mod->fns.items[f];
         elim_for_in_list_reads(fn);
-        if (!bounds_version_push_loops(mod->arena, fn, &oom) ||
+        if (!bounds_version_push_loops(mod->arena, mod, fn, &oom) ||
             !bounds_version_range_loops(mod->arena, mod, fn, &oom) ||
             !bounds_version_counter_loops(mod->arena, mod, fn, &oom)) {
             if (oom) {

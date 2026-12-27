@@ -167,6 +167,8 @@ typedef struct ir_str_t {
 
 typedef array_t(ir_str_t) ir_str_array_t;
 
+typedef struct ir_call_effects_t ir_call_effects_t;
+
 /* Complete lowered IR module. */
 typedef struct ir_module_t {
     arena_t *arena;
@@ -190,6 +192,9 @@ typedef struct ir_module_t {
     /* Every contract clause, and per shape id its invariants (NULL with none). */
     ir_clause_array_t clauses;
     ir_shape_t *shape_specs;
+
+    /* What each function may do to its caller's lists, or NULL if not known (ir/effects.h). */
+    const ir_call_effects_t *call_effects;
 
     /* True when lowering succeeded without allocation failure. */
     bool ok;

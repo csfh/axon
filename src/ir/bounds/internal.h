@@ -36,17 +36,16 @@ typedef struct loop_var_t {
     ir_slot_id_t idx; /* or UINT32_MAX */
 } loop_var_t;
 
-typedef array_t(type_id_t) elem_type_array_t;
 typedef array_t(uint32_t) inst_id_array_t;
 
 /* What the rounds of a loop write. */
 typedef struct loop_writes_t {
-    bool *slots;             /* per slot id */
-    elem_type_array_t elems; /* the types of the list elements that are replaced */
-    bool any_elem;           /* other code runs, which may replace elements of any type */
+    const ir_module_t *mod;
+    bool *slots;           /* per slot id */
+    inst_id_array_t lists; /* the instructions that may do something to a list */
 } loop_writes_t;
 
-[[nodiscard]] bool bounds_find_writes(arena_t *arena, const ir_fn_t *fn,
+[[nodiscard]] bool bounds_find_writes(arena_t *arena, const ir_module_t *mod, const ir_fn_t *fn,
                                       const block_id_array_t *loop_bbs, loop_writes_t *out,
                                       bool *oom);
 /* The instruction that computes `e`, or UINT32_MAX. */
@@ -119,7 +118,8 @@ bool bounds_check_monotonic_cursor(arena_t *arena, const ir_fn_t *fn,
                                    cursor_info_t *out, bool *oom);
 
 /* Appends without a capacity check in loops that reserved room for them. */
-[[nodiscard]] bool bounds_version_push_loops(arena_t *arena, ir_fn_t *fn, bool *oom);
+[[nodiscard]] bool bounds_version_push_loops(arena_t *arena, const ir_module_t *mod,
+                                             ir_fn_t *fn, bool *oom);
 
 [[nodiscard]] bool bounds_version_range_loops(arena_t *arena, const ir_module_t *mod,
                                               ir_fn_t *fn, bool *oom);
