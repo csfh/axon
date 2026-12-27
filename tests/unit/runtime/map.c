@@ -3,13 +3,16 @@
  *
  * Exercises:
  *   1. SipHash-2-4 determinism, tag differentiation, and seed sensitivity.
- *   2. RC map insertion, overwrite, lookup, removal, and multi-rehash growth.
+ *   2. RC map lookup and multi-rehash growth.
  *   3. Dead tombstone compaction in xo_map_rehash (m->used == m->len).
  *   4. Reseeding rules (succeeds when empty, rejects when non-empty).
- *   5. RC key/value drop and retain callbacks across insert, overwrite,
- *      remove, and snapshot builders (keys, values, entries).
+ *   5. RC key/value drop and retain callbacks across snapshot builders (keys,
+ *      values, entries).
  *   6. Region-backed maps and exact live-byte heap accounting.
  *   7. The order of maps, whatever their seeds and the order of their entries.
+ *
+ * Compiled code puts and removes entries itself (llvmgen/emit/map_table.c), which
+ * tests/golden/run/map_table.xo covers. Here `add_entry` and `take_entry` do.
  */
 
 #include <stddef.h>
@@ -41,6 +44,47 @@ static bool i64_eq(const void *a, const void *b) {
 
 static uint64_t hash_i64(const xo_map_t *m, int64_t k) {
     return xo_map_siphash24(m->k0, m->k1, 1, &k, sizeof k);
+}
+
+/* Adds an entry with a key that `m` does not have. */
+static void add_entry(xo_map_t *m, uint64_t hash, const void *entry, uint64_t size) {
+    if ((m->used + 1) * 10 >= m->bucket_cap * 7) {
+        xo_map_make_room(m, size);
+    }
+    xo_map_grow_entries(m, size, 8);
+    memcpy((uint8_t *)m->entries + (size_t)m->used * size, entry, size);
+    uint64_t slot = hash & (uint64_t)(m->bucket_cap - 1);
+    while (m->buckets[slot] >= 0) {
+        slot = (slot + 1) & (uint64_t)(m->bucket_cap - 1);
+    }
+    m->buckets[slot] = (int32_t)m->used;
+    m->used++;
+    m->len++;
+}
+
+static void add_i64(xo_map_t *m, int64_t key, int64_t val) {
+    i64_entry_t e = {.hash = hash_i64(m, key), .alive = 1, .key = key, .val = val};
+    add_entry(m, e.hash, &e, sizeof e);
+}
+
+/* Takes out entry `idx`, whose key and value are the caller's from then on. */
+static void *take_entry(xo_map_t *m, int32_t idx, uint64_t size) {
+    uint8_t *entry = (uint8_t *)m->entries + (size_t)idx * size;
+    entry[sizeof(uint64_t)] = 0;
+    for (int64_t slot = 0; slot < m->bucket_cap; slot++) {
+        if (m->buckets[slot] == idx) {
+            m->buckets[slot] = -2;
+        }
+    }
+    m->len--;
+    return entry;
+}
+
+/* The value of `key`, which is removed, or -1. */
+static int64_t take_i64(xo_map_t *m, int64_t key) {
+    int32_t idx = xo_map_find(m, hash_i64(m, key), sizeof(i64_entry_t), offsetof(i64_entry_t, key),
+                              &key, i64_eq);
+    return idx < 0 ? -1 : ((i64_entry_t *)take_entry(m, idx, sizeof(i64_entry_t)))->val;
 }
 
 /* Lengths around the ends of words, which the tag shifts by one byte. */
@@ -88,23 +132,14 @@ static void test_siphash_and_seed_rules(void) {
     CHECK(xo_map_seed(m, 0x1111ULL, 0x2222ULL) == 1);
     CHECK(m->k0 == 0x1111ULL && m->k1 == 0x2222ULL);
 
-    int64_t key = 42;
-    int64_t val = 100;
-    xo_map_insert_entry(m, hash_i64(m, key), sizeof(i64_entry_t), alignof(i64_entry_t),
-                        offsetof(i64_entry_t, key), &key, sizeof key,
-                        offsetof(i64_entry_t, val), &val, sizeof val, i64_eq, nullptr, nullptr);
+    add_i64(m, 42, 100);
     CHECK(xo_map_len(m) == 1);
 
     /* Non-empty map cannot be reseeded. */
     CHECK(xo_map_seed(m, 0x3333ULL, 0x4444ULL) == 0);
     CHECK(m->k0 == 0x1111ULL && m->k1 == 0x2222ULL);
 
-    int64_t out = 0;
-    int32_t removed = xo_map_remove_entry(m, hash_i64(m, key), sizeof(i64_entry_t),
-                                          offsetof(i64_entry_t, key), &key,
-                                          offsetof(i64_entry_t, val), &out, sizeof out, i64_eq,
-                                          nullptr);
-    CHECK(removed >= 0 && out == 100);
+    CHECK(take_i64(m, 42) == 100);
     CHECK(xo_map_len(m) == 0);
 
     /* Once emptied again, reseeding succeeds. */
@@ -122,24 +157,14 @@ static void test_growth_and_tombstone_compaction(void) {
 
     /* Insert 48 entries across multiple power-of-two table growths. */
     for (int64_t i = 0; i < 48; i++) {
-        int64_t k = i * 7;
-        int64_t v = i + 1000;
-        xo_map_insert_entry(m, hash_i64(m, k), sizeof(i64_entry_t), alignof(i64_entry_t),
-                            offsetof(i64_entry_t, key), &k, sizeof k,
-                            offsetof(i64_entry_t, val), &v, sizeof v, i64_eq, nullptr, nullptr);
+        add_i64(m, i * 7, i + 1000);
     }
     CHECK(m->len == 48);
     CHECK(m->used == 48);
 
     /* Remove 40 of the 48 entries to leave dead tombstones in entries/buckets. */
     for (int64_t i = 0; i < 40; i++) {
-        int64_t k = i * 7;
-        int64_t out = -1;
-        int32_t idx = xo_map_remove_entry(m, hash_i64(m, k), sizeof(i64_entry_t),
-                                          offsetof(i64_entry_t, key), &k,
-                                          offsetof(i64_entry_t, val), &out, sizeof out, i64_eq,
-                                          nullptr);
-        CHECK(idx >= 0 && out == i + 1000);
+        CHECK(take_i64(m, i * 7) == i + 1000);
     }
     CHECK(m->len == 8);
     CHECK(m->used == 48);
@@ -223,12 +248,6 @@ static void retain_box_slot(void *slot) {
     xo_rc_retain(p);
 }
 
-static void drop_box_slot(void *slot) {
-    void *p = nullptr;
-    memcpy(&p, slot, sizeof p);
-    xo_rc_release(p);
-}
-
 static void drop_rc_box_map(void *payload) {
     xo_map_t *m = (xo_map_t *)payload;
     rc_box_entry_t *es = (rc_box_entry_t *)m->entries;
@@ -251,6 +270,18 @@ static void drop_rc_box_pair_list(void *payload) {
     xo_list_free_data(list->data);
 }
 
+static void add_boxes(xo_map_t *m, int64_t key, int64_t val) {
+    rc_box_entry_t e = {
+        .hash = hash_i64(m, key), .alive = 1, .key = make_box(key), .val = make_box(val)};
+    add_entry(m, e.hash, &e, sizeof e);
+}
+
+static int32_t find_box(const xo_map_t *m, int64_t key) {
+    const int64_t *box = &key;
+    return xo_map_find(m, hash_i64(m, key), sizeof(rc_box_entry_t), offsetof(rc_box_entry_t, key),
+                       &box, box_ptr_val_eq);
+}
+
 static void test_rc_element_callbacks_and_region_map(void) {
     size_t live0 = xo_rt_mem_live();
     g_box_drops = 0;
@@ -258,33 +289,12 @@ static void test_rc_element_callbacks_and_region_map(void) {
     xo_map_t *m = xo_map_new_rc(sizeof(rc_box_entry_t), alignof(rc_box_entry_t), drop_rc_box_map);
     REQUIRE(m != nullptr);
 
-    int64_t *k1 = make_box(10);
-    int64_t *v1 = make_box(100);
-    uint64_t h10 = hash_i64(m, 10);
-    xo_map_insert_entry(m, h10, sizeof(rc_box_entry_t), alignof(rc_box_entry_t),
-                        offsetof(rc_box_entry_t, key), &k1, sizeof k1,
-                        offsetof(rc_box_entry_t, val), &v1, sizeof v1, box_ptr_val_eq,
-                        drop_box_slot, drop_box_slot);
-    CHECK(g_box_drops == 0);
+    add_boxes(m, 10, 100);
+    add_boxes(m, 20, 300);
+    int32_t at = find_box(m, 10);
+    REQUIRE(at == 0 && find_box(m, 20) == 1 && find_box(m, 30) == -1);
 
-    /* Overwrite key 10: incoming duplicate key and old value must both drop. */
-    int64_t *k1_dup = make_box(10);
-    int64_t *v1_new = make_box(200);
-    xo_map_insert_entry(m, h10, sizeof(rc_box_entry_t), alignof(rc_box_entry_t),
-                        offsetof(rc_box_entry_t, key), &k1_dup, sizeof k1_dup,
-                        offsetof(rc_box_entry_t, val), &v1_new, sizeof v1_new, box_ptr_val_eq,
-                        drop_box_slot, drop_box_slot);
-    CHECK(g_box_drops == 2);
-
-    /* Add a second key 20, snapshot entries (retaining keys & values), then remove key 10. */
-    int64_t *k2 = make_box(20);
-    int64_t *v2 = make_box(300);
-    uint64_t h20 = hash_i64(m, 20);
-    xo_map_insert_entry(m, h20, sizeof(rc_box_entry_t), alignof(rc_box_entry_t),
-                        offsetof(rc_box_entry_t, key), &k2, sizeof k2,
-                        offsetof(rc_box_entry_t, val), &v2, sizeof v2, box_ptr_val_eq,
-                        drop_box_slot, drop_box_slot);
-
+    /* A snapshot retains keys and values. */
     xo_list_t *snap = xo_map_entries(
         m, sizeof(rc_box_entry_t), offsetof(rc_box_entry_t, key), sizeof(int64_t *),
         offsetof(rc_box_entry_t, val), sizeof(int64_t *), offsetof(rc_box_pair_t, val),
@@ -292,24 +302,18 @@ static void test_rc_element_callbacks_and_region_map(void) {
         drop_rc_box_pair_list);
     REQUIRE(snap != nullptr && snap->len == 2);
 
-    /* Removing key 10 drops the map's key ref (still alive in snap) and transfers value ref. */
-    int64_t *probe_k10 = make_box(10);
-    int64_t *removed_val = nullptr;
-    int32_t ridx = xo_map_remove_entry(m, h10, sizeof(rc_box_entry_t),
-                                       offsetof(rc_box_entry_t, key), &probe_k10,
-                                       offsetof(rc_box_entry_t, val), &removed_val,
-                                       sizeof removed_val, box_ptr_val_eq, drop_box_slot);
-    xo_rc_release(probe_k10);
-    CHECK(ridx >= 0 && removed_val != nullptr && *removed_val == 200);
-    xo_rc_release(removed_val);
+    rc_box_entry_t *taken = take_entry(m, at, sizeof *taken);
+    xo_rc_release(taken->key);
+    xo_rc_release(taken->val);
+    CHECK(g_box_drops == 0 && find_box(m, 10) == -1);
 
     xo_rc_release(m);
-    /* Snapshot still keeps all 4 boxes (k1, v1_new, k2, v2) alive until snap releases. */
+    /* Snapshot still keeps all 4 boxes alive until snap releases. */
     const rc_box_pair_t *ps = (const rc_box_pair_t *)snap->data;
-    CHECK(*ps[0].key == 10 && *ps[0].val == 200);
+    CHECK(*ps[0].key == 10 && *ps[0].val == 100);
     CHECK(*ps[1].key == 20 && *ps[1].val == 300);
     xo_rc_release(snap);
-    CHECK(g_box_drops == 7);
+    CHECK(g_box_drops == 4);
 
     /* Region-backed map frees cleanly on xo_region_destroy. */
     xo_region_t reg;
@@ -317,10 +321,7 @@ static void test_rc_element_callbacks_and_region_map(void) {
     xo_map_t *rm = xo_map_new_region(&reg, sizeof(i64_entry_t), alignof(i64_entry_t));
     REQUIRE(rm != nullptr && rm->owner == nullptr && rm->region == &reg);
     for (int64_t i = 0; i < 20; i++) {
-        int64_t v = i * 2;
-        xo_map_insert_entry(rm, hash_i64(rm, i), sizeof(i64_entry_t), alignof(i64_entry_t),
-                            offsetof(i64_entry_t, key), &i, sizeof i,
-                            offsetof(i64_entry_t, val), &v, sizeof v, i64_eq, nullptr, nullptr);
+        add_i64(rm, i, i * 2);
     }
     CHECK(rm->len == 20);
     xo_region_destroy(&reg);
@@ -344,11 +345,7 @@ static xo_map_t *map_of(uint64_t seed, const int64_t (*pairs)[2], int n) {
     xo_map_t *m = xo_map_new_rc(sizeof(i64_entry_t), alignof(i64_entry_t), xo_map_drop_plain);
     xo_map_seed(m, seed, seed + 1);
     for (int i = 0; i < n; i++) {
-        int64_t k = pairs[i][0];
-        int64_t v = pairs[i][1];
-        xo_map_insert_entry(m, hash_i64(m, k), sizeof(i64_entry_t), alignof(i64_entry_t),
-                            offsetof(i64_entry_t, key), &k, sizeof k, offsetof(i64_entry_t, val),
-                            &v, sizeof v, i64_eq, nullptr, nullptr);
+        add_i64(m, pairs[i][0], pairs[i][1]);
     }
     return m;
 }
@@ -379,11 +376,7 @@ static void test_order(void) {
     }
     /* The same entries, put in another order, and with one removed. */
     xo_map_t *same = map_of(8, (const int64_t[][2]){{0, 0}, {1, 5}, {2, 5}}, 3);
-    int64_t gone = 0;
-    int64_t out = 0;
-    xo_map_remove_entry(same, hash_i64(same, gone), sizeof(i64_entry_t),
-                        offsetof(i64_entry_t, key), &gone, offsetof(i64_entry_t, val), &out,
-                        sizeof out, i64_eq, nullptr);
+    CHECK(take_i64(same, 0) == 0);
     CHECK(map_cmp(same, maps[2]) == 0 && map_cmp(maps[2], same) == 0);
     CHECK(map_cmp(same, maps[3]) < 0 && map_cmp(maps[1], same) < 0);
     xo_rc_release(same);

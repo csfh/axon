@@ -36,6 +36,74 @@ static LLVMValueRef emit_siphash_call(gen_t *g, LLVMBuilderRef b, LLVMValueRef k
     return LLVMBuildCall2(b, fn_ty, rfn, args, 5, "siphash");
 }
 
+static LLVMValueRef emit_rotl(LLVMBuilderRef b, LLVMValueRef x, uint64_t by) {
+    LLVMTypeRef ty = LLVMTypeOf(x);
+    return LLVMBuildOr(b, LLVMBuildShl(b, x, LLVMConstInt(ty, by, 0), "sip"),
+                       LLVMBuildLShr(b, x, LLVMConstInt(ty, 64 - by, 0), "sip"), "rotl");
+}
+
+static void emit_sip_rounds(LLVMBuilderRef b, LLVMValueRef v[4], int n) {
+    /* Each step: v[x] += v[y]; v[y] = rotl(v[y], by) ^ v[x]; and v[x] = rotl(v[x], 32) if `half`. */
+    static const struct {
+        uint8_t x, y, by;
+        bool half;
+    } STEPS[] = {{0, 1, 13, true}, {2, 3, 16, false}, {0, 3, 21, false}, {2, 1, 17, true}};
+    for (size_t i = 0; i < (size_t)n * 4; i++) {
+        uint8_t x = STEPS[i % 4].x;
+        uint8_t y = STEPS[i % 4].y;
+        v[x] = LLVMBuildAdd(b, v[x], v[y], "sip");
+        v[y] = LLVMBuildXor(b, emit_rotl(b, v[y], STEPS[i % 4].by), v[x], "sip");
+        if (STEPS[i % 4].half) {
+            v[x] = emit_rotl(b, v[x], 32);
+        }
+    }
+}
+
+/*
+ * The hash that `xo_map_siphash24` gives for `n` words, or for the low `tail_len` bytes of
+ * `tail` (6 at most, and zeros above them) when `n` is 0.
+ */
+static LLVMValueRef emit_siphash_words(LLVMBuilderRef b, LLVMValueRef k0, LLVMValueRef k1,
+                                       uint8_t tag, const LLVMValueRef *words, uint32_t n,
+                                       LLVMValueRef tail, uint64_t tail_len) {
+    LLVMTypeRef i64_ty = LLVMTypeOf(k0);
+    LLVMValueRef v[4] = {
+        LLVMBuildXor(b, k0, LLVMConstInt(i64_ty, UINT64_C(0x736f6d6570736575), 0), "sip"),
+        LLVMBuildXor(b, k1, LLVMConstInt(i64_ty, UINT64_C(0x646f72616e646f6d), 0), "sip"),
+        LLVMBuildXor(b, k0, LLVMConstInt(i64_ty, UINT64_C(0x6c7967656e657261), 0), "sip"),
+        LLVMBuildXor(b, k1, LLVMConstInt(i64_ty, UINT64_C(0x7465646279746573), 0), "sip"),
+    };
+    LLVMValueRef eight = LLVMConstInt(i64_ty, 8, 0);
+    LLVMValueRef low = LLVMConstInt(i64_ty, tag, 0);
+    for (uint32_t i = 0; i <= n; i++) {
+        LLVMValueRef m = nullptr;
+        if (i < n) {
+            m = LLVMBuildOr(b, low, LLVMBuildShl(b, words[i], eight, "sip"), "sip");
+            low = LLVMBuildLShr(b, words[i], LLVMConstInt(i64_ty, 56, 0), "sip");
+        } else {
+            uint64_t len = n > 0 ? (uint64_t)n * 8 : tail_len;
+            m = LLVMBuildOr(b, low, LLVMConstInt(i64_ty, (len + 1) << 56, 0), "sip");
+            if (n == 0) {
+                m = LLVMBuildOr(b, m, LLVMBuildShl(b, tail, eight, "sip"), "sip");
+            }
+        }
+        v[3] = LLVMBuildXor(b, v[3], m, "sip");
+        emit_sip_rounds(b, v, 2);
+        v[0] = LLVMBuildXor(b, v[0], m, "sip");
+    }
+    v[2] = LLVMBuildXor(b, v[2], LLVMConstInt(i64_ty, 0xff, 0), "sip");
+    emit_sip_rounds(b, v, 4);
+    return LLVMBuildXor(b, LLVMBuildXor(b, v[0], v[1], "sip"), LLVMBuildXor(b, v[2], v[3], "sip"),
+                        "siphash");
+}
+
+/* Hashes an integer of `size` bytes. */
+static LLVMValueRef emit_siphash_int(LLVMBuilderRef b, LLVMValueRef k0, LLVMValueRef k1,
+                                     uint8_t tag, LLVMValueRef val, uint64_t size) {
+    LLVMValueRef word = LLVMBuildZExt(b, val, LLVMTypeOf(k0), "word");
+    return emit_siphash_words(b, k0, k1, tag, &word, size == 8 ? 1 : 0, word, size);
+}
+
 /*
  * Emits (once) `internal i64 @xo.map.hash.<key_ty>(i64 %k0, i64 %k1, Key %k)`
  * computing a structural, kind-tagged SipHash-2-4 digest without reading
@@ -77,55 +145,32 @@ LLVMValueRef lg_get_map_key_hash_fn(gen_t *g, type_id_t key_ty) {
         LLVMDisposeBuilder(b);
         return fn;
     }
-    if (key_ty == TYPE_DURATION) {
-        LLVMValueRef tmp = LLVMBuildAlloca(b, i64_ty, "ktmp");
-        LLVMBuildStore(b, kval, tmp);
-        LLVMValueRef h = emit_siphash_call(g, b, k0, k1, 6, tmp, LLVMConstInt(i64_ty, 8, 0));
-        LLVMBuildRet(b, h);
-        LLVMDisposeBuilder(b);
-        return fn;
-    }
-    if (key_ty == TYPE_BOOL) {
-        LLVMValueRef slot = LLVMBuildAlloca(b, i8_ty, "bslot");
-        LLVMBuildStore(b, LLVMBuildZExt(b, kval, i8_ty, "bz"), slot);
-        LLVMValueRef h = emit_siphash_call(g, b, k0, k1, 2, slot, LLVMConstInt(i64_ty, 1, 0));
-        LLVMBuildRet(b, h);
-        LLVMDisposeBuilder(b);
-        return fn;
-    }
-    if (type_is_int(key_ty)) {
-        uint64_t ksz = 0;
-        uint64_t kal = 1;
-        lg_llvm_type_size_align(klt, &ksz, &kal);
-        LLVMValueRef slot = LLVMBuildAlloca(b, klt, "islot");
-        LLVMBuildStore(b, kval, slot);
-        uint8_t tag = (uint8_t)(10u + (uint32_t)key_ty);
-        LLVMValueRef h = emit_siphash_call(g, b, k0, k1, tag, slot, LLVMConstInt(i64_ty, ksz, 0));
-        LLVMBuildRet(b, h);
+    if (key_ty == TYPE_DURATION || key_ty == TYPE_BOOL || type_is_int(key_ty)) {
+        uint64_t size = 1;
+        uint64_t align = 1;
+        lg_llvm_type_size_align(klt, &size, &align);
+        uint8_t tag = key_ty == TYPE_BOOL       ? 2
+                      : key_ty == TYPE_DURATION ? 6
+                                                : (uint8_t)(10u + (uint32_t)key_ty);
+        LLVMBuildRet(b, emit_siphash_int(b, k0, k1, tag, kval, size));
         LLVMDisposeBuilder(b);
         return fn;
     }
     if (type_is_tuple(g->ir->types, key_ty)) {
         const tuple_sig_t *ts = type_tuple_sig(g->ir->types, key_ty);
         uint32_t n = ts != nullptr ? ts->nelems : 0;
-        LLVMTypeRef arr_ty = LLVMArrayType2(i64_ty, n > 0 ? n : 1);
-        LLVMValueRef hbuf = LLVMBuildAlloca(b, arr_ty, "thbuf");
+        LLVMValueRef *hashes = arena_alloc_zeroed(g->arena, (size_t)(n + 1) * sizeof *hashes);
         for (uint32_t i = 0; i < n; i++) {
             LLVMValueRef eh_fn = lg_get_map_key_hash_fn(g, ts->elems[i]);
             if (eh_fn == nullptr) {
                 LLVMDisposeBuilder(b);
                 return nullptr;
             }
-            LLVMValueRef ev = LLVMBuildExtractValue(b, kval, i, "tev");
-            LLVMValueRef hargs[3] = {k0, k1, ev};
-            LLVMValueRef eh =
-                LLVMBuildCall2(b, LLVMGlobalGetValueType(eh_fn), eh_fn, hargs, 3, "teh");
-            LLVMValueRef idxs[2] = {LLVMConstInt(i64_ty, 0, 0), LLVMConstInt(i64_ty, i, 0)};
-            LLVMBuildStore(b, eh, LLVMBuildGEP2(b, arr_ty, hbuf, idxs, 2, "thp"));
+            LLVMValueRef hargs[3] = {k0, k1, LLVMBuildExtractValue(b, kval, i, "tev")};
+            hashes[i] = LLVMBuildCall2(b, LLVMGlobalGetValueType(eh_fn), eh_fn, hargs, 3, "teh");
         }
-        LLVMValueRef h =
-            emit_siphash_call(g, b, k0, k1, 4, hbuf, LLVMConstInt(i64_ty, (uint64_t)n * 8u, 0));
-        LLVMBuildRet(b, h);
+        LLVMValueRef none = LLVMConstInt(i64_ty, 0, 0);
+        LLVMBuildRet(b, emit_siphash_words(b, k0, k1, 4, hashes, n, none, 0));
         LLVMDisposeBuilder(b);
         return fn;
     }
@@ -227,10 +272,25 @@ static LLVMValueRef emit_map_hash(gen_t *g, LLVMValueRef mval, LLVMValueRef kval
     return LLVMBuildCall2(g->builder, LLVMGlobalGetValueType(hfn), hfn, args, 3, "mhash");
 }
 
+/*
+ * Calls a function of map_table.c with the map and the key of `in`, and with `val` if it
+ * takes one. Returns null if there is no such function.
+ */
+static LLVMValueRef call_table_fn(gen_t *g, LLVMValueRef fn, const ir_inst_t *in,
+                                  LLVMValueRef val) {
+    if (fn == nullptr) {
+        return nullptr;
+    }
+    LLVMValueRef map = g->vals[in->map_op.map];
+    LLVMValueRef key = g->vals[in->map_op.key];
+    LLVMValueRef args[4] = {map, emit_map_hash(g, map, key, in->map_op.key_type), key, val};
+    return LLVMBuildCall2(g->builder, LLVMGlobalGetValueType(fn), fn, args,
+                          val != nullptr ? 4 : 3, "");
+}
+
 bool lg_emit_map_inst(gen_t *g, const ir_inst_t *in, LLVMValueRef *out_val) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
-    LLVMTypeRef i32_ty = LLVMInt32TypeInContext(g->ctx);
     LLVMTypeRef i8_ty = LLVMInt8TypeInContext(g->ctx);
     LLVMValueRef out = nullptr;
 
@@ -353,70 +413,19 @@ bool lg_emit_map_inst(gen_t *g, const ir_inst_t *in, LLVMValueRef *out_val) {
         break;
     }
     case IR_MAP_HAS: {
-        lg_map_layout_t ml =
-            lg_compute_map_layout_raw(g->ctx, g->ir->types, g->ir->shapes, 0, in->aux_type);
-        LLVMValueRef mval = g->vals[in->map_op.map];
-        LLVMValueRef kval = g->vals[in->map_op.key];
-        LLVMTypeRef klt = lg_llvm_type_of(g, in->map_op.key_type);
-        LLVMValueRef eq_fn = lg_get_map_key_eq_fn(g, in->map_op.key_type);
-        if (klt == nullptr || eq_fn == nullptr) {
+        LLVMValueRef entry = call_table_fn(g, lg_get_map_find_fn(g, in->aux_type), in, nullptr);
+        if (entry == nullptr) {
             return true;
         }
-        LLVMValueRef kslot = entry_alloca(g, klt, "mhask");
-        LLVMValueRef hval = emit_map_hash(g, mval, kval, in->map_op.key_type);
-        LLVMBuildStore(g->builder, kval, kslot);
-        LLVMTypeRef params[6] = {ptr_ty, i64_ty, i64_ty, i64_ty, ptr_ty, ptr_ty};
-        LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "xo_map_find", i32_ty, params, 6, &fn_ty);
-        LLVMValueRef args[6] = {mval,
-                                hval,
-                                LLVMConstInt(i64_ty, ml.entry_sz, 0),
-                                LLVMConstInt(i64_ty, ml.key_off, 0),
-                                kslot,
-                                eq_fn};
-        LLVMValueRef idx = LLVMBuildCall2(g->builder, fn_ty, rfn, args, 6, "midx");
-        out = LLVMBuildICmp(g->builder, LLVMIntSGE, idx, LLVMConstInt(i32_ty, 0, 0), "mhas");
+        out = LLVMBuildIsNotNull(g->builder, entry, "mhas");
         break;
     }
     case IR_MAP_PUT: {
-        lg_map_layout_t ml =
-            lg_compute_map_layout_raw(g->ctx, g->ir->types, g->ir->shapes, 0, in->aux_type);
         LLVMValueRef mval = g->vals[in->map_op.map];
-        LLVMValueRef kval = g->vals[in->map_op.key];
-        LLVMValueRef vval = g->vals[in->map_op.val];
-        LLVMTypeRef klt = lg_llvm_type_of(g, in->map_op.key_type);
-        LLVMTypeRef vlt = lg_llvm_type_of(g, in->map_op.val_type);
-        LLVMValueRef eq_fn = lg_get_map_key_eq_fn(g, in->map_op.key_type);
-        LLVMValueRef key_drop = lg_get_val_drop_fn(g, in->map_op.key_type);
-        LLVMValueRef val_drop = lg_get_val_drop_fn(g, in->map_op.val_type);
-        if (klt == nullptr || vlt == nullptr || eq_fn == nullptr || key_drop == nullptr ||
-            val_drop == nullptr) {
+        if (call_table_fn(g, lg_get_map_put_fn(g, in->aux_type), in, g->vals[in->map_op.val]) ==
+            nullptr) {
             return true;
         }
-        LLVMValueRef kslot = entry_alloca(g, klt, "mputk");
-        LLVMValueRef vslot = entry_alloca(g, vlt, "mputv");
-        LLVMValueRef hval = emit_map_hash(g, mval, kval, in->map_op.key_type);
-        LLVMBuildStore(g->builder, kval, kslot);
-        LLVMBuildStore(g->builder, vval, vslot);
-        LLVMTypeRef params[13] = {ptr_ty, i64_ty, i64_ty, i64_ty, i64_ty, ptr_ty, i64_ty,
-                                  i64_ty, ptr_ty, i64_ty, ptr_ty, ptr_ty, ptr_ty};
-        LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef rfn =
-            lg_get_rt_fn(g->mod, g->ctx, "xo_map_insert_entry", i32_ty, params, 13, &fn_ty);
-        LLVMValueRef args[13] = {mval,
-                                 hval,
-                                 LLVMConstInt(i64_ty, ml.entry_sz, 0),
-                                 LLVMConstInt(i64_ty, ml.entry_al, 0),
-                                 LLVMConstInt(i64_ty, ml.key_off, 0),
-                                 kslot,
-                                 LLVMConstInt(i64_ty, ml.key_sz, 0),
-                                 LLVMConstInt(i64_ty, ml.val_off, 0),
-                                 vslot,
-                                 LLVMConstInt(i64_ty, ml.val_sz, 0),
-                                 eq_fn,
-                                 key_drop,
-                                 val_drop};
-        (void)LLVMBuildCall2(g->builder, fn_ty, rfn, args, 13, "mputidx");
         /* Produce a +1 owned reference for the fluent return value. */
         lg_emit_rc_op_raw(g->ctx, g->mod, g->builder, g->ir->types, g->ir->shapes,
                           g->ir->shape_field_types, g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes,
@@ -424,55 +433,33 @@ bool lg_emit_map_inst(gen_t *g, const ir_inst_t *in, LLVMValueRef *out_val) {
         out = mval;
         break;
     }
-    case IR_MAP_GET: {
-        lg_map_layout_t ml =
-            lg_compute_map_layout_raw(g->ctx, g->ir->types, g->ir->shapes, 0, in->aux_type);
-        LLVMValueRef mval = g->vals[in->map_op.map];
-        LLVMValueRef kval = g->vals[in->map_op.key];
-        LLVMTypeRef klt = lg_llvm_type_of(g, in->map_op.key_type);
+    case IR_MAP_GET:
+    case IR_MAP_REMOVE: {
         LLVMTypeRef vlt = lg_llvm_type_of(g, in->map_op.val_type);
         LLVMTypeRef opt_ty = lg_llvm_type_of(g, in->type);
-        LLVMValueRef eq_fn = lg_get_map_key_eq_fn(g, in->map_op.key_type);
-        if (klt == nullptr || vlt == nullptr || opt_ty == nullptr || eq_fn == nullptr) {
+        LLVMValueRef fn = in->op == IR_MAP_GET ? lg_get_map_find_fn(g, in->aux_type)
+                                               : lg_get_map_remove_fn(g, in->aux_type);
+        if (vlt == nullptr || opt_ty == nullptr) {
             return true;
         }
-        LLVMValueRef kslot = entry_alloca(g, klt, "mgetk");
         LLVMValueRef res_slot = entry_alloca(g, opt_ty, "mget.res");
-        LLVMValueRef hval = emit_map_hash(g, mval, kval, in->map_op.key_type);
-        LLVMBuildStore(g->builder, kval, kslot);
-
+        LLVMValueRef entry = call_table_fn(g, fn, in, nullptr);
+        if (entry == nullptr) {
+            return true;
+        }
         LLVMBuildStore(g->builder, LLVMConstNull(opt_ty), res_slot);
         LLVMBuildStore(g->builder, LLVMConstInt(i8_ty, 1, 0),
                        LLVMBuildStructGEP2(g->builder, opt_ty, res_slot, 0, "mget.nonet"));
-
-        LLVMTypeRef params[6] = {ptr_ty, i64_ty, i64_ty, i64_ty, ptr_ty, ptr_ty};
-        LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "xo_map_find", i32_ty, params, 6, &fn_ty);
-        LLVMValueRef args[6] = {mval,
-                                hval,
-                                LLVMConstInt(i64_ty, ml.entry_sz, 0),
-                                LLVMConstInt(i64_ty, ml.key_off, 0),
-                                kslot,
-                                eq_fn};
-        LLVMValueRef idx = LLVMBuildCall2(g->builder, fn_ty, rfn, args, 6, "mgetidx");
-        LLVMValueRef found =
-            LLVMBuildICmp(g->builder, LLVMIntSGE, idx, LLVMConstInt(i32_ty, 0, 0), "mgetfound");
-
         LLVMBasicBlockRef hit_bb = LLVMAppendBasicBlockInContext(g->ctx, g->cur_fn, "mget.hit");
         LLVMBasicBlockRef end_bb = LLVMAppendBasicBlockInContext(g->ctx, g->cur_fn, "mget.end");
-        LLVMBuildCondBr(g->builder, found, hit_bb, end_bb);
+        LLVMBuildCondBr(g->builder, LLVMBuildIsNotNull(g->builder, entry, "mgetfound"), hit_bb,
+                        end_bb);
 
         LLVMPositionBuilderAtEnd(g->builder, hit_bb);
-        LLVMTypeRef hdr_ty = lg_llvm_map_header_type(g->ctx);
-        LLVMValueRef entries = LLVMBuildLoad2(
-            g->builder, ptr_ty, LLVMBuildStructGEP2(g->builder, hdr_ty, mval, 0, "mep"),
-            "mentries");
-        LLVMValueRef idx64 = LLVMBuildSExt(g->builder, idx, i64_ty, "idx64");
-        LLVMValueRef off = LLVMBuildAdd(
-            g->builder,
-            LLVMBuildMul(g->builder, idx64, LLVMConstInt(i64_ty, ml.entry_sz, 0), "eoff"),
-            LLVMConstInt(i64_ty, ml.val_off, 0), "voff");
-        LLVMValueRef vptr = LLVMBuildGEP2(g->builder, i8_ty, entries, &off, 1, "vptr");
+        lg_map_layout_t ml =
+            lg_compute_map_layout_raw(g->ctx, g->ir->types, g->ir->shapes, 0, in->aux_type);
+        LLVMValueRef voff = LLVMConstInt(i64_ty, ml.val_off, 0);
+        LLVMValueRef vptr = LLVMBuildGEP2(g->builder, i8_ty, entry, &voff, 1, "vptr");
         LLVMValueRef val = LLVMBuildLoad2(g->builder, vlt, vptr, "mval");
         LLVMBuildStore(g->builder, LLVMConstInt(i8_ty, 0, 0),
                        LLVMBuildStructGEP2(g->builder, opt_ty, res_slot, 0, "mget.somet"));
@@ -482,65 +469,6 @@ bool lg_emit_map_inst(gen_t *g, const ir_inst_t *in, LLVMValueRef *out_val) {
 
         LLVMPositionBuilderAtEnd(g->builder, end_bb);
         out = LLVMBuildLoad2(g->builder, opt_ty, res_slot, "mget");
-        break;
-    }
-    case IR_MAP_REMOVE: {
-        lg_map_layout_t ml =
-            lg_compute_map_layout_raw(g->ctx, g->ir->types, g->ir->shapes, 0, in->aux_type);
-        LLVMValueRef mval = g->vals[in->map_op.map];
-        LLVMValueRef kval = g->vals[in->map_op.key];
-        LLVMTypeRef klt = lg_llvm_type_of(g, in->map_op.key_type);
-        LLVMTypeRef vlt = lg_llvm_type_of(g, in->map_op.val_type);
-        LLVMTypeRef opt_ty = lg_llvm_type_of(g, in->type);
-        LLVMValueRef eq_fn = lg_get_map_key_eq_fn(g, in->map_op.key_type);
-        LLVMValueRef key_drop = lg_get_val_drop_fn(g, in->map_op.key_type);
-        if (klt == nullptr || vlt == nullptr || opt_ty == nullptr || eq_fn == nullptr ||
-            key_drop == nullptr) {
-            return true;
-        }
-        LLVMValueRef kslot = entry_alloca(g, klt, "mrmk");
-        LLVMValueRef vslot = entry_alloca(g, vlt, "mrmv");
-        LLVMValueRef res_slot = entry_alloca(g, opt_ty, "mrm.res");
-        LLVMValueRef hval = emit_map_hash(g, mval, kval, in->map_op.key_type);
-        LLVMBuildStore(g->builder, kval, kslot);
-
-        LLVMBuildStore(g->builder, LLVMConstNull(opt_ty), res_slot);
-        LLVMBuildStore(g->builder, LLVMConstInt(i8_ty, 1, 0),
-                       LLVMBuildStructGEP2(g->builder, opt_ty, res_slot, 0, "mrm.nonet"));
-
-        LLVMTypeRef params[10] = {ptr_ty, i64_ty, i64_ty, i64_ty, ptr_ty,
-                                  i64_ty, ptr_ty, i64_ty, ptr_ty, ptr_ty};
-        LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef rfn =
-            lg_get_rt_fn(g->mod, g->ctx, "xo_map_remove_entry", i32_ty, params, 10, &fn_ty);
-        LLVMValueRef args[10] = {mval,
-                                 hval,
-                                 LLVMConstInt(i64_ty, ml.entry_sz, 0),
-                                 LLVMConstInt(i64_ty, ml.key_off, 0),
-                                 kslot,
-                                 LLVMConstInt(i64_ty, ml.val_off, 0),
-                                 vslot,
-                                 LLVMConstInt(i64_ty, ml.val_sz, 0),
-                                 eq_fn,
-                                 key_drop};
-        LLVMValueRef idx = LLVMBuildCall2(g->builder, fn_ty, rfn, args, 10, "mrmidx");
-        LLVMValueRef found =
-            LLVMBuildICmp(g->builder, LLVMIntSGE, idx, LLVMConstInt(i32_ty, 0, 0), "mrmfound");
-
-        LLVMBasicBlockRef hit_bb = LLVMAppendBasicBlockInContext(g->ctx, g->cur_fn, "mrm.hit");
-        LLVMBasicBlockRef end_bb = LLVMAppendBasicBlockInContext(g->ctx, g->cur_fn, "mrm.end");
-        LLVMBuildCondBr(g->builder, found, hit_bb, end_bb);
-
-        LLVMPositionBuilderAtEnd(g->builder, hit_bb);
-        LLVMValueRef val = LLVMBuildLoad2(g->builder, vlt, vslot, "mrmval");
-        LLVMBuildStore(g->builder, LLVMConstInt(i8_ty, 0, 0),
-                       LLVMBuildStructGEP2(g->builder, opt_ty, res_slot, 0, "mrm.somet"));
-        LLVMBuildStore(g->builder, val,
-                       LLVMBuildStructGEP2(g->builder, opt_ty, res_slot, 1, "mrm.somev"));
-        LLVMBuildBr(g->builder, end_bb);
-
-        LLVMPositionBuilderAtEnd(g->builder, end_bb);
-        out = LLVMBuildLoad2(g->builder, opt_ty, res_slot, "mrm");
         break;
     }
     case IR_MAP_KEYS: {

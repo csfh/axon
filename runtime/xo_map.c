@@ -297,6 +297,11 @@ void xo_map_rehash(xo_map_t *m, int64_t new_bucket_cap, uint64_t entry_size) {
     m->bucket_cap = new_bucket_cap;
 }
 
+void xo_map_make_room(xo_map_t *m, uint64_t entry_size) {
+    bool full = (m->len + 1) * 10 >= m->bucket_cap * 5;
+    xo_map_rehash(m, full ? m->bucket_cap * 2 : m->bucket_cap, entry_size);
+}
+
 void xo_map_grow_entries(xo_map_t *m, uint64_t entry_size, uint64_t entry_align) {
     if (m == nullptr || m->used < m->entry_cap) {
         return;
@@ -418,111 +423,6 @@ int32_t xo_map_cmp(const xo_map_t *a, const xo_map_t *b, uint64_t entry_size, ui
         }
     }
     return order;
-}
-
-int32_t xo_map_insert_entry(xo_map_t *m, uint64_t hash, uint64_t entry_size,
-                            uint64_t entry_align, uint64_t key_off, void *key_ptr,
-                            uint64_t key_size, uint64_t val_off, const void *val_ptr,
-                            uint64_t val_size,
-                            bool (*eq_fn)(const void *a, const void *b),
-                            void (*key_drop_fn)(void *p),
-                            void (*val_drop_fn)(void *p)) {
-    if (m == nullptr) {
-        return BUCKET_EMPTY;
-    }
-    /* Rehash and compact dead entries if table occupancy exceeds 70%. */
-    if ((m->used + 1) * 10 >= m->bucket_cap * 7) {
-        int64_t new_cap = ((m->len + 1) * 10 >= m->bucket_cap * 5) ? m->bucket_cap * 2
-                                                                   : m->bucket_cap;
-        xo_map_rehash(m, new_cap, entry_size);
-    }
-    uint64_t mask = (uint64_t)(m->bucket_cap - 1);
-    uint8_t *base = m->entries;
-    uint64_t first_tomb = UINT64_MAX;
-    uint64_t slot = hash & mask;
-    for (;; slot = (slot + 1) & mask) {
-        int32_t idx = m->buckets[slot];
-        if (idx == BUCKET_EMPTY) {
-            break;
-        }
-        if (idx == BUCKET_TOMBSTONE) {
-            if (first_tomb == UINT64_MAX) {
-                first_tomb = slot;
-            }
-            continue;
-        }
-        uint8_t *ep = base + (size_t)idx * (size_t)entry_size;
-        uint64_t eh = 0;
-        memcpy(&eh, ep, sizeof eh);
-        if (eh == hash && ep[sizeof(uint64_t)] != 0 && eq_fn(ep + key_off, key_ptr)) {
-            if (key_drop_fn != nullptr && key_ptr != nullptr) {
-                key_drop_fn(key_ptr);
-            }
-            if (val_drop_fn != nullptr) {
-                val_drop_fn(ep + val_off);
-            }
-            if (val_size > 0 && val_ptr != nullptr) {
-                memcpy(ep + val_off, val_ptr, (size_t)val_size);
-            }
-            return idx;
-        }
-    }
-    if (m->used >= m->entry_cap) {
-        xo_map_grow_entries(m, entry_size, entry_align);
-        base = m->entries;
-    }
-    int32_t new_idx = (int32_t)m->used;
-    uint8_t *ep = base + (size_t)new_idx * (size_t)entry_size;
-    memset(ep, 0, (size_t)entry_size);
-    memcpy(ep, &hash, sizeof hash);
-    ep[sizeof(uint64_t)] = 1;
-    if (key_size > 0 && key_ptr != nullptr) {
-        memcpy(ep + key_off, key_ptr, (size_t)key_size);
-    }
-    if (val_size > 0 && val_ptr != nullptr) {
-        memcpy(ep + val_off, val_ptr, (size_t)val_size);
-    }
-    uint64_t target_slot = first_tomb != UINT64_MAX ? first_tomb : slot;
-    m->buckets[target_slot] = new_idx;
-    m->used++;
-    m->len++;
-    return new_idx;
-}
-
-int32_t xo_map_remove_entry(xo_map_t *m, uint64_t hash, uint64_t entry_size,
-                            uint64_t key_off, const void *key_ptr,
-                            uint64_t val_off, void *out_val, uint64_t val_size,
-                            bool (*eq_fn)(const void *a, const void *b),
-                            void (*key_drop_fn)(void *p)) {
-    if (m == nullptr || m->bucket_cap <= 0 || m->buckets == nullptr || m->entries == nullptr) {
-        return BUCKET_EMPTY;
-    }
-    uint64_t mask = (uint64_t)(m->bucket_cap - 1);
-    uint8_t *base = m->entries;
-    for (uint64_t slot = hash & mask;; slot = (slot + 1) & mask) {
-        int32_t idx = m->buckets[slot];
-        if (idx == BUCKET_EMPTY) {
-            return BUCKET_EMPTY;
-        }
-        if (idx == BUCKET_TOMBSTONE) {
-            continue;
-        }
-        uint8_t *ep = base + (size_t)idx * (size_t)entry_size;
-        uint64_t eh = 0;
-        memcpy(&eh, ep, sizeof eh);
-        if (eh == hash && ep[sizeof(uint64_t)] != 0 && eq_fn(ep + key_off, key_ptr)) {
-            if (val_size > 0 && out_val != nullptr) {
-                memcpy(out_val, ep + val_off, (size_t)val_size);
-            }
-            if (key_drop_fn != nullptr) {
-                key_drop_fn(ep + key_off);
-            }
-            ep[sizeof(uint64_t)] = 0;
-            m->buckets[slot] = BUCKET_TOMBSTONE;
-            m->len--;
-            return idx;
-        }
-    }
 }
 
 static xo_list_t *snapshot_single_field(const xo_map_t *m, uint64_t entry_size, uint64_t field_off,

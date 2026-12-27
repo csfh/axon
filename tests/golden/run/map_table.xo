@@ -1,0 +1,121 @@
+; Finding, putting and removing entries, for each kind of key. The compiler makes the code
+; for these from the type of the map, and the hashes are the ones of the runtime.
+
+/ std/io
+/ std/collections/map
+
+; Hashes of every width of integer, and of the other kinds of keys.
+$ hash_of = (k) {
+  $ m = map.make()
+  m.seed(3, 4)
+  m.put(k, 0)
+  io.print("{k} {m.hash_key(k)} {m.get(k)} {m.has(k)}")
+}
+hash_of(<i8> -5)
+hash_of(<ui8> 251)
+hash_of(<i16> -300)
+hash_of(<ui16> 65000)
+hash_of(<i32> -70000)
+hash_of(<ui32> 4000000000)
+hash_of(-1)
+hash_of(9007199254740993)
+hash_of(<ui64> 18446744073709551615)
+hash_of(|)
+hash_of(_)
+hash_of('')
+hash_of('seven b')
+hash_of('eight by')
+hash_of('longer than two words')
+hash_of((1, 2))
+hash_of((<ui8> 1, 'two', |))
+hash_of(((1, 'a'), (2, _)))
+
+; Many entries put, overwritten, removed and put again, so that the table grows, is
+; cleaned of removed entries at the same size, and reuses their buckets.
+$ churn = (n, rounds) {
+  $ m = map.make()
+  ~ sum = 0
+  * r: 1..rounds {
+    * i: 0..n - 1 {
+      m.put(i * 7 - n, i + r)
+    }
+    * i: 0..n - 1 {
+      ? (i + r) % 3 == 0 {
+        | m.remove(i * 7 - n) {
+          $ v {
+            ~ sum = sum + v
+          }
+          : {
+            ~ sum = sum - 1000000
+          }
+        }
+      }
+      ? m.has(i * 7 - n + 1) {
+        ~ sum = sum - 1000000
+      }
+    }
+    * i: 0..n - 1 {
+      | m.get(i * 7 - n) {
+        $ v {
+          ~ sum = sum + v * i
+        }
+        : {
+          ~ sum = sum + 1
+        }
+      }
+    }
+  }
+  ^ "{n}: sum={sum} len={m.len()}"
+}
+io.print(churn(1, 50))
+io.print(churn(7, 50))
+io.print(churn(11, 40))
+io.print(churn(400, 9))
+
+; A window that moves on: as many entries as before, with ever new keys.
+$ window = map.make()
+~ kept = 0
+* i: 0..999 {
+  window.put("k{i}", "v{i}")
+  ? i >= 10 {
+    | window.remove("k{i - 10}") {
+      $ v {
+        ? v == "v{i - 10}" {
+          ~ kept = kept + 1
+        }
+      }
+      : {
+      }
+    }
+  }
+}
+io.print("window {kept} {window}")
+
+; Keys and values that are counted: the key put twice, the value it replaces, and one
+; that outlives its entry.
+$ lists = map.make()
+* i: 0..19 {
+  lists.put("n{i % 5}", ["a{i}", "b{i}"])
+}
+$ old = lists.remove('n3')
+lists.put('n3', ['new'])
+io.print("{old} {lists}")
+io.print(lists.remove('none'))
+
+; Two maps in one function, with the same type and with others.
+$ a = map.make()
+$ b = map.make()
+$ c = map.make()
+* i: 0..30 {
+  a.put(i, i)
+  b.put(30 - i, 30 - i)
+  c.put((i % 4, i % 3), i)
+}
+io.print("{a == b} {a != b} {c}")
+b.put(4, 5)
+io.print("{a == b} {b.remove(4)} {b.get(4)} {a == b} {a.remove(4)} {a == b}")
+
+; What a value is does not matter to the table.
+$ units = map.make()
+units.put(<ui8> 3, (1, 'x')).put(<ui8> 3, (2, 'y')).put(<ui8> 4, (3, 'z'))
+io.print("{units} {units.get(<ui8> 3)}")

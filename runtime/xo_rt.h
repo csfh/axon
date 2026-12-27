@@ -264,6 +264,8 @@ xo_map_t *xo_map_new_region(xo_region_t *r, uint64_t entry_size, uint64_t entry_
 xo_map_t *xo_map_new_rc(uint64_t entry_size, uint64_t entry_align,
                         void (*drop_fn)(void *payload));
 void xo_map_rehash(xo_map_t *m, int64_t new_bucket_cap, uint64_t entry_size);
+/* For a map with 7 in 10 buckets in use: more buckets, or the same without dead entries. */
+void xo_map_make_room(xo_map_t *m, uint64_t entry_size);
 void xo_map_grow_entries(xo_map_t *m, uint64_t entry_size, uint64_t entry_align);
 void xo_map_free_buffers(xo_map_t *m);
 void xo_map_drop_plain(void *payload);
@@ -283,18 +285,6 @@ int32_t xo_map_cmp(const xo_map_t *a, const xo_map_t *b, uint64_t entry_size, ui
                    bool (*eq_fn)(const void *a, const void *b),
                    int32_t (*key_cmp)(const void *a, const void *b),
                    int32_t (*val_cmp)(const void *a, const void *b));
-int32_t xo_map_insert_entry(xo_map_t *m, uint64_t hash, uint64_t entry_size,
-                            uint64_t entry_align, uint64_t key_off, void *key_ptr,
-                            uint64_t key_size, uint64_t val_off, const void *val_ptr,
-                            uint64_t val_size,
-                            bool (*eq_fn)(const void *a, const void *b),
-                            void (*key_drop_fn)(void *p),
-                            void (*val_drop_fn)(void *p));
-int32_t xo_map_remove_entry(xo_map_t *m, uint64_t hash, uint64_t entry_size,
-                            uint64_t key_off, const void *key_ptr,
-                            uint64_t val_off, void *out_val, uint64_t val_size,
-                            bool (*eq_fn)(const void *a, const void *b),
-                            void (*key_drop_fn)(void *p));
 xo_list_t *xo_map_keys(const xo_map_t *m, uint64_t entry_size, uint64_t key_off,
                        uint64_t key_size, uint64_t key_align,
                        void (*elem_retain_fn)(void *p),

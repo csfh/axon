@@ -280,14 +280,13 @@ static LLVMValueRef get_map_val_eq_fn(gen_t *g, type_id_t map_ty) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
     LLVMTypeRef i1_ty = LLVMInt1TypeInContext(g->ctx);
     LLVMTypeRef i8_ty = LLVMInt8TypeInContext(g->ctx);
-    LLVMTypeRef i32_ty = LLVMInt32TypeInContext(g->ctx);
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
     LLVMTypeRef mhdr_ty = lg_llvm_map_header_type(g->ctx);
     LLVMTypeRef klt = lg_llvm_type_of(g, ms->key);
     LLVMTypeRef vlt = lg_llvm_type_of(g, ms->val);
     LLVMValueRef hash_fn = lg_get_map_key_hash_fn(g, ms->key);
-    LLVMValueRef keq_fn = lg_get_map_key_eq_fn(g, ms->key);
-    if (klt == nullptr || vlt == nullptr || hash_fn == nullptr || keq_fn == nullptr) {
+    LLVMValueRef find_fn = lg_get_map_find_fn(g, map_ty);
+    if (klt == nullptr || vlt == nullptr || hash_fn == nullptr || find_fn == nullptr) {
         return nullptr;
     }
 
@@ -316,7 +315,6 @@ static LLVMValueRef get_map_val_eq_fn(gen_t *g, type_id_t map_ty) {
     LLVMValueRef pa = LLVMGetParam(fn, 0);
     LLVMValueRef pb = LLVMGetParam(fn, 1);
     LLVMValueRef idx_slot = LLVMBuildAlloca(b, i64_ty, "i");
-    LLVMValueRef kslot = LLVMBuildAlloca(b, klt, "kslot");
     if (!type_may_hold_float(g, ms->val, 0)) {
         LLVMBuildCondBr(b, LLVMBuildICmp(b, LLVMIntEQ, pa, pb, "samep"), ret_true, cmp_len);
     } else {
@@ -339,8 +337,6 @@ static LLVMValueRef get_map_val_eq_fn(gen_t *g, type_id_t map_ty) {
         LLVMBuildLoad2(b, ptr_ty, LLVMBuildStructGEP2(b, mhdr_ty, pa, 0, "aep"), "aent");
     LLVMValueRef aused =
         LLVMBuildLoad2(b, i64_ty, LLVMBuildStructGEP2(b, mhdr_ty, pa, 3, "aup"), "aused");
-    LLVMValueRef bentries =
-        LLVMBuildLoad2(b, ptr_ty, LLVMBuildStructGEP2(b, mhdr_ty, pb, 0, "bep"), "bent");
     LLVMValueRef bk0 =
         LLVMBuildLoad2(b, i64_ty, LLVMBuildStructGEP2(b, mhdr_ty, pb, 6, "bk0p"), "bk0");
     LLVMValueRef bk1 =
@@ -367,31 +363,18 @@ static LLVMValueRef get_map_val_eq_fn(gen_t *g, type_id_t map_ty) {
     LLVMValueRef hargs[3] = {bk0, bk1, ak};
     LLVMValueRef bh =
         LLVMBuildCall2(b, LLVMGlobalGetValueType(hash_fn), hash_fn, hargs, 3, "bh");
-    LLVMBuildStore(b, ak, kslot);
-    LLVMTypeRef fparams[6] = {ptr_ty, i64_ty, i64_ty, i64_ty, ptr_ty, ptr_ty};
-    LLVMTypeRef ffn_ty = nullptr;
-    LLVMValueRef find_fn =
-        lg_get_rt_fn(g->mod, g->ctx, "xo_map_find", i32_ty, fparams, 6, &ffn_ty);
-    LLVMValueRef fargs[6] = {pb,
-                             bh,
-                             LLVMConstInt(i64_ty, ml.entry_sz, 0),
-                             LLVMConstInt(i64_ty, ml.key_off, 0),
-                             kslot,
-                             keq_fn};
-    LLVMValueRef bidx = LLVMBuildCall2(b, ffn_ty, find_fn, fargs, 6, "bidx");
-    LLVMBuildCondBr(b, LLVMBuildICmp(b, LLVMIntSGE, bidx, LLVMConstInt(i32_ty, 0, 0), "bfound"),
-                    cmp_val, ret_false);
+    LLVMValueRef fargs[3] = {pb, bh, ak};
+    LLVMValueRef bentry =
+        LLVMBuildCall2(b, LLVMGlobalGetValueType(find_fn), find_fn, fargs, 3, "bentry");
+    LLVMBuildCondBr(b, LLVMBuildIsNotNull(b, bentry, "bfound"), cmp_val, ret_false);
 
     LLVMPositionBuilderAtEnd(b, cmp_val);
     LLVMValueRef avoff = LLVMBuildAdd(b, abase, LLVMConstInt(i64_ty, ml.val_off, 0), "avoff");
     LLVMValueRef av =
         LLVMBuildLoad2(b, vlt, LLVMBuildGEP2(b, i8_ty, aentries, &avoff, 1, "avptr"), "av");
-    LLVMValueRef bidx64 = LLVMBuildSExt(b, bidx, i64_ty, "bidx64");
-    LLVMValueRef bvoff = LLVMBuildAdd(
-        b, LLVMBuildMul(b, bidx64, LLVMConstInt(i64_ty, ml.entry_sz, 0), "bbase"),
-        LLVMConstInt(i64_ty, ml.val_off, 0), "bvoff");
+    LLVMValueRef voff = LLVMConstInt(i64_ty, ml.val_off, 0);
     LLVMValueRef bv =
-        LLVMBuildLoad2(b, vlt, LLVMBuildGEP2(b, i8_ty, bentries, &bvoff, 1, "bvptr"), "bv");
+        LLVMBuildLoad2(b, vlt, LLVMBuildGEP2(b, i8_ty, bentry, &voff, 1, "bvptr"), "bv");
     LLVMValueRef veq = lg_emit_eq(g, av, bv, ms->val, false);
     LLVMBuildCondBr(b, veq, step, ret_false);
 

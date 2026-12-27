@@ -309,7 +309,9 @@ The rules it enforces:
 - Hash maps (`/ std/collections/map`) are standard-library reference-semantic
   heap objects (`xo_map_t`: compact insertion-ordered entry table plus a
   power-of-two open-addressed index table hashed with kind-tagged SipHash-2-4;
-  there is no map-literal syntax, keeping `{ k: v }` reserved for objects).
+  there is no map-literal syntax, keeping `{ k: v }` reserved for objects). The
+  compiler makes the code that finds, puts, and removes entries for each map type
+  (`src/llvmgen/emit/map_table.c`); the runtime makes room.
   Because maps are standard-library types rather than primitive types, `$ m`
   only prevents reassigning `m` itself (`~ m = other` requires `~ m`), and
   mutating methods (`put`, `remove`, `seed`) are allowed through `$`.
@@ -631,7 +633,7 @@ examples/      small programs, `radix/`, a radix sort, and `ripgrep/`, a port of
 src/syntax/    `lexer/{lexer,scan}`, `parser/{parser,nodes,expr,stmt}`, and `ast`
 src/types/     `types/{types,literal,string}`, `rtcall`, `scope/{table,expr,const,stmt,scope,interp,reach,shapes}`, `check/{sym,expr,expr_list,stmt,stdlist,specialize,diag,interp,print,shapes,methods,check}` (umbrella headers stay at `src/types/{types,scope,check}.h`)
 src/ir/        `ir/{types,inst,module}.h` (re-exported by `ir.h`), `lower/`, `region/`, `rc/`, `borrow`, `presize`, `inline/`, `bounds/`, `hash/`, `verify/`, and `print`
-src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,fn,object}`, `ops`, `order`, `print/{fmt,compound}`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, and `aot`
+src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,map_table,fn,object}`, `ops`, `order`, `print/{fmt,compound}`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, and `aot`
 runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_sys`, public `xo_rt.h`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
 tests/unit/    unit tests mirroring every `.c` file under `src/` and `runtime/` (`tests/unit/<dir>/<name>.c`)
 tests/golden/  golden test suites and fixtures (`lex`, `parse`, `check`, `ir`, `emit`, `run`, `verify`, `*.sh`)
