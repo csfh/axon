@@ -17,7 +17,8 @@
  *      narrow signed types to `i64` first, so negative bounds fail the
  *      unsigned compare) for each list that the loop leaves as it is, be it a
  *      slot, a field or a row (`a[k][i]`), and likewise for indexes at a fixed
- *      distance from `i` (`xs[i - 1]`, `xs[y * w + i]`, `xs[n - i]`). When
+ *      distance from `i` (`xs[i - 1]`, `xs[y * w + i]`, `xs[n - i]`), or the
+ *      remainder of one (`xs[(i + k) % n]`, `xs[y * w + i % n]`). When
  *      every guard holds, execution takes a cloned fast loop (`ver.*`) whose
  *      matched `list.get`/`list.set` instructions carry `IR_F_UNCHECKED`;
  *      otherwise execution falls into the original checked loop so earlier

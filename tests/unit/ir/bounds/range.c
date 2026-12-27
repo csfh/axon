@@ -143,6 +143,26 @@ static void test_loops_in_loops(void) {
     CHECK(n.copies == 10);
 }
 
+static void test_wrapped(void) {
+    /* n > 0, 0 <= i + k in the first and the last round, and n - 1 < xs.len. */
+    counts_t n = count_loop("~ t = t + xs[(i + k) % n]");
+    CHECK(n.copies == 1 && n.guards == 4 && n.free == 1 && n.checked == 1);
+    /* With something added, that must not be negative. */
+    n = count_loop("~ t = t + xs[k + (i + k) % n]");
+    CHECK(n.copies == 1 && n.guards == 5 && n.free == 1);
+    /* Nothing is known about what a changing divisor leaves. */
+    n = count_loop("~ t = t + xs[k % (i + 1)]");
+    CHECK(n.copies == 0 && n.free == 0);
+}
+
+static void test_variables(void) {
+    counts_t n = count_loop("$ j = i + 1\n    ~ t = t + xs[j]");
+    CHECK(n.copies == 1 && n.free == 1);
+    /* What was stored last counts, also if the loop does not say what it is. */
+    n = count_loop("~ j = i\n    ~ j = t\n    ~ t = t + xs[j]");
+    CHECK(n.copies == 0 && n.free == 0);
+}
+
 int main(void) {
     /* range for-in loop versioning */
     RUN(run_case);
@@ -150,5 +170,7 @@ int main(void) {
     RUN(test_rows);
     RUN(test_not_every_round);
     RUN(test_loops_in_loops);
+    RUN(test_wrapped);
+    RUN(test_variables);
     return test_failures != 0;
 }

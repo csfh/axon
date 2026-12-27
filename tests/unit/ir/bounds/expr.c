@@ -102,8 +102,9 @@ static void test_fixed(void) {
     CHECK(kind_of("k * 2 - 1", "") == FIXED);
     CHECK(kind_of("c", "") == FIXED);
     CHECK(kind_of("c", "~ c = i") == CHANGES);
-    /* What a division by zero would do must not happen before the loop. */
-    CHECK(kind_of("k / 2", "") == CHANGES);
+    /* A guard asks about the divisor first. */
+    CHECK(kind_of("k / 2", "") == FIXED);
+    CHECK(kind_of("i % 2", "") == CHANGES);
 }
 
 static void test_elements(void) {
@@ -111,7 +112,10 @@ static void test_elements(void) {
     CHECK(kind_of("xs[k] + i", "") == UP);
     CHECK(kind_of("xs[k]", "~ xs[0] = 1") == CHANGES);
     CHECK(kind_of("rows[k][0]", "~ rows[0][0] = 1") == CHANGES);
-    CHECK(kind_of("rows[k].len", "") == CHANGES); /* a list may get longer */
+    /* A list may get longer, which an append to one of another type does not do. */
+    CHECK(kind_of("rows[k].len", "") == FIXED);
+    CHECK(kind_of("rows[k].len", "~ xs[] = 1") == CHANGES);
+    CHECK(kind_of("rows.len - i", "~ xs[] = 1") == DOWN);
     /* An append replaces nothing; other code may. */
     CHECK(kind_of("xs[k]", "~ xs[] = 1") == FIXED);
     CHECK(kind_of("rows[k][0]", "~ t = t + g(rows)") == CHANGES);

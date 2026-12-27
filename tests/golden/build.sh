@@ -244,6 +244,33 @@ for case in \
   ^ t
 }
 ^ f([1, 2, 3], 1, 3)" \
+    "trap_wrapped_base|\$ f = (xs, k, n) {
+  ~ t = 0
+  * j: 0..n - 1 {
+    ~ t = t + xs[k + j % n]
+  }
+  ^ t
+}
+\$ r = f([1, 2, 3], -2, 3)
+^ 0" \
+    "trap_wrapped_negative|\$ f = (xs, k, n) {
+  ~ t = 0
+  * j: 0..n - 1 {
+    ~ t = t + xs[(j - k) % n]
+  }
+  ^ t
+}
+\$ r = f([1, 2, 3], 1, 3)
+^ 0" \
+    "trap_wrapped_zero|\$ f = (xs, n, m) {
+  ~ t = 0
+  * j: 0..n - 1 {
+    ~ t = t + xs[j % m]
+  }
+  ^ t
+}
+\$ r = f([1, 2, 3], 3, 0)
+^ 0" \
     "trap_str_oob|\$ s = 'abc'
 ^ s[3]" \
     "trap_str_neg|\$ s = 'abc'

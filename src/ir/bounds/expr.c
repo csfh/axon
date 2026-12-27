@@ -49,11 +49,34 @@ static bool elems_are_replaced(const ir_fn_t *fn, const loop_writes_t *w, type_i
     return false;
 }
 
+static bool lists_get_longer(const ir_fn_t *fn, const loop_writes_t *w, type_id_t elem) {
+    for (size_t i = 0; i < w->lists.len; i++) {
+        if (ir_inst_may_push(w->mod, &fn->insts.items[w->lists.items[i]], elem)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 uint32_t bounds_expr_def(const ir_fn_t *fn, bounds_expr_t e) {
     for (uint32_t i = e.before; i-- > e.first; ) {
-        if (fn->insts.items[i].result == e.val) {
+        const ir_inst_t *in = &fn->insts.items[i];
+        if (in->result != e.val) {
+            continue;
+        }
+        if (in->op != IR_LOAD_SLOT) {
             return i;
         }
+        /* What the block itself stored in the variable before, if it did. */
+        uint32_t w = i;
+        while (w > e.first && !bounds_slot_is_written(&fn->insts.items[w - 1], in->slot_op.slot)) {
+            w--;
+        }
+        if (w == e.first || fn->insts.items[w - 1].op != IR_STORE_SLOT) {
+            return i;
+        }
+        i = w - 1;
+        e.val = fn->insts.items[i].slot_op.val;
     }
     return UINT32_MAX;
 }
@@ -68,9 +91,13 @@ static bool is_sum(const ir_inst_t *in) {
            type_is_int(in->type);
 }
 
-/* Arithmetic that never traps, so that it may be done though the loop would not have. */
-static bool is_safe_arith(const ir_inst_t *in) {
-    return is_sum(in) ||
+static bool is_division(const ir_inst_t *in) {
+    return in->op == IR_BINOP && (in->tok_op == TOK_SLASH || in->tok_op == TOK_PERCENT) &&
+           type_is_int(in->type);
+}
+
+static bool is_arith(const ir_inst_t *in) {
+    return is_sum(in) || is_division(in) ||
            (in->op == IR_BINOP && in->tok_op == TOK_STAR && type_is_int(in->type));
 }
 
@@ -88,12 +115,19 @@ static bool is_fixed(const ir_fn_t *fn, const loop_writes_t *w, bounds_expr_t e,
     case IR_FIELD_GET:
     case IR_TUPLE_GET:
         return is_fixed(fn, w, operand(e, def, in->field_get.base), depth + 1);
+    case IR_LIST_LEN: {
+        bounds_expr_t list = operand(e, def, in->unop.operand);
+        uint32_t at = bounds_expr_def(fn, list);
+        return at != UINT32_MAX && type_is_list(w->mod->types, fn->insts.items[at].type) &&
+               !lists_get_longer(fn, w, type_list_elem(w->mod->types, fn->insts.items[at].type)) &&
+               is_fixed(fn, w, list, depth + 1);
+    }
     case IR_LIST_GET:
         return !elems_are_replaced(fn, w, in->type) &&
                is_fixed(fn, w, operand(e, def, in->binop.lhs), depth + 1) &&
                is_fixed(fn, w, operand(e, def, in->binop.rhs), depth + 1);
     case IR_BINOP:
-        return is_safe_arith(in) &&
+        return is_arith(in) &&
                is_fixed(fn, w, operand(e, def, in->binop.lhs), depth + 1) &&
                is_fixed(fn, w, operand(e, def, in->binop.rhs), depth + 1);
     default:
@@ -139,6 +173,47 @@ int bounds_expr_step(const ir_fn_t *fn, const loop_writes_t *w, loop_var_t var, 
     return step_of(fn, w, var, e, 0);
 }
 
+static bool match_wrapped(const ir_fn_t *fn, const loop_writes_t *w, loop_var_t var,
+                          bounds_expr_t e, wrapped_expr_t *out) {
+    uint32_t def = bounds_expr_def(fn, e);
+    if (def == UINT32_MAX) {
+        return false;
+    }
+    const ir_inst_t *in = &fn->insts.items[def];
+    if (!is_division(in) || in->tok_op != TOK_PERCENT || in->type != TYPE_I64) {
+        return false;
+    }
+    out->moving = operand(e, def, in->binop.lhs);
+    out->mod = operand(e, def, in->binop.rhs);
+    out->step = bounds_expr_step(fn, w, var, out->moving);
+    return out->step != 0 && bounds_expr_is_fixed(fn, w, out->mod);
+}
+
+bool bounds_expr_wrapped(const ir_fn_t *fn, const loop_writes_t *w, loop_var_t var,
+                         bounds_expr_t e, wrapped_expr_t *out) {
+    *out = (wrapped_expr_t){0};
+    if (match_wrapped(fn, w, var, e, out)) {
+        return true;
+    }
+    uint32_t def = bounds_expr_def(fn, e);
+    if (def == UINT32_MAX) {
+        return false;
+    }
+    const ir_inst_t *in = &fn->insts.items[def];
+    if (!is_sum(in) || in->tok_op != TOK_PLUS || in->type != TYPE_I64) {
+        return false;
+    }
+    bounds_expr_t lhs = operand(e, def, in->binop.lhs);
+    bounds_expr_t rhs = operand(e, def, in->binop.rhs);
+    out->has_base = true;
+    out->base = lhs;
+    if (bounds_expr_is_fixed(fn, w, lhs)) {
+        return match_wrapped(fn, w, var, rhs, out);
+    }
+    out->base = rhs;
+    return bounds_expr_is_fixed(fn, w, rhs) && match_wrapped(fn, w, var, lhs, out);
+}
+
 bool bounds_expr_same(const ir_fn_t *fn, loop_var_t var, bounds_expr_t a, bounds_expr_t b) {
     uint32_t da = bounds_expr_def(fn, a);
     uint32_t db = bounds_expr_def(fn, b);
@@ -160,6 +235,9 @@ bool bounds_expr_same(const ir_fn_t *fn, loop_var_t var, bounds_expr_t a, bounds
         return x->field_get.field_index == y->field_get.field_index &&
                bounds_expr_same(fn, var, operand(a, da, x->field_get.base),
                                 operand(b, db, y->field_get.base));
+    case IR_LIST_LEN:
+        return bounds_expr_same(fn, var, operand(a, da, x->unop.operand),
+                                operand(b, db, y->unop.operand));
     case IR_LIST_GET:
     case IR_BINOP:
         return x->tok_op == y->tok_op &&
@@ -172,21 +250,23 @@ bool bounds_expr_same(const ir_fn_t *fn, loop_var_t var, bounds_expr_t a, bounds
     }
 }
 
-bool bounds_expr_gets(arena_t *arena, const ir_fn_t *fn, bounds_expr_t e, inst_id_array_t *out,
+bool bounds_expr_traps(arena_t *arena, const ir_fn_t *fn, bounds_expr_t e, inst_id_array_t *out,
                       bool *oom) {
     uint32_t def = bounds_expr_def(fn, e);
     const ir_inst_t *in = &fn->insts.items[def];
     switch (in->op) {
     case IR_FIELD_GET:
     case IR_TUPLE_GET:
-        return bounds_expr_gets(arena, fn, operand(e, def, in->field_get.base), out, oom);
+        return bounds_expr_traps(arena, fn, operand(e, def, in->field_get.base), out, oom);
+    case IR_LIST_LEN:
+        return bounds_expr_traps(arena, fn, operand(e, def, in->unop.operand), out, oom);
     case IR_LIST_GET:
     case IR_BINOP:
-        if (!bounds_expr_gets(arena, fn, operand(e, def, in->binop.lhs), out, oom) ||
-            !bounds_expr_gets(arena, fn, operand(e, def, in->binop.rhs), out, oom)) {
+        if (!bounds_expr_traps(arena, fn, operand(e, def, in->binop.lhs), out, oom) ||
+            !bounds_expr_traps(arena, fn, operand(e, def, in->binop.rhs), out, oom)) {
             return false;
         }
-        if (in->op == IR_LIST_GET && !array_push(arena, out, def)) {
+        if ((in->op == IR_LIST_GET || is_division(in)) && !array_push(arena, out, def)) {
             *oom = true;
             return false;
         }
@@ -211,6 +291,10 @@ ir_val_t bounds_expr_emit(arena_t *arena, ir_fn_t *fn, bounds_expr_t e, loop_var
     case IR_TUPLE_GET:
         in.field_get.base =
             bounds_expr_emit(arena, fn, operand(e, def, in.field_get.base), var, at, oom);
+        break;
+    case IR_LIST_LEN:
+        in.unop.operand =
+            bounds_expr_emit(arena, fn, operand(e, def, in.unop.operand), var, at, oom);
         break;
     case IR_LIST_GET:
         in.flags |= IR_F_UNCHECKED;

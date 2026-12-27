@@ -28,8 +28,8 @@ node id), typed CFG IR (`xo ir`), and LLVM code generator/ORC LLJIT runner
     inference/escape analysis, per-scope bump arenas, refcount fallback with
     explicit `retain`/`release`, lists, ranges, `for-in`, interpolated
     strings, pre-sizing of lists filled in loops, IR leaf inlining, and elimination of
-    bounds checks, also for rows and for indexes like `i - 1`, and of the checks for
-    room when appending). Functions are compiled on all processors at once.
+    bounds checks, also for rows and for indexes like `i - 1` or `(i + k) % n`, and of
+    the checks for room when appending). Functions are compiled on all processors at once.
   - **Later:** Erlang-style live hot swap through a function-pointer table
     (the `xo.h.<64-hex>` symbols give each specialized function a stable
     per-function identity to slot into that table).

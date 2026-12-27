@@ -48,7 +48,10 @@ typedef struct loop_writes_t {
 [[nodiscard]] bool bounds_find_writes(arena_t *arena, const ir_module_t *mod, const ir_fn_t *fn,
                                       const block_id_array_t *loop_bbs, loop_writes_t *out,
                                       bool *oom);
-/* The instruction that computes `e`, or UINT32_MAX. */
+/*
+ * The instruction that computes `e`, or UINT32_MAX. For a variable that the block stored
+ * something in before, that is what computed this.
+ */
 uint32_t bounds_expr_def(const ir_fn_t *fn, bounds_expr_t e);
 /* True if `e` is the same in every round, and can be computed before the loop. */
 bool bounds_expr_is_fixed(const ir_fn_t *fn, const loop_writes_t *w, bounds_expr_t e);
@@ -56,9 +59,21 @@ bool bounds_expr_is_fixed(const ir_fn_t *fn, const loop_writes_t *w, bounds_expr
 int bounds_expr_step(const ir_fn_t *fn, const loop_writes_t *w, loop_var_t var, bounds_expr_t e);
 /* The rest is for values that are fixed, or that have a step. */
 bool bounds_expr_same(const ir_fn_t *fn, loop_var_t var, bounds_expr_t a, bounds_expr_t b);
-/* Adds the list reads that `e` consists of, the innermost first. */
-[[nodiscard]] bool bounds_expr_gets(arena_t *arena, const ir_fn_t *fn, bounds_expr_t e,
-                                    inst_id_array_t *out, bool *oom);
+/* Adds the list reads and divisions that `e` consists of, the innermost first. */
+[[nodiscard]] bool bounds_expr_traps(arena_t *arena, const ir_fn_t *fn, bounds_expr_t e,
+                                     inst_id_array_t *out, bool *oom);
+/* `base + moving % mod`, or without the base: `mod` and `base` are fixed, `moving` has a step. */
+typedef struct wrapped_expr_t {
+    bounds_expr_t moving;
+    bounds_expr_t mod;
+    bounds_expr_t base;
+    int step;
+    bool has_base;
+} wrapped_expr_t;
+
+/* Matches a 64-bit `e` of that form. */
+bool bounds_expr_wrapped(const ir_fn_t *fn, const loop_writes_t *w, loop_var_t var,
+                         bounds_expr_t e, wrapped_expr_t *out);
 /* Computes `e` once more, without checks, as in the round for which slot `at` has the value. */
 ir_val_t bounds_expr_emit(arena_t *arena, ir_fn_t *fn, bounds_expr_t e, loop_var_t var,
                           ir_slot_id_t at, bool *oom);
