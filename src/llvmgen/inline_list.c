@@ -6,27 +6,47 @@
 
 #include <string.h>
 
-static LLVMValueRef make_tbaa_tag(LLVMContextRef ctx, LLVMMetadataRef root,
-                                  const char *name, LLVMTypeRef i64_ty) {
-    LLVMMetadataRef zero = LLVMValueAsMetadata(LLVMConstInt(i64_ty, 0, 0));
-    LLVMMetadataRef s_name = LLVMMDStringInContext2(ctx, name, strlen(name));
-    LLVMMetadataRef type_ops[3] = {s_name, root, zero};
-    LLVMMetadataRef type_node = LLVMMDNodeInContext2(ctx, type_ops, 3);
-    LLVMMetadataRef tag_ops[3] = {type_node, type_node, zero};
-    LLVMMetadataRef tag_node = LLVMMDNodeInContext2(ctx, tag_ops, 3);
-    return LLVMMetadataAsValue(ctx, tag_node);
+/* What is tagged with a kind may be the same memory as what has a kind above or below it. */
+static LLVMMetadataRef make_kind(LLVMContextRef ctx, LLVMMetadataRef above, const char *name) {
+    LLVMMetadataRef ops[3] = {
+        LLVMMDStringInContext2(ctx, name, strlen(name)),
+        above,
+        LLVMValueAsMetadata(LLVMConstInt(LLVMInt64TypeInContext(ctx), 0, 0)),
+    };
+    return LLVMMDNodeInContext2(ctx, ops, 3);
+}
+
+static LLVMValueRef make_tag(LLVMContextRef ctx, LLVMMetadataRef kind) {
+    LLVMMetadataRef ops[3] = {
+        kind,
+        kind,
+        LLVMValueAsMetadata(LLVMConstInt(LLVMInt64TypeInContext(ctx), 0, 0)),
+    };
+    return LLVMMetadataAsValue(ctx, LLVMMDNodeInContext2(ctx, ops, 3));
 }
 
 void llvmgen_init_list_tbaa(LLVMContextRef ctx, xo_list_tbaa_t *out) {
-    LLVMTypeRef i64_ty = LLVMInt64TypeInContext(ctx);
     const char *root_name = "xo.tbaa";
     LLVMMetadataRef root_ops[1] = {LLVMMDStringInContext2(ctx, root_name, strlen(root_name))};
     LLVMMetadataRef root = LLVMMDNodeInContext2(ctx, root_ops, 1);
     out->md_kind = LLVMGetMDKindIDInContext(ctx, "tbaa", 4);
-    out->data = make_tbaa_tag(ctx, root, "xo.list.data", i64_ty);
-    out->len = make_tbaa_tag(ctx, root, "xo.list.len", i64_ty);
-    out->cap = make_tbaa_tag(ctx, root, "xo.list.cap", i64_ty);
-    out->elem = make_tbaa_tag(ctx, root, "xo.list.elem", i64_ty);
+    out->data = make_tag(ctx, make_kind(ctx, root, "xo.list.data"));
+    out->len = make_tag(ctx, make_kind(ctx, root, "xo.list.len"));
+    out->cap = make_tag(ctx, make_kind(ctx, root, "xo.list.cap"));
+    LLVMMetadataRef elem = make_kind(ctx, root, "xo.list.elem");
+    out->elem = make_tag(ctx, elem);
+    out->elem_ref = make_tag(ctx, make_kind(ctx, elem, "xo.list.elem.ref"));
+    out->elem_num = make_tag(ctx, make_kind(ctx, elem, "xo.list.elem.num"));
+}
+
+void llvmgen_set_elem_tbaa(LLVMValueRef inst, LLVMTypeRef elem_ty, const xo_list_tbaa_t *tbaa) {
+    LLVMTypeKind kind = LLVMGetTypeKind(elem_ty);
+    bool is_num = kind == LLVMIntegerTypeKind || kind == LLVMFloatTypeKind ||
+                  kind == LLVMDoubleTypeKind;
+    llvmgen_set_tbaa(inst, tbaa->md_kind,
+                     kind == LLVMPointerTypeKind ? tbaa->elem_ref
+                     : is_num                    ? tbaa->elem_num
+                                                 : tbaa->elem);
 }
 
 void llvmgen_emit_list_push(LLVMContextRef ctx, LLVMBuilderRef builder,
@@ -84,7 +104,7 @@ void llvmgen_emit_list_push(LLVMContextRef ctx, LLVMBuilderRef builder,
     LLVMValueRef st_len = LLVMBuildStore(builder, need, lenp);
     if (tbaa != nullptr) {
         llvmgen_set_tbaa(data, tbaa->md_kind, tbaa->data);
-        llvmgen_set_tbaa(st_el, tbaa->md_kind, tbaa->elem);
+        llvmgen_set_elem_tbaa(st_el, elem_ty, tbaa);
         llvmgen_set_tbaa(st_len, tbaa->md_kind, tbaa->len);
     }
 }

@@ -12,7 +12,10 @@
 /*
  * Disjoint TBAA metadata tags for list header fields (`data`, `len`, `cap`)
  * versus list element storage (`elem`), letting LLVM hoist header loads out of
- * element-mutating loops without custom alias/range proofs.
+ * element-mutating loops without custom alias/range proofs. Elements that are numbers
+ * and those that refer to a list, map or object are never the same memory either, so a
+ * number stored in a row does not make LLVM load the row again. `elem` is for elements
+ * of several parts, which may have both.
  */
 typedef struct xo_list_tbaa_t {
     unsigned md_kind;
@@ -20,9 +23,13 @@ typedef struct xo_list_tbaa_t {
     LLVMValueRef len;
     LLVMValueRef cap;
     LLVMValueRef elem;
+    LLVMValueRef elem_ref;
+    LLVMValueRef elem_num;
 } xo_list_tbaa_t;
 
 void llvmgen_init_list_tbaa(LLVMContextRef ctx, xo_list_tbaa_t *out);
+/* Tags `inst`, which loads or stores a whole list element of type `elem_ty`. */
+void llvmgen_set_elem_tbaa(LLVMValueRef inst, LLVMTypeRef elem_ty, const xo_list_tbaa_t *tbaa);
 
 static inline void llvmgen_set_tbaa(LLVMValueRef inst, unsigned md_kind, LLVMValueRef tag) {
     if (tag != nullptr) {

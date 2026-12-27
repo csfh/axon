@@ -237,7 +237,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
                 LLVMValueRef ep = LLVMBuildGEP2(g->builder, elem_llvm_ty, data, &idx, 1, "ep");
                 LLVMValueRef ev = g->vals[fn->args.items[in->list_new.arg_start + k]];
                 LLVMValueRef st = LLVMBuildStore(g->builder, ev, ep);
-                llvmgen_set_tbaa(st, g->list_tbaa.md_kind, g->list_tbaa.elem);
+                llvmgen_set_elem_tbaa(st, elem_llvm_ty, &g->list_tbaa);
             }
             LLVMValueRef st_len = LLVMBuildStore(
                 g->builder, cap_val, LLVMBuildStructGEP2(g->builder, hdr_ty, list_ptr, 1, "lp"));
@@ -282,7 +282,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
         llvmgen_set_tbaa(data, g->list_tbaa.md_kind, g->list_tbaa.data);
         LLVMValueRef ep = LLVMBuildGEP2(g->builder, elem_ty, data, &idx64, 1, "ep");
         out = LLVMBuildLoad2(g->builder, elem_ty, ep, "lelm");
-        llvmgen_set_tbaa(out, g->list_tbaa.md_kind, g->list_tbaa.elem);
+        llvmgen_set_elem_tbaa(out, elem_ty, &g->list_tbaa);
         lg_add_ref_metadata(g, out, in->type);
         break;
     }
@@ -310,13 +310,13 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
         LLVMValueRef ep = LLVMBuildGEP2(g->builder, elem_ty, data, &idx64, 1, "ep");
         if (ir_type_is_rc_capable(g->ir, in->aux_type)) {
             LLVMValueRef old = LLVMBuildLoad2(g->builder, elem_ty, ep, "oldel");
-            llvmgen_set_tbaa(old, g->list_tbaa.md_kind, g->list_tbaa.elem);
+            llvmgen_set_elem_tbaa(old, elem_ty, &g->list_tbaa);
             lg_emit_rc_op_raw(g->ctx, g->mod, g->builder, g->ir->types, g->ir->shapes,
                               g->ir->shape_field_types, g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes,
                               in->aux_type, old, false);
         }
         LLVMValueRef st = LLVMBuildStore(g->builder, g->vals[in->list_set.val], ep);
-        llvmgen_set_tbaa(st, g->list_tbaa.md_kind, g->list_tbaa.elem);
+        llvmgen_set_elem_tbaa(st, elem_ty, &g->list_tbaa);
         return true;
     }
     case IR_LIST_RESERVE: {
