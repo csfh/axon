@@ -153,6 +153,11 @@ void lg_emit_rc_op_raw(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef bui
                        bool is_retain);
 /* Sets up LLVM for this machine, once. Any thread may call it. */
 void lg_init_native_target(void);
+/*
+ * What this machine's CPU, called `cpu`, has, and how to use it well where LLVM does not
+ * know. Released with LLVMDisposeMessage().
+ */
+char *lg_cpu_features(const char *cpu);
 bool lg_create_host_tm(arena_t *arena, LLVMTargetMachineRef *tm_out,
                        char **triple_out, const char **err_out);
 bool lg_create_jit_with_rt(arena_t *arena, LLVMOrcLLJITRef *jit_out,

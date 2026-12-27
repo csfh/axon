@@ -5,6 +5,7 @@
 #include "llvmgen/internal.h"
 
 #include <pthread.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <llvm-c/Analysis.h>
@@ -24,12 +25,32 @@ void lg_init_native_target(void) {
     (void)pthread_once(&once, init_native_target);
 }
 
+char *lg_cpu_features(const char *cpu) {
+    char *has = LLVMGetHostCPUFeatures();
+    /*
+     * AMD's CPUs have instructions that store to many places at once, but they are slower
+     * than one store after another. GCC avoids them there too; LLVM 23 does not.
+     */
+    static const char MORE[] = ",+prefer-no-scatter";
+    size_t len = strlen(has);
+    char *all = strncmp(cpu, "znver", 5) == 0 ? malloc(len + sizeof MORE) : nullptr;
+    if (all == nullptr) {
+        return has;
+    }
+    memcpy(all, has, len);
+    memcpy(all + len, MORE, sizeof MORE);
+    LLVMDisposeMessage(has);
+    char *features = LLVMCreateMessage(all);
+    free(all);
+    return features;
+}
+
 bool llvmgen_host_info(arena_t *arena, const char **triple_out,
                        const char **cpu_out, const char **features_out) {
     lg_init_native_target();
     char *triple = LLVMGetDefaultTargetTriple();
     char *cpu = LLVMGetHostCPUName();
-    char *features = LLVMGetHostCPUFeatures();
+    char *features = lg_cpu_features(cpu);
     if (triple_out != nullptr) *triple_out = arena_strndup(arena, triple, strlen(triple));
     if (cpu_out != nullptr) *cpu_out = arena_strndup(arena, cpu, strlen(cpu));
     if (features_out != nullptr) *features_out = arena_strndup(arena, features, strlen(features));
@@ -47,7 +68,7 @@ bool lg_create_host_tm(arena_t *arena, LLVMTargetMachineRef *tm_out,
 
     char *triple = LLVMGetDefaultTargetTriple();
     char *cpu = LLVMGetHostCPUName();
-    char *features = LLVMGetHostCPUFeatures();
+    char *features = lg_cpu_features(cpu);
     LLVMTargetRef target = nullptr;
     char *msg = nullptr;
 
@@ -239,7 +260,7 @@ bool llvmgen_emit_object_ex(arena_t *arena, llvmgen_result_t *res, const char *o
 
     char *triple = LLVMGetDefaultTargetTriple();
     char *cpu = LLVMGetHostCPUName();
-    char *features = LLVMGetHostCPUFeatures();
+    char *features = lg_cpu_features(cpu);
     LLVMTargetRef target = nullptr;
     char *msg = nullptr;
 

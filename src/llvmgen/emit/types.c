@@ -1868,7 +1868,7 @@ LLVMTargetDataRef lg_get_alloc_datalayout(gen_t *g) {
     lg_init_native_target();
     char *triple = LLVMGetDefaultTargetTriple();
     char *cpu = LLVMGetHostCPUName();
-    char *features = LLVMGetHostCPUFeatures();
+    char *features = lg_cpu_features(cpu);
     LLVMTargetRef target = nullptr;
     char *msg = nullptr;
     if (LLVMGetTargetFromTriple(triple, &target, &msg) != 0) {
