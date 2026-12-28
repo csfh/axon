@@ -1048,6 +1048,7 @@ void smt_exec(smt_frame_t *f, const ir_inst_t *in) {
         break;
     case IR_CONST_FN:
     case IR_CLOSURE_NEW:
+    case IR_CLOSURE_AS:
         opaque(f, in, "depends on a function value");
         break;
     case IR_ALLOC:

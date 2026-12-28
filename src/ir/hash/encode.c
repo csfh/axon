@@ -418,6 +418,10 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
                     xo_blake3_u32(h, canon_id(&vals, fn->args.items[in->closure_new.arg_start + k]));
                 }
                 break;
+            case IR_CLOSURE_AS:
+                hash_call_target(h, cc, in->closure_as.target);
+                xo_blake3_u32(h, canon_id(&vals, in->closure_as.val));
+                break;
             case IR_CALL_INDIRECT:
                 xo_blake3_u32(h, canon_id(&vals, in->call_indirect.callee));
                 xo_blake3_u32(h, in->call_indirect.arg_count);

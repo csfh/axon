@@ -103,6 +103,23 @@ bool ir_inst_allocates(const ir_inst_t *in) {
             in->op == IR_STR_JOIN || in->op == IR_CLOSURE_NEW);
 }
 
+uint32_t ir_inst_target(const ir_inst_t *in) {
+    switch (in->op) {
+    case IR_CALL:
+        return in->call.target;
+    case IR_CONST_FN:
+        return in->fn_ref.target != INSTANCE_NONE ? in->fn_ref.target : UINT32_MAX;
+    case IR_CLOSURE_NEW:
+        return in->closure_new.target;
+    case IR_CLOSURE_AS:
+        return in->closure_as.target;
+    case IR_SPAWN:
+        return in->spawn.target;
+    default:
+        return UINT32_MAX;
+    }
+}
+
 ir_alloc_kind_t ir_inst_alloc_kind(const ir_inst_t *in) {
     if (in == nullptr) {
         return IR_ALLOC_NONE;

@@ -1,0 +1,165 @@
+; A closure that came in as a parameter can be kept, with all that it captured.
+/ std/collections/map
+/ std/io
+% box {
+  ~ f
+}
+$ keep = (g) {
+  ^ box { f: g }
+}
+% counter {
+  ~ f
+}
+$ count = (g) {
+  ^ counter { f: g }
+}
+
+; In a field, a list, a map and a tuple, by way of other functions, and as an option.
+$ outer = (g) {
+  $ alias = g
+  ^ keep(alias)
+}
+$ pair = (g, h) {
+  ^ [g, h]
+}
+$ register = (m, name, g) {
+  m.put(name, g)
+}
+$ tagged = (g) {
+  ^ (g, 1)
+}
+$ maybe = (g, on) {
+  ? on {
+    ^ g
+  }
+  ^
+}
+; A nested function that keeps what the one around it was given.
+$ nested = (g) {
+  $ inner = () {
+    ^ count(g)
+  }
+  ^ inner()
+}
+; Used directly and kept, for arguments of two types.
+$ both = (g) {
+  $ s = g("a")
+  $ fs = [g]
+  ^ "{s} {fs[0](2)}"
+}
+; A parameter that may turn into another function.
+$ pick = (g, first) {
+  ? !first {
+    ~ g = (x) {
+      ^ "other {x}"
+    }
+  }
+  ^ g(2)
+}
+
+; What is captured here is counted, and outlives the call that made it.
+$ make = (name) {
+  $ s = "hi {name}"
+  ^ outer((x) {
+    ^ "{s} {x}"
+  })
+}
+$ a = make("ann")
+$ b = make("bob")
+io.print(a.f(1))
+io.print(b.f(2))
+
+$ all = (k) {
+  $ xs = [k, k + 1, k + 2]
+  $ fs = pair((i) {
+    ^ xs[i]
+  }, (i) {
+    ^ xs[i] * k
+  })
+  io.print((fs[0](1), fs[1](1)))
+  ~ m = map.make()
+  register(m, "one", (i) {
+    ^ xs[i] + 100
+  })
+  | m.get("one") {
+    $ f {
+      io.print(f(2))
+    }
+    : {
+      io.print("none")
+    }
+  }
+  $ (g, n) = tagged((i) {
+    ^ xs[i] + 200
+  })
+  io.print(g(n))
+  $ c = nested((i) {
+    ^ xs[i] + 300
+  })
+  ^ c.f(0)
+}
+io.print(all(5))
+
+$ words = (k) {
+  $ s = "k{k}"
+  io.print(both((x) {
+    ^ "{s}{x}"
+  }))
+  io.print(pick((x) {
+    ^ "{s}-{x}"
+  }, |))
+  io.print(pick((x) {
+    ^ "{s}-{x}"
+  }, _))
+  | maybe((x) {
+    ^ "{s}+{x}"
+  }, |) {
+    $ f {
+      io.print(f(3))
+    }
+    : {
+      io.print("none")
+    }
+  }
+}
+words(7)
+
+; Replaced again and again, the last one is still whole.
+~ last = count((x) {
+  ^ x
+})
+~ sum = 0
+* i: 1..1000 {
+  $ xs = [i, i + 1, i + 2]
+  ~ last = count((x) {
+    ^ xs[x]
+  })
+  ~ sum = sum + last.f(1)
+}
+io.print((sum, last.f(2)))
+
+; A `~` binding of a function has what it captured when it was made.
+~ n = 5
+~ add = (x) {
+  ^ x + n
+}
+~ n = 50
+$ kept = count(add)
+io.print((kept.f(1), add(2)))
+
+; A task runs one that came in as a parameter.
+$ later = (g) {
+  + t = {
+    $ c = count(g)
+    ^ c.f(2)
+  }
+  - r = t
+  ^ r
+}
+$ start = (k) {
+  $ xs = [k, k + 1, k + 2]
+  ^ later((i) {
+    ^ xs[i]
+  })
+}
+io.print(start(40))

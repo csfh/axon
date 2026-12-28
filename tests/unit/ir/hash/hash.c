@@ -492,6 +492,33 @@ static void test_closure_and_fn_ref_hashing(void) {
     CHECK(!hash_eq(ca.hashes[mka], cb.hashes[mkb]));
     CHECK(!hash_eq(ca.hashes[0], cb.hashes[0]));
 
+    /* So does changing one that a function keeps for its caller (IR_CLOSURE_AS). */
+    const char *as_a =
+        "$ keep = (g) {\n"
+        "  ^ [g]\n"
+        "}\n"
+        "$ n = 5\n"
+        "$ fs = keep((x) {\n"
+        "  ^ x + n\n"
+        "})\n"
+        "^ fs[0](3)\n";
+    const char *as_b =
+        "$ keep = (g) {\n"
+        "  ^ [g]\n"
+        "}\n"
+        "$ n = 5\n"
+        "$ fs = keep((x) {\n"
+        "  ^ x * n\n"
+        "})\n"
+        "^ fs[0](3)\n";
+    hashed_prog_t ka = {0}, kb = {0};
+    REQUIRE(compile_and_hash(arena, "ka.xo", as_a, &salt, &ka));
+    REQUIRE(compile_and_hash(arena, "kb.xo", as_b, &salt, &kb));
+    uint32_t keep_a = find_fn(&ka.ir, "keep");
+    uint32_t keep_b = find_fn(&kb.ir, "keep");
+    REQUIRE(keep_a != UINT32_MAX && keep_b != UINT32_MAX);
+    CHECK(!hash_eq(ka.hashes[keep_a], kb.hashes[keep_b]));
+
     arena_destroy(arena);
 }
 

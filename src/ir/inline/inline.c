@@ -50,6 +50,7 @@ bool inline_analyze_leaf(arena_t *arena, const ir_fn_t *fn, leaf_info_t *out, bo
         switch (in->op) {
         case IR_CALL:
         case IR_CLOSURE_NEW:
+        case IR_CLOSURE_AS:
         case IR_CALL_INDIRECT:
         case IR_SPAWN:
         case IR_JOIN:
@@ -188,6 +189,9 @@ static bool compact_values(arena_t *arena, ir_fn_t *fn, bool *oom) {
             case IR_REGION_EXIT:
             case IR_JOIN_FRAME_ENTER:
             case IR_JOIN_FRAME_EXIT:
+                break;
+            case IR_CLOSURE_AS:
+                in->closure_as.val = RM(in->closure_as.val);
                 break;
             case IR_UNION_WRAP:
             case IR_UNION_UNWRAP:

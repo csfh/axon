@@ -32,16 +32,7 @@ static void tarjan_visit(tarjan_t *t, uint32_t f) {
     const ir_fn_t *fn = &t->mod->fns.items[f];
     for (size_t i = 0; i < fn->insts.len; i++) {
         const ir_inst_t *in = &fn->insts.items[i];
-        uint32_t g = UINT32_MAX;
-        if (in->op == IR_CALL) {
-            g = in->call.target;
-        } else if (in->op == IR_CONST_FN && in->fn_ref.target != INSTANCE_NONE) {
-            g = in->fn_ref.target;
-        } else if (in->op == IR_CLOSURE_NEW) {
-            g = in->closure_new.target;
-        } else if (in->op == IR_SPAWN) {
-            g = in->spawn.target;
-        }
+        uint32_t g = ir_inst_target(in);
         if (g >= t->mod->fns.len) {
             continue;
         }
@@ -310,6 +301,10 @@ bool region_compute_call_summaries(arena_t *arena, const ir_module_t *mod,
                                 changed |= mark_taint_escaping(fn, vt, nw, av,
                                                                out->param_escapes[f]);
                             }
+                            break;
+                        case IR_CLOSURE_AS:
+                            changed |= mark_taint_escaping(fn, vt, nw, in->closure_as.val,
+                                                           out->param_escapes[f]);
                             break;
                         case IR_SPAWN:
                             /* Task captures and call-body arguments escape to the spawned task. */

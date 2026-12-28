@@ -307,14 +307,8 @@ static void lower_fn(lower_t *l, const fn_instance_t *inst, ir_fn_t *fn) {
         l->node = wp.pnode;
         if (type_is_closure(&l->check->types, wp.local_ty) &&
             type_fn_node(&l->check->types, wp.abi_ty) != NODE_NONE) {
-            instance_id_t target = lw_cur_call_target(l, wp.pnode);
-            if (target == INSTANCE_NONE || target >= l->check->instances.len) {
-                lw_fail(l, "missing closure target for parameter node #%" PRIu32
-                           " in instance %" PRIu32,
-                        wp.pnode, inst->id);
-                return;
-            }
-            ir_val_t cv = lw_emit_closure_new_for(l, target, wp.local_ty);
+            ir_val_t cv =
+                lw_emit_closure_as(l, wp.abi_slot, lw_cur_call_target(l, wp.pnode), wp.local_ty);
             lw_emit_store_slot(l, wp.local_slot, cv);
         } else if (type_is_union(&l->check->types, wp.local_ty)) {
             ir_val_t raw = lw_emit_load_slot(l, wp.abi_slot, wp.abi_ty);

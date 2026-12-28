@@ -279,6 +279,14 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
         out = agg;
         break;
     }
+    case IR_CLOSURE_AS: {
+        LLVMValueRef thunk = lg_get_closure_thunk(g, in->closure_as.target, in->type);
+        if (thunk == nullptr) {
+            return;
+        }
+        out = LLVMBuildInsertValue(g->builder, g->vals[in->closure_as.val], thunk, 0, "clas");
+        break;
+    }
     case IR_ALLOC:
     case IR_LIST_NEW:
     case IR_LIST_LEN:

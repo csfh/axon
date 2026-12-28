@@ -448,6 +448,23 @@ bool ir_verify_inst_mem(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t
         }
         break;
     }
+    case IR_CLOSURE_AS: {
+        type_id_t from = in->closure_as.val < fn->nvalues ? val_ty[in->closure_as.val] : TYPE_NONE;
+        node_id_t node = type_fn_node(mod->types, from);
+        if (!type_is_closure(mod->types, in->type) || node == NODE_NONE ||
+            in->closure_as.target >= mod->fns.len ||
+            mod->fns.items[in->closure_as.target].ncaptures == 0) {
+            ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32
+                      " closure.as invalid type, target, or closure", fn->id);
+            *ok = false;
+            break;
+        }
+        if (!ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->closure_as.val, from, diags,
+                                     "closure.as")) {
+            *ok = false;
+        }
+        break;
+    }
     default:
         return false;
     }

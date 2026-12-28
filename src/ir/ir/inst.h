@@ -156,6 +156,10 @@ typedef struct ir_inst_t {
             uint32_t scope_id;
         } closure_new;         /* IR_CLOSURE_NEW */
         struct {
+            ir_val_t val;         /* a closure that captures the same as `target` */
+            instance_id_t target;
+        } closure_as;          /* IR_CLOSURE_AS */
+        struct {
             ir_val_t callee;
             uint32_t arg_start;
             uint32_t arg_count;

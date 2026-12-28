@@ -97,7 +97,7 @@ bodies of those that it calls (up to 60 instructions each and 300 in all) as
 a change to one of them compiles its callers again, as any change to a callee does.
 Hot swap (`--watch`) leaves this out, since it can replace each function by itself.
 
-Entries live at `$XO_CACHE_DIR/v18/fn/<hh>/<64-hex>.o` (default
+Entries live at `$XO_CACHE_DIR/v19/fn/<hh>/<64-hex>.o` (default
 `$XDG_CACHE_HOME/xo` or `$HOME/.cache/xo`). Pass `--no-cache` or set
 `XO_NO_CACHE=1` to bypass the cache. `xo cache stats` reports both new `.o`
 entries and any leftover legacy `v1/*.xoc` files; `xo cache clear` deletes

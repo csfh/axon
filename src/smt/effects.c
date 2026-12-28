@@ -1047,6 +1047,8 @@ static bool shares(const ir_fn_t *fn, const bool *held, const ir_inst_t *in) {
     case IR_CALL:
         return (in->call.env != IR_VAL_NONE && HELD(in->call.env)) ||
                any_held(fn, held, in->call.arg_start, in->call.arg_count);
+    case IR_CLOSURE_AS:
+        return HELD(in->closure_as.val);
     case IR_CLOSURE_NEW:
         return any_held(fn, held, in->closure_new.arg_start, in->closure_new.arg_count);
     case IR_SPAWN:

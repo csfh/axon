@@ -236,6 +236,11 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                         fputs(" rc", out);
                     }
                     break;
+                case IR_CLOSURE_AS:
+                    fprintf(out, "%%%" PRIu32 " = closure.as fn %" PRIu32 " %s %%%" PRIu32,
+                            in->result, in->closure_as.target,
+                            type_name(mod->types, in->type, a, sizeof a), in->closure_as.val);
+                    break;
                 case IR_CALL_INDIRECT:
                     fprintf(out, "%%%" PRIu32 " = call.indirect %%%" PRIu32 "(", in->result,
                             in->call_indirect.callee);

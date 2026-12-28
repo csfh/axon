@@ -86,6 +86,9 @@ bool rc_inst_uses(arena_t *arena, const ir_module_t *mod, const ir_fn_t *fn, con
         USE(in->call_indirect.callee, false);
         USE_ARGS(call_indirect, false)
         break;
+    case IR_CLOSURE_AS:
+        USE(in->closure_as.val, true);
+        break;
     case IR_UNION_WRAP:
         USE(in->union_op.operand, true);
         break;
@@ -291,6 +294,13 @@ bool rc_compute_may_be_rc(arena_t *arena, const ir_module_t *mod,
                                     changed = true;
                                 }
                             }
+                        }
+                        break;
+                    case IR_CLOSURE_AS:
+                        /* Region inference counts the environments of all of these. */
+                        if (in->result < fn->nvalues && !vr[in->result]) {
+                            vr[in->result] = true;
+                            changed = true;
                         }
                         break;
                     case IR_UNION_WRAP:

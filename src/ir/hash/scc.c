@@ -18,16 +18,7 @@ void hash_tarjan_visit(hash_tarjan_t *t, uint32_t f) {
     const ir_fn_t *fn = &t->mod->fns.items[f];
     for (size_t i = 0; i < fn->insts.len; i++) {
         const ir_inst_t *in = &fn->insts.items[i];
-        uint32_t g = UINT32_MAX;
-        if (in->op == IR_CALL) {
-            g = in->call.target;
-        } else if (in->op == IR_CONST_FN && in->fn_ref.target != INSTANCE_NONE) {
-            g = in->fn_ref.target;
-        } else if (in->op == IR_CLOSURE_NEW) {
-            g = in->closure_new.target;
-        } else if (in->op == IR_SPAWN) {
-            g = in->spawn.target;
-        }
+        uint32_t g = ir_inst_target(in);
         if (g >= nfns) {
             continue;
         }

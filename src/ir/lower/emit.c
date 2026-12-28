@@ -208,6 +208,9 @@ static void carry_operands(lower_t *l, ir_inst_t *in) {
     case IR_CLOSURE_NEW:
         carry_args(l, in->closure_new.arg_start, in->closure_new.arg_count);
         break;
+    case IR_CLOSURE_AS:
+        lw_carry_operand(l, &in->closure_as.val);
+        break;
     case IR_SPAWN:
         carry_args(l, in->spawn.arg_start, in->spawn.arg_count);
         break;

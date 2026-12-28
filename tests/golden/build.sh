@@ -144,6 +144,7 @@ for name in \
     closures \
     closures_dynamic \
     closures_rc \
+    closures_stored \
     columns \
     closure_result \
     results \
@@ -505,6 +506,7 @@ for name in \
     effects_rc \
     effects_top_err \
     closures_rc \
+    closures_stored \
     columns \
     shapes_eq_const \
     assign_paths \

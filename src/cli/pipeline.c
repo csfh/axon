@@ -265,16 +265,7 @@ bool xo_cli_collect_reachable_fns(arena_t *arena, const ir_module_t *ir,
         const ir_fn_t *fn = &ir->fns.items[order[qi]];
         for (size_t i = 0; i < fn->insts.len; i++) {
             const ir_inst_t *in = &fn->insts.items[i];
-            uint32_t tgt = UINT32_MAX;
-            if (in->op == IR_CALL) {
-                tgt = in->call.target;
-            } else if (in->op == IR_CONST_FN && in->fn_ref.target != INSTANCE_NONE) {
-                tgt = in->fn_ref.target;
-            } else if (in->op == IR_CLOSURE_NEW) {
-                tgt = in->closure_new.target;
-            } else if (in->op == IR_SPAWN) {
-                tgt = in->spawn.target;
-            }
+            uint32_t tgt = ir_inst_target(in);
             if (tgt < nfns && !seen[tgt]) {
                 seen[tgt] = true;
                 order[qlen++] = tgt;

@@ -135,6 +135,7 @@ typedef enum : uint8_t {
     IR_CAST,
     IR_CALL,
     IR_CLOSURE_NEW,
+    IR_CLOSURE_AS, /* the closure `closure_as.val`, with the code of another specialization */
     IR_CALL_INDIRECT,
     /*
      * Concurrent task operations.

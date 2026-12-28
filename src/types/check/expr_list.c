@@ -43,6 +43,11 @@ static type_id_t check_tuple(checker_t *k, node_id_t id, type_id_t hint) {
         } else {
             et = ck_check_expr_hint(k, eid, eh);
         }
+        node_id_t fn_node = type_fn_node(&k->c->types, et);
+        if (fn_node != NODE_NONE && ck_fn_has_captures(k, fn_node)) {
+            /* Whoever takes it out of the tuple does not know what it captures. */
+            et = ck_wrap_escaping_closure(k, eid, et, eh);
+        }
         if (et == TYPE_UNIT) {
             REPORT(k, eid, "cannot store a value of type unit in a tuple");
             saw_err = true;

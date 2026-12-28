@@ -7,6 +7,29 @@
 
 #include <stdint.h>
 
+/* Counts references to all of the allocations in `pts`. True if one was not counted before. */
+static bool promote_all_to_rc(const uint64_t *pts, uint32_t nalloc, ir_alloc_kind_t *place_kind,
+                              uint32_t *place_ls) {
+    bool changed = false;
+    for (uint32_t a = 0; a < nalloc; a++) {
+        if (bitset_test(pts, a)) {
+            changed |= region_promote_alloc_to_rc(a, place_kind, place_ls);
+        }
+    }
+    return changed;
+}
+
+/*
+ * True if capture `k` of the closure `in` is a closure with an environment. The code of
+ * `in` may keep that one for longer (IR_CLOSURE_AS), which escape summaries, being about
+ * parameters, do not tell.
+ */
+static bool captures_closure(const ir_module_t *mod, const ir_inst_t *in, uint32_t k) {
+    const ir_fn_t *target = &mod->fns.items[in->closure_new.target];
+    type_id_t type = target->slots.items[target->captures[k]].type;
+    return type_fn_node(mod->types, type) != NODE_NONE && ir_type_is_rc_capable(mod, type);
+}
+
 bool region_solve_points_to(fn_ctx_t *ctx, const call_summary_t *summaries, region_pts_t *st) {
     ir_module_t *mod = ctx->mod;
     ir_fn_t *fn = ctx->fn;
@@ -69,6 +92,10 @@ bool region_solve_points_to(fn_ctx_t *ctx, const call_summary_t *summaries, regi
                                 continue;
                             }
                             changed |= bitset_or(&stored_pts[a * nw], &pts_val[av * nw], nw);
+                            if (captures_closure(mod, in, k)) {
+                                changed |= promote_all_to_rc(&pts_val[av * nw], nalloc, place_kind,
+                                                             place_ls);
+                            }
                             if (is_rc_val[av]) {
                                 changed |= region_promote_alloc_to_rc(a, place_kind, place_ls);
                             }
@@ -136,6 +163,18 @@ bool region_solve_points_to(fn_ctx_t *ctx, const call_summary_t *summaries, regi
                         changed |= bitset_or(&pts_val[in->result * nw],
                                              &pts_val[in->field_get.base * nw], nw);
                         if (is_rc_val[in->field_get.base] && !is_rc_val[in->result]) {
+                            is_rc_val[in->result] = true;
+                            changed = true;
+                        }
+                    }
+                    break;
+                case IR_CLOSURE_AS:
+                    if (in->result < fn->nvalues && in->closure_as.val < fn->nvalues) {
+                        changed |= bitset_or(&pts_val[in->result * nw],
+                                             &pts_val[in->closure_as.val * nw], nw);
+                        changed |= promote_all_to_rc(&pts_val[in->closure_as.val * nw], nalloc,
+                                                     place_kind, place_ls);
+                        if (!is_rc_val[in->result]) {
                             is_rc_val[in->result] = true;
                             changed = true;
                         }

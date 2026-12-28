@@ -31,6 +31,7 @@
  *              - finalized external:    'E' + 32-byte fn_hash[callee]
  *          * IR_CONST_FN: 'T' + hash_call_target when target != INSTANCE_NONE, else 'N'
  *          * IR_CLOSURE_NEW: hash_call_target + alloc_kind + canon scope + capture args
+ *          * IR_CLOSURE_AS: hash_call_target + canon closure
  *          * IR_CALL_INDIRECT: canon callee + args
  *      - canonicalized slot metadata emitted in canonical slot id order
  *        (0..slots.next-1): canon_id, type, canon owning scope, alloc_kind,
@@ -218,16 +219,7 @@ bool ir_hash_functions(arena_t *arena, const ir_module_t *mod,
             const ir_fn_t *fn = &mod->fns.items[ordered[i]];
             for (size_t j = 0; j < fn->insts.len; j++) {
                 const ir_inst_t *in = &fn->insts.items[j];
-                uint32_t tgt = UINT32_MAX;
-                if (in->op == IR_CALL) {
-                    tgt = in->call.target;
-                } else if (in->op == IR_CONST_FN && in->fn_ref.target != INSTANCE_NONE) {
-                    tgt = in->fn_ref.target;
-                } else if (in->op == IR_CLOSURE_NEW) {
-                    tgt = in->closure_new.target;
-                } else if (in->op == IR_SPAWN) {
-                    tgt = in->spawn.target;
-                }
+                uint32_t tgt = ir_inst_target(in);
                 if (tgt < nfns && tj.fn_scc[tgt] != sid) {
                     ext_cap++;
                 }
@@ -244,16 +236,7 @@ bool ir_hash_functions(arena_t *arena, const ir_module_t *mod,
                 const ir_fn_t *fn = &mod->fns.items[ordered[i]];
                 for (size_t j = 0; j < fn->insts.len; j++) {
                     const ir_inst_t *in = &fn->insts.items[j];
-                    uint32_t tgt = UINT32_MAX;
-                    if (in->op == IR_CALL) {
-                        tgt = in->call.target;
-                    } else if (in->op == IR_CONST_FN && in->fn_ref.target != INSTANCE_NONE) {
-                        tgt = in->fn_ref.target;
-                    } else if (in->op == IR_CLOSURE_NEW) {
-                        tgt = in->closure_new.target;
-                    } else if (in->op == IR_SPAWN) {
-                        tgt = in->spawn.target;
-                    }
+                    uint32_t tgt = ir_inst_target(in);
                     if (tgt < nfns && tj.fn_scc[tgt] != sid) {
                         memcpy(ext_hashes[n_ext++], out[tgt], XO_BLAKE3_OUT_LEN);
                     }

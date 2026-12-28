@@ -130,6 +130,39 @@ ir_val_t lw_emit_closure_new_for(lower_t *l, instance_id_t target, type_id_t ty)
     return lw_emit_inst(l, in, true);
 }
 
+ir_val_t lw_emit_closure_as(lower_t *l, ir_slot_id_t slot, instance_id_t target, type_id_t ty) {
+    if (target >= l->check->instances.len) {
+        lw_fail(l, "missing closure target for slot %" PRIu32 " in instance %" PRIu32, slot,
+                l->inst->id);
+        return IR_VAL_NONE;
+    }
+    const fn_instance_t *tinst = l->check->instances.items[target];
+    if (l->check->names.fns.items[tinst->fn_info].captures.len == 0) {
+        return lw_emit_const_fn(l, ty, target);
+    }
+    ir_inst_t in = {
+        .op = IR_CLOSURE_AS,
+        .tok_op = TOK_EOF,
+        .type = ty,
+        .aux_type = TYPE_NONE,
+        .closure_as = {
+            .val = lw_emit_load_slot(l, slot, l->fn->slots.items[slot].type),
+            .target = target,
+        },
+    };
+    return lw_emit_inst(l, in, true);
+}
+
+/* False for `~ f = (...) { ... }`: such a binding stores nothing in its slot. */
+static bool slot_holds_closure(const lower_t *l, const symbol_t *sym) {
+    const ast_node_t *decl = sym->kind == BIND_TILDE && !sym->is_capture
+                                 ? ast_get(l->check->ast, sym->decl)
+                                 : nullptr;
+    const ast_node_t *init =
+        decl != nullptr && decl->kind == AST_BIND_ITEM ? ast_get(l->check->ast, decl->b) : nullptr;
+    return init == nullptr || init->kind != AST_FUNCTION;
+}
+
 /*
  * Whether the function being lowered can build the environment of `target`: it
  * declares it, or captures all that `target` does, as when one closure passes
@@ -204,8 +237,12 @@ static ir_val_t lower_symbol_ref(lower_t *l, node_id_t id, symbol_id_t sym_id, t
          * `TYPE_KIND_FN` was coerced at this use site to an erased
          * `TYPE_KIND_CLOSURE` (e.g. `~ cb = (t) { ... }; ~ xs = [cb]`).
          * Materialize the closure value from the coerced target instead of
-         * emitting a mismatched `load` of the `fn#N` slot.
+         * emitting a mismatched `load` of the `fn#N` slot. What a parameter
+         * captures is only known where it was made, so it stays as it is.
          */
+        if (slot_holds_closure(l, sym)) {
+            return lw_emit_closure_as(l, sym->slot.index, lw_cur_call_target(l, id), ty);
+        }
         return lower_fn_value(l, id, ty);
     }
     if (is_fn_type(l, ty)) {
@@ -214,7 +251,8 @@ static ir_val_t lower_symbol_ref(lower_t *l, node_id_t id, symbol_id_t sym_id, t
         uint32_t fi = fn_node != NODE_NONE ? l->check->names.fn_index[fn_node] : UINT32_MAX;
         if (fi != UINT32_MAX && l->check->names.fns.items[fi].captures.len > 0 &&
             sym->fn == l->inst->key.fn.node && sym->slot.index < l->inst->nslots) {
-            return lw_emit_load_slot(l, sym->slot.index, ty);
+            return slot_holds_closure(l, sym) ? lw_emit_load_slot(l, sym->slot.index, ty)
+                                              : lower_fn_value(l, id, ty);
         }
         return lw_emit_const_fn(l, ty, INSTANCE_NONE);
     }

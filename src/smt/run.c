@@ -1587,6 +1587,10 @@ static bool exec_fn(run_ctx_t *ctx, const ir_fn_t *fn, const run_val_t *args, ui
             case IR_CONST_FN:
                 out.fn.target = in->fn_ref.target;
                 break;
+            case IR_CLOSURE_AS:
+                out = vals[in->closure_as.val];
+                out.fn.target = in->closure_as.target;
+                break;
             case IR_CLOSURE_NEW: {
                 uint32_t cnt = in->closure_new.arg_count;
                 run_val_t *env =

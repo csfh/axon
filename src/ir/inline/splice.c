@@ -28,6 +28,9 @@ static bool emit_remapped(arena_t *arena, ir_fn_t *caller, ir_inst_t in,
     case IR_JOIN_FRAME_ENTER:
     case IR_JOIN_FRAME_EXIT:
         break;
+    case IR_CLOSURE_AS:
+        in.closure_as.val = RM(in.closure_as.val);
+        break;
     case IR_UNION_WRAP:
     case IR_UNION_UNWRAP:
         in.union_op.operand = RM(in.union_op.operand);

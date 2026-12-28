@@ -227,6 +227,9 @@ bool ir_type_is_rc_capable(const ir_module_t *mod, type_id_t tid);
  */
 bool ir_inst_allocates(const ir_inst_t *in);
 
+/* The function that `in` calls, spawns, or makes a value of, or UINT32_MAX. */
+uint32_t ir_inst_target(const ir_inst_t *in);
+
 /* Reads/writes placement metadata uniformly across all allocating instructions. */
 ir_alloc_kind_t ir_inst_alloc_kind(const ir_inst_t *in);
 uint32_t ir_inst_alloc_scope(const ir_inst_t *in);
