@@ -4,7 +4,8 @@
  *   url.c      taking a URL apart, and where a redirect leads
  *   message.c  the lines at the start of a request or reply, and bodies sent in chunks
  *   tls.c      encryption, by the OpenSSL of the computer
- *   client.c   making requests: the C side of `runtime.http_*`
+ *   client.c   making requests
+ *   server.c   answering requests
  *
  * Headers are kept as text in one form, lines "Name: value\n" without blanks around the
  * value, whoever wrote them.
@@ -51,6 +52,13 @@ char *http_follow(const http_url_t *from, http_text_t to);
 
 /* Adds `text`, with "%20" and the like for all but letters, digits, and "-._~". */
 void http_escape(xo_strbuf_t *sb, http_text_t text);
+
+/* Adds `text` with what "%20" and the like stand for, and with `plus` a blank for each "+".
+ * Returns whether every "%" was followed by two digits; one that is not stays as it is. */
+bool http_unescape(xo_strbuf_t *sb, http_text_t text, bool plus);
+
+/* Adds `path`, which starts with a slash, without its "." and ".." parts. */
+void http_put_path(xo_strbuf_t *sb, http_text_t path);
 
 /* --- Messages --- */
 
@@ -106,6 +114,19 @@ typedef struct {
  * something that is no chunk it returns SIZE_MAX.
  */
 size_t http_unchunk(http_chunks_t *c, char *buf, size_t len, size_t *used);
+
+/* --- Servers --- */
+
+/* How long a server waits for a client, in ns. Only tests change this. */
+typedef struct {
+    int64_t idle;   /* without a request */
+    int64_t head;   /* from the first byte of a request to the end of its headers */
+    int64_t step;   /* for the next part of a body, or until some of an answer is taken */
+    int64_t linger; /* for the end of what a client sends that was refused */
+    int64_t look;   /* between looks for those who are late */
+} http_times_t;
+
+extern http_times_t http_times;
 
 /* --- Encryption --- */
 

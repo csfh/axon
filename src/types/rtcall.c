@@ -72,6 +72,11 @@ static const rtcall_t rtcalls[] = {
     {"http_header", "xo_http_header", RTCALL_RES_STR, 2, {TYPE_STR, TYPE_STR}},
     {"http_status", "xo_http_status", RTCALL_I64, 1, {TYPE_STR}},
     {"http_body_end", "xo_http_body_end", RTCALL_I64, 1, {TYPE_STR}},
+    {"http_listen", "xo_http_listen", RTCALL_RES_STR, 1, {TYPE_STR}},
+    {"http_next", "xo_http_next", RTCALL_RES_STR, 1, {TYPE_STR}},
+    {"http_part_end", "xo_http_part_end", RTCALL_I64, 2, {TYPE_STR, TYPE_I64}},
+    {"http_query", "xo_http_query", RTCALL_RES_STR, 2, {TYPE_STR, TYPE_STR}},
+    {"http_answer", "xo_http_answer", RTCALL_UNIT, 4, {TYPE_STR, TYPE_I64, TYPE_STR, TYPE_STR}},
 };
 
 static constexpr uint32_t NRTCALLS = sizeof rtcalls / sizeof rtcalls[0];

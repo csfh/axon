@@ -93,6 +93,80 @@ uint8_t net_fail_errno(const char *about, size_t len, int err, int64_t timeout, 
     return net_fail(about, len, why, out);
 }
 
+/* --- Addresses --- */
+
+const char NET_LATE[] = "start the program again: it was not using std/net when it began";
+
+const char *net_split_address(const char *ptr, size_t len, net_address_t *out) {
+    out->text = xo_c_string(ptr, (int64_t)len);
+    if (out->text == nullptr || strchr(out->text, '/') != nullptr) {
+        return "this is no address: write it as example.com:80";
+    }
+    char *host = out->text;
+    char *colon = strrchr(host, ':');
+    char *close = strchr(host, ']');
+    if (colon == nullptr || (close != nullptr && close > colon)) {
+        return "this has no port: write it as example.com:80";
+    }
+    if (host[0] == '[' && close != nullptr && close + 1 == colon) {
+        host++;
+        *close = '\0';
+    } else if (memchr(host, ':', (size_t)(colon - host)) != nullptr) {
+        return "an IPv6 address needs brackets: write it as [::1]:80";
+    }
+    *colon = '\0';
+    const char *port = colon + 1;
+    size_t digits = strspn(port, "0123456789");
+    if (digits == 0 || digits > 5 || port[digits] != '\0' || strtol(port, nullptr, 10) > 65535) {
+        return "a port is a number from 0 to 65535";
+    }
+    if (host[0] == '\0') {
+        return "this has no host: write localhost for this computer, or 0.0.0.0 to let "
+               "others connect too";
+    }
+    out->host = host;
+    out->port = port;
+    return nullptr;
+}
+
+
+void net_write_address(xo_strbuf_t *sb, const struct sockaddr_storage *at) {
+    struct sockaddr_storage addr = *at;
+    socklen_t len = sizeof(struct sockaddr_in6);
+    if (addr.ss_family == AF_INET6) {
+        struct sockaddr_in6 six;
+        memcpy(&six, &addr, sizeof six);
+        /* An IPv4 client of a server for both. */
+        if (IN6_IS_ADDR_V4MAPPED(&six.sin6_addr)) {
+            struct sockaddr_in four = {.sin_family = AF_INET, .sin_port = six.sin6_port};
+            memcpy(&four.sin_addr, &six.sin6_addr.s6_addr[12], sizeof four.sin_addr);
+            memcpy(&addr, &four, sizeof four);
+        }
+    }
+    if (addr.ss_family == AF_INET) {
+        len = sizeof(struct sockaddr_in);
+    }
+    char host[NI_MAXHOST];
+    char port[NI_MAXSERV];
+    if (getnameinfo((const struct sockaddr *)&addr, len, host, sizeof host, port, sizeof port,
+                    NI_NUMERICHOST | NI_NUMERICSERV) != 0) {
+        xo_strbuf_str(sb, "unknown");
+        return;
+    }
+    bool six = addr.ss_family == AF_INET6;
+    xo_strbuf_str(sb, six ? "[" : "");
+    xo_strbuf_str(sb, host);
+    xo_strbuf_str(sb, six ? "]:" : ":");
+    xo_strbuf_str(sb, port);
+}
+
+void net_put_address(xo_strbuf_t *sb, int fd) {
+    struct sockaddr_storage at = {0};
+    socklen_t len = sizeof at;
+    (void)getsockname(fd, (struct sockaddr *)&at, &len);
+    net_write_address(sb, &at);
+}
+
 /* --- Names --- */
 
 /* The system can take much longer to look up a name than anybody wants to wait, and cannot
@@ -259,4 +333,53 @@ void net_tune(int fd) {
     (void)setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &on, sizeof on);
     (void)setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof idle);
     (void)setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &between, sizeof between);
+}
+
+/* --- Listening --- */
+
+static int listen_at(const struct addrinfo *at, int *out_fd) {
+    int fd = socket(at->ai_family, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    if (fd < 0) {
+        return errno;
+    }
+    /* A server can start again while the system still remembers its last connections. */
+    int on = 1;
+    (void)setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
+    if (bind(fd, at->ai_addr, at->ai_addrlen) != 0 || listen(fd, SOMAXCONN) != 0) {
+        int err = errno;
+        (void)close(fd);
+        return err;
+    }
+    *out_fd = fd;
+    return 0;
+}
+
+int net_listen_at(const char *address, size_t len, xo_str_t *out) {
+    net_address_t parts = {0};
+    struct addrinfo *list = nullptr;
+    int fd = -1;
+    int err = 0;
+    const char *why = xo_task_share_files() ? net_split_address(address, len, &parts) : NET_LATE;
+    if (why == nullptr) {
+        err = net_look_up(parts.host, parts.port, NET_NEVER, &list, &why);
+    }
+    free(parts.text);
+    if (why != nullptr) {
+        (void)net_fail(address, len, why, out);
+        return -1;
+    }
+    if (err == 0) {
+        /* A name such as localhost has addresses of both kinds. Everybody tries IPv4. */
+        const struct addrinfo *at = list;
+        while (at != nullptr && at->ai_family != AF_INET) {
+            at = at->ai_next;
+        }
+        err = listen_at(at != nullptr ? at : list, &fd);
+        freeaddrinfo(list);
+    }
+    if (err != 0) {
+        (void)net_fail_errno(address, len, err, 0, out);
+        return -1;
+    }
+    return fd;
 }

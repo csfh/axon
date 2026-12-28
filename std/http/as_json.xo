@@ -1,0 +1,8 @@
+; std/http/as_json - For std/http, whose own `json` leaves no room for the module of that name.
+/ std/json
+
+$ text = (x) {
+  ^ json.write(x)
+}
+
+\ text

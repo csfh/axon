@@ -416,8 +416,31 @@ static void xo_task_handle_drop(void *payload) {
     task_unref(t);
 }
 
+/* Lets go of the tasks that have ended, but for the failed ones, which frame_drain() reports:
+ * a block may start tasks for as long as the program runs. */
+static void frame_prune(xo_join_frame_t *frame) {
+    size_t kept = 0;
+    pthread_mutex_lock(&g_pool_mu);
+    for (size_t i = 0; i < frame->len; i++) {
+        xo_task_t *t = frame->tasks[i];
+        if (t->state != TASK_STATE_DONE || (t->outcome == XO_TASK_ERR && !t->joined)) {
+            frame->tasks[i] = frame->tasks[kept];
+            frame->tasks[kept++] = t;
+        }
+    }
+    pthread_mutex_unlock(&g_pool_mu);
+    while (frame->len > kept) {
+        task_unref(frame->tasks[--frame->len]);
+    }
+}
+
 static void frame_push_task(xo_join_frame_t *frame, xo_task_t *t) {
-    if (frame->len == frame->cap) {
+    bool full = frame->len == frame->cap;
+    if (full) {
+        frame_prune(frame);
+    }
+    /* Growing unless half of it is free now keeps the next look at all of them far away. */
+    if (full && frame->len > frame->cap / 2) {
         size_t new_cap = frame->cap > 0 ? frame->cap * 2 : 16;
         xo_task_t **next = nullptr;
         if (frame->tasks == frame->inline_tasks) {

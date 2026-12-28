@@ -26,6 +26,32 @@ static void put_escaped(xo_strbuf_t *sb, unsigned char c) {
     xo_strbuf_bytes(sb, three, 3);
 }
 
+static int hex_digit(char c) {
+    c = lower(c);
+    return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+}
+
+bool http_unescape(xo_strbuf_t *sb, http_text_t text, bool plus) {
+    bool ok = true;
+    char *to = xo_strbuf_room(sb, text.len);
+    for (size_t i = 0; i < text.len; i++) {
+        char c = text.ptr[i];
+        int high = c == '%' && text.len - i > 2 ? hex_digit(text.ptr[i + 1]) : -1;
+        int low = high >= 0 ? hex_digit(text.ptr[i + 2]) : -1;
+        if (low >= 0) {
+            c = (char)(high * 16 + low);
+            i += 2;
+        } else if (c == '%') {
+            ok = false;
+        } else if (c == '+' && plus) {
+            c = ' ';
+        }
+        *to++ = c;
+        sb->len++;
+    }
+    return ok;
+}
+
 void http_escape(xo_strbuf_t *sb, http_text_t text) {
     for (size_t i = 0; i < text.len; i++) {
         if (is_plain((unsigned char)text.ptr[i])) {
@@ -187,8 +213,7 @@ void http_free_url(http_url_t *url) {
     *url = (http_url_t){0};
 }
 
-/* Adds `path` without its "." and ".." parts. */
-static void put_path(xo_strbuf_t *sb, http_text_t path) {
+void http_put_path(xo_strbuf_t *sb, http_text_t path) {
     size_t root = sb->len;
     size_t i = 0;
     while (i < path.len) {
@@ -235,7 +260,7 @@ char *http_follow(const http_url_t *from, http_text_t to) {
                 bool query = to.len > 0 && to.ptr[0] == '?';
                 xo_strbuf_bytes(&sb, old.ptr, (int64_t)(query ? old_path : old.len));
             } else if (to.ptr[0] == '/') {
-                put_path(&sb, (http_text_t){to.ptr, path});
+                http_put_path(&sb, (http_text_t){to.ptr, path});
             } else {
                 while (old_path > 0 && old.ptr[old_path - 1] != '/') {
                     old_path--;
@@ -244,7 +269,7 @@ char *http_follow(const http_url_t *from, http_text_t to) {
                 xo_strbuf_init(&whole);
                 xo_strbuf_bytes(&whole, old.ptr, (int64_t)old_path);
                 xo_strbuf_bytes(&whole, to.ptr, (int64_t)path);
-                put_path(&sb, (http_text_t){whole.data, whole.len});
+                http_put_path(&sb, (http_text_t){whole.data, whole.len});
                 xo_strbuf_destroy(&whole);
             }
             xo_strbuf_bytes(&sb, to.ptr + path, (int64_t)(to.len - path));

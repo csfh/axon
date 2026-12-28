@@ -483,6 +483,31 @@ The rules it enforces:
   (`runtime/http/client.c`). For `https` the runtime loads the OpenSSL of the computer
   (version 3 or 4) when a program first needs it, and always checks the certificate;
   `SSL_CERT_FILE` names other authorities to trust (`runtime/http/tls.c`).
+
+  `http.serve` answers requests with what a function returns for each. A request has
+  `method`, `path`, `query(name)`, `header(name)`, and `body`:
+
+  ```
+  & {
+    http.serve("localhost:8080", (req) {
+      ? req.path == "/hello" {
+        ^ http.json({ hello: "world" })
+      }
+      ? req.path == "/" {
+        ^ http.reply(200, "<h1>Hello</h1>").header("Content-Type", "text/html")
+      }
+      ^ http.reply(404, "not found")
+    })
+  }
+  ```
+
+  It only returns when it cannot listen, and the `&` block then ends the program with the
+  reason. Each request runs in a task, which starts when all of it has arrived: one thread
+  watches all connections (`runtime/http/server.c`), so clients that are slow or silent
+  take none from the others. `path` has `%20` and the like replaced, and never has `..` in
+  it. A body can have 10 MB and all headers 64 KB; connections are closed after 60 seconds
+  without a request. `xo run --watch` swaps the code of a server while it runs. It speaks
+  HTTP/1.1 without encryption, for which it needs a server such as Caddy in front.
   `std/regex` has
   `compile`, `has`, `find`, `find_all`, `lines`, `replace`, and more on top of
   the engine in `runtime/regex/`, in the syntax of Perl. These are rows of one
@@ -719,13 +744,13 @@ src/base/      arena allocator, string slices, growable arrays, hash map, BLAKE3
 src/cache/     per-function content-addressed on-disk `.o` cache, and proven verdicts (`cache`)
 src/smt/       SMT-LIB2 verifier behind `xo verify`: `sorts`, `effects`, `encode`, `inst`, `calls`, `run`, `solver`
 src/modules/   module loader (`loader/{io,resolve,loader}`), and C23 `#embed` stdlib (`std_embed`)
-std/           versioned xo standard library (`std/io.xo`, `std/str.xo`, `std/list.xo`, `std/collection.xo`, `std/os.xo`, `std/fs.xo`, `std/time.xo`, `std/math.xo`, `std/json.xo`, `std/net.xo`, `std/http.xo`, `std/regex.xo`, `std/collections/map.xo`)
+std/           versioned xo standard library (`std/io.xo`, `std/str.xo`, `std/list.xo`, `std/collection.xo`, `std/os.xo`, `std/fs.xo`, `std/time.xo`, `std/math.xo`, `std/json.xo`, `std/net.xo`, `std/http.xo`, `std/http/as_json.xo`, `std/regex.xo`, `std/collections/map.xo`)
 examples/      small programs, `radix/`, a radix sort, and `ripgrep/`, a port of ripgrep in several modules
 src/syntax/    `spec`, `lexer/{lexer,scan}`, `parser/{parser,nodes,expr,stmt,contracts}`, `ast`, and `textmate`
 src/types/     `types/{types,literal,string}`, `rtcall`, `mathfn`, `scope/{table,expr,const,stmt,scope,interp,reach,shapes}`, `check/{sym,expr,expr_list,stmt,stdlist,specialize,diag,interp,print,shapes,methods,check}` (umbrella headers stay at `src/types/{types,scope,check}.h`)
 src/ir/        `ir/{types,inst,module}.h` (re-exported by `ir.h`), `lower/`, `region/`, `rc/`, `borrow`, `presize`, `inline/`, `bounds/`, `hash/`, `verify/`, and `print`
 src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,map_table,fn,object}`, `ops`, `order`, `print/{fmt,compound}`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, and `aot`
-runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_rows`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_sys`, `xo_fs`, public `xo_rt.h`), `json/`: `read` and `write` (the calls of `std/json`), `net/`: `dial` (waiting, names, connecting) and `net` (the calls of `std/net`), `http/`: `url`, `message`, `tls`, and `client` (the calls of `std/http`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
+runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_rows`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_sys`, `xo_fs`, public `xo_rt.h`), `json/`: `read` and `write` (the calls of `std/json`), `net/`: `dial` (waiting, names, connecting) and `net` (the calls of `std/net`), `http/`: `url`, `message`, `tls`, `client`, and `server` (the calls of `std/http`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
 tests/unit/    unit tests mirroring every `.c` file under `src/` and `runtime/` (`tests/unit/<dir>/<name>.c`)
 tests/golden/  golden test suites and fixtures (`lex`, `parse`, `check`, `ir`, `emit`, `run`, `verify`, `*.sh`)
 tests/         shared harness (`test.h`, `run_suites.sh`) and CLI/cache/watch/mem_limit/verify integration tests (`{cli,cache,watch,mem_limit,verify,ripgrep}.sh`); the verify ones that need a solver are skipped without `z3`

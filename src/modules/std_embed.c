@@ -56,6 +56,10 @@ static const uint8_t std_http_src[] = {
 #embed "../../std/http.xo"
 };
 
+static const uint8_t std_http_as_json_src[] = {
+#embed "../../std/http/as_json.xo"
+};
+
 static const uint8_t std_map_src[] = {
 #embed "../../std/collections/map.xo"
 };
@@ -132,6 +136,12 @@ static const std_file_t std_files[] = {
         .rel_path = "std/http.xo",
         .data = std_http_src,
         .len = sizeof std_http_src,
+    },
+    {
+        .module_name = "std/http/as_json",
+        .rel_path = "std/http/as_json.xo",
+        .data = std_http_as_json_src,
+        .len = sizeof std_http_as_json_src,
     },
     {
         .module_name = "std/collections/map",

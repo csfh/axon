@@ -1,0 +1,29 @@
+tests/golden/check/std_http_serve_errors.xo:13:27: error: shape 'request_in' has no field or method 'text'
+std/http.xo:211:9: note: in <fn#36>(request_in), called here
+std/http.xo:191:15: note: in answer(str, fn#36), called here
+tests/golden/check/std_http_serve_errors.xo:12:5: note: in serve(str, fn#36), called here
+tests/golden/check/std_http_serve_errors.xo:16:1: note: in parts(), called here
+std/http.xo:220:32: error: cannot access field 'status' on value of type str
+std/http.xo:191:15: note: in answer(str, fn#17), called here
+tests/golden/check/std_http_serve_errors.xo:5:5: note: in serve(str, fn#17), called here
+tests/golden/check/std_http_serve_errors.xo:9:1: note: in text(), called here
+std/http.xo:220:42: error: cannot access field 'headers' on value of type str
+std/http.xo:191:15: note: in answer(str, fn#17), called here
+tests/golden/check/std_http_serve_errors.xo:5:5: note: in serve(str, fn#17), called here
+tests/golden/check/std_http_serve_errors.xo:9:1: note: in text(), called here
+std/http.xo:220:53: error: cannot access field 'body' on value of type str
+std/http.xo:191:15: note: in answer(str, fn#17), called here
+tests/golden/check/std_http_serve_errors.xo:5:5: note: in serve(str, fn#17), called here
+tests/golden/check/std_http_serve_errors.xo:9:1: note: in text(), called here
+std/http.xo:226:24: error: field 'status' of shape 'reply_out' expects i64, found str
+tests/golden/check/std_http_serve_errors.xo:20:7: note: in reply(str, i64), called here
+std/http.xo:211:9: note: in <fn#62>(request_in), called here
+std/http.xo:191:15: note: in answer(str, fn#62), called here
+tests/golden/check/std_http_serve_errors.xo:19:5: note: in serve(str, fn#62), called here
+tests/golden/check/std_http_serve_errors.xo:23:1: note: in numbers(), called here
+std/http.xo:226:38: error: field 'body' of shape 'reply_out' expects str, found i64
+tests/golden/check/std_http_serve_errors.xo:20:7: note: in reply(str, i64), called here
+std/http.xo:211:9: note: in <fn#62>(request_in), called here
+std/http.xo:191:15: note: in answer(str, fn#62), called here
+tests/golden/check/std_http_serve_errors.xo:19:5: note: in serve(str, fn#62), called here
+tests/golden/check/std_http_serve_errors.xo:23:1: note: in numbers(), called here

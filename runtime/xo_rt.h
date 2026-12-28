@@ -534,6 +534,16 @@ uint8_t xo_http_header(const char *headers, int64_t len, const char *name, int64
                        xo_str_t *out);
 int64_t xo_http_status(const char *reply, int64_t len);
 int64_t xo_http_body_end(const char *reply, int64_t len);
+/* Answering requests (runtime/http/server.c). Both servers and the requests that
+ * xo_http_next() waits for are strings that only this module can use. */
+uint8_t xo_http_listen(const char *address, int64_t len, xo_str_t *out);
+uint8_t xo_http_next(const char *server, int64_t len, xo_str_t *out);
+int64_t xo_http_part_end(const char *asked, int64_t len, int64_t i);
+uint8_t xo_http_query(const char *query, int64_t len, const char *name, int64_t name_len,
+                      xo_str_t *out);
+void xo_http_answer(const char *asked, int64_t len, void *owner, int64_t status,
+                    const char *headers, int64_t headers_len, void *headers_owner,
+                    const char *body, int64_t body_len, void *body_owner);
 
 /*
  * Regular expressions (runtime/regex/), in the same calling convention. A

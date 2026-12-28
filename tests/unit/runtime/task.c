@@ -147,9 +147,31 @@ static void test_join_frame_first_error_order(void) {
     CHECK(xo_task_shutdown(0) == 0);
 }
 
+/* A block that starts tasks forever only remembers those that run and those that failed. */
+static void test_join_frame_forgets(void) {
+    xo_join_frame_t frame;
+    xo_task_frame_enter(&frame);
+    for (int i = 0; i < 20000; i++) {
+        bool fails = i == 3 || i == 15000;
+        err_env_t *env =
+            (err_env_t *)xo_rc_alloc(sizeof *env, alignof(err_env_t), nullptr);
+        env->code = i;
+        xo_rc_release(xo_task_spawn(fails ? run_fail_code : run_check_mode, env));
+    }
+    /* No more than 1024 can wait, and 16 run. */
+    CHECK(frame.cap <= 4096);
+
+    int64_t err_val = 0;
+    uint64_t err_hash = 0;
+    CHECK(xo_task_frame_exit(&frame, &err_val, sizeof err_val, &err_hash) == 1);
+    CHECK(err_val == 3);
+    CHECK(xo_task_shutdown(0) == 0);
+}
+
 int main(void) {
     RUN(test_atomic_rc_and_overflow_helping);
     RUN(test_join_frame_first_error_order);
+    RUN(test_join_frame_forgets);
     RUN(test_count_mode);
     return test_failures != 0;
 }

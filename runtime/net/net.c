@@ -66,78 +66,6 @@ static uint8_t fail_socket(const socket_t *s, int err, int64_t timeout, xo_str_t
                     err == ERR_CLOSED ? "this was closed" : "a line of more than 1 MB", out);
 }
 
-/* --- Addresses --- */
-
-typedef struct {
-    char *text; /* from malloc(); the host is a part of it */
-    const char *host;
-    const char *port;
-} address_t;
-
-/* Takes "host:port" or "[::1]:port" apart. Returns null, or what is wrong with it. */
-static const char *split_address(const char *ptr, int64_t len, address_t *out) {
-    out->text = xo_c_string(ptr, len);
-    if (out->text == nullptr || strchr(out->text, '/') != nullptr) {
-        return "this is no address: write it as example.com:80";
-    }
-    char *host = out->text;
-    char *colon = strrchr(host, ':');
-    char *close = strchr(host, ']');
-    if (colon == nullptr || (close != nullptr && close > colon)) {
-        return "this has no port: write it as example.com:80";
-    }
-    if (host[0] == '[' && close != nullptr && close + 1 == colon) {
-        host++;
-        *close = '\0';
-    } else if (memchr(host, ':', (size_t)(colon - host)) != nullptr) {
-        return "an IPv6 address needs brackets: write it as [::1]:80";
-    }
-    *colon = '\0';
-    const char *port = colon + 1;
-    size_t digits = strspn(port, "0123456789");
-    if (digits == 0 || digits > 5 || port[digits] != '\0' || strtol(port, nullptr, 10) > 65535) {
-        return "a port is a number from 0 to 65535";
-    }
-    if (host[0] == '\0') {
-        return "this has no host: write localhost for this computer, or 0.0.0.0 to let "
-               "others connect too";
-    }
-    out->host = host;
-    out->port = port;
-    return nullptr;
-}
-
-/* Writes "127.0.0.1:80" or "[::1]:80". */
-static void write_address(xo_strbuf_t *sb, const struct sockaddr_storage *at) {
-    struct sockaddr_storage addr = *at;
-    socklen_t len = sizeof(struct sockaddr_in6);
-    if (addr.ss_family == AF_INET6) {
-        struct sockaddr_in6 six;
-        memcpy(&six, &addr, sizeof six);
-        /* An IPv4 client of a server for both. */
-        if (IN6_IS_ADDR_V4MAPPED(&six.sin6_addr)) {
-            struct sockaddr_in four = {.sin_family = AF_INET, .sin_port = six.sin6_port};
-            memcpy(&four.sin_addr, &six.sin6_addr.s6_addr[12], sizeof four.sin_addr);
-            memcpy(&addr, &four, sizeof four);
-        }
-    }
-    if (addr.ss_family == AF_INET) {
-        len = sizeof(struct sockaddr_in);
-    }
-    char host[NI_MAXHOST];
-    char port[NI_MAXSERV];
-    if (getnameinfo((const struct sockaddr *)&addr, len, host, sizeof host, port, sizeof port,
-                    NI_NUMERICHOST | NI_NUMERICSERV) != 0) {
-        xo_strbuf_str(sb, "unknown");
-        return;
-    }
-    bool six = addr.ss_family == AF_INET6;
-    xo_strbuf_str(sb, six ? "[" : "");
-    xo_strbuf_str(sb, host);
-    xo_strbuf_str(sb, six ? "]:" : ":");
-    xo_strbuf_str(sb, port);
-}
-
 /* --- Sockets as strings --- */
 
 static void drop_socket(void *payload) {
@@ -159,13 +87,13 @@ static uint8_t make_socket(int fd, bool is_server, xo_str_t *out) {
     (void)getsockname(fd, (struct sockaddr *)&here, &here_len);
     xo_strbuf_t sb;
     xo_strbuf_init(&sb);
-    write_address(&sb, &here);
+    net_write_address(&sb, &here);
     size_t peer = 0;
     if (!is_server) {
         (void)getpeername(fd, (struct sockaddr *)&there, &there_len);
         xo_strbuf_str(&sb, " -> ");
         peer = sb.len;
-        write_address(&sb, &there);
+        net_write_address(&sb, &there);
         net_tune(fd);
     }
     socket_t *s = xo_rc_alloc(sizeof *s + sb.len, alignof(socket_t), drop_socket);
@@ -223,10 +151,6 @@ static int leave(socket_t *s, pthread_mutex_t *lock, int err) {
     return closed && err != 0 ? ERR_CLOSED : err;
 }
 
-/* A program that std/net came to while it runs, as `xo run --watch` allows, may have started
- * its tasks without a table of files for all of them. */
-static const char LATE[] = "start the program again: it was not using std/net when it began";
-
 void xo_net_share(void) {
     (void)xo_task_share_files();
 }
@@ -234,12 +158,12 @@ void xo_net_share(void) {
 /* --- Connecting --- */
 
 uint8_t xo_net_connect(const char *address, int64_t len, int64_t timeout, xo_str_t *out) {
-    address_t parts = {0};
+    net_address_t parts = {0};
     struct addrinfo *list = nullptr;
     int64_t deadline = net_deadline(timeout);
     int fd = -1;
     int err = 0;
-    const char *why = xo_task_share_files() ? split_address(address, len, &parts) : LATE;
+    const char *why = xo_task_share_files() ? net_split_address(address, (size_t)len, &parts) : NET_LATE;
     if (why == nullptr) {
         err = net_look_up(parts.host, parts.port, deadline, &list, &why);
     }
@@ -257,47 +181,9 @@ uint8_t xo_net_connect(const char *address, int64_t len, int64_t timeout, xo_str
 
 /* --- Servers --- */
 
-static int listen_at(const struct addrinfo *at, int *out_fd) {
-    int fd = socket(at->ai_family, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
-    if (fd < 0) {
-        return errno;
-    }
-    /* A server can start again while the system still remembers its last connections. */
-    int on = 1;
-    (void)setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
-    if (bind(fd, at->ai_addr, at->ai_addrlen) != 0 || listen(fd, SOMAXCONN) != 0) {
-        int err = errno;
-        (void)close(fd);
-        return err;
-    }
-    *out_fd = fd;
-    return 0;
-}
-
 uint8_t xo_net_listen(const char *address, int64_t len, xo_str_t *out) {
-    address_t parts = {0};
-    struct addrinfo *list = nullptr;
-    int fd = -1;
-    int err = 0;
-    const char *why = xo_task_share_files() ? split_address(address, len, &parts) : LATE;
-    if (why == nullptr) {
-        err = net_look_up(parts.host, parts.port, NET_NEVER, &list, &why);
-    }
-    free(parts.text);
-    if (why != nullptr) {
-        return net_fail(address, (size_t)len, why, out);
-    }
-    if (err == 0) {
-        /* A name such as localhost has addresses of both kinds. Everybody tries IPv4. */
-        const struct addrinfo *at = list;
-        while (at != nullptr && at->ai_family != AF_INET) {
-            at = at->ai_next;
-        }
-        err = listen_at(at != nullptr ? at : list, &fd);
-        freeaddrinfo(list);
-    }
-    return err == 0 ? make_socket(fd, true, out)
-                    : net_fail_errno(address, (size_t)len, err, 0, out);
+    int fd = net_listen_at(address, (size_t)len, out);
+    return fd < 0 ? 0 : make_socket(fd, true, out);
 }
 
 uint8_t xo_net_accept(const char *socket, int64_t len, xo_str_t *out) {

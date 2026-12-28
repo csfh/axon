@@ -16,6 +16,7 @@
 #include <poll.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <sys/socket.h>
 
 #include "xo_internal.h"
 
@@ -29,6 +30,23 @@ int64_t net_deadline(int64_t timeout);
 int net_wait(struct pollfd *fds, size_t n, int64_t deadline);
 int net_wait_one(int fd, short events, int64_t deadline);
 
+typedef struct {
+    char *text; /* from malloc(); the host is a part of it */
+    const char *host;
+    const char *port;
+} net_address_t;
+
+/* Takes "host:port" or "[::1]:port" apart. Returns null, or what is wrong with it. */
+const char *net_split_address(const char *ptr, size_t len, net_address_t *out);
+
+/* Adds "127.0.0.1:80" or "[::1]:80". The second takes the address that `fd` has here. */
+void net_write_address(xo_strbuf_t *sb, const struct sockaddr_storage *at);
+void net_put_address(xo_strbuf_t *sb, int fd);
+
+/* The error of a program that std/net came to while it runs, as `xo run --watch` allows. It
+ * may have started its tasks without a table of files for all of them. */
+extern const char NET_LATE[];
+
 /* The addresses of `host`, for freeaddrinfo(). When there are none it returns -1, and `why`
  * says what is wrong. */
 int net_look_up(const char *host, const char *port, int64_t deadline, struct addrinfo **out,
@@ -36,6 +54,9 @@ int net_look_up(const char *host, const char *port, int64_t deadline, struct add
 
 /* Connects to the first of `list` that answers. */
 int net_connect_any(const struct addrinfo *list, int64_t deadline, int *out_fd);
+
+/* Lets others connect to "host:port". Returns a socket, or -1 with an error in `out`. */
+int net_listen_at(const char *address, size_t len, xo_str_t *out);
 
 /* Sends at once what is written, and notices in three minutes who vanished without a word. */
 void net_tune(int fd);

@@ -1,4 +1,4 @@
-; std/http - Asking web servers.
+; std/http - Asking web servers, and being one.
 ;
 ;   $ find_name = (id) {
 ;     & name = {
@@ -10,25 +10,46 @@
 ;     ^ name
 ;   }
 ;
+;   & {
+;     http.serve("localhost:8080", (req) {
+;       ? req.path == "/hello" {
+;         ^ http.json({ hello: "world" })
+;       }
+;       ^ http.reply(404, "not found")
+;     })
+;   }
+;
 ; A server that answers with an error, such as 404, has answered: that is a reply with this
 ; `status`. An err is when there was no reply.
 ;
-; https uses the OpenSSL of the computer, and always checks who answers.
+; https uses the OpenSSL of the computer, and always checks who answers. A server only
+; speaks http, so for https it needs another one in front, such as Caddy or nginx.
 / runtime
+/ std/http/as_json
 
 # TIMEOUT = 30s
 
-; What a reply ends with, for this module only (see runtime/http/client.c).
+; What the string of a reply ends with (see runtime/http/client.c).
 # TAIL = 24
 
-% reply {
+; Parts of the string of a request, by their place (see runtime/http/server.c).
+# BODY = 0
+# METHOD = 1
+# PATH = 2
+# QUERY = 3
+# HEADERS = 4
+
+# WRONG = -1
+
+; What a server answered.
+% reply_in {
   $ status = 0
   $ body = ''
   $ headers = '' ; one on each line, as "Name: value"
 }
 
 ; A request that is being made.
-% outgoing {
+% request_out {
   $ method = 'GET'
   $ url = ''
   $ headers = ''
@@ -48,12 +69,28 @@ $ post = (url, body) {
   ^ request('POST', url).body(body).send()
 }
 
-; A request to add more to: http.request("PUT", url).header("Accept", "text/csv").send()
-$ request = (method, url) {
-  ^ outgoing{ method: method, url: url }
+; What a client asks.
+% request_in {
+  $ method = '' ; "GET"
+  $ path = ''   ; "/a b" for "/a%20b?c=d", always without "." and ".." in it
+  $ body = ''
+  $ headers = '' ; one on each line, as "Name: value"
+  $ asked = ''   ; its query, with "?" in front
 }
 
-@ outgoing {
+; An answer that is being made. If it cannot be sent, `status` is WRONG, and `body` says why.
+% reply_out {
+  $ status = 200
+  $ body = ''
+  $ headers = ''
+}
+
+; A request to add more to: http.request("PUT", url).header("Accept", "text/csv").send()
+$ request = (method, url) {
+  ^ request_out{ method: method, url: url }
+}
+
+@ request_out {
   ; Adds a header.
   $ header = (name, value) {
     ? .problem != '' {
@@ -99,7 +136,7 @@ $ request = (method, url) {
     | runtime.http_send(.method, .url, .headers, .text, .limit) {
       $ text {
         $ end = runtime.http_body_end(text)
-        ^ reply{
+        ^ reply_in{
           status: runtime.http_status(text),
           body: cut(text, 0, end),
           headers: cut(text, end, text.len - TAIL)
@@ -112,7 +149,7 @@ $ request = (method, url) {
   }
 
   $ with = (url, headers, text, limit, problem) {
-    ^ outgoing{
+    ^ request_out{
       method: .method,
       url: url,
       headers: headers,
@@ -123,7 +160,7 @@ $ request = (method, url) {
   }
 }
 
-@ reply {
+@ reply_in {
   ; The value of a header, or none. Of several with that name, all with ", " between them.
   $ header = (name) {
     | runtime.http_header(.headers, name) {
@@ -132,6 +169,107 @@ $ request = (method, url) {
       }
       ! e {
         ^
+      }
+    }
+  }
+}
+
+; Answers requests to "host:port", each with what `handler` returns for it: a reply(), a
+; json(), or what get() and the like gave. It does not return, unless it cannot listen there:
+; result(unit, str). With the host localhost only programs on this computer can ask, with
+; 0.0.0.0 everybody.
+;
+; Every request runs in a task of its own, as soon as it has arrived with all of its body, so
+; clients that are slow or say nothing cost no thread. A body can have 10 MB.
+$ serve = (address, handler) {
+  | runtime.http_listen(address) {
+    $ server {
+      ~ problem = ''
+      * problem == '' {
+        | runtime.http_next(server) {
+          $ asked {
+            + answer(asked, handler)
+          }
+          ! e {
+            ~ problem = e
+          }
+        }
+      }
+      ! problem
+    }
+    ! e {
+      ! e
+    }
+  }
+}
+
+$ answer = (asked, handler) {
+  $ body = runtime.http_part_end(asked, BODY)
+  $ method = runtime.http_part_end(asked, METHOD)
+  $ path = runtime.http_part_end(asked, PATH)
+  $ query = runtime.http_part_end(asked, QUERY)
+  $ r = handler(
+    request_in{
+      body: cut(asked, 0, body),
+      method: cut(asked, body, method),
+      path: cut(asked, method, path),
+      asked: cut(asked, path, query),
+      headers: cut(asked, query, asked.len)
+    }
+  )
+  runtime.http_answer(asked, r.status, r.headers, r.body)
+}
+
+; An answer of plain text, unless a header says something else:
+; http.reply(200, "<h1>Hello</h1>").header("Content-Type", "text/html")
+$ reply = (status, body) {
+  ^ reply_out{ status: status, body: body }
+}
+
+; An answer with status 200 and any value as JSON.
+$ json = (value) {
+  ^ reply_out{ body: as_json.text(value), headers: "Content-Type: application/json\n" }
+}
+
+@ request_in {
+  ; What the URL has for ?name=, or none.
+  $ query = (name) {
+    | runtime.http_query(.asked, name) {
+      $ value {
+        ^ value
+      }
+      ! e {
+        ^
+      }
+    }
+  }
+
+  ; The value of a header, or none. Of several with that name, all with ", " between them.
+  $ header = (name) {
+    | runtime.http_header(.headers, name) {
+      $ value {
+        ^ value
+      }
+      ! e {
+        ^
+      }
+    }
+  }
+}
+
+@ reply_out {
+  ; Adds a header. With one that cannot be, such as a value with a line break in it, clients
+  ; get a status 500, and stderr says why.
+  $ header = (name, value) {
+    ? .status == WRONG {
+      ^ .
+    }
+    | runtime.http_add_header(.headers, name, value) {
+      $ headers {
+        ^ reply_out{ status: .status, body: .body, headers: headers }
+      }
+      ! e {
+        ^ reply_out{ status: WRONG, body: e }
       }
     }
   }
@@ -148,4 +286,4 @@ $ cut = (text, from, end) {
   }
 }
 
-\ get, post, request
+\ get, post, request, serve, reply, json
