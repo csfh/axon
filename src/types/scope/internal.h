@@ -84,6 +84,9 @@ typedef struct fn_ctx_t {
     /* The AST_FUNCTION being resolved, or 0 for <main>. */
     node_id_t fn;
 
+    /* True for the body of a task. */
+    bool is_task;
+
     /* Body scope id (used for synthetic capture slots). */
     uint32_t body_scope;
 
@@ -302,6 +305,7 @@ bool sc_match_exhaustive(const ast_t *ast, node_id_t id);
 bool sc_match_completes(const resolver_t *r, node_id_t id);
 bool sc_loop_completes(const resolver_t *r, const ast_node_t *node, node_id_t id);
 uint32_t sc_node_line(const ast_t *ast, node_id_t id);
+bool sc_none_goes_on(resolver_t *r, node_id_t id);
 void sc_report_unreachable(resolver_t *r, node_id_t at, node_id_t stop);
 bool sc_is_option_shape(const fn_ctx_t *ctx, bool falls_off);
 bool sc_report_script_option_shape(resolver_t *r, const fn_ctx_t *ctx, bool falls_off);

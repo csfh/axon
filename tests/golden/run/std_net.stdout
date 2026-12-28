@@ -1,0 +1,41 @@
+[some("[1: one][2: ][3: three]"), some("[1: x]")]
+talked
+(ok(unit), 8388611, 524288)
+ab
+
+
+cd
+end
+ok(unit)
+|
+127.0.0.1:PORT
+err("127.0.0.1:PORT: timed out after 50ms")
+err("127.0.0.1:PORT: timed out after 50ms")
+ok(some("first"))
+ok(some("second"))
+127.0.0.1:PORT: timed out after 50ms
+err("127.0.0.1:PORT: this was closed") err("127.0.0.1:PORT: this was closed")
+ok(none)
+|
+err("127.0.0.1:PORT: this was closed")
+err("127.0.0.1:PORT: Connection refused (os error 111)")
+err("127.0.0.1:PORT: this was closed")
+ok(unit)
+ok(some("still open"))
+err("127.0.0.1:PORT: this was closed")
+|
+err("127.0.0.1:PORT: Address already in use (os error 98)")
+ok(unit)
+|
+|
+|
+ok(unit)
+localhost: this has no port: write it as example.com:80
+localhost:: a port is a number from 0 to 65535
+:80: this has no host: write localhost for this computer, or 0.0.0.0 to let others connect too
+localhost:http: a port is a number from 0 to 65535
+localhost:65536: a port is a number from 0 to 65535
+::1:80: an IPv6 address needs brackets: write it as [::1]:80
+[::1]: this has no port: write it as example.com:80
+http://localhost:80: this is no address: write it as example.com:80
+: this has no port: write it as example.com:80

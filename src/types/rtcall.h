@@ -7,8 +7,8 @@
  * symbol table; the checker, IR passes, and codegen read the row.
  *
  * C ABI. Arguments are passed in order: `str` as `(const char *ptr, int64_t
- * len)`, `i64` as `int64_t`, and `[i64]` as `const xo_list_t *`. The result
- * shape decides the rest:
+ * len)`, `i64` as `int64_t`, `duration` as `int64_t` nanoseconds, and `[i64]`
+ * as `const xo_list_t *`. The result shape decides the rest:
  *
  *   RTCALL_UNIT      void f(args...)
  *   RTCALL_I64       int64_t f(args...)
@@ -56,7 +56,7 @@ typedef struct rtcall_t {
     const char *symbol; /* C function in runtime/ */
     rtcall_ret_t ret;
     uint8_t nargs;
-    type_id_t args[RTCALL_MAX_ARGS]; /* TYPE_STR, TYPE_I64, or RTCALL_ARG_INTS */
+    type_id_t args[RTCALL_MAX_ARGS]; /* str, i64, duration, or RTCALL_ARG_INTS */
 } rtcall_t;
 
 /* Not a valid index in the table. */
@@ -67,6 +67,10 @@ uint32_t rtcall_find(str_t name);
 
 /* The row at `id`, or nullptr when out of range. */
 const rtcall_t *rtcall_get(uint32_t id);
+
+/* Whether what the call opens has to be open in other threads too. A program with such a call
+ * starts with `net_share`: otherwise the threads of tasks have a table of files of their own. */
+bool rtcall_shares_files(const rtcall_t *call);
 
 /* The xo type of argument `i`, or TYPE_NONE when out of memory. */
 type_id_t rtcall_arg_type(type_table_t *types, const rtcall_t *call, uint32_t i);

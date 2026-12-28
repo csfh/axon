@@ -381,6 +381,19 @@ static void lower_effect_none_exit(lower_t *l) {
     if (target_idx != SIZE_MAX) {
         effect_lower_ctx_t *eff = &l->effects.items[target_idx];
         lw_emit_unwind_scope_range(l, cur_depth, eff->scope_depth);
+        if (eff->is_join) {
+            /* Like a `^` without a value. */
+            if (eff->ok_slot != UINT32_MAX) {
+                ir_inst_t u = {.op = IR_CONST_UNIT, .tok_op = TOK_EOF, .type = TYPE_UNIT,
+                               .aux_type = TYPE_NONE};
+                ir_val_t uv = lw_emit_inst(l, u, true);
+                lw_emit_store_slot(l, eff->ok_slot,
+                                   lw_maybe_wrap_sum(l, uv, TYPE_UNIT, eff->ok_ty));
+            }
+            lw_emit_br(l, eff->ok_exit_bb);
+            eff->ok_exit_reachable = true;
+            return;
+        }
         if (eff->bound_ty != TYPE_UNIT) {
             ir_val_t stored = lw_wrap_effect_value(l, eff, IR_VAL_NONE, TYPE_UNIT, false);
             lw_emit_store_slot(l, eff->bound_slot, stored);
@@ -414,11 +427,13 @@ static void lower_effect_none_exit(lower_t *l) {
         return;
     }
     const result_sig_t *rs = type_result_sig(&l->check->types, ret_ty);
-    if (rs != nullptr && type_is_option(&l->check->types, rs->ok)) {
+    if (rs != nullptr && (rs->ok == TYPE_UNIT || type_is_option(&l->check->types, rs->ok))) {
         ir_inst_t u = {.op = IR_CONST_UNIT, .tok_op = TOK_EOF, .type = TYPE_UNIT,
                        .aux_type = TYPE_NONE};
         ir_val_t uv = lw_emit_inst(l, u, true);
-        ir_val_t none_v = lw_emit_union_wrap(l, uv, TYPE_UNIT, rs->ok, 1);
+        ir_val_t none_v = rs->ok == TYPE_UNIT
+                              ? uv
+                              : lw_emit_union_wrap(l, uv, TYPE_UNIT, rs->ok, 1);
         ir_val_t wrapped = lw_emit_union_wrap(l, none_v, rs->ok, ret_ty, 0);
         lw_emit_unwind_scope_range(l, cur_depth, 0);
         lw_emit_ret(l, wrapped);

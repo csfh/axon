@@ -480,6 +480,8 @@ void sc_resolve_expr(resolver_t *r, node_id_t id) {
                                    mathfn_find(mname) != MATH_FN_COUNT) {
                             bool math = mathfn_find(mname) != MATH_FN_COUNT;
                             r->out->flags[id] |= math ? RESOLVE_F_MATH : RESOLVE_F_RTCALL;
+                            r->out->shares_files = r->out->shares_files ||
+                                                   (!math && rtcall_shares_files(rtcall_get(rtcall_find(mname))));
                             uint32_t want = math ? mathfn_get(mathfn_find(mname))->nargs
                                                  : rtcall_get(rtcall_find(mname))->nargs;
                             if (args.len != want) {

@@ -1,0 +1,77 @@
+shape connection
+  $ field socket: str (default)
+  $ method read
+  $ method read_line
+  $ method write
+  $ method timeout
+  $ method address
+  $ method close
+shape server
+  $ field socket: str (default)
+  $ method accept
+  $ method address
+  $ method close
+instance 0 <main>() -> unit
+  #8 field: fn#81
+  #10 call: <error> -> instance 1
+  #11 number: i64
+  #13 ident: <error> param sym 34 conn slot 30:4
+  #16 ident: <error> param sym 35 e slot 31:5
+  #20 field: fn#81
+  #22 call: result(connection, str) -> instance 2
+  #23 string: str
+  #25 ident: connection param sym 36 conn slot 32:6
+  #28 ident: connection sym 36 conn
+  #29 field: fn#270
+  #31 call: <error> -> instance 3
+  #32 number: i64
+  #34 ident: connection sym 36 conn
+  #35 field: fn#284
+  #37 call: connection -> instance 4
+  #38 number: i64
+  #40 ident: connection sym 36 conn
+  #43 call: <error>
+  #45 ident: str param sym 37 e slot 33:7
+  #49 field: fn#81
+  #51 call: result(connection, str) -> instance 2
+  #52 string: str
+  #55 call: <error>
+  #61 bind_item: duration # sym 4 CONNECT_TIMEOUT slot 0:3
+  #63 duration: duration
+  #79 bind_item: fn#81 $ sym 1 connect slot 0:0
+  #81 function: fn#81
+  #108 bind_item: fn#110 $ sym 2 listen slot 0:1
+  #110 function: fn#110
+  #320 bind_item: fn#322 $ sym 3 address_of slot 0:2
+  #322 function: fn#322
+instance 1 connect(i64) -> <error>
+  #82 ident: i64 param sym 5 address slot 1:0
+  #88 call: <error>
+  #89 ident: i64 sym 5 address
+  #90 ident: duration sym 4 CONNECT_TIMEOUT
+  #92 ident: <error> param sym 6 socket slot 2:1
+  #100 ident: <error> sym 6 socket
+  #101 named_struct: connection
+  #103 ident: <error> param sym 7 e slot 3:2
+  #106 ident: <error> sym 7 e
+instance 2 connect(str) -> result(connection, str)
+  #82 ident: str param sym 5 address slot 1:0
+  #88 call: result(str, str)
+  #89 ident: str sym 5 address
+  #90 ident: duration sym 4 CONNECT_TIMEOUT
+  #92 ident: str param sym 6 socket slot 2:1
+  #100 ident: str sym 6 socket
+  #101 named_struct: connection
+  #103 ident: str param sym 7 e slot 3:2
+  #106 ident: str sym 7 e
+instance 3 connection.write(connection, i64) -> <error>
+  #271 ident: i64 param sym 25 text slot 22:1
+  #277 call: <error>
+  #278 receiver: str
+  #280 ident: i64 sym 25 text
+instance 4 connection.timeout(connection, i64) -> connection
+  #285 ident: i64 param sym 27 t slot 23:1
+  #291 call: <error>
+  #292 receiver: str
+  #294 ident: i64 sym 27 t
+  #296 receiver: connection

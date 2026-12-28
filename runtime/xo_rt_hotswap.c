@@ -12,7 +12,9 @@
 #include <errno.h>
 #include <stdatomic.h>
 #include <stdlib.h>
+#include <sys/eventfd.h>
 #include <time.h>
+#include <unistd.h>
 
 typedef struct xo_fn_chunk_t {
     _Atomic(void *) slots[XO_FN_SLOT_CHUNK];
@@ -125,16 +127,48 @@ void xo_fn_table_reset(void) {
     unlock_table();
 }
 
+/* An eventfd that can be read while a stop is requested, once somebody asked for it. */
+static _Atomic(int) rt_stop_fd = -1;
+
+int xo_rt_stop_fd(void) {
+    int fd = atomic_load(&rt_stop_fd);
+    if (fd < 0) {
+        int made = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+        if (made < 0) {
+            return -1;
+        }
+        if (atomic_compare_exchange_strong(&rt_stop_fd, &fd, made)) {
+            fd = made;
+        } else {
+            (void)close(made);
+        }
+    }
+    return fd;
+}
+
+/* May be called by a signal handler. */
 void xo_rt_request_stop(void) {
-    atomic_store_explicit(&rt_stop_flag, 1, memory_order_release);
+    atomic_store(&rt_stop_flag, 1);
+    int fd = atomic_load(&rt_stop_fd);
+    if (fd >= 0) {
+        int err = errno;
+        uint64_t one = 1;
+        (void)!write(fd, &one, sizeof one);
+        errno = err;
+    }
 }
 
 void xo_rt_clear_stop(void) {
-    atomic_store_explicit(&rt_stop_flag, 0, memory_order_release);
+    atomic_store(&rt_stop_flag, 0);
+    int fd = atomic_load(&rt_stop_fd);
+    if (fd >= 0) {
+        uint64_t count;
+        (void)!read(fd, &count, sizeof count);
+    }
 }
 
 int xo_rt_stop_requested(void) {
-    return atomic_load_explicit(&rt_stop_flag, memory_order_acquire);
+    return atomic_load(&rt_stop_flag);
 }
 
 void xo_rt_set_stop_hook(void (*hook)(void)) {

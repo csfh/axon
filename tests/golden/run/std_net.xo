@@ -1,0 +1,244 @@
+; std/net: servers and their clients in one program. Every server gets a free port, so
+; what is printed leaves the number out.
+/ std/io
+/ std/net
+/ std/str
+
+$ hide = (text, address) {
+  ^ str.replace(text, str.replace(address, '127.0.0.1', ''), ':PORT')
+}
+
+; Answers every line until the client has finished.
+$ echo = (conn) {
+  & r = {
+    ~ n = 0
+    * {
+      $ line = conn.read_line()
+      ~ n = n + 1
+      conn.write("{n}: {line}\r\n")
+    }
+  }
+  ^ r
+}
+
+; Takes `n` clients, each in a task.
+$ serve = (server, n) {
+  - {
+    * i: 1..n {
+      | server.accept() {
+        $ conn {
+          + echo(conn)
+        }
+        ! e {
+          io.print(e)
+        }
+      }
+    }
+  }
+}
+
+$ ask = (address, lines) {
+  & r = {
+    $ conn = net.connect(address)
+    ~ answers = ''
+    * line: lines {
+      conn.write("{line}\n")
+      $ answer = conn.read_line()
+      ~ answers = "{answers}[{answer}]"
+    }
+    ^ answers
+  }
+  ^ r
+}
+
+$ talk = () {
+  & r = {
+    $ server = net.listen('127.0.0.1:0')
+    $ address = server.address()
+    + serving = serve(server, 3)
+    + a = ask(address, ['one', '', 'three'])
+    + b = ask(address, ['x'])
+    + c = ask(address, [str.repeat('long ', 50000)])
+    - x = a
+    - y = b
+    - z = c
+    - serving
+    io.print([x, y])
+    ^ z
+  }
+  | r {
+    $ z {
+      io.print('talked')
+    }
+    ! e {
+      io.print(e)
+    }
+  }
+}
+talk()
+
+; What arrives is what was sent, also when it is more than fits anywhere.
+$ count = (server) {
+  ~ size = 0
+  ~ sum = 0
+  & r = {
+    $ conn = server.accept()
+    * {
+      $ part = conn.read()
+      ~ size = size + part.len
+      ~ sum = sum + str.count_byte(part, 120, 0, part.len)
+    }
+  }
+  io.print((r, size, sum))
+}
+$ send = (address) {
+  & r = {
+    $ conn = net.connect(address)
+    $ text = str.repeat('0123456789abcdex', 65536)
+    * i: 1..8 {
+      conn.write(text)
+    }
+    conn.write('')
+    conn.write('end')
+  }
+  ^ r
+}
+
+; Lines that come in pieces, one without an end, and what read() leaves alone.
+$ lines = (server) {
+  & r = {
+    $ conn = server.accept()
+    * {
+      $ line = conn.read_line()
+      io.print(line)
+    }
+  }
+  io.print(r)
+}
+$ pieces = (address) {
+  & r = {
+    $ conn = net.connect(address)
+    * part: ["a", "b\r", "\n\r\n\n", "c\rd\ne", "nd"] {
+      conn.write(part)
+    }
+  }
+  ^ r
+}
+
+$ failures = (server) {
+  $ address = server.address()
+  & r = {
+    $ conn = net.connect(address)
+    $ other = server.accept()
+    io.print(conn.address() == address)
+    io.print(hide(conn.address(), address))
+    io.print(hide("{conn.timeout(50ms).read()}", address))
+    io.print(hide("{conn.read_line()}", address))
+    other.write("first\nsecond")
+    io.print(conn.read_line())
+    io.print(conn.read())
+    ; Nobody reads, so at some point nothing more fits.
+    $ text = str.repeat('x', 1048576)
+    ~ sent = |
+    * sent {
+      | conn.write(text) {
+        $ ok {
+        }
+        ! e {
+          io.print(hide(e, address))
+          ~ sent = _
+        }
+      }
+    }
+    conn.close()
+    io.print(hide("{conn.read()} {conn.write('x')}", address))
+    conn.close()
+    $ late = net.connect(address)
+    $ there = server.accept()
+    there.close()
+    io.print(late.read())
+    ; A line that never ends.
+    $ long = net.connect(address)
+    $ sink = server.accept()
+    + long.write(str.repeat('y', 1200000))
+    | sink.read_line() {
+      $ line {
+      }
+      ! e {
+        io.print(str.ends_with(e, 'a line of more than 1 MB'))
+      }
+    }
+    sink.close()
+  }
+  server.close()
+  io.print(hide("{server.accept()}", address))
+  io.print(hide("{net.connect(address)}", address))
+}
+
+; Closing a server or a connection wakes who waits for it.
+$ wait = (server) {
+  ^ "{server.accept()}"
+}
+$ wait_read = (conn) {
+  ^ "{conn.read()}"
+}
+
+$ main = () {
+  & r = {
+    $ server = net.listen('localhost:0')
+    $ address = server.address()
+    + sending = send(address)
+    count(server)
+    - sending
+    + writing = pieces(address)
+    lines(server)
+    - writing
+    failures(server)
+    $ second = net.listen('127.0.0.1:0')
+    $ mine = net.connect(second.address())
+    $ theirs = second.accept()
+    + waiting = wait(second)
+    second.close()
+    - w = waiting
+    io.print(hide(w, second.address()))
+    io.print(theirs.write('still open'))
+    io.print(mine.read())
+    + reading = wait_read(mine)
+    mine.close()
+    - g = reading
+    io.print(hide(g, mine.address()))
+    $ again = net.listen(address)
+    io.print(again.address() == address)
+    io.print(hide("{net.listen(address)}", address))
+  }
+  io.print(r)
+}
+main()
+
+; Who comes to a server on both kinds of addresses with IPv4 has an IPv4 address.
+$ both = () {
+  & r = {
+    $ server = net.listen('[::]:0')
+    $ port = str.replace(server.address(), '[::]', '')
+    $ a = net.connect("127.0.0.1{port}")
+    $ from_a = server.accept()
+    $ b = net.connect("[::1]{port}")
+    $ from_b = server.accept()
+    io.print(str.starts_with(from_a.address(), '127.0.0.1:'))
+    io.print(str.starts_with(from_b.address(), '[::1]:'))
+    io.print(str.ends_with("{b}", " -> [::1]{port}\" }"))
+  }
+  io.print(r)
+}
+both()
+
+* address: ['localhost', 'localhost:', ':80', 'localhost:http', 'localhost:65536', '::1:80', '[::1]', 'http://localhost:80', ''] {
+  | net.connect(address) {
+    $ conn {
+      io.print("connected to {address}")
+    }
+    ! e {
+      io.print(e)
+    }
+  }
+}

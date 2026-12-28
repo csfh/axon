@@ -175,6 +175,7 @@ static void resolve_task_body(resolver_t *r, node_id_t spawn_id, node_id_t block
     fn_ctx_t ctx = {
         .parent = outer_fn,
         .fn = spawn_id,
+        .is_task = true,
         .loop = NODE_NONE,
         .bare_return = NODE_NONE,
         .shape = SHAPE_NONE,
@@ -296,7 +297,7 @@ static void resolve_stmt(resolver_t *r, node_id_t id) {
         resolve_block(r, node->b);
         bool eff_has_ret = r->fn->effect_has_return;
         bool body_completes = sc_walked_completes(r, node->b);
-        if (body_completes) {
+        if (body_completes || (!is_bound && eff_has_ret)) {
             r->out->flags[id] |= RESOLVE_F_FALLS_OFF;
         }
         r->reach[id] = REACH_WALKED | ((is_bound || body_completes || eff_has_ret) ? REACH_COMPLETES : 0);
@@ -378,7 +379,7 @@ static void resolve_stmt(resolver_t *r, node_id_t id) {
             resolve_block(r, node->b);
             bool join_has_ret = r->fn->join_has_return;
             bool body_completes = sc_walked_completes(r, node->b);
-            if (body_completes) {
+            if (body_completes || (!is_bound && join_has_ret)) {
                 r->out->flags[id] |= RESOLVE_F_FALLS_OFF;
             }
             r->reach[id] = REACH_WALKED |
@@ -731,6 +732,7 @@ void sc_resolve_stmts(resolver_t *r, node_id_t block) {
         if (stop != NODE_NONE || stmt == nullptr) {
             continue;
         }
+        bool is_last = i + 1 == stmts.len;
         switch (stmt->kind) {
         case AST_RETURN:
             stop = id;
@@ -742,14 +744,15 @@ void sc_resolve_stmts(resolver_t *r, node_id_t block) {
                        : NODE_NONE;
             break;
         case AST_EFFECT:
-            if (stmt->a == NODE_NONE && !sc_walked_completes(r, id)) {
+            if (stmt->a == NODE_NONE && !sc_walked_completes(r, id) &&
+                (is_last || !sc_none_goes_on(r, id))) {
                 stop = id;
             }
             break;
         case AST_JOIN: {
             const ast_node_t *jbody = ast_get(r->ast, stmt->b);
             if (stmt->a == NODE_NONE && jbody != nullptr && jbody->kind == AST_BLOCK &&
-                !sc_walked_completes(r, id)) {
+                !sc_walked_completes(r, id) && (is_last || !sc_none_goes_on(r, id))) {
                 stop = id;
             }
             break;

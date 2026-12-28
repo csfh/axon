@@ -1,0 +1,8 @@
+tests/golden/check/std_net_errors.xo:14:10: error: shape 'connection' has no method 'accept'
+tests/golden/check/std_net_errors.xo:19:29: error: cannot call method 'read' on value of type result(connection, str)
+std/net.xo:29:25: error: 'runtime.net_connect' expects str, got i64
+tests/golden/check/std_net_errors.xo:4:3: note: in connect(i64), called here
+std/net.xo:118:34: error: 'runtime.net_write' expects str, got i64
+tests/golden/check/std_net_errors.xo:12:5: note: in connection.write(connection, i64), called here
+std/net.xo:124:34: error: 'runtime.net_timeout' expects duration, got i64
+tests/golden/check/std_net_errors.xo:13:5: note: in connection.timeout(connection, i64), called here

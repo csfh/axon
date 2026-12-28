@@ -172,7 +172,8 @@ enum : uint16_t {
     RESOLVE_F_SLEEP_MS = 1u << 7,
     RESOLVE_F_NOW_MS = 1u << 8,
 
-    /* Effect node: control can fall off the end of its block (succeeding with unit). */
+    /* Effect node: control can fall off the end of its block (succeeding with unit). Without
+     * a name for its result also when a `^` ends it. */
     RESOLVE_F_FALLS_OFF = 1u << 9,
 
     /* Call node: direct call to privileged `runtime.map_make()`. */
@@ -289,6 +290,9 @@ typedef struct resolve_t {
 
     /* True when any resolve diagnostic was emitted or AST_ERROR was seen. */
     bool has_errors;
+
+    /* True when the program has a runtime call that opens files for every thread. */
+    bool shares_files;
 } resolve_t;
 
 /*

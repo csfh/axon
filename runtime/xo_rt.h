@@ -507,6 +507,21 @@ uint8_t xo_fs_copy(const char *from, int64_t from_len, const char *to, int64_t t
 uint8_t xo_fs_remove(const char *path, int64_t path_len, xo_str_t *out);
 uint8_t xo_fs_remove_all(const char *path, int64_t path_len, xo_str_t *out);
 
+/* TCP connections and servers (runtime/xo_net.c), in the same calling convention. A socket
+ * is a string that only this module can use. */
+uint8_t xo_net_connect(const char *address, int64_t len, int64_t timeout, xo_str_t *out);
+uint8_t xo_net_listen(const char *address, int64_t len, xo_str_t *out);
+uint8_t xo_net_accept(const char *socket, int64_t len, xo_str_t *out);
+uint8_t xo_net_read(const char *socket, int64_t len, xo_str_t *out);
+uint8_t xo_net_read_line(const char *socket, int64_t len, xo_str_t *out);
+uint8_t xo_net_write(const char *socket, int64_t len, const char *text, int64_t text_len,
+                     xo_str_t *out);
+uint8_t xo_net_address(const char *socket, int64_t len, xo_str_t *out);
+void xo_net_timeout(const char *socket, int64_t len, void *owner, int64_t timeout);
+void xo_net_close(const char *socket, int64_t len, void *owner);
+/* Comes before everything else in a program that connects or listens. */
+void xo_net_share(void);
+
 /*
  * Regular expressions (runtime/regex/), in the same calling convention. A
  * compiled regex is a string only this module can read.

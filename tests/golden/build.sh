@@ -148,6 +148,8 @@ for name in \
     std_fs_write \
     std_math \
     std_json \
+    std_net \
+    effect_none_loop \
     columns \
     closure_result \
     results \
@@ -513,6 +515,8 @@ for name in \
     std_fs_write \
     std_math \
     std_json \
+    std_net \
+    effect_none_loop \
     columns \
     shapes_eq_const \
     assign_paths \

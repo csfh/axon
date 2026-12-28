@@ -42,6 +42,40 @@ void sc_subtree_range(resolver_t *r, node_id_t root, node_id_t *lo, node_id_t *h
     }
 }
 
+/*
+ * True when what follows the `&` or `-` block `id` may run although the end of the block
+ * cannot: in a script or a task, a call that gives `none` ends the outermost block, and the
+ * next statement comes. Which calls do is only known once they have types.
+ */
+bool sc_none_goes_on(resolver_t *r, node_id_t id) {
+    if ((r->fn->fn != 0 && !r->fn->is_task) || r->fn->effect_depth > 0 || r->fn->join_depth > 0) {
+        return false;
+    }
+    r->stack.len = 0;
+    node_id_t next = id;
+    for (;;) {
+        const ast_node_t *node = ast_get(r->ast, next);
+        if (node != nullptr && node->kind == AST_CALL) {
+            return true;
+        }
+        if (node != nullptr) {
+            node_id_t slots[3] = {node->a, node->b, node->c};
+            node_list_t kids = ast_kids(r->ast, next);
+            for (uint32_t i = 0; i < 3 + kids.len; i++) {
+                node_id_t part = i < 3 ? slots[i] : kids.items[i - 3];
+                if (part != NODE_NONE && !array_push(r->arena, &r->stack, part)) {
+                    sc_set_oom(r);
+                    return true;
+                }
+            }
+        }
+        if (r->stack.len == 0) {
+            return false;
+        }
+        next = array_pop(&r->stack);
+    }
+}
+
 /* The block of match arm `arm`, or NODE_NONE. */
 node_id_t sc_arm_block(const ast_node_t *arm) {
     switch (arm->kind) {

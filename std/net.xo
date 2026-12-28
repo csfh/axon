@@ -1,0 +1,150 @@
+; std/net - TCP connections, as a client and as a server.
+;
+;   $ ask = () {
+;     & answer = {
+;       $ conn = net.connect("example.com:80")
+;       conn.write("GET / HTTP/1.0\r\nHost: example.com\r\n\r\n")
+;       $ first = conn.read_line()
+;       ^ first
+;     }
+;     ^ answer
+;   }
+;
+; Several tasks may use one connection: what each of them writes stays in one piece.
+; It closes when nothing uses it anymore.
+/ runtime
+
+# CONNECT_TIMEOUT = 30s
+
+% connection {
+  $ socket = ''
+}
+
+% server {
+  $ socket = ''
+}
+
+; Connects to "host:port": result(connection, str). Gives up after 30 seconds.
+$ connect = (address) {
+  | runtime.net_connect(address, CONNECT_TIMEOUT) {
+    $ socket {
+      ^ connection{ socket: socket }
+    }
+    ! e {
+      ! e
+    }
+  }
+}
+
+; Lets others connect to "host:port": result(server, str). With the host localhost only
+; programs on this computer can, with 0.0.0.0 everybody. Port 0 picks a free one.
+$ listen = (address) {
+  | runtime.net_listen(address) {
+    $ socket {
+      ^ server{ socket: socket }
+    }
+    ! e {
+      ! e
+    }
+  }
+}
+
+@ server {
+  ; Waits for the next connection: result(connection, str).
+  $ accept = () {
+    | runtime.net_accept(.socket) {
+      $ socket {
+        ^ connection{ socket: socket }
+      }
+      ! e {
+        ! e
+      }
+    }
+  }
+
+  ; Where it listens, as "127.0.0.1:9000".
+  $ address = () {
+    ^ address_of(.socket)
+  }
+
+  ; Stops it. Connections stay open.
+  $ close = () {
+    runtime.net_close(.socket)
+  }
+}
+
+@ connection {
+  ; What has arrived, waiting if nothing has: result(option(str), str). It is none when the
+  ; other side has finished.
+  $ read = () {
+    | runtime.net_read(.socket) {
+      $ text {
+        ? text == '' {
+          ^
+        }
+        ^ text
+      }
+      ! e {
+        ! e
+      }
+    }
+  }
+
+  ; The next line without its "\n" or "\r\n": result(option(str), str). It is none when the
+  ; other side has finished, and an error when there are more than 1 MB without a newline.
+  $ read_line = () {
+    | runtime.net_read_line(.socket) {
+      $ line {
+        ? line == '' {
+          ^
+        }
+        | runtime.str_slice(line, 0, line.len - 1) {
+          $ text {
+            ^ text
+          }
+          ! e {
+            ! e
+          }
+        }
+      }
+      ! e {
+        ! e
+      }
+    }
+  }
+
+  ; Sends all of `text`: result(unit, str).
+  $ write = (text) {
+    ^ runtime.net_write(.socket, text)
+  }
+
+  ; From now on, reading for longer than `t` is an error, and so is a write that cannot
+  ; send anything for as long. There is no limit before that, or with 0s.
+  $ timeout = (t) {
+    runtime.net_timeout(.socket, t)
+    ^ .
+  }
+
+  ; The other side, as "93.184.216.34:80".
+  $ address = () {
+    ^ address_of(.socket)
+  }
+
+  ; Closes it now, also for other tasks.
+  $ close = () {
+    runtime.net_close(.socket)
+  }
+}
+
+$ address_of = (socket) {
+  | runtime.net_address(socket) {
+    $ address {
+      ^ address
+    }
+    ! e {
+      ^ e
+    }
+  }
+}
+
+\ connect, listen

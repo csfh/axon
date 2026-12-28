@@ -1,0 +1,19 @@
+; std/net with values of the wrong type.
+/ std/net
+
+| net.connect(80) {
+  $ conn {
+  }
+  ! e {
+  }
+}
+| net.connect('localhost:80') {
+  $ conn {
+    conn.write(5)
+    conn.timeout(5)
+    conn.accept()
+  }
+  ! e {
+  }
+}
+net.connect('localhost:80').read()

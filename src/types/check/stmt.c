@@ -516,17 +516,42 @@ static void record_effect_err(checker_t *k, node_id_t at_id, node_id_t expr_id, 
     }
 }
 
+/*
+ * A `none` in a task ends its outermost block `outer`, and the task goes on after it. If
+ * nothing else gets past that block, this may be how the task reaches its end.
+ */
+static void record_task_none(checker_t *k, node_id_t outer) {
+    const fn_info_t *info = ck_inst_info(k, k->inst);
+    if (info->falls_off || (k->c->names.flags[outer] & RESOLVE_F_FALLS_OFF) != 0) {
+        return;
+    }
+    node_list_t stmts = ast_kids(k->c->ast, info->body);
+    for (uint32_t i = 0; i + 1 < stmts.len; i++) {
+        if (stmts.items[i] == outer) {
+            return;
+        }
+    }
+    ck_task_add_exit(k, outer, NODE_NONE, TYPE_UNIT, false);
+}
+
 static void record_effect_none(checker_t *k) {
     size_t bound_depth = 0;
     effect_ctx_t *bound = find_bound_effect(k, &bound_depth);
     if (bound != nullptr) {
         bound->saw_none = true;
-        if (!bound->is_join) {
+        if (bound->is_join) {
+            /* Like a `^` without a value. */
+            effect_add_exit_type(k, bound, bound->node, NODE_NONE, TYPE_UNIT, false);
+        } else {
             mark_spawned_maybe_bypassed(k, bound_depth);
         }
         return;
     }
-    if (ck_inst_info(k, k->inst)->is_task || ck_is_main(k->inst)) {
+    if (ck_is_main(k->inst)) {
+        return;
+    }
+    if (ck_inst_info(k, k->inst)->is_task) {
+        record_task_none(k, k->effects.items[0].node);
         return;
     }
     if (!k->inst->is_option) {
@@ -1198,6 +1223,11 @@ static void check_effect(checker_t *k, node_id_t id, const ast_node_t *node) {
         bool saw_pending = false;
         type_id_t ok_ty = ck_join_exit_types(k, &done.ok_exits, &saw_pending);
         type_id_t err_ty = ck_join_exit_types(k, &done.err_exits, &saw_pending);
+        /* A block that otherwise only fails, as an endless loop does, still succeeds when
+         * a `none` ends it. */
+        if (done.saw_none && ok_ty == TYPE_NONE) {
+            ok_ty = TYPE_UNIT;
+        }
         if (ok_ty == TYPE_ERROR || err_ty == TYPE_ERROR) {
             bound_ty = TYPE_ERROR;
         } else if (saw_pending) {

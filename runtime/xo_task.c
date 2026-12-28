@@ -132,6 +132,7 @@ static pthread_cond_t g_pool_cv = PTHREAD_COND_INITIALIZER;
 static pthread_cond_t g_pool_done_cv = PTHREAD_COND_INITIALIZER;
 static bool g_pool_started = false;
 static bool g_pool_stopping = false;
+static bool g_share_files = false; /* does not change while there are workers */
 static uint32_t g_nworkers = 0;
 static uint32_t g_max_workers = XO_TASK_MAX_WORKERS;
 static pthread_t g_workers[XO_TASK_MAX_WORKERS];
@@ -306,10 +307,12 @@ static void *worker_main(void *arg) {
     (void)arg;
     tls_is_worker = true;
     /* Threads that open many files wait for each other in the kernel when they
-     * share a table of file descriptors. No runtime call gives one to another
-     * thread, so a worker takes a table of its own, with only the standard
-     * streams in it. Kernels without this call leave the shared one. */
-    (void)close_range(3, ~0U, CLOSE_RANGE_UNSHARE);
+     * share a table of file descriptors. Only std/net gives one to another
+     * thread, so without it a worker takes a table of its own, with only the
+     * standard streams in it. Kernels without this call leave the shared one. */
+    if (!g_share_files) {
+        (void)close_range(3, ~0U, CLOSE_RANGE_UNSHARE);
+    }
     void *alt_stack = xo_rt_worker_stack_guard_init();
 
     pthread_mutex_lock(&g_pool_mu);
@@ -334,6 +337,14 @@ static void *worker_main(void *arg) {
     xo_rt_mem_share(false);
     xo_heap_leave();
     return nullptr;
+}
+
+bool xo_task_share_files(void) {
+    pthread_mutex_lock(&g_pool_mu);
+    g_share_files = g_share_files || !g_pool_started;
+    bool shared = g_share_files;
+    pthread_mutex_unlock(&g_pool_mu);
+    return shared;
 }
 
 static void ensure_pool_started_locked(void) {
@@ -734,6 +745,7 @@ int xo_task_shutdown(int exit_code) {
     for (uint32_t i = 0; i < njoin; i++) {
         (void)pthread_join(to_join[i], nullptr);
     }
+    g_share_files = false;
     xo_rt_mem_share(false);
     xo_rt_share(false);
 

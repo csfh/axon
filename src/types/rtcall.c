@@ -5,6 +5,7 @@
 #include "types/rtcall.h"
 
 #include <stddef.h>
+#include <string.h>
 
 static const rtcall_t rtcalls[] = {
     /* Ids are hashed into cached objects: append rows, never reorder them. */
@@ -54,6 +55,16 @@ static const rtcall_t rtcalls[] = {
     {"json_element", "xo_json_element", RTCALL_I64, 3, {RTCALL_ARG_INTS, TYPE_I64, TYPE_I64}},
     {"json_whole", "xo_json_whole", RTCALL_INTS, 3, {TYPE_STR, TYPE_I64, TYPE_I64}},
     {"json_indent", "xo_json_indent", RTCALL_RES_STR, 1, {TYPE_STR}},
+    {"net_connect", "xo_net_connect", RTCALL_RES_STR, 2, {TYPE_STR, TYPE_DURATION}},
+    {"net_listen", "xo_net_listen", RTCALL_RES_STR, 1, {TYPE_STR}},
+    {"net_accept", "xo_net_accept", RTCALL_RES_STR, 1, {TYPE_STR}},
+    {"net_read", "xo_net_read", RTCALL_RES_STR, 1, {TYPE_STR}},
+    {"net_read_line", "xo_net_read_line", RTCALL_RES_STR, 1, {TYPE_STR}},
+    {"net_write", "xo_net_write", RTCALL_RES_UNIT, 2, {TYPE_STR, TYPE_STR}},
+    {"net_address", "xo_net_address", RTCALL_RES_STR, 1, {TYPE_STR}},
+    {"net_timeout", "xo_net_timeout", RTCALL_UNIT, 2, {TYPE_STR, TYPE_DURATION}},
+    {"net_close", "xo_net_close", RTCALL_UNIT, 1, {TYPE_STR}},
+    {"net_share", "xo_net_share", RTCALL_UNIT, 0, {}},
 };
 
 static constexpr uint32_t NRTCALLS = sizeof rtcalls / sizeof rtcalls[0];
@@ -69,6 +80,10 @@ uint32_t rtcall_find(str_t name) {
 
 const rtcall_t *rtcall_get(uint32_t id) {
     return id < NRTCALLS ? &rtcalls[id] : nullptr;
+}
+
+bool rtcall_shares_files(const rtcall_t *call) {
+    return strncmp(call->symbol, "xo_net_", 7) == 0;
 }
 
 type_id_t rtcall_arg_type(type_table_t *types, const rtcall_t *call, uint32_t i) {

@@ -48,6 +48,10 @@ static const uint8_t std_json_src[] = {
 #embed "../../std/json.xo"
 };
 
+static const uint8_t std_net_src[] = {
+#embed "../../std/net.xo"
+};
+
 static const uint8_t std_map_src[] = {
 #embed "../../std/collections/map.xo"
 };
@@ -112,6 +116,12 @@ static const std_file_t std_files[] = {
         .rel_path = "std/json.xo",
         .data = std_json_src,
         .len = sizeof std_json_src,
+    },
+    {
+        .module_name = "std/net",
+        .rel_path = "std/net.xo",
+        .data = std_net_src,
+        .len = sizeof std_net_src,
     },
     {
         .module_name = "std/collections/map",

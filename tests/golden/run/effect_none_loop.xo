@@ -1,0 +1,111 @@
+; A `none` can end an `&` block that otherwise only fails, such as an endless loop.
+/ std/io
+
+$ next = (n) {
+  ? n == 2 {
+    ^
+  }
+  ? n > 4 {
+    ! 'too big'
+  }
+  ^ n
+}
+
+$ bound = (from) {
+  & r = {
+    ~ n = from
+    * {
+      $ x = next(n)
+      ~ n = x + 1
+    }
+  }
+  ^ r
+}
+io.print([bound(0), bound(3)])
+
+$ unbound = (from) {
+  & {
+    ~ n = from
+    * {
+      $ x = next(n)
+      ~ n = x + 1
+    }
+  }
+}
+io.print([unbound(0), unbound(3)])
+
+$ only_fails = (n) {
+  & r = {
+    $ x = next(n)
+    ! 'always'
+  }
+  ^ r
+}
+io.print([only_fails(1), only_fails(2), only_fails(5)])
+
+$ joined = (n) {
+  - r = {
+    & {
+      $ x = next(n)
+      ! 'always'
+    }
+  }
+  ^ r
+}
+io.print([joined(1), joined(2), joined(5)])
+
+$ joined_value = (n) {
+  - r = {
+    + child = {
+      ^ 1
+    }
+    & {
+      $ x = next(n)
+      ! 'always'
+    }
+  }
+  ^ r
+}
+io.print([joined_value(1), joined_value(2)])
+
+$ task = (from) {
+  + t = {
+    & {
+      ~ n = from
+      * {
+        $ x = next(n)
+        ~ n = x + 1
+      }
+    }
+  }
+  - r = t
+  ^ r
+}
+io.print([task(0), task(3)])
+
+$ task_goes_on = (from) {
+  + t = {
+    & {
+      ~ n = from
+      * {
+        $ x = next(n)
+        ~ n = x + 1
+      }
+    }
+    ^ 7
+  }
+  - r = t
+  ^ r
+}
+io.print([task_goes_on(0), task_goes_on(3)])
+
+; In a script the next statement comes.
+& {
+  ~ n = 0
+  * {
+    $ x = next(n)
+    io.print(x)
+    ~ n = x + 1
+  }
+}
+io.print('after')

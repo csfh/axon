@@ -61,6 +61,10 @@ xo_str_t xo_rc_str(const char *ptr, size_t len);
 uint8_t xo_fail_errno(int err, xo_str_t *out);
 char *xo_c_string(const char *ptr, int64_t len);
 
+/* Lets the threads of tasks use the files of all others. Returns false if it is too late,
+ * because they have started without that. */
+bool xo_task_share_files(void);
+
 /* Where this task's output goes: stdout, or what xo_io_hold() opened. The other
  * sets that, null for stdout, and returns what it was. */
 typedef struct xo_held_t xo_held_t;
@@ -77,6 +81,10 @@ bool xo_rt_parse_meminfo_total(const char *text, uint64_t *out_bytes);
 bool xo_rt_parse_cgroup_max(const char *text, bool *out_unlimited, uint64_t *out_bytes);
 bool xo_rt_parse_cgroup_v2_path(const char *text, char *out_path, size_t out_cap);
 size_t xo_rt_clamp_default_mem_limit(uint64_t avail_bytes);
+
+/* Can be read (poll) while a stop is requested, or -1. Who waits asks for it first, and then
+ * whether a stop is requested already. */
+int xo_rt_stop_fd(void);
 
 /* Invokes the thread-local stop hook if shutdown has been requested. */
 void xo_rt_check_stop(void);

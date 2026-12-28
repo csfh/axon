@@ -43,6 +43,8 @@ static void test_embedded_std_modules_present(void) {
 
     CHECK(std_lookup_module(arena, STR("std/json"), &src, &path));
     CHECK(src.len > 0 && strstr(src.ptr, "json_parse") != nullptr);
+    CHECK(std_lookup_module(arena, STR("std/net"), &src, &path));
+    CHECK(src.len > 0 && strstr(src.ptr, "net_connect") != nullptr);
 
     CHECK(!std_lookup_module(arena, STR("std/does_not_exist"), &src, &path));
     arena_destroy(arena);

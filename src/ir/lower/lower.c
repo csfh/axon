@@ -302,6 +302,16 @@ static void lower_fn(lower_t *l, const fn_instance_t *inst, ir_fn_t *fn) {
         lw_emit_scope_enter(l, body_scope);
         pushed = true;
     }
+    if (l->is_main && l->check->names.shares_files) {
+        ir_inst_t in = {
+            .op = IR_RTCALL,
+            .tok_op = TOK_EOF,
+            .type = TYPE_UNIT,
+            .aux_type = TYPE_NONE,
+            .rtcall = {.id = rtcall_find(STR("net_share"))},
+        };
+        (void)lw_emit_inst(l, in, false);
+    }
     for (uint32_t w = 0; w < nwidened; w++) {
         widened_param_t wp = widened[w];
         l->node = wp.pnode;
