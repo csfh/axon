@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "base/arena.h"
+#include "check_fixture.h"
 #include "syntax/lexer.h"
 #include "syntax/parser.h"
 #include "test.h"
@@ -142,10 +143,63 @@ static void dynamic_closure_spawns_and_coerces(void) {
     arena_destroy(arena);
 }
 
+/* `f` can fail, `num` can too and gives text, `find` can give none, and `say` gives nothing. */
+#define FNS                                                                                        \
+    "$ f = (x) {\n  ? x > 0 {\n    ! 'no'\n  }\n}\n"                                               \
+    "$ num = (x) {\n  ? x > 0 {\n    ! 'no'\n  }\n  ^ 'n'\n}\n"                                    \
+    "$ find = (x) {\n  ? x > 0 {\n    ^\n  }\n  ^ x\n}\n"                                          \
+    "$ say = (x) {\n  ~ y = x\n}\n"
+
+static void ignored_errors_are_reported(void) {
+    static const char CAN_FAIL[] = "this can fail, and nothing looks at the error";
+    static const char CAN_BE[] = "this can be an error, and nothing looks at it";
+    static const struct {
+        const char *text;
+        const char *want; /* or nullptr when nothing is wrong */
+    } cases[] = {
+        {FNS "f(1)\n", CAN_FAIL},
+        {FNS "num(1)\n", CAN_FAIL},
+        {FNS "say(1)\n", nullptr},
+        {FNS "find(1)\n", nullptr},
+        {FNS "$ r = f(1)\nr\n", CAN_BE},
+        {FNS "$ r = f(1)\n& {\n  r\n}\n", CAN_BE},
+        {FNS "& {\n  f(1)\n  num(1)\n}\n", nullptr},
+        {FNS "& r = {\n  - {\n    f(1)\n  }\n}\n", nullptr},
+        {FNS "- {\n  f(1)\n}\n", CAN_FAIL},
+        {FNS "- {\n  + f(1)\n}\n", nullptr},
+        {FNS "+ f(1)\n", nullptr},
+        {FNS "+ {\n  f(1)\n}\n", CAN_FAIL},
+        {FNS "| f(1) {\n  $ x {\n  }\n  ! e {\n  }\n}\n", nullptr},
+        /* In a function, which the caller cannot see. */
+        {FNS "$ g = () {\n  f(1)\n}\ng()\n", CAN_FAIL},
+        {FNS "$ g = () {\n  ^ f(1)\n}\ng()\n", CAN_FAIL},
+        {FNS "$ g = (h) {\n  h(1)\n}\ng(say)\n", nullptr},
+        {FNS "$ g = (h) {\n  h(1)\n}\ng(say)\ng(f)\n", CAN_FAIL},
+        /* On purpose. */
+        {FNS "$ _ = f(1)\n$ _ = num(1), _ = find(1), x = 2\n$ _ = say(x)\n$ _ = 1\n", nullptr},
+        {FNS "$ g = (h) {\n  $ _ = h(1)\n}\ng(say)\ng(f)\ng(num)\n", nullptr},
+        {FNS "$ _ = wrong(1)\n", "undefined name 'wrong'"},
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        checked_t c;
+        checked_source(&c, cases[i].text);
+        REQUIRE(c.arena != nullptr);
+        bool ok = cases[i].want == nullptr ? c.diags.len == 0
+                                           : c.diags.len == 1 && reported(&c, cases[i].want);
+        if (!ok) {
+            fprintf(stderr, "case %zu: %zu errors, first '%s'\n", i, c.diags.len,
+                    c.diags.len != 0 ? c.diags.items[0].message : "");
+        }
+        CHECK(ok);
+        arena_destroy(c.arena);
+    }
+}
+
 int main(void) {
     /* statement, match, and branch checking */
     RUN(run_case);
     RUN(conditional_join_keeps_owned_error);
     RUN(dynamic_closure_spawns_and_coerces);
+    RUN(ignored_errors_are_reported);
     return test_failures != 0;
 }

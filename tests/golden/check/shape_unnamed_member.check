@@ -1,0 +1,6 @@
+shape p
+  $ field c: i64 (default)
+instance 0 <main>() -> unit
+  #21 bind_item: p $ sym 0 x slot 0:0
+  #28 number: i64
+  #29 named_struct: p

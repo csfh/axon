@@ -1,0 +1,37 @@
+; An error that nothing looks at.
+/ std/fs
+
+$ f = (x) {
+  ? x > 0 {
+    ! 'no'
+  }
+}
+f(1)
+fs.remove('old.tmp')
+
+$ r = f(1)
+r
+
+$ each = (xs, g) {
+  * x: xs {
+    g(x)
+  }
+}
+each([1], f)
+
+- {
+  f(2)
+}
+
+; These are fine.
+$ _ = f(1)
+& {
+  f(1)
+}
++ f(1)
+| f(1) {
+  $ x {
+  }
+  ! e {
+  }
+}

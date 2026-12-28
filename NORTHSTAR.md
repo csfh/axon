@@ -123,7 +123,8 @@ statement     = tildeStmt | binding | shape | conditional | jump | loop
    An empty write index [] is append. A named base or a receiver field
    path may take a write index (`obj[]`, `.a[]`).
    Tuple destructuring (`tuplePat = expression`) is valid on `$` and `~`
-   bindings (not `#` constants), supporting `_` discard and nested patterns. *)
+   bindings (not `#` constants), supporting `_` discard and nested patterns.
+   `$ _ = expression` ignores a value, also an error; `~` and `#` have no `_`. *)
 tildeStmt     = leadTilde, ( fieldPath, [ writeIndex ], "=", nl, expression
                            | tuplePat, "=", nl, expression, { ",", nl, bindItem }
                            | ident, ( writeTarget, "=", nl, expression
@@ -137,7 +138,7 @@ path          = ident, { fieldAccess } ;
 
 binding       = ( leadDollar | leadHash ), bindItem, { ",", nl, bindItem } ;
 bindItem      = ident, [ "=", nl, expression ]
-              | tuplePat, "=", nl, expression ;
+              | ( "_" | tuplePat ), "=", nl, expression ;
 tuplePat      = "(", nl, patElem, nl, { ",", nl, patElem, nl }, ")" ;
 patElem       = ident | "_" | tuplePat ;
 shape         = leadPercent, ident, [ nl, invariantList ], nl, block

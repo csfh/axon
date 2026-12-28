@@ -343,7 +343,7 @@ The rules it enforces:
   structural `==`/`!=`/`===`/`!==` when `V` is comparable.
   Keys are hashed with a few multiplications (after wyhash), which is fast, but
   lets anyone who picks the keys pick ones that collide and make the map slow. A
-  map that stores keys from strangers should call `m.seed(k0, k1)` first, with
+  map that stores keys from strangers should call `m.seed(k0, k1)` first, in a `&` block, with
   secret random numbers: from then on it uses SipHash-2-4 with those, which is
   slower. Only `hash_key` and `bucket_index` give other values for it.
 - Inclusive integer ranges (`a..b`) are valid only as `for-in` iterables;
@@ -532,6 +532,17 @@ The rules it enforces:
   `Ok` or `Err` when multiple types occur). An unbound block propagates failure
   to the nearest enclosing effect block, as a `!` (or bare `^` for `option`) of
   the enclosing function, or to stderr with exit status 1 at the top level.
+- An error that nothing looks at is a compile error: a call that can fail cannot
+  be a statement on its own outside an effect block. `$ _ = f()` ignores what
+  `f` gives, whatever it is. In an effect block it still stops at an error, as
+  every `$` does. A `none` may always be ignored, and a spawned task that nobody
+  joins still reports its error when the program ends.
+
+  ```
+  fs.remove("old.tmp")          ; error: this can fail, and nothing looks at the error
+  & { fs.remove("old.tmp") }    ; an error ends the program, or the function around it
+  $ _ = fs.remove("old.tmp")    ; fine if it was not there
+  ```
 - `+` spawn and `-` join tasks run concurrently on a lazy pthread worker pool
   (`min(online CPUs, 16)`, bounded queue with inline helping to avoid deadlock):
   - Spawn forms: `+ name = { ... }`, `+ name = () { ... }`,

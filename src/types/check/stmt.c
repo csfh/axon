@@ -691,6 +691,28 @@ static void check_tuple_pat_types(checker_t *k, node_id_t pat_id, type_id_t val_
     ck_set_type(k, pat_id, val_ty);
 }
 
+/*
+ * Checks an expression that is a statement. An error that it can give would be lost without
+ * a word. `none` may be ignored, as with `m.remove(k)`.
+ */
+static void check_expr_stmt(checker_t *k, node_id_t expr_id) {
+    type_id_t type = ck_check_effect_rhs(k, expr_id, TYPE_NONE);
+    if (!type_is_result(&k->c->types, type)) {
+        return;
+    }
+    const ast_node_t *expr = ast_get(k->c->ast, expr_id);
+    if (expr != nullptr && expr->kind == AST_CALL) {
+        REPORT(k, expr_id,
+               "this can fail, and nothing looks at the error: put it in '& { ... }', "
+               "match it with '|', or ignore it with '$ _ = ...'");
+    } else {
+        /* Effect blocks only look at calls. */
+        REPORT(k, expr_id,
+               "this can be an error, and nothing looks at it: match it with '|', "
+               "or ignore it with '$ _ = ...'");
+    }
+}
+
 /* Checks one item of a `$`, `~`, or `#` statement. */
 static void check_bind_item(checker_t *k, ast_kind_t stmt_kind, node_id_t id) {
     const ast_node_t *item = ast_get(k->c->ast, id);
@@ -710,6 +732,13 @@ static void check_bind_item(checker_t *k, ast_kind_t stmt_kind, node_id_t id) {
                                                 : TYPE_ERROR;
         check_tuple_pat_types(k, item->a, rhs_ty);
         ck_set_type(k, id, rhs_ty);
+        return;
+    }
+    if (name_node != nullptr && name_node->kind == AST_FALSE) {
+        /* `$ _ = f()` ignores whatever `f` gives, also nothing. */
+        type_id_t ignored = item->b != NODE_NONE ? ck_check_effect_rhs(k, item->b, TYPE_NONE)
+                                                 : TYPE_ERROR;
+        ck_set_type(k, id, ignored);
         return;
     }
     symbol_id_t symbol = k->c->names.symbol_of[id];
@@ -1766,7 +1795,7 @@ static void check_stmt(checker_t *k, node_id_t id) {
         ck_check_shape_methods(k, id);
         break;
     case AST_EXPR_STMT:
-        (void)ck_check_effect_rhs(k, node->a, TYPE_NONE);
+        check_expr_stmt(k, node->a);
         break;
     case AST_TILDE_BIND:
     case AST_DOLLAR_BIND:

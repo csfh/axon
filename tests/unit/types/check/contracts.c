@@ -30,7 +30,7 @@ static void test_clauses_are_bool(void) {
 /* `.` is the ok value in "^" and the error value in "!". */
 static void test_result_value_types(void) {
     expect("$ f = (x) [\n  ^ . > 0,\n  ! . == 'neg'\n] {\n"
-           "  ? x < 0 {\n    ! 'neg'\n  }\n  ^ x + 1\n}\nf(1)\n",
+           "  ? x < 0 {\n    ! 'neg'\n  }\n  ^ x + 1\n}\n$ _ = f(1)\n",
            nullptr);
     expect("$ f = (x) [\n  ^ . == 'a'\n] {\n  ? x < 0 {\n    ! 'neg'\n  }\n  ^ x\n}\nf(1)\n",
            "i64");

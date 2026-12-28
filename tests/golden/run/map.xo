@@ -71,10 +71,10 @@ io.print("big len={big.len()} k0={big.get('key-0')} k65={big.get('key-65')} k119
 
 ; Order-independent structural equality across different insertion orders and seeds.
 $ ea = map.make()
-ea.seed(1, 2)
+$ _ = ea.seed(1, 2)
 ea.put('x', [1, 2]).put('y', [3, 4])
 $ eb = map.make()
-eb.seed(99, 100)
+$ _ = eb.seed(99, 100)
 eb.put('y', [3, 4]).put('x', [1, 2])
 io.print("eq={ea == eb} neq={ea != eb}")
 eb.put('x', [1, 9])

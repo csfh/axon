@@ -254,6 +254,12 @@ void sc_collect_shapes(resolver_t *r, node_id_t file_block) {
                 if (item == nullptr || item->kind != AST_BIND_ITEM) {
                     continue;
                 }
+                const ast_node_t *name_node = ast_get(r->ast, item->a);
+                if (name_node != nullptr &&
+                    (name_node->kind == AST_FALSE || name_node->kind == AST_TUPLE_PAT)) {
+                    REPORT(r, item->a, "a member of a shape needs a name");
+                    continue;
+                }
                 str_t mname = sc_ident_name(r->ast, item->a);
                 if (mname.ptr == nullptr) {
                     continue;

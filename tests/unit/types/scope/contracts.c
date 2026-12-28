@@ -47,7 +47,7 @@ static void test_no_function_literals(void) {
 static void test_error_posts_need_an_error(void) {
     expect_report("$ f = (x) [! . == 1] {\n  ^ x\n}\nf(1)\n",
                   "'!' postcondition on a function that never returns an error");
-    expect_clean("$ f = (x) [! . == 1] {\n  ? x < 0 {\n    ! 1\n  }\n  ^ x\n}\nf(1)\n");
+    expect_clean("$ f = (x) [! . == 1] {\n  ? x < 0 {\n    ! 1\n  }\n  ^ x\n}\n$ _ = f(1)\n");
 }
 
 int main(void) {

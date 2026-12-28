@@ -1,0 +1,58 @@
+; `$ _ = ..` ignores a value, whatever it is, and the call still runs.
+/ std/io
+/ std/fs
+/ std/collections/map
+
+$ check = (x) {
+  io.print("check {x}")
+  ? x > 0 {
+    ! "wrong {x}"
+  }
+}
+$ text = (x) {
+  ? x > 0 {
+    ! ["wrong", "{x}"]
+  }
+  ^ "text {x}"
+}
+$ say = (x) {
+  io.print("say {x}")
+}
+
+$ _ = check(0)
+$ _ = check(1)
+$ _ = text(0), _ = text(1), seven = 7
+$ _ = say(seven)
+$ _ = [text(0), text(1)]
+$ _ = fs.remove("/nonexistent/old.tmp")
+
+; Also where only some callers give something that can fail.
+$ each = (xs, f) {
+  * x: xs {
+    $ _ = f(x)
+  }
+}
+each([0, 1], check)
+each([0, 1], text)
+each([0, 1], say)
+
+; In an effect block it stops at an error, as every `$` does.
+& r = {
+  $ _ = text(0)
+  $ _ = check(2)
+  io.print("not here")
+}
+io.print("{r}")
+
+; The error is not one of the join block either.
+- {
+  + text(0)
+  $ _ = check(3)
+}
+
+; `none` needs no `_`.
+$ m = map.make()
+m.put("a", 1)
+m.remove("b")
+$ _ = m.seed(1, 2)
+io.print("end {m}")

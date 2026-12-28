@@ -188,7 +188,7 @@ static node_id_t parse_tuple_pat(parser_t *p) {
     return pat;
 }
 
-/* bindItem = ( ident | tuplePat ), [ "=", nl, expression ] ; */
+/* bindItem = ( ident | "_" | tuplePat ), [ "=", nl, expression ] ; `_` only after `$`. */
 static node_id_t parse_bind_item(parser_t *p) {
     if (is(p, TOK_LPAREN)) {
         node_id_t pat = parse_tuple_pat(p);
@@ -201,9 +201,12 @@ static node_id_t parse_bind_item(parser_t *p) {
         }
         return item;
     }
-    node_id_t item = ps_parse_led(p, AST_BIND_ITEM, p->pos, ps_parse_name);
+    bool ignores = is(p, TOK_FALSE);
+    node_id_t item = ps_parse_led(p, AST_BIND_ITEM, p->pos, parse_pat_elem);
     if (here(p, TOK_EQ)) {
         ps_set_b(p, item, ps_parse_value(p));
+    } else if (ignores) {
+        ps_diagnose_at(p, p->pos, "ignoring a value with '_' requires '='");
     }
     return item;
 }
@@ -428,9 +431,12 @@ node_id_t ps_parse_statement(parser_t *p) {
         return parse_tilde(p, start);
     case TOK_DOLLAR:
     case TOK_HASH:
+        if (kind == TOK_HASH && here(p, TOK_FALSE)) {
+            return ps_recover(p, "expected identifier");
+        }
         /* binding = ( leadDollar | leadHash ), bindItem, { ",", nl, bindItem } ; */
         return ps_parse_list(p, kind == TOK_DOLLAR ? AST_DOLLAR_BIND : AST_HASH_BIND, start,
-                             kind == TOK_DOLLAR ? (K(IDENT) | K(LPAREN)) : K(IDENT),
+                             kind == TOK_DOLLAR ? (K(IDENT) | K(LPAREN) | K(FALSE)) : K(IDENT),
                              parse_bind_item, "expected identifier");
     case TOK_PERCENT:
     case TOK_AT:

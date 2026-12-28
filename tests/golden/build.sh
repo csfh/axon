@@ -151,6 +151,7 @@ for name in \
     std_net \
     std_http \
     effect_none_loop \
+    ignored \
     columns \
     closure_result \
     results \
@@ -519,6 +520,7 @@ for name in \
     std_net \
     std_http \
     effect_none_loop \
+    ignored \
     columns \
     shapes_eq_const \
     assign_paths \

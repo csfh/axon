@@ -1,0 +1,11 @@
+check 0
+check 1
+say 7
+check 0
+check 1
+say 0
+say 1
+check 2
+err("wrong 2")
+check 3
+end map{ "a": 1 }

@@ -21,23 +21,24 @@ instance 0 <main>() -> unit
   #34 number: i64
   #35 number: i64
   #37 bind_item: map(str, i64) $ sym 10 m slot 4:4
-  #40 field: fn#77
+  #40 field: fn#79
   #42 call: map(str, i64)
-  #44 ident: map(str, i64) sym 10 m
-  #47 call: result(map(str, i64), str)
-  #48 number: ui64
-  #49 number: ui64
-  #51 ident: map(str, i64) sym 10 m
-  #54 call: map(str, i64)
-  #55 string: str
-  #56 number: i64
-  #58 ident: map(str, i64) sym 10 m
-  #61 call: option(i64)
-  #62 string: str
-  #64 bind_item: <error>
-  #67 field: fn#77
-  #69 call: map(i64, i64)
-  #75 bind_item: fn#77 $ sym 1 make slot 0:0
-  #77 function: fn#77
-  #85 bind_item: fn#87 $ sym 2 from_indexed slot 0:1
-  #87 function: fn#87
+  #44 bind_item: result(map(str, i64), str)
+  #46 ident: map(str, i64) sym 10 m
+  #49 call: result(map(str, i64), str)
+  #50 number: ui64
+  #51 number: ui64
+  #53 ident: map(str, i64) sym 10 m
+  #56 call: map(str, i64)
+  #57 string: str
+  #58 number: i64
+  #60 ident: map(str, i64) sym 10 m
+  #63 call: option(i64)
+  #64 string: str
+  #66 bind_item: <error>
+  #69 field: fn#79
+  #71 call: map(i64, i64)
+  #77 bind_item: fn#79 $ sym 1 make slot 0:0
+  #79 function: fn#79
+  #87 bind_item: fn#89 $ sym 2 from_indexed slot 0:1
+  #89 function: fn#89

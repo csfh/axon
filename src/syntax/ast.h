@@ -23,7 +23,8 @@
  *   file, block             kids = statements
  *   assign                  a = target, b = value
  *   tilde/dollar/hash bind  kids = bind items
- *   bind_item               a = name ident, b = initializer or NODE_NONE
+ *   bind_item               a = name ident, tuple_pat, or false (`_`),
+ *                           b = initializer or NODE_NONE
  *   percent/at shape        a = name ident, b = block; percent only:
  *                           c = contracts (invariants) or NODE_NONE,
  *                           kids = idents of the open fields, if any

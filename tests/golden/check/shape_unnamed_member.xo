@@ -1,0 +1,7 @@
+; Every member of a shape has a name.
+% p {
+  $ _ = 1
+  $ (a, b) = (1, 2)
+  $ c = 3
+}
+$ x = p{ c: 4 }

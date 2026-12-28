@@ -49,6 +49,10 @@ static void lower_bind_item(lower_t *l, node_id_t item_id) {
         lw_lower_tuple_pat_store(l, item->a, val, rhs_ty);
         return;
     }
+    if (lhs != nullptr && lhs->kind == AST_FALSE) {
+        (void)lw_lower_effect_rhs(l, item->b, nullptr, false);
+        return;
+    }
     const ast_node_t *init = ast_get(l->check->ast, item->b);
     if (init == nullptr) {
         lw_fail(l, "bind item #%" PRIu32 " has no initializer", item_id);

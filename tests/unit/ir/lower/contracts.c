@@ -38,7 +38,7 @@ static void test_function_contracts(void) {
                        "  ? x == 1 {\n    ! 'no'\n  }\n"
                        "  ^ x + 1\n"
                        "}\n"
-                       "f(2)\n");
+                       "$ _ = f(2)\n");
     REQUIRE(c.arena != nullptr && c.diags.len == 0);
     ir_module_t ir = ir_lower(c.arena, &c.check);
     REQUIRE(ir.ok && ir.fns.len == 2);

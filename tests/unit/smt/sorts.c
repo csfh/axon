@@ -18,7 +18,7 @@ static void test_datatypes_and_literals(void) {
                         "  }\n"
                         "  ^ names[0]\n"
                         "}\n"
-                        "pick(Range { lo: 1, hi: 2 }, ['a\"b'])\n");
+                        "$ _ = pick(Range { lo: 1, hi: 2 }, ['a\"b'])\n");
     REQUIRE(f.ok);
     const char *text = fixture_text(&f, fixture_encode(&f, "pick"));
     CHECK(strstr(text, "(declare-datatypes ((S.Range 0)) "

@@ -7,7 +7,7 @@
 ; Hashes of every width of integer, and of the other kinds of keys.
 $ hash_of = (k) {
   $ m = map.make()
-  m.seed(3, 4)
+  $ _ = m.seed(3, 4)
   m.put(k, 0)
   io.print("{k} {m.hash_key(k)} {m.get(k)} {m.has(k)}")
 }
@@ -125,10 +125,10 @@ io.print("{units} {units.get(<ui8> 3)}")
 $ plain = map.make()
 $ other = map.make()
 $ zeros = map.make()
-zeros.seed(0, 0)
+$ _ = zeros.seed(0, 0)
 $ seeded = map.make()
 seeded.put((7, 'x'), 7).remove((7, 'x'))
-seeded.seed(5, 6)
+$ _ = seeded.seed(5, 6)
 * i: 0..99 {
   plain.put((i, "t{i}"), i)
   other.put((99 - i, "t{99 - i}"), 99 - i)

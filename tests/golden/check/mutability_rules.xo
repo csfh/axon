@@ -10,7 +10,7 @@ $ imm_xs = [1, 2, 3]
 ~ mut_xs[0] = 9
 
 $ m = map.make()
-m.seed(1, 2)
+$ _ = m.seed(1, 2)
 m.put('b', 20)
 m.remove('b')
 ~ m = map.make()

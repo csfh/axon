@@ -1,0 +1,95 @@
+shape info
+  $ field kind: str (default)
+  $ field size: i64 (default)
+  $ field device: i64 (default)
+  $ field modified: i64 (default)
+  $ field accessed: i64 (default)
+  $ field created: i64 (default)
+instance 0 <main>() -> unit
+  #7 bind_item: fn#9 $ sym 45 f slot 28:15
+  #9 function: fn#9
+  #20 ident: fn#9 sym 45 f
+  #21 call: result(unit, str) -> instance 1
+  #22 number: i64
+  #25 field: fn#427
+  #27 call: result(unit, str) -> instance 2
+  #28 string: str
+  #30 bind_item: result(unit, str) $ sym 48 r slot 28:17
+  #32 ident: fn#9 sym 45 f
+  #33 call: result(unit, str) -> instance 1
+  #34 number: i64
+  #36 ident: result(unit, str) sym 48 r
+  #38 bind_item: fn#40 $ sym 46 each slot 28:16
+  #40 function: fn#40
+  #53 ident: fn#40 sym 46 each
+  #54 call: unit -> instance 3
+  #55 list: [i64]
+  #56 number: i64
+  #57 ident: fn#9 sym 45 f
+  #61 ident: fn#9 sym 45 f
+  #62 call: result(unit, str) -> instance 1
+  #63 number: i64
+  #65 bind_item: result(unit, str)
+  #67 ident: fn#9 sym 45 f
+  #68 call: result(unit, str) -> instance 1
+  #69 number: i64
+  #73 ident: fn#9 sym 45 f
+  #74 call: result(unit, str) -> instance 1
+  #75 number: i64
+  #76 spawn: task(unit, str)
+  #77 ident: fn#9 sym 45 f
+  #78 call: result(unit, str) -> instance 1
+  #79 number: i64
+  #81 ident: fn#9 sym 45 f
+  #82 call: result(unit, str) -> instance 1
+  #83 number: i64
+  #85 ident: unit param sym 52 x slot 35:18
+  #88 ident: str param sym 53 e slot 36:19
+  #95 bind_item: fn#97 $ sym 1 read slot 0:0
+  #97 function: fn#97
+  #109 bind_item: fn#111 $ sym 2 read_upto slot 0:1
+  #111 function: fn#111
+  #123 bind_item: fn#125 $ sym 3 map slot 0:2
+  #125 function: fn#125
+  #135 bind_item: fn#137 $ sym 4 kind_name slot 0:3
+  #137 function: fn#137
+  #172 bind_item: fn#174 $ sym 5 kind slot 0:4
+  #174 function: fn#174
+  #186 bind_item: fn#188 $ sym 6 real slot 0:5
+  #188 function: fn#188
+  #198 bind_item: fn#200 $ sym 7 list slot 0:6
+  #200 function: fn#200
+  #299 bind_item: fn#301 $ sym 8 stat slot 0:7
+  #301 function: fn#301
+  #357 bind_item: fn#359 $ sym 9 write slot 0:8
+  #359 function: fn#359
+  #371 bind_item: fn#373 $ sym 10 append slot 0:9
+  #373 function: fn#373
+  #385 bind_item: fn#387 $ sym 11 make_dir slot 0:10
+  #387 function: fn#387
+  #397 bind_item: fn#399 $ sym 12 rename slot 0:11
+  #399 function: fn#399
+  #411 bind_item: fn#413 $ sym 13 copy slot 0:12
+  #413 function: fn#413
+  #425 bind_item: fn#427 $ sym 14 remove slot 0:13
+  #427 function: fn#427
+  #437 bind_item: fn#439 $ sym 15 remove_all slot 0:14
+  #439 function: fn#439
+instance 1 f(i64) -> result(unit, str)
+  #10 ident: i64 param sym 47 x slot 29:0
+  #13 ident: i64 sym 47 x
+  #14 number: i64
+  #15 binary: bool
+  #18 string: str
+instance 2 remove(str) -> result(unit, str)
+  #428 ident: str param sym 42 path slot 26:0
+  #434 call: result(unit, str)
+  #435 ident: str sym 42 path
+instance 3 each([i64], fn#9) -> unit
+  #41 ident: [i64] param sym 49 xs slot 31:0
+  #42 ident: fn#9 param sym 50 g slot 31:1
+  #45 ident: i64 param sym 51 x slot 32:2
+  #46 ident: [i64] sym 49 xs
+  #49 ident: fn#9 sym 50 g
+  #50 call: result(unit, str) -> instance 1
+  #51 ident: i64 sym 51 x

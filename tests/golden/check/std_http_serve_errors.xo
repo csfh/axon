@@ -6,18 +6,18 @@ $ text = () {
     ^ 'hello'
   })
 }
-text()
+$ _ = text()
 
 $ parts = () {
   ^ http.serve('localhost:0', (req) {
     ^ http.reply(200, req.text)
   })
 }
-parts()
+$ _ = parts()
 
 $ numbers = () {
   ^ http.serve('localhost:0', (req) {
     ^ http.reply('200', 5)
   })
 }
-numbers()
+$ _ = numbers()
