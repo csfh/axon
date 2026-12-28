@@ -347,6 +347,25 @@ bool ir_verify_inst(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
             ok = false;
         }
         break;
+    case IR_MATH: {
+        const mathfn_t *row = mathfn_get(in->math.fn);
+        if (row == nullptr || !mathfn_takes(row, in->aux_type) ||
+            in->type != mathfn_result(in->math.fn, in->aux_type) ||
+            (in->math.b != IR_VAL_NONE) != (row->nargs == 2)) {
+            ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32
+                      " math has invalid function, arity, or type", fn->id);
+            ok = false;
+            break;
+        }
+        if (!ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->math.a, in->aux_type, diags,
+                                     row->name) ||
+            (row->nargs == 2 &&
+             !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->math.b, in->aux_type, diags,
+                                      row->name))) {
+            ok = false;
+        }
+        break;
+    }
     case IR_CALL: {
         if (in->call.target >= mod->fns.len) {
             ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32

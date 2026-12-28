@@ -171,6 +171,8 @@ bool lg_emit_module_to_bytes(arena_t *arena, llvmgen_result_t *res,
 /* ops.c */
 LLVMValueRef lg_emit_eq(gen_t *g, LLVMValueRef lhs, LLVMValueRef rhs, type_id_t ty, bool negate);
 LLVMValueRef lg_emit_cast(gen_t *g, LLVMValueRef val, type_id_t src, type_id_t dst);
+/* The function `fn` of `a`, and of `b` if it takes two, both of `type`. */
+LLVMValueRef lg_emit_math(gen_t *g, math_fn_t fn, type_id_t type, LLVMValueRef a, LLVMValueRef b);
 LLVMValueRef lg_emit_binary_op(gen_t *g, token_kind_t op, LLVMValueRef lhs, LLVMValueRef rhs,
                                type_id_t ty);
 LLVMValueRef lg_emit_unary_op(gen_t *g, token_kind_t op, LLVMValueRef val, type_id_t ty);

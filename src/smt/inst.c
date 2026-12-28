@@ -268,6 +268,28 @@ static void exec_unop(smt_frame_t *f, const ir_inst_t *in) {
     }
 }
 
+static void exec_math(smt_frame_t *f, const ir_inst_t *in) {
+    smt_enc_t *e = f->e;
+    smt_sym_t x = value(f, in->math.a);
+    if (type_is_float(in->aux_type)) {
+        opaque(f, in, "depends on a float value");
+        return;
+    }
+    if (in->math.fn == MATH_MIN || in->math.fn == MATH_MAX) {
+        smt_sym_t y = value(f, in->math.b);
+        define(f, in,
+               smt_fmt(e->arena, "(ite (%s %s %s) %s %s)", in->math.fn == MATH_MIN ? "<=" : ">=",
+                       x.term, y.term, x.term, y.term),
+               either(x.doubt, y.doubt));
+    } else if (in->math.fn == MATH_ABS) {
+        const char *raw = smt_fmt(e->arena, "(ite (< %s 0) (- %s) %s)", x.term, x.term, x.term);
+        define(f, in, wrap_once(e, in->type, raw), x.doubt);
+    } else {
+        define(f, in, smt_fmt(e->arena, "(ite (> %s 0) 1 (ite (< %s 0) (- 1) 0))", x.term, x.term),
+               x.doubt);
+    }
+}
+
 static void exec_cast(smt_frame_t *f, const ir_inst_t *in) {
     type_id_t from = in->aux_type;
     type_id_t to = in->type;
@@ -1135,6 +1157,9 @@ void smt_exec(smt_frame_t *f, const ir_inst_t *in) {
         break;
     case IR_CAST:
         exec_cast(f, in);
+        break;
+    case IR_MATH:
+        exec_math(f, in);
         break;
     case IR_UNION_WRAP: {
         smt_sym_t item = value(f, in->union_op.operand);

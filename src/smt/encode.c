@@ -1360,6 +1360,7 @@ static const char *loop_entry_cond(smt_frame_t *f, const ir_loop_t *loop,
         case IR_LOAD_SLOT:
         case IR_UNOP:
         case IR_CAST:
+        case IR_MATH:
         case IR_FIELD_GET:
         case IR_TUPLE_GET:
         case IR_TUPLE_INIT:

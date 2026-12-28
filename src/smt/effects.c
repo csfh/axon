@@ -999,6 +999,7 @@ static bool shares(const ir_fn_t *fn, const bool *held, const ir_inst_t *in) {
     case IR_TUPLE_GET:
     case IR_BINOP:
     case IR_UNOP:
+    case IR_MATH:
     case IR_UNION_TAG:
     case IR_PRINT:
     case IR_SLEEP_MS:

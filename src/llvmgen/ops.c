@@ -71,6 +71,100 @@ LLVMValueRef lg_emit_cast(gen_t *g, LLVMValueRef val, type_id_t src, type_id_t d
     return nullptr;
 }
 
+/* Calls the LLVM intrinsic `name` for values of type `ty`. */
+static LLVMValueRef call_intrinsic(gen_t *g, const char *name, LLVMTypeRef ty, LLVMValueRef *args,
+                                   unsigned nargs) {
+    unsigned id = LLVMLookupIntrinsicID(name, strlen(name));
+    if (id == 0) {
+        lg_fail(g, "missing LLVM intrinsic %s", name);
+        return nullptr;
+    }
+    LLVMValueRef fn = LLVMGetIntrinsicDeclaration(g->mod, id, &ty, 1);
+    return LLVMBuildCall2(g->builder, LLVMIntrinsicGetType(g->ctx, id, &ty, 1), fn, args, nargs,
+                          "math");
+}
+
+/* Calls a function of the C library that only depends on its arguments, `errno` aside. */
+static LLVMValueRef call_libm(gen_t *g, const char *name, LLVMTypeRef ty, LLVMValueRef *args,
+                              unsigned nargs) {
+    LLVMTypeRef params[2] = {ty, ty};
+    LLVMTypeRef fn_ty = LLVMFunctionType(ty, params, nargs, 0);
+    LLVMValueRef fn = LLVMGetNamedFunction(g->mod, name);
+    if (fn == nullptr) {
+        fn = LLVMAddFunction(g->mod, name, fn_ty);
+        static const char *const attrs[] = {"memory", "nounwind", "willreturn"};
+        for (size_t i = 0; i < sizeof attrs / sizeof attrs[0]; i++) {
+            unsigned kind = LLVMGetEnumAttributeKindForName(attrs[i], strlen(attrs[i]));
+            /* memory(none) is 0. */
+            LLVMAddAttributeAtIndex(fn, LLVMAttributeFunctionIndex,
+                                    LLVMCreateEnumAttribute(g->ctx, kind, 0));
+        }
+    }
+    return LLVMBuildCall2(g->builder, fn_ty, fn, args, nargs, "math");
+}
+
+static LLVMValueRef emit_sign(gen_t *g, type_id_t type, LLVMTypeRef ty, LLVMValueRef a) {
+    LLVMBuilderRef b = g->builder;
+    LLVMValueRef zero = LLVMConstNull(ty);
+    if (type_is_float(type)) {
+        LLVMValueRef below = LLVMBuildFCmp(b, LLVMRealOLT, a, zero, "neg");
+        LLVMValueRef above = LLVMBuildFCmp(b, LLVMRealOGT, a, zero, "pos");
+        LLVMValueRef rest = LLVMBuildSelect(b, below, LLVMConstReal(ty, -1.0), a, "sign");
+        return LLVMBuildSelect(b, above, LLVMConstReal(ty, 1.0), rest, "sign");
+    }
+    bool is_signed = type_is_signed_int(type) || type == TYPE_DURATION;
+    LLVMValueRef above = LLVMBuildICmp(b, is_signed ? LLVMIntSGT : LLVMIntUGT, a, zero, "pos");
+    LLVMValueRef sign = LLVMBuildZExt(b, above, ty, "sign");
+    if (!is_signed) {
+        return sign;
+    }
+    LLVMValueRef below = LLVMBuildICmp(b, LLVMIntSLT, a, zero, "neg");
+    return LLVMBuildOr(b, sign, LLVMBuildSExt(b, below, ty, "negs"), "sign");
+}
+
+LLVMValueRef lg_emit_math(gen_t *g, math_fn_t fn, type_id_t type, LLVMValueRef a, LLVMValueRef b) {
+    const mathfn_t *row = mathfn_get(fn);
+    LLVMTypeRef ty = lg_llvm_type_of(g, type);
+    if (ty == nullptr) {
+        return nullptr;
+    }
+    LLVMValueRef args[2] = {a, b};
+    if (fn == MATH_SIGN) {
+        return emit_sign(g, type, ty, a);
+    }
+    if (type_is_float(type)) {
+        if (fn == MATH_IS_NAN) {
+            return LLVMBuildFCmp(g->builder, LLVMRealUNO, a, a, "nan");
+        }
+        if (fn == MATH_REM) {
+            return LLVMBuildFRem(g->builder, a, b, "rem");
+        }
+        if (row->intrinsic != nullptr) {
+            return call_intrinsic(g, row->intrinsic, ty, args, row->nargs);
+        }
+        char name[16];
+        snprintf(name, sizeof name, "%s%s", row->libm, type == TYPE_F32 ? "f" : "");
+        return call_libm(g, name, ty, args, row->nargs);
+    }
+    bool is_signed = type_is_signed_int(type) || type == TYPE_DURATION;
+    switch (fn) {
+    case MATH_MIN:
+        return call_intrinsic(g, is_signed ? "llvm.smin" : "llvm.umin", ty, args, 2);
+    case MATH_MAX:
+        return call_intrinsic(g, is_signed ? "llvm.smax" : "llvm.umax", ty, args, 2);
+    case MATH_ABS:
+        if (!is_signed) {
+            return a;
+        }
+        /* The least integer is not poison: it stays what it is. */
+        args[1] = LLVMConstInt(LLVMInt1TypeInContext(g->ctx), 0, 0);
+        return call_intrinsic(g, "llvm.abs", ty, args, 2);
+    default:
+        lg_fail(g, "math function '%s' of integers", row->name);
+        return nullptr;
+    }
+}
+
 /* True when values of `ty` can contain an IEEE-754 float (so `x == x` may be false on NaN). */
 static bool type_may_hold_float(const gen_t *g, type_id_t ty, uint32_t depth) {
     if (type_is_float(ty) || depth > 16) {

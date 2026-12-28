@@ -146,6 +146,12 @@ static void carry_operands(lower_t *l, ir_inst_t *in) {
     case IR_JOIN:
         lw_carry_operand(l, &in->unop.operand);
         break;
+    case IR_MATH:
+        lw_carry_operand(l, &in->math.a);
+        if (in->math.b != IR_VAL_NONE) {
+            lw_carry_operand(l, &in->math.b);
+        }
+        break;
     case IR_RTCALL:
         for (uint32_t i = 0; i < in->rtcall.nargs; i++) {
             lw_carry_operand(l, &in->rtcall.args[i]);

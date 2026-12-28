@@ -1,0 +1,173 @@
+instance 0 <main>() -> unit
+  #13 field: fn#108
+  #15 call: <error>
+  #17 field: fn#396
+  #19 call: <error> -> instance 1
+  #20 number: i64
+  #23 field: fn#108
+  #25 call: <error>
+  #27 field: fn#290
+  #29 call: <error> -> instance 2
+  #30 number: i64
+  #31 number: f64
+  #34 field: fn#108
+  #36 call: <error>
+  #38 field: fn#276
+  #40 call: <error> -> instance 3
+  #41 string: str
+  #42 string: str
+  #45 field: fn#108
+  #47 call: <error>
+  #49 field: fn#496
+  #51 call: <error> -> instance 4
+  #52 string: str
+  #55 field: fn#108
+  #57 call: <error>
+  #59 field: fn#304
+  #61 call: <error> -> instance 5
+  #62 number: i64
+  #63 number: f64
+  #64 number: f64
+  #67 field: fn#108
+  #69 call: unit -> instance 7
+  #70 string: str
+  #73 field: fn#108
+  #75 call: <error>
+  #77 field: fn#420
+  #79 call: <error>
+  #80 number: f64
+  #83 field: fn#108
+  #85 call: <error>
+  #87 field: fn#596
+  #89 call: <error> -> instance 8
+  #90 number: i64
+  #93 field: fn#108
+  #95 call: <error>
+  #96 ident: <error>
+  #99 call: <error>
+  #100 number: f64
+  #106 bind_item: fn#108 $ sym 1 print slot 0:0
+  #108 function: fn#108
+  #118 bind_item: fn#120 $ sym 2 write slot 0:1
+  #120 function: fn#120
+  #135 bind_item: fn#137 $ sym 3 write_range slot 0:2
+  #137 function: fn#137
+  #152 bind_item: fn#154 $ sym 4 hold slot 0:3
+  #154 function: fn#154
+  #162 bind_item: fn#164 $ sym 5 held slot 0:4
+  #164 function: fn#164
+  #172 bind_item: fn#174 $ sym 6 eprint slot 0:5
+  #174 function: fn#174
+  #193 bind_item: fn#195 $ sym 7 read slot 0:6
+  #195 function: fn#195
+  #203 bind_item: fn#205 $ sym 8 read_lines slot 0:7
+  #205 function: fn#205
+  #213 bind_item: fn#215 $ sym 9 is_stdin_tty slot 0:8
+  #215 function: fn#215
+  #226 bind_item: fn#228 $ sym 10 is_stdout_tty slot 0:9
+  #228 function: fn#228
+  #254 bind_item: f64 # sym 44 PI slot 11:36
+  #256 number: f64
+  #258 bind_item: f64 # sym 45 E slot 11:37
+  #260 number: f64
+  #262 bind_item: f64 # sym 46 INF slot 11:38
+  #264 number: f64
+  #265 number: f64
+  #266 binary: f64
+  #268 bind_item: f64 # sym 47 NAN slot 11:39
+  #270 number: f64
+  #271 number: f64
+  #272 binary: f64
+  #274 bind_item: fn#276 $ sym 18 min slot 11:10
+  #276 function: fn#276
+  #288 bind_item: fn#290 $ sym 19 max slot 11:11
+  #290 function: fn#290
+  #302 bind_item: fn#304 $ sym 20 clamp slot 11:12
+  #304 function: fn#304
+  #322 bind_item: fn#324 $ sym 21 abs slot 11:13
+  #324 function: fn#324
+  #334 bind_item: fn#336 $ sym 22 sign slot 11:14
+  #336 function: fn#336
+  #346 bind_item: fn#348 $ sym 23 floor slot 11:15
+  #348 function: fn#348
+  #358 bind_item: fn#360 $ sym 24 ceil slot 11:16
+  #360 function: fn#360
+  #370 bind_item: fn#372 $ sym 25 round slot 11:17
+  #372 function: fn#372
+  #382 bind_item: fn#384 $ sym 26 trunc slot 11:18
+  #384 function: fn#384
+  #394 bind_item: fn#396 $ sym 27 sqrt slot 11:19
+  #396 function: fn#396
+  #406 bind_item: fn#408 $ sym 28 cbrt slot 11:20
+  #408 function: fn#408
+  #418 bind_item: fn#420 $ sym 29 pow slot 11:21
+  #420 function: fn#420
+  #432 bind_item: fn#434 $ sym 30 exp slot 11:22
+  #434 function: fn#434
+  #444 bind_item: fn#446 $ sym 31 log slot 11:23
+  #446 function: fn#446
+  #456 bind_item: fn#458 $ sym 32 log2 slot 11:24
+  #458 function: fn#458
+  #468 bind_item: fn#470 $ sym 33 log10 slot 11:25
+  #470 function: fn#470
+  #480 bind_item: fn#482 $ sym 34 hypot slot 11:26
+  #482 function: fn#482
+  #494 bind_item: fn#496 $ sym 35 sin slot 11:27
+  #496 function: fn#496
+  #506 bind_item: fn#508 $ sym 36 cos slot 11:28
+  #508 function: fn#508
+  #518 bind_item: fn#520 $ sym 37 tan slot 11:29
+  #520 function: fn#520
+  #530 bind_item: fn#532 $ sym 38 asin slot 11:30
+  #532 function: fn#532
+  #542 bind_item: fn#544 $ sym 39 acos slot 11:31
+  #544 function: fn#544
+  #554 bind_item: fn#556 $ sym 40 atan slot 11:32
+  #556 function: fn#556
+  #566 bind_item: fn#568 $ sym 41 atan2 slot 11:33
+  #568 function: fn#568
+  #580 bind_item: fn#582 $ sym 42 rem slot 11:34
+  #582 function: fn#582
+  #594 bind_item: fn#596 $ sym 43 is_nan slot 11:35
+  #596 function: fn#596
+instance 1 sqrt(i64) -> <error>
+  #397 ident: i64 param sym 61 x slot 21:0
+  #403 call: <error>
+  #404 ident: i64 sym 61 x
+instance 2 max(i64, f64) -> <error>
+  #291 ident: i64 param sym 50 a slot 13:0
+  #292 ident: f64 param sym 51 b slot 13:1
+  #298 call: <error>
+  #299 ident: i64 sym 50 a
+  #300 ident: f64 sym 51 b
+instance 3 min(str, str) -> <error>
+  #277 ident: str param sym 48 a slot 12:0
+  #278 ident: str param sym 49 b slot 12:1
+  #284 call: <error>
+  #285 ident: str sym 48 a
+  #286 ident: str sym 49 b
+instance 4 sin(str) -> <error>
+  #497 ident: str param sym 71 x slot 29:0
+  #503 call: <error>
+  #504 ident: str sym 71 x
+instance 5 clamp(i64, f64, f64) -> <error>
+  #305 ident: i64 param sym 52 x slot 14:0
+  #306 ident: f64 param sym 53 low slot 14:1
+  #307 ident: f64 param sym 54 high slot 14:2
+  #313 call: <error>
+  #317 call: <error>
+  #318 ident: i64 sym 52 x
+  #319 ident: f64 sym 53 low
+  #320 ident: f64 sym 54 high
+instance 6 floor(i64) -> <error>
+  #349 ident: i64 param sym 57 x slot 17:0
+  #355 call: <error>
+  #356 ident: i64 sym 57 x
+instance 7 print(str) -> unit
+  #109 ident: str param sym 11 x slot 1:0
+  #115 call: unit
+  #116 ident: str sym 11 x
+instance 8 is_nan(i64) -> <error>
+  #597 ident: i64 param sym 81 x slot 37:0
+  #603 call: <error>
+  #604 ident: i64 sym 81 x

@@ -85,6 +85,7 @@ type_id_t ck_check_interp_string(checker_t *k, node_id_t id) {
             k->main_interp_of = saved_interp;
             k->main_flags = saved_flags;
             k->in_hole = true;
+            k->hole_at = id;
         }
 
         diag_array_t hole_diags = {0};

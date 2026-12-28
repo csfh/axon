@@ -436,6 +436,10 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
     case IR_CAST:
         out = lg_emit_cast(g, g->vals[in->unop.operand], in->aux_type, in->type);
         break;
+    case IR_MATH:
+        out = lg_emit_math(g, in->math.fn, in->aux_type, g->vals[in->math.a],
+                           in->math.b != IR_VAL_NONE ? g->vals[in->math.b] : nullptr);
+        break;
     case IR_CALL: {
         if (in->call.target >= g->ir->fns.len) {
             lg_fail(g, "invalid call target %" PRIu32, in->call.target);

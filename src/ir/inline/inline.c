@@ -209,6 +209,12 @@ static bool compact_values(arena_t *arena, ir_fn_t *fn, bool *oom) {
             case IR_JOIN:
                 in->unop.operand = RM(in->unop.operand);
                 break;
+            case IR_MATH:
+                in->math.a = RM(in->math.a);
+                if (in->math.b != IR_VAL_NONE) {
+                    in->math.b = RM(in->math.b);
+                }
+                break;
             case IR_RTCALL:
                 for (uint32_t a = 0; a < in->rtcall.nargs; a++) {
                     in->rtcall.args[a] = RM(in->rtcall.args[a]);

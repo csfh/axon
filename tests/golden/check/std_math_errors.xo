@@ -1,0 +1,13 @@
+; What std/math does not take.
+/ std/io
+/ std/math
+
+io.print(math.sqrt(2))
+io.print(math.max(2, 2.5))
+io.print(math.min("a", "b"))
+io.print(math.sin("a"))
+io.print(math.clamp(1, 2.0, 3.0))
+io.print("in a string: {math.floor(3)}")
+io.print(math.pow(2.0))
+io.print(math.is_nan(1))
+io.print(math.no_such(1.0))

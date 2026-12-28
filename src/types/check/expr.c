@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "modules/loader.h"
+#include "types/mathfn.h"
 #include "types/rtcall.h"
 
 /*
@@ -264,6 +265,42 @@ static type_id_t check_rtcall(checker_t *k, node_id_t id, const ast_node_t *node
     return type;
 }
 
+/* A call from the table in types/mathfn.h. The messages are for who calls `std/math`. */
+static type_id_t check_math(checker_t *k, node_id_t id, const ast_node_t *node) {
+    math_fn_t fn = mathfn_find(ast_node_text(k->c->ast, ast_get(k->c->ast, node->a)->b));
+    const mathfn_t *row = mathfn_get(fn);
+    node_list_t args = ast_kids(k->c->ast, id);
+    type_id_t type = TYPE_NONE;
+    bool any_err = row == nullptr || args.len != row->nargs;
+    bool any_unk = false;
+    for (uint32_t i = 0; i < args.len; i++) {
+        type_id_t aty = ck_check_expr(k, args.items[i]);
+        char a[32];
+        char b[32];
+        if (aty == TYPE_UNKNOWN) {
+            ck_saw_unknown(k);
+            any_unk = true;
+        } else if (aty == TYPE_ERROR || any_err) {
+            any_err = true;
+        } else if (!mathfn_takes(row, aty)) {
+            REPORT(k, args.items[i],
+                   row->ints        ? "'math.%s' takes numbers, got %s"
+                   : type_is_int(aty) ? "'math.%s' takes f32 or f64, got %s: write 2.0 for 2, or "
+                                        "cast with <f64>"
+                                      : "'math.%s' takes f32 or f64, got %s",
+                   row->name, ck_tname(k, aty, a));
+            any_err = true;
+        } else if (type != TYPE_NONE && aty != type) {
+            REPORT(k, id, "'math.%s' takes numbers of one type, got %s and %s", row->name,
+                   ck_tname(k, type, a), ck_tname(k, aty, b));
+            any_err = true;
+        } else {
+            type = aty;
+        }
+    }
+    return any_err ? TYPE_ERROR : any_unk ? TYPE_UNKNOWN : mathfn_result(fn, type);
+}
+
 static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *node, size_t base,
                                type_id_t hint) {
     if ((k->c->names.flags[id] & RESOLVE_F_BUILTIN_PRINT) != 0) {
@@ -353,6 +390,9 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
             return TYPE_ERROR;
         }
         return TYPE_BOOL;
+    }
+    if ((k->c->names.flags[id] & RESOLVE_F_MATH) != 0) {
+        return check_math(k, id, node);
     }
     if ((k->c->names.flags[id] & RESOLVE_F_RTCALL) != 0) {
         return check_rtcall(k, id, node);

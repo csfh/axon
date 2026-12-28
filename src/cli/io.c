@@ -136,7 +136,7 @@ int xo_cli_link_executable(arena_t *arena, const char *const *obj_paths, size_t 
 #else
     constexpr bool need_pthread_flag = true;
 #endif
-    size_t nargs = 3 + n_objs + (need_pthread_flag ? 3 : 2); /* cc -o out objs... rt_obj [-pthread] NULL */
+    size_t nargs = 3 + n_objs + (need_pthread_flag ? 4 : 3); /* cc -o out objs... rt_obj [-pthread] -lm NULL */
     char **args = arena_alloc(arena, nargs * sizeof(char *));
     if (args == nullptr) {
         fprintf(stderr, "xo build: out of memory\n");
@@ -153,6 +153,7 @@ int xo_cli_link_executable(arena_t *arena, const char *const *obj_paths, size_t 
     if (need_pthread_flag) {
         args[ai++] = "-pthread";
     }
+    args[ai++] = "-lm";
     args[ai] = nullptr;
 
     pid_t pid = fork();

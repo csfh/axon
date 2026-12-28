@@ -1,0 +1,131 @@
+; std/math - Functions of numbers.
+;
+; The first few take numbers of any type, all of one, and give one of that type.
+; The rest take f32 or f64 only: write 2.0 for 2, or cast with <f64>.
+;
+; Nothing here fails. What has no answer is NAN, like sqrt(-1.0), and what is too
+; large is INF. One NAN gives another, also in min(), max(), and clamp().
+/ runtime
+
+# PI = 3.141592653589793
+# E = 2.718281828459045
+# INF = 1.0 / 0.0
+# NAN = 0.0 / 0.0
+
+$ min = (a, b) {
+  ^ runtime.math_min(a, b)
+}
+
+$ max = (a, b) {
+  ^ runtime.math_max(a, b)
+}
+
+; `x`, or the nearer of the two when it is not between them.
+$ clamp = (x, low, high) {
+  ^ runtime.math_min(runtime.math_max(x, low), high)
+}
+
+; Without the sign. The least integer has no opposite and stays negative.
+$ abs = (x) {
+  ^ runtime.math_abs(x)
+}
+
+; -1, 0, or 1.
+$ sign = (x) {
+  ^ runtime.math_sign(x)
+}
+
+; Down, up, to the nearest (halves away from zero), and towards zero. The result is
+; still a float: <i64> makes it an integer.
+$ floor = (x) {
+  ^ runtime.math_floor(x)
+}
+
+$ ceil = (x) {
+  ^ runtime.math_ceil(x)
+}
+
+$ round = (x) {
+  ^ runtime.math_round(x)
+}
+
+$ trunc = (x) {
+  ^ runtime.math_trunc(x)
+}
+
+$ sqrt = (x) {
+  ^ runtime.math_sqrt(x)
+}
+
+$ cbrt = (x) {
+  ^ runtime.math_cbrt(x)
+}
+
+; `x` to the power of `y`.
+$ pow = (x, y) {
+  ^ runtime.math_pow(x, y)
+}
+
+; E to the power of `x`, and the logarithms to the bases E, 2, and 10.
+$ exp = (x) {
+  ^ runtime.math_exp(x)
+}
+
+$ log = (x) {
+  ^ runtime.math_log(x)
+}
+
+$ log2 = (x) {
+  ^ runtime.math_log2(x)
+}
+
+$ log10 = (x) {
+  ^ runtime.math_log10(x)
+}
+
+; The square root of x * x + y * y, also when those are too large.
+$ hypot = (x, y) {
+  ^ runtime.math_hypot(x, y)
+}
+
+; Angles are in radians: 180 degrees are PI.
+$ sin = (x) {
+  ^ runtime.math_sin(x)
+}
+
+$ cos = (x) {
+  ^ runtime.math_cos(x)
+}
+
+$ tan = (x) {
+  ^ runtime.math_tan(x)
+}
+
+$ asin = (x) {
+  ^ runtime.math_asin(x)
+}
+
+$ acos = (x) {
+  ^ runtime.math_acos(x)
+}
+
+$ atan = (x) {
+  ^ runtime.math_atan(x)
+}
+
+; The angle from the x axis to the point (x, y), from -PI to PI. `y` comes first.
+$ atan2 = (y, x) {
+  ^ runtime.math_atan2(y, x)
+}
+
+; What is left of `a` after whole times `b`, with the sign of `a`: `%` for floats.
+$ rem = (a, b) {
+  ^ runtime.math_rem(a, b)
+}
+
+$ is_nan = (x) {
+  ^ runtime.math_is_nan(x)
+}
+
+\ PI, E, INF, NAN, min, max, clamp, abs, sign, floor, ceil, round, trunc, sqrt, cbrt, pow, exp, log, log2, log10, hypot
+\ sin, cos, tan, asin, acos, atan, atan2, rem, is_nan

@@ -230,6 +230,8 @@ typedef struct checker_t {
     interp_info_t **main_interp_of;
     uint16_t *main_flags;
     bool in_hole;
+    /* The string node of `main_ast` that the hole is in, when `in_hole`. */
+    node_id_t hole_at;
 } checker_t;
 
 /* Marks the result unusable after an allocation failure. */

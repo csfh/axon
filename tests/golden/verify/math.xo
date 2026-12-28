@@ -1,0 +1,39 @@
+; min, max, clamp, abs, and sign of integers are known exactly, and floats not at all.
+/ std/io
+/ std/math
+
+$ percent = (x) [
+  ^ . >= 0 && . <= 100
+] {
+  ^ math.clamp(x, 0, 100)
+}
+
+$ distance = (a, b) [
+  ? a >= -1000 && a <= 1000 && b >= -1000 && b <= 1000,
+  ^ . >= 0 && . <= 2000,
+  ^ . == math.max(a, b) - math.min(a, b)
+] {
+  ^ math.abs(a - b)
+}
+
+$ split = (x) [
+  ? x > -9223372036854775808,
+  ^ . == x
+] {
+  ^ math.sign(x) * math.abs(x)
+}
+
+; Wrong for the least i64, which has no opposite.
+$ size = (x) [
+  ^ . >= 0
+] {
+  ^ math.abs(x)
+}
+
+$ root = (x) [
+  ^ . >= 0.0
+] {
+  ^ math.sqrt(x)
+}
+
+io.print((percent(7), distance(3, 9), split(-4), size(-5), root(4.0)))

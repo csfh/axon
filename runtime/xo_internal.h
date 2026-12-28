@@ -5,6 +5,7 @@
 #ifndef XO_RUNTIME_INTERNAL_H
 #define XO_RUNTIME_INTERNAL_H
 
+#include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -38,6 +39,11 @@ void xo_rt_share(bool on);
 /* Lets threads count memory in slabs of their own, or no longer. A thread that
  * ends calls this too, to give back what it has not used. */
 void xo_rt_mem_share(bool on);
+
+/* NaN prints as `nan`: its sign says nothing, and depends on how code was compiled. */
+static inline double xo_unsigned_nan(double val) {
+    return val != val ? (double)NAN : val;
+}
 
 /* For calls into the system (runtime/xo_sys.c): a counted copy of a string, the text
  * of an errno as an error (always returns 0), and a C string from malloc(), or null

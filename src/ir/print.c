@@ -522,6 +522,14 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                             type_name(mod->types, in->aux_type, a, sizeof a),
                             type_name(mod->types, in->type, b, sizeof b), in->unop.operand);
                     break;
+                case IR_MATH:
+                    fprintf(out, "%%%" PRIu32 " = math.%s %s %%%" PRIu32, in->result,
+                            mathfn_get(in->math.fn)->name,
+                            type_name(mod->types, in->aux_type, a, sizeof a), in->math.a);
+                    if (in->math.b != IR_VAL_NONE) {
+                        fprintf(out, ", %%%" PRIu32, in->math.b);
+                    }
+                    break;
                 case IR_CALL:
                     fprintf(out, "%%%" PRIu32 " = call fn %" PRIu32 "(", in->result,
                             in->call.target);

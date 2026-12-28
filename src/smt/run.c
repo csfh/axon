@@ -1051,6 +1051,37 @@ static bool eval_binop(run_ctx_t *ctx, bool active, uint32_t fn_id, uint32_t ins
     }
 }
 
+/* Works out IR_MATH. False for a function whose last digit is not certain. */
+static bool eval_math(const ir_inst_t *in, const run_val_t *vals, run_val_t *out) {
+    type_id_t type = in->aux_type;
+    run_val_t a = vals[in->math.a];
+    run_val_t b = in->math.b != IR_VAL_NONE ? vals[in->math.b] : (run_val_t){0};
+    if (type_is_float(type)) {
+        bool single = type == TYPE_F32;
+        double x = single ? (double)(float)a.f : a.f;
+        double y = single ? (double)(float)b.f : b.f;
+        if (in->math.fn == MATH_IS_NAN) {
+            out->b = isnan(x);
+            return true;
+        }
+        bool known = mathfn_eval_float(in->math.fn, x, y, &out->f);
+        out->f = single ? (double)(float)out->f : out->f;
+        return known;
+    }
+    bool is_signed = type_is_signed_int(type) || type == TYPE_DURATION;
+    uint64_t x = is_signed ? (uint64_t)sign_ext(a.u, type) : mask_int(a.u, type);
+    uint64_t y = is_signed ? (uint64_t)sign_ext(b.u, type) : mask_int(b.u, type);
+    bool below = is_signed ? (int64_t)x < (int64_t)y : x < y;
+    bool negative = is_signed && (int64_t)x < 0;
+    uint64_t r = in->math.fn == MATH_MIN   ? (below ? x : y)
+                 : in->math.fn == MATH_MAX ? (below ? y : x)
+                 : in->math.fn == MATH_ABS ? (negative ? UINT64_C(0) - x : x)
+                 : negative                ? UINT64_MAX
+                                           : (uint64_t)(x != 0);
+    out->u = mask_int(r, type);
+    return true;
+}
+
 static run_val_t eval_cast(run_val_t v, type_id_t src, type_id_t dst) {
     if (src == dst) {
         return v;
@@ -1705,6 +1736,11 @@ static bool exec_fn(run_ctx_t *ctx, const ir_fn_t *fn, const run_val_t *args, ui
                 } else if (in->tok_op == TOK_TILDE) {
                     out.u = mask_int(~vals[in->unop.operand].u, in->type);
                 } else {
+                    stop_run(ctx, SMT_RUN_INCONCLUSIVE);
+                }
+                break;
+            case IR_MATH:
+                if (!eval_math(in, vals, &out)) {
                     stop_run(ctx, SMT_RUN_INCONCLUSIVE);
                 }
                 break;

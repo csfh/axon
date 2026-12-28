@@ -62,7 +62,7 @@ endif
 
 override CPPFLAGS += $(LLVM_CFLAGS)
 override LDFLAGS  += $(LLVM_LDFLAGS)
-override LDLIBS   += $(LLVM_LIBS)
+override LDLIBS   += $(LLVM_LIBS) -lm
 
 DEBUG_FLAGS := -g -O0 -fsanitize=address,undefined -fno-sanitize-recover=undefined
 

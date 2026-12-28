@@ -217,7 +217,8 @@ static void visit_call(purity_t *p, const tree_t *tree, node_id_t id, bool in_cl
         }
         return;
     }
-    if ((flags & (RESOLVE_F_MAP_MAKE | RESOLVE_F_STR_INTRINSIC | RESOLVE_F_BEFORE)) != 0) {
+    if ((flags & (RESOLVE_F_MAP_MAKE | RESOLVE_F_STR_INTRINSIC | RESOLVE_F_BEFORE |
+                  RESOLVE_F_MATH)) != 0) {
         return;
     }
     if ((flags & RESOLVE_F_SORT_NUMBERS) != 0) {

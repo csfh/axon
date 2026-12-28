@@ -29,11 +29,11 @@ void xo_fprint_ui64(FILE *out, uint64_t val) {
 }
 
 void xo_fprint_f32(FILE *out, float val) {
-    fprintf(out, "%.*g\n", FLT_DECIMAL_DIG, (double)val);
+    fprintf(out, "%.*g\n", FLT_DECIMAL_DIG, xo_unsigned_nan(val));
 }
 
 void xo_fprint_f64(FILE *out, double val) {
-    fprintf(out, "%.*g\n", DBL_DECIMAL_DIG, val);
+    fprintf(out, "%.*g\n", DBL_DECIMAL_DIG, xo_unsigned_nan(val));
 }
 
 void xo_fprint_bool(FILE *out, uint8_t val) {
@@ -106,34 +106,34 @@ void xo_write_duration(int64_t ns) {
         mag = (uint64_t)ns;
     }
     if (mag % UINT64_C(3600000000000) == 0) {
-        printf("%" PRIu64 "h", mag / UINT64_C(3600000000000));
+        fprintf(xo_out(), "%" PRIu64 "h", mag / UINT64_C(3600000000000));
     } else if (mag % UINT64_C(60000000000) == 0) {
-        printf("%" PRIu64 "m", mag / UINT64_C(60000000000));
+        fprintf(xo_out(), "%" PRIu64 "m", mag / UINT64_C(60000000000));
     } else if (mag % UINT64_C(1000000000) == 0) {
-        printf("%" PRIu64 "s", mag / UINT64_C(1000000000));
+        fprintf(xo_out(), "%" PRIu64 "s", mag / UINT64_C(1000000000));
     } else if (mag % UINT64_C(1000000) == 0) {
-        printf("%" PRIu64 "ms", mag / UINT64_C(1000000));
+        fprintf(xo_out(), "%" PRIu64 "ms", mag / UINT64_C(1000000));
     } else if (mag % UINT64_C(1000) == 0) {
-        printf("%" PRIu64 "us", mag / UINT64_C(1000));
+        fprintf(xo_out(), "%" PRIu64 "us", mag / UINT64_C(1000));
     } else {
-        printf("%" PRIu64 "ns", mag);
+        fprintf(xo_out(), "%" PRIu64 "ns", mag);
     }
 }
 
 void xo_write_i64(int64_t val) {
-    printf("%" PRId64, val);
+    fprintf(xo_out(), "%" PRId64, val);
 }
 
 void xo_write_ui64(uint64_t val) {
-    printf("%" PRIu64, val);
+    fprintf(xo_out(), "%" PRIu64, val);
 }
 
 void xo_write_f32(float val) {
-    printf("%.*g", FLT_DECIMAL_DIG, (double)val);
+    fprintf(xo_out(), "%.*g", FLT_DECIMAL_DIG, xo_unsigned_nan(val));
 }
 
 void xo_write_f64(double val) {
-    printf("%.*g", DBL_DECIMAL_DIG, val);
+    fprintf(xo_out(), "%.*g", DBL_DECIMAL_DIG, xo_unsigned_nan(val));
 }
 
 void xo_write_bool(uint8_t val) {

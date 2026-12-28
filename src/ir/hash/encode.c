@@ -485,6 +485,12 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
                 break;
             case IR_NOW_MS:
                 break;
+            case IR_MATH:
+                xo_blake3_u8(h, (uint8_t)in->math.fn);
+                xo_blake3_u32(h, canon_id(&vals, in->math.a));
+                xo_blake3_u32(h, in->math.b == IR_VAL_NONE ? UINT32_MAX
+                                                           : canon_id(&vals, in->math.b));
+                break;
             case IR_RTCALL:
                 xo_blake3_u32(h, in->rtcall.id);
                 xo_blake3_u32(h, in->rtcall.nargs);

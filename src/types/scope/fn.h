@@ -193,6 +193,9 @@ enum : uint16_t {
      * does nothing and is `_`.
      */
     RESOLVE_F_SORT_NUMBERS = 1u << 14,
+
+    /* Call node: direct call to a `runtime.math_<name>` in the table of types/mathfn.h. */
+    RESOLVE_F_MATH = 1u << 15,
 };
 
 /*

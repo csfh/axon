@@ -184,7 +184,7 @@ void xo_strbuf_ui64(xo_strbuf_t *sb, uint64_t val) {
 
 void xo_strbuf_f32(xo_strbuf_t *sb, float val) {
     char buf[64];
-    int n = snprintf(buf, sizeof buf, "%.*g", FLT_DECIMAL_DIG, (double)val);
+    int n = snprintf(buf, sizeof buf, "%.*g", FLT_DECIMAL_DIG, xo_unsigned_nan(val));
     if (n > 0) {
         xo_strbuf_bytes(sb, buf, n);
     }
@@ -192,7 +192,7 @@ void xo_strbuf_f32(xo_strbuf_t *sb, float val) {
 
 void xo_strbuf_f64(xo_strbuf_t *sb, double val) {
     char buf[64];
-    int n = snprintf(buf, sizeof buf, "%.*g", DBL_DECIMAL_DIG, val);
+    int n = snprintf(buf, sizeof buf, "%.*g", DBL_DECIMAL_DIG, xo_unsigned_nan(val));
     if (n > 0) {
         xo_strbuf_bytes(sb, buf, n);
     }

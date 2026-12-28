@@ -14,6 +14,7 @@
 #include "ir/ir/types.h"
 #include "syntax/lexer.h"
 #include "types/check.h"
+#include "types/mathfn.h"
 #include "types/rtcall.h"
 
 /*
@@ -38,7 +39,8 @@ typedef struct ir_inst_t {
     /* Result type (or TYPE_UNIT / TYPE_NONE for non-value instructions). */
     type_id_t type;
 
-    /* Auxiliary type: operand type for IR_BINOP, src type for IR_CAST, value type for IR_PRINT. */
+    /* Auxiliary type: operand type for IR_BINOP, src type for IR_CAST, value type for IR_PRINT,
+     * type of the arguments for IR_MATH. */
     type_id_t aux_type;
 
     /*
@@ -139,6 +141,11 @@ typedef struct ir_inst_t {
         struct {
             ir_val_t operand;
         } unop; /* also used by IR_CAST and IR_PRINT */
+        struct {
+            ir_val_t a;
+            ir_val_t b; /* IR_VAL_NONE for a function of one */
+            math_fn_t fn;
+        } math;     /* IR_MATH */
         struct {
             instance_id_t target;
             uint32_t arg_start;

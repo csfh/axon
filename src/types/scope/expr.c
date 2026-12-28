@@ -12,6 +12,7 @@
 #include "base/map.h"
 #include "modules/loader.h"
 #include "syntax/parser.h"
+#include "types/mathfn.h"
 #include "types/rtcall.h"
 #include "types/types.h"
 
@@ -473,9 +474,12 @@ void sc_resolve_expr(resolver_t *r, node_id_t id) {
                                        STR_ARG(mname), want, want == 1 ? "" : "s", args.len,
                                        args.len == 1 ? "was" : "were");
                             }
-                        } else if (rtcall_find(mname) != RTCALL_NONE) {
-                            r->out->flags[id] |= RESOLVE_F_RTCALL;
-                            uint32_t want = rtcall_get(rtcall_find(mname))->nargs;
+                        } else if (rtcall_find(mname) != RTCALL_NONE ||
+                                   mathfn_find(mname) != MATH_FN_COUNT) {
+                            bool math = mathfn_find(mname) != MATH_FN_COUNT;
+                            r->out->flags[id] |= math ? RESOLVE_F_MATH : RESOLVE_F_RTCALL;
+                            uint32_t want = math ? mathfn_get(mathfn_find(mname))->nargs
+                                                 : rtcall_get(rtcall_find(mname))->nargs;
                             if (args.len != want) {
                                 REPORT(r, id, "'runtime.%.*s' takes %" PRIu32 " argument%s, but %" PRIu32 " %s given",
                                        STR_ARG(mname), want, want == 1 ? "" : "s", args.len,

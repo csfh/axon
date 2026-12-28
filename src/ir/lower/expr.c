@@ -648,6 +648,23 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
             }
             return lw_emit_const_bool(l, numbers);
         }
+        if ((lw_cur_flags_of(l, id) & RESOLVE_F_MATH) != 0) {
+            node_list_t args = ast_kids(ast, id);
+            ir_val_t a = lw_lower_expr(l, args.items[0]);
+            ir_val_t b = args.len > 1 ? lw_lower_expr(l, args.items[1]) : IR_VAL_NONE;
+            if (l->oom || l->error != nullptr) {
+                return IR_VAL_NONE;
+            }
+            ir_inst_t in = {
+                .op = IR_MATH,
+                .tok_op = TOK_EOF,
+                .type = ty,
+                .aux_type = lw_cur_type_of(l, args.items[0]),
+                .math = {.a = a, .b = b,
+                         .fn = mathfn_find(ast_node_text(ast, ast_get(ast, node->a)->b))},
+            };
+            return lw_emit_inst(l, in, true);
+        }
         if ((lw_cur_flags_of(l, id) & RESOLVE_F_RTCALL) != 0) {
             node_list_t arg_nodes = ast_kids(ast, id);
             uint32_t rid = rtcall_find(ast_node_text(ast, ast_get(ast, node->a)->b));

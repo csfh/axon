@@ -133,6 +133,7 @@ typedef enum : uint8_t {
     IR_BINOP,
     IR_UNOP,
     IR_CAST,
+    IR_MATH, /* a function of types/mathfn.h; `aux_type` is that of its arguments */
     IR_CALL,
     IR_CLOSURE_NEW,
     IR_CLOSURE_AS, /* the closure `closure_as.val`, with the code of another specialization */

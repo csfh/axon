@@ -547,7 +547,7 @@ fn_instance_t *ck_specialize_caps(checker_t *k, node_id_t at, node_id_t fn,
     if (inst != nullptr) {
         /* The call chain for notes; see "Notes" in types/check.h. */
         const fn_instance_t *caller = k->inst;
-        inst->called_at = at;
+        inst->called_at = k->in_hole ? k->hole_at : at;
         inst->caller = caller->id;
         inst->chain = caller->chain + 1;
         inst->outer = ck_is_main(caller) ? inst->id : caller->outer;

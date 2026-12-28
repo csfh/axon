@@ -37,3 +37,8 @@ io.write_range(large, 10, large.len)
 io.write('>')
 $ texts = io.held()
 io.print("{texts.len} {texts[1].len} {str.join(texts, '') == '<' + str.cut(large, 10, large.len) + '>'}")
+; So are the numbers in a list, a tuple, or a map.
+io.hold()
+io.print(([1, -2], [<ui64> 3], [1.5], [<f32> 2.5], [1h, 5ms]))
+$ numbers = io.held()
+io.print("{numbers.len} {numbers[0]}")
