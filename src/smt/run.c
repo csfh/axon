@@ -2019,6 +2019,9 @@ static bool exec_fn(run_ctx_t *ctx, const ir_fn_t *fn, const run_val_t *args, ui
             case IR_PRINT:
             case IR_SLEEP_MS:
             case IR_LIST_RESERVE:
+            case IR_ROWS_FIND:
+            case IR_ROWS_GET:
+            case IR_ROWS_SET:
             case IR_RETAIN:
             case IR_RELEASE:
             case IR_RELEASE_SLOT:

@@ -86,6 +86,50 @@ bool ir_verify_inst_mem(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t
         }
         break;
     }
+    case IR_ROWS_FIND:
+        if (in->rows_find.slot >= fn->slots.len ||
+            type_list_elem(mod->types,
+                           type_list_elem(mod->types, fn->slots.items[in->rows_find.slot].type)) !=
+                in->aux_type ||
+            in->type != TYPE_UI64) {
+            ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32
+                      " rows.find invalid slot or element type", fn->id);
+            *ok = false;
+            break;
+        }
+        if (!ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->rows_find.list,
+                           fn->slots.items[in->rows_find.slot].type, diags, "rows.find list") ||
+            !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->rows_find.first, TYPE_UI64,
+                           diags, "rows.find first") ||
+            !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->rows_find.last, TYPE_UI64,
+                           diags, "rows.find last")) {
+            *ok = false;
+        }
+        break;
+    case IR_ROWS_GET:
+    case IR_ROWS_SET:
+        *produces_val = in->op == IR_ROWS_GET;
+        if (in->rows_op.slot >= fn->slots.len ||
+            type_list_elem(mod->types,
+                           type_list_elem(mod->types, fn->slots.items[in->rows_op.slot].type)) !=
+                in->aux_type ||
+            (in->op == IR_ROWS_GET && in->type != in->aux_type) ||
+            ir_type_is_rc_capable(mod, in->aux_type)) {
+            ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32
+                      " rows.get/set invalid slot or element type", fn->id);
+            *ok = false;
+        }
+        if (!type_is_int(in->rows_op.row_type) || !type_is_int(in->rows_op.col_type) ||
+            !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->rows_op.row,
+                           in->rows_op.row_type, diags, "rows row") ||
+            !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->rows_op.col,
+                           in->rows_op.col_type, diags, "rows col") ||
+            (in->op == IR_ROWS_SET &&
+             !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->rows_op.val, in->aux_type,
+                            diags, "rows.set val"))) {
+            *ok = false;
+        }
+        break;
     case IR_LIST_PUSH:
         *produces_val = false;
         if (in->binop.lhs >= fn->nvalues || def_bb[in->binop.lhs] != b ||

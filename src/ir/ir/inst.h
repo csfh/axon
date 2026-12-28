@@ -70,6 +70,20 @@ typedef struct ir_inst_t {
             type_id_t index_type;
         } list_set;            /* IR_LIST_SET */
         struct {
+            ir_slot_id_t slot; /* holds the table, and has the type of `list` */
+            ir_val_t list;
+            ir_val_t first; /* these two are ui64 */
+            ir_val_t last;
+        } rows_find;           /* IR_ROWS_FIND */
+        struct {
+            ir_slot_id_t slot;
+            ir_val_t row;
+            ir_val_t col;
+            ir_val_t val; /* IR_ROWS_SET only */
+            type_id_t row_type;
+            type_id_t col_type;
+        } rows_op;             /* IR_ROWS_GET, IR_ROWS_SET; the elements are of `aux_type` */
+        struct {
             ir_alloc_kind_t kind;
             uint32_t scope_id;
         } map_new;             /* IR_MAP_NEW */

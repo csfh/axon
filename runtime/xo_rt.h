@@ -223,6 +223,14 @@ void xo_list_free_data(void *data);
  */
 int32_t xo_list_cmp(const xo_list_t *a, const xo_list_t *b, uint64_t elem_size,
                     int32_t (*elem_cmp)(const void *a, const void *b));
+/*
+ * Puts where the elements of the rows `first` to `last` of `list`, a list of lists, are into
+ * a table: those of row `i` at `(*table)[i]`. Returns the length of the shortest of these
+ * rows. Returns 0, and the table is not to be used, if there are no such rows or there is no
+ * memory for it. `*table` is null at first, and may get another place each time.
+ */
+uint64_t xo_rows_find(void ***table, const xo_list_t *list, uint64_t first, uint64_t last);
+void xo_rows_free(void **table);
 /* The types of number that xo_list_sort() takes. */
 typedef enum xo_num_t : uint32_t {
     XO_NUM_I8,

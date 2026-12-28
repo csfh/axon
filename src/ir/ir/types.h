@@ -57,6 +57,17 @@ typedef enum : uint8_t {
     IR_LIST_PUSH,
     IR_LIST_RESERVE,
     IR_LIST_SORT,
+
+    /*
+     * Only made by ir/bounds/rows.c. `IR_ROWS_FIND` puts where the elements of the rows
+     * `first` to `last` of a list of lists are into the table of a slot, and yields the
+     * length of the shortest one, or 0 if the table is not to be used. `IR_ROWS_GET` and
+     * `IR_ROWS_SET` read and write an element by way of that, without checks. The table
+     * goes away when the function returns.
+     */
+    IR_ROWS_FIND,
+    IR_ROWS_GET,
+    IR_ROWS_SET,
     /*
      * Builds an interpolated (computed) `str` from literal string-pool pieces
      * and formatted hole expressions (`ir_inst_allocates()` returns true).

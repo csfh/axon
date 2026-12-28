@@ -57,6 +57,32 @@ static bool use_given_places(gen_t *g, const ir_fn_t *fn) {
     return true;
 }
 
+/* Frees the tables of IR_ROWS_FIND. Each has a slot, which is null without a table. */
+static void free_rows(gen_t *g, const ir_fn_t *fn) {
+    LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
+    LLVMTypeRef fn_ty = nullptr;
+    LLVMValueRef free_fn = lg_get_rt_helper(g->mod, g->ctx, "xo_rows_free", &ptr_ty, 1, &fn_ty);
+    for (size_t i = 0; i < fn->insts.len; i++) {
+        const ir_inst_t *in = &fn->insts.items[i];
+        if (in->op == IR_ROWS_FIND) {
+            LLVMValueRef rows =
+                LLVMBuildLoad2(g->builder, ptr_ty, g->slots[in->rows_find.slot], "rows");
+            LLVMBasicBlockRef free_bb =
+                LLVMAppendBasicBlockInContext(g->ctx, g->cur_fn, "rows.free");
+            LLVMBasicBlockRef next_bb =
+                LLVMAppendBasicBlockInContext(g->ctx, g->cur_fn, "rows.freed");
+            LLVMBuildCondBr(g->builder, LLVMBuildIsNull(g->builder, rows, "none"), next_bb,
+                            free_bb);
+            LLVMPositionBuilderAtEnd(g->builder, free_bb);
+            LLVMBuildCall2(g->builder, fn_ty, free_fn, &rows, 1, "");
+            LLVMBuildBr(g->builder, next_bb);
+            LLVMPositionBuilderAtEnd(g->builder, next_bb);
+            /* Copies of the instruction share the slot. */
+            LLVMBuildStore(g->builder, LLVMConstNull(ptr_ty), g->slots[in->rows_find.slot]);
+        }
+    }
+}
+
 void lg_emit_fn(gen_t *g, const ir_fn_t *fn) {
     g->fn = fn;
     g->cur_fn = g->fn_vals[fn->id];
@@ -65,6 +91,7 @@ void lg_emit_fn(gen_t *g, const ir_fn_t *fn) {
     g->main_has_return = false;
     g->strbuf_alloca = nullptr;
     g->strlen_alloca = nullptr;
+    g->rows_alloca = nullptr;
 
     g->slots = fn->slots.len > 0
                    ? arena_alloc_zeroed(g->arena, fn->slots.len * sizeof *g->slots)
@@ -171,6 +198,14 @@ void lg_emit_fn(gen_t *g, const ir_fn_t *fn) {
         }
     }
     for (size_t i = 0; i < fn->insts.len; i++) {
+        if (fn->insts.items[i].op == IR_ROWS_FIND) {
+            LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
+            if (g->rows_alloca == nullptr) {
+                g->rows_alloca = LLVMBuildAlloca(g->builder, ptr_ty, "rowsp");
+            }
+            LLVMBuildStore(g->builder, LLVMConstNull(ptr_ty),
+                           g->slots[fn->insts.items[i].rows_find.slot]);
+        }
         if (fn->insts.items[i].op == IR_RELEASE_SLOT) {
             ir_slot_id_t s = fn->insts.items[i].slot_op.slot;
             if (s < fn->slots.len && g->slots[s] != nullptr && !zeroed[s]) {
@@ -268,6 +303,9 @@ void lg_emit_fn(gen_t *g, const ir_fn_t *fn) {
         }
         if (g->oom || g->error != nullptr) {
             return;
+        }
+        if (blk->term.kind == IR_TERM_RET && g->rows_alloca != nullptr) {
+            free_rows(g, fn);
         }
         switch (blk->term.kind) {
         case IR_TERM_BR:

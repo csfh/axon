@@ -313,6 +313,22 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                             in->list_set.list, in->list_set.index, in->list_set.val,
                             (in->flags & IR_F_UNCHECKED) != 0 ? " unchecked" : "");
                     break;
+                case IR_ROWS_FIND:
+                    fprintf(out, "%%%" PRIu32 " = rows.find slot %" PRIu32 ", %%%" PRIu32
+                            ", %%%" PRIu32 ", %%%" PRIu32, in->result, in->rows_find.slot,
+                            in->rows_find.list, in->rows_find.first, in->rows_find.last);
+                    break;
+                case IR_ROWS_GET:
+                    fprintf(out, "%%%" PRIu32 " = rows.get %s slot %" PRIu32 ", %%%" PRIu32
+                            ", %%%" PRIu32, in->result,
+                            type_name(mod->types, in->aux_type, a, sizeof a), in->rows_op.slot,
+                            in->rows_op.row, in->rows_op.col);
+                    break;
+                case IR_ROWS_SET:
+                    fprintf(out, "rows.set %s slot %" PRIu32 ", %%%" PRIu32 ", %%%" PRIu32
+                            ", %%%" PRIu32, type_name(mod->types, in->aux_type, a, sizeof a),
+                            in->rows_op.slot, in->rows_op.row, in->rows_op.col, in->rows_op.val);
+                    break;
                 case IR_LIST_PUSH:
                     fprintf(out, "list.push %s %%%" PRIu32 ", %%%" PRIu32 "%s",
                             type_name(mod->types, in->aux_type, a, sizeof a),

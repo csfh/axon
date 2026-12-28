@@ -977,6 +977,9 @@ static bool shares(const ir_fn_t *fn, const bool *held, const ir_inst_t *in) {
     case IR_LIST_GET:
     case IR_LIST_RESERVE:
     case IR_LIST_SORT:
+    case IR_ROWS_FIND:
+    case IR_ROWS_GET:
+    case IR_ROWS_SET:
     case IR_MAP_LEN:
     case IR_MAP_GET:
     case IR_MAP_HAS:

@@ -30,7 +30,10 @@ node id), typed CFG IR (`xo ir`), and LLVM code generator/ORC LLJIT runner
     strings, pre-sizing of lists filled in loops, IR leaf inlining, and elimination of
     bounds checks, also for rows and for indexes like `i - 1` or `(i + k) % n`, and of
     the checks for room when appending, in range loops and in `while` loops that count
-    by one). Functions are compiled on all processors at once.
+    by one). Loops that walk down the columns of a list of lists (`m[k][j]` with `k`
+    in the inner loop) first note where the elements of each row are, if there are at
+    least 64 rows and 16 columns. That takes 8 bytes per row until the function
+    returns. Functions are compiled on all processors at once.
   - **Later:** Erlang-style live hot swap through a function-pointer table
     (the `xo.h.<64-hex>` symbols give each specialized function a stable
     per-function identity to slot into that table).
@@ -642,7 +645,7 @@ src/syntax/    `lexer/{lexer,scan}`, `parser/{parser,nodes,expr,stmt}`, and `ast
 src/types/     `types/{types,literal,string}`, `rtcall`, `scope/{table,expr,const,stmt,scope,interp,reach,shapes}`, `check/{sym,expr,expr_list,stmt,stdlist,specialize,diag,interp,print,shapes,methods,check}` (umbrella headers stay at `src/types/{types,scope,check}.h`)
 src/ir/        `ir/{types,inst,module}.h` (re-exported by `ir.h`), `lower/`, `region/`, `rc/`, `borrow`, `presize`, `inline/`, `bounds/`, `hash/`, `verify/`, and `print`
 src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,map_table,fn,object}`, `ops`, `order`, `print/{fmt,compound}`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, and `aot`
-runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_sys`, public `xo_rt.h`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
+runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_rows`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_sys`, public `xo_rt.h`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
 tests/unit/    unit tests mirroring every `.c` file under `src/` and `runtime/` (`tests/unit/<dir>/<name>.c`)
 tests/golden/  golden test suites and fixtures (`lex`, `parse`, `check`, `ir`, `emit`, `run`, `verify`, `*.sh`)
 tests/         shared harness (`test.h`, `run_suites.sh`) and CLI/cache/watch/mem_limit/verify integration tests (`{cli,cache,watch,mem_limit,verify,ripgrep}.sh`); the verify ones that need a solver are skipped without `z3`

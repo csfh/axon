@@ -70,6 +70,9 @@ bool ir_verify_inst(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
     case IR_LIST_PUSH:
     case IR_LIST_RESERVE:
     case IR_LIST_SORT:
+    case IR_ROWS_FIND:
+    case IR_ROWS_GET:
+    case IR_ROWS_SET:
     case IR_MAP_NEW:
     case IR_MAP_PUT:
     case IR_MAP_GET:

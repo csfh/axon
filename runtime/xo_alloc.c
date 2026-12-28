@@ -65,10 +65,10 @@ static bool set_from(_Atomic(size_t) *at, size_t *cur, size_t next) {
                                                  memory_order_relaxed);
 }
 
-void xo_rt_mem_reserve(size_t bytes) {
+bool xo_rt_mem_try_reserve(size_t bytes) {
     if (bytes <= tls_mem_credit) {
         tls_mem_credit -= bytes;
-        return;
+        return true;
     }
     size_t need = bytes - tls_mem_credit;
     size_t slab = atomic_load_explicit(&rt_mem_slab, memory_order_relaxed);
@@ -78,10 +78,10 @@ void xo_rt_mem_reserve(size_t bytes) {
     size_t next = 0;
     do {
         if (limit > 0 && (need > limit || cur > limit - need)) {
-            xo_rt_mem_exceeded(cur - tls_mem_credit, bytes, limit);
+            return false;
         }
         if (need > SIZE_MAX - slab - cur) {
-            xo_rt_fatal("allocation size overflow");
+            return false;
         }
         slab = limit > 0 && cur + need + slab > limit ? 0 : slab;
         next = cur + need + slab;
@@ -90,6 +90,19 @@ void xo_rt_mem_reserve(size_t bytes) {
     size_t peak = atomic_load_explicit(&rt_mem_peak, memory_order_relaxed);
     while (next > peak && !set_from(&rt_mem_peak, &peak, next)) {
     }
+    return true;
+}
+
+void xo_rt_mem_reserve(size_t bytes) {
+    if (xo_rt_mem_try_reserve(bytes)) {
+        return;
+    }
+    size_t limit = atomic_load_explicit(&rt_mem_limit, memory_order_relaxed);
+    if (limit == 0) {
+        xo_rt_fatal("allocation size overflow");
+    }
+    size_t cur = atomic_load_explicit(&rt_mem_live, memory_order_relaxed);
+    xo_rt_mem_exceeded(cur - tls_mem_credit, bytes, limit);
 }
 
 /* Gives back credit beyond `keep` bytes. */

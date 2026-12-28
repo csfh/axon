@@ -114,6 +114,9 @@ static void carry_operands(lower_t *l, ir_inst_t *in) {
     case IR_CONST_FN:
     case IR_ALLOC:
     case IR_LOAD_SLOT:
+    case IR_ROWS_FIND: /* these three are made later */
+    case IR_ROWS_GET:
+    case IR_ROWS_SET:
     case IR_RELEASE_SLOT:
     case IR_SCOPE_ENTER:
     case IR_SCOPE_EXIT:

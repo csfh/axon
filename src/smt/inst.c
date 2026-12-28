@@ -1315,6 +1315,9 @@ void smt_exec(smt_frame_t *f, const ir_inst_t *in) {
     case IR_RELEASE:
     case IR_RELEASE_SLOT:
     case IR_LIST_RESERVE:
+    case IR_ROWS_FIND: /* these three come after what is verified */
+    case IR_ROWS_GET:
+    case IR_ROWS_SET:
     case IR_PTR_STORE:
         break;
     }

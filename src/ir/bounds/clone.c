@@ -25,6 +25,9 @@ bool bounds_is_label(const ir_block_t *blk, const char *name) {
 }
 
 bool bounds_slot_is_written(const ir_inst_t *in, ir_slot_id_t slot) {
+    if (in->op == IR_ROWS_FIND) {
+        return in->rows_find.slot == slot;
+    }
     return (in->op == IR_STORE_SLOT || in->op == IR_RELEASE_SLOT || in->op == IR_FIELD_SET) &&
            in->slot_op.slot == slot;
 }
@@ -309,6 +312,17 @@ bool bounds_clone_loop_unchecked(arena_t *arena, ir_fn_t *fn,
             case IR_BINOP:
                 in.binop.lhs = RM(in.binop.lhs);
                 in.binop.rhs = RM(in.binop.rhs);
+                break;
+            case IR_ROWS_FIND:
+                in.rows_find.list = RM(in.rows_find.list);
+                in.rows_find.first = RM(in.rows_find.first);
+                in.rows_find.last = RM(in.rows_find.last);
+                break;
+            case IR_ROWS_GET:
+            case IR_ROWS_SET:
+                in.rows_op.row = RM(in.rows_op.row);
+                in.rows_op.col = RM(in.rows_op.col);
+                in.rows_op.val = RM(in.rows_op.val);
                 break;
             case IR_LIST_SET:
                 in.list_set.list = RM(in.list_set.list);

@@ -286,6 +286,9 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
     case IR_LIST_SET:
     case IR_LIST_RESERVE:
     case IR_LIST_SORT:
+    case IR_ROWS_FIND:
+    case IR_ROWS_GET:
+    case IR_ROWS_SET:
     case IR_LIST_PUSH:
     case IR_STR_BUILD:
     case IR_STR_LEN:

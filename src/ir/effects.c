@@ -143,7 +143,8 @@ bool ir_inst_may_set(const ir_module_t *mod, const ir_inst_t *in, type_id_t elem
         const ir_call_effects_t *e = effects_of(mod, in);
         return e == nullptr || has_type(&e->sets, elem);
     }
-    return in->op == IR_LIST_SET ? in->aux_type == elem : may_do_anything(in);
+    return in->op == IR_LIST_SET || in->op == IR_ROWS_SET ? in->aux_type == elem
+                                                          : may_do_anything(in);
 }
 
 bool ir_inst_may_push(const ir_module_t *mod, const ir_inst_t *in, type_id_t elem) {

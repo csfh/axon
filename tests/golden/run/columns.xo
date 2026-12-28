@@ -1,0 +1,99 @@
+; Loops that walk down the columns of a list of lists, which find the elements by way of a
+; table as long as the rows stay as they are.
+
+/ std/io
+$ make = (n, w) {
+  ~ m = [[0]]
+  ~ m = []
+  * i: 0..n - 1 {
+    ~ row = [0]
+    ~ row = []
+    * j: 0..w - 1 {
+      ~ row[] = (i * 31 + j * 17) % 100
+    }
+    ~ m[] = row
+  }
+  ^ m
+}
+$ sums = (m, n) {
+  ~ out = [0]
+  ~ out = []
+  * j: 0..n - 1 {
+    ~ t = 0
+    * k: 0..m.len - 1 {
+      ~ t = t + m[k][j]
+    }
+    ~ out[] = t
+  }
+  ^ out
+}
+$ flip = (to, from, n) {
+  * i: 0..n - 1 {
+    * j: 0..n - 1 {
+      ~ to[j][i] = from[i][j]
+    }
+  }
+}
+; Both loops write to the same rows.
+$ smooth = (m, n) {
+  * j: 1..n - 2 {
+    * k: 1..n - 2 {
+      ~ m[k][j] = (m[k - 1][j] + m[k + 1][j] + m[k][j - 1] + m[k][j + 1]) % 1000
+    }
+  }
+}
+$ below = (m, n) {
+  ~ t = 0
+  * j: 0..n - 1 {
+    * k: j + 1..n - 1 {
+      ~ t = (t * 3 + m[k][j] - m[n - 1 - k][n - 1 - j]) % 1000003
+    }
+  }
+  ^ t
+}
+; Each round has other rows than the one before.
+$ changing = (m, n) {
+  ~ t = 0
+  * j: 0..n - 1 {
+    * k: 0..n - 1 {
+      ~ t = (t * 3 + m[k][j]) % 1000003
+    }
+    ~ m[j] = m[(j * 7) % n]
+    ~ m[(j + 1) % n][] = t % 10
+  }
+  ^ t
+}
+; Gives up in the middle, with the table in use.
+$ find = (m, n, x) {
+  * r: 0..2 {
+    ~ hits = 0
+    * j: 0..n - 1 {
+      * k: 0..n - 1 {
+        ? m[k][j] == x + r {
+          ~ hits = hits + 1
+        }
+      }
+    }
+    ? hits > 0 {
+      ^ hits
+    }
+  }
+  ^ 0
+}
+~ a = make(80, 80)
+~ b = make(80, 80)
+io.print(sums(a, 80))
+flip(b, a, 80)
+io.print((b[3][5] == a[5][3], b[79][0] == a[0][79]))
+smooth(b, 80)
+io.print(sums(b, 80))
+io.print((below(a, 80), below(b, 80)))
+io.print((find(a, 80, 48), find(a, 80, 1000)))
+; With rows of different lengths, and with one row in many places.
+~ c = make(90, 96)
+~ c[7] = make(1, 90)[0]
+~ c[9] = c[10]
+io.print(sums(c, 90))
+smooth(c, 90)
+io.print(sums(c, 90))
+io.print((changing(c, 90), c[0].len))

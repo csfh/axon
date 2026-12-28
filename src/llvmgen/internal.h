@@ -78,6 +78,7 @@ typedef struct gen_t {
     array_t(LLVMValueRef) join_frame_allocas;
     LLVMValueRef strbuf_alloca;  /* entry-block xo_strbuf_t (when fn has IR_STR_BUILD) */
     LLVMValueRef strlen_alloca;  /* entry-block i64 out-len (when fn has IR_STR_BUILD) */
+    LLVMValueRef rows_alloca; /* where IR_ROWS_FIND gets its table from the runtime */
     LLVMValueRef main_result;    /* `<main>` result alloca when non-unit */
     LLVMBasicBlockRef main_exit;
     bool main_has_return;

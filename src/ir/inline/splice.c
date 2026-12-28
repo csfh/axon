@@ -82,6 +82,17 @@ static bool emit_remapped(arena_t *arena, ir_fn_t *caller, ir_inst_t in,
         in.binop.lhs = RM(in.binop.lhs);
         in.binop.rhs = RM(in.binop.rhs);
         break;
+    case IR_ROWS_FIND:
+        in.rows_find.list = RM(in.rows_find.list);
+        in.rows_find.first = RM(in.rows_find.first);
+        in.rows_find.last = RM(in.rows_find.last);
+        break;
+    case IR_ROWS_GET:
+    case IR_ROWS_SET:
+        in.rows_op.row = RM(in.rows_op.row);
+        in.rows_op.col = RM(in.rows_op.col);
+        in.rows_op.val = RM(in.rows_op.val);
+        break;
     case IR_LIST_SET:
         in.list_set.list = RM(in.list_set.list);
         in.list_set.index = RM(in.list_set.index);

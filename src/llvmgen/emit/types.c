@@ -518,6 +518,14 @@ static void add_rt_attrs(LLVMContextRef ctx, LLVMValueRef fn, const char *name) 
     if (strcmp(name, "xo_list_reserve") == 0) {
         add_attr(ctx, fn, 1, "captures", 0); /* 0: none of it */
     }
+    /*
+     * They free nothing but tables, which LLVM knows nothing about. Without this, it would
+     * no longer load the header of a parameter in front of a loop, since it may be gone.
+     */
+    if (strcmp(name, "xo_rows_find") == 0 || strcmp(name, "xo_rows_free") == 0) {
+        add_attr(ctx, fn, LLVMAttributeFunctionIndex, "nofree", 0);
+        add_attr(ctx, fn, LLVMAttributeFunctionIndex, "nosync", 0);
+    }
 }
 
 LLVMValueRef lg_get_rt_helper(LLVMModuleRef mod, LLVMContextRef ctx, const char *name,

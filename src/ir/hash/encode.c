@@ -497,6 +497,23 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
                 xo_blake3_u32(h, canon_id(&vals, in->binop.lhs));
                 xo_blake3_u32(h, canon_id(&vals, in->binop.rhs));
                 break;
+            case IR_ROWS_FIND:
+                xo_blake3_u32(h, canon_id(&slots, in->rows_find.slot));
+                xo_blake3_u32(h, canon_id(&vals, in->rows_find.list));
+                xo_blake3_u32(h, canon_id(&vals, in->rows_find.first));
+                xo_blake3_u32(h, canon_id(&vals, in->rows_find.last));
+                break;
+            case IR_ROWS_GET:
+            case IR_ROWS_SET:
+                xo_blake3_u32(h, canon_id(&slots, in->rows_op.slot));
+                xo_blake3_u32(h, canon_id(&vals, in->rows_op.row));
+                xo_blake3_u32(h, canon_id(&vals, in->rows_op.col));
+                if (in->op == IR_ROWS_SET) {
+                    xo_blake3_u32(h, canon_id(&vals, in->rows_op.val));
+                }
+                hash_type(h, mod, in->rows_op.row_type, 0);
+                hash_type(h, mod, in->rows_op.col_type, 0);
+                break;
             case IR_LIST_SET:
                 xo_blake3_u32(h, canon_id(&vals, in->list_set.list));
                 xo_blake3_u32(h, canon_id(&vals, in->list_set.index));

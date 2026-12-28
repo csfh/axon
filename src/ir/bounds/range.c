@@ -32,62 +32,14 @@
  * copy falls back to: the number of copies would double with each loop around it.
  */
 
-#include "ir/bounds/internal.h"
+#include "ir/bounds/range.h"
 
 #include <string.h>
 
 /* With more to check before a loop than this, the rest is checked in the loop. */
 static constexpr size_t MAX_CHECKS = 16;
 
-/* A range loop as lower/ctrl.c makes them. */
-typedef struct range_loop_t {
-    ir_block_id_t body;
-    ir_block_id_t latch;
-    ir_block_id_t inc;
-    ir_block_id_t exit;
-    ir_block_id_t broken;    /* where `<` goes: `exit`, or behind that in a `while` loop */
-    block_id_array_t blocks; /* `body` first */
-    bool *in_set;            /* per block id: whether it is one of `blocks` */
-    size_t nblocks;          /* the number of block ids in `in_set` */
-    type_id_t type;
-    loop_var_t var;
-    ir_slot_id_t end;
-    bool leaves_early; /* there is another way out than the last round */
-} range_loop_t;
-
-typedef enum : uint8_t {
-    INDEX_FIXED,
-    INDEX_VAR, /* the loop variable, or a cursor that is never ahead of it */
-    INDEX_UP,
-    INDEX_DOWN,
-    INDEX_WRAPPED,  /* at most `base + index - 1` */
-    VALUE_POSITIVE, /* the rest is not about a list: `index` is more than 0 */
-    VALUE_NATURAL,  /* `index` is fixed, and not negative */
-    VALUE_UP,       /* `index` goes up, and is never negative */
-    VALUE_DOWN,
-} guard_kind_t;
-
-/* Asks whether `index` is in bounds of `list` in all rounds, or something about a value. */
-typedef struct guard_t {
-    bounds_expr_t list;
-    bounds_expr_t index;
-    bounds_expr_t base;
-    type_id_t index_type;
-    guard_kind_t kind;
-    bool has_base;
-} guard_t;
-
-typedef array_t(guard_t) guard_array_t;
 typedef array_t(bool) block_flag_array_t;
-
-/* A copy to make: its guards, and the reads and writes that need no check behind them. */
-typedef struct copy_plan_t {
-    guard_array_t guards;
-    cursor_array_t cursors;
-    inst_mark_array_t marks;
-    bool any_moving; /* a guard is about more than something fixed */
-    bool left_out;   /* a read was left out since not every round gets to it */
-} copy_plan_t;
 
 /* Matches the block in front of a range loop, which ends in `cur <= end`. */
 static bool match_preheader(const ir_fn_t *fn, ir_block_id_t b, range_loop_t *loop) {
@@ -291,8 +243,7 @@ static bool match_loop(arena_t *arena, const ir_fn_t *fn, ir_block_id_t pre, ran
            match_latch(arena, fn, loop, oom) && has_one_entry(fn, loop) && match_var(fn, loop);
 }
 
-/* True if no round ends without block `b`. */
-static bool runs_every_round(arena_t *arena, const ir_fn_t *fn, const range_loop_t *loop,
+bool bounds_runs_every_round(arena_t *arena, const ir_fn_t *fn, const range_loop_t *loop,
                              ir_block_id_t b, bool *oom) {
     if (loop->leaves_early) {
         return false;
@@ -361,8 +312,7 @@ static bool is_cursor(arena_t *arena, const ir_fn_t *fn, const range_loop_t *loo
     return !*oom && before_inc;
 }
 
-/* Adds a guard, unless there is one like it. False if there are too many. */
-static bool add_guard(arena_t *arena, const ir_fn_t *fn, const range_loop_t *loop, guard_t g,
+bool bounds_add_guard(arena_t *arena, const ir_fn_t *fn, const range_loop_t *loop, guard_t g,
                       copy_plan_t *plan, bool *oom) {
     for (size_t i = 0; i < plan->guards.len; i++) {
         const guard_t *have = &plan->guards.items[i];
@@ -401,7 +351,7 @@ static bool add_inner_guards(arena_t *arena, const ir_fn_t *fn, const range_loop
             .index_type = is_get ? in->aux_type : in->type,
             .kind = is_get ? INDEX_FIXED : VALUE_POSITIVE,
         };
-        if (!add_guard(arena, fn, loop, g, plan, oom)) {
+        if (!bounds_add_guard(arena, fn, loop, g, plan, oom)) {
             return false;
         }
         inst_mark_t mark = {.orig_bb = b, .offset = at - e.first};
@@ -419,8 +369,8 @@ static bool add_wrapped_guards(arena_t *arena, const ir_fn_t *fn, const range_lo
     guard_t moving = {.index = w->moving, .index_type = TYPE_I64,
                       .kind = w->step > 0 ? VALUE_UP : VALUE_DOWN};
     guard_t base = {.index = w->base, .index_type = TYPE_I64, .kind = VALUE_NATURAL};
-    return add_guard(arena, fn, loop, moving, plan, oom) &&
-           (!w->has_base || add_guard(arena, fn, loop, base, plan, oom));
+    return bounds_add_guard(arena, fn, loop, moving, plan, oom) &&
+           (!w->has_base || bounds_add_guard(arena, fn, loop, base, plan, oom));
 }
 
 /*
@@ -481,7 +431,7 @@ static void plan_access(arena_t *arena, const ir_module_t *mod, const ir_fn_t *f
                                      loop->inc, oom) || *oom) {
             return;
         }
-        no_new = !all && !runs_every_round(arena, fn, loop, b, oom);
+        no_new = !all && !bounds_runs_every_round(arena, fn, loop, b, oom);
     }
     copy_plan_t before = *plan;
     bool planned = add_inner_guards(arena, fn, loop, b, g.list, plan, oom) &&
@@ -492,7 +442,7 @@ static void plan_access(arena_t *arena, const ir_module_t *mod, const ir_fn_t *f
         g.base = wrapped.base;
         g.has_base = wrapped.has_base;
     }
-    planned = planned && add_guard(arena, fn, loop, g, plan, oom);
+    planned = planned && bounds_add_guard(arena, fn, loop, g, plan, oom);
     if (no_new && !*oom && (!planned || plan->guards.len > before.guards.len)) {
         /* A read that not every round gets to is only covered by what is asked anyway. */
         *plan = before;
@@ -542,6 +492,12 @@ static ir_val_t emit_index(arena_t *arena, ir_fn_t *fn, const range_loop_t *loop
 
 static ir_val_t emit_len(arena_t *arena, ir_fn_t *fn, const range_loop_t *loop, const guard_t *g,
                          bool *oom) {
+    if (g->of_rows) {
+        return bounds_emit_inst(arena, fn, (ir_inst_t){
+            .op = IR_LOAD_SLOT, .tok_op = TOK_EOF, .type = TYPE_UI64, .aux_type = TYPE_NONE,
+            .slot_op = {.slot = g->shortest},
+        }, true, oom);
+    }
     type_id_t type = fn->insts.items[bounds_expr_def(fn, g->list)].type;
     ir_val_t list = bounds_expr_emit(arena, fn, g->list, loop->var, loop->var.cur, oom);
     ir_val_t len = bounds_emit_inst(arena, fn, (ir_inst_t){
@@ -551,11 +507,7 @@ static ir_val_t emit_len(arena_t *arena, ir_fn_t *fn, const range_loop_t *loop, 
     return bounds_emit_to_ui64(arena, fn, len, TYPE_I64, oom);
 }
 
-/*
- * Ends the block that starts at instruction `first`: on to the next one if `lhs op rhs`,
- * two values of `type`, else to `fail`.
- */
-static bool end_guard(arena_t *arena, ir_fn_t *fn, uint32_t first, ir_val_t lhs,
+bool bounds_end_guard(arena_t *arena, ir_fn_t *fn, uint32_t first, ir_val_t lhs,
                       token_kind_t op, ir_val_t rhs, type_id_t type, ir_block_id_t fail,
                       bool *oom) {
     ir_val_t ok = bounds_emit_inst(arena, fn, (ir_inst_t){
@@ -577,7 +529,7 @@ static bool end_guard(arena_t *arena, ir_fn_t *fn, uint32_t first, ir_val_t lhs,
     return true;
 }
 
-static ir_val_t emit_int(arena_t *arena, ir_fn_t *fn, uint64_t v, type_id_t type, bool *oom) {
+ir_val_t bounds_emit_int(arena_t *arena, ir_fn_t *fn, uint64_t v, type_id_t type, bool *oom) {
     return bounds_emit_inst(arena, fn, (ir_inst_t){
         .op = IR_CONST_INT, .tok_op = TOK_EOF, .type = type, .aux_type = TYPE_NONE, .ival = v,
     }, true, oom);
@@ -589,15 +541,15 @@ static bool emit_more_than(arena_t *arena, ir_fn_t *fn, const range_loop_t *loop
                            bool *oom) {
     uint32_t first = (uint32_t)fn->insts.len;
     ir_val_t v = bounds_expr_emit(arena, fn, g->index, loop->var, at, oom);
-    ir_val_t least = emit_int(arena, fn, than, g->index_type, oom);
-    return end_guard(arena, fn, first, v, TOK_GT, least, g->index_type, fail, oom);
+    ir_val_t least = bounds_emit_int(arena, fn, than, g->index_type, oom);
+    return bounds_end_guard(arena, fn, first, v, TOK_GT, least, g->index_type, fail, oom);
 }
 
 /* `base + mod - 1`, of two that are not negative and more than 0: fits in 64 bits. */
 static ir_val_t emit_wrapped_max(arena_t *arena, ir_fn_t *fn, const range_loop_t *loop,
                                  const guard_t *g, bool *oom) {
     ir_val_t max = bounds_expr_emit(arena, fn, g->index, loop->var, loop->end, oom);
-    ir_val_t one = emit_int(arena, fn, 1, TYPE_I64, oom);
+    ir_val_t one = bounds_emit_int(arena, fn, 1, TYPE_I64, oom);
     ir_inst_t sum = {.op = IR_BINOP, .tok_op = TOK_MINUS, .type = TYPE_I64,
                      .aux_type = TYPE_I64, .binop = {.lhs = max, .rhs = one}};
     max = bounds_emit_inst(arena, fn, sum, true, oom);
@@ -610,7 +562,7 @@ static ir_val_t emit_wrapped_max(arena_t *arena, ir_fn_t *fn, const range_loop_t
     return bounds_emit_to_ui64(arena, fn, max, TYPE_I64, oom);
 }
 
-static bool emit_guard(arena_t *arena, ir_fn_t *fn, const range_loop_t *loop, const guard_t *g,
+bool bounds_emit_guard(arena_t *arena, ir_fn_t *fn, const range_loop_t *loop, const guard_t *g,
                        ir_block_id_t fail, bool *oom) {
     /* The slots that are the loop variable in the rounds with the smallest and largest index. */
     bool down = g->kind == INDEX_DOWN || g->kind == VALUE_DOWN;
@@ -624,13 +576,13 @@ static bool emit_guard(arena_t *arena, ir_fn_t *fn, const range_loop_t *loop, co
     if (g->kind == INDEX_VAR) {
         ir_val_t v = emit_index(arena, fn, loop, g, low, oom);
         ir_val_t len = emit_len(arena, fn, loop, g, oom);
-        if (!end_guard(arena, fn, first, v, TOK_LT, len, TYPE_UI64, fail, oom)) {
+        if (!bounds_end_guard(arena, fn, first, v, TOK_LT, len, TYPE_UI64, fail, oom)) {
             return false;
         }
     } else if (g->kind != INDEX_FIXED && g->kind != INDEX_WRAPPED) {
         ir_val_t v = emit_index(arena, fn, loop, g, low, oom);
         ir_val_t w = emit_index(arena, fn, loop, g, high, oom);
-        if (!end_guard(arena, fn, first, v, TOK_LT_EQ, w, TYPE_UI64, fail, oom)) {
+        if (!bounds_end_guard(arena, fn, first, v, TOK_LT_EQ, w, TYPE_UI64, fail, oom)) {
             return false;
         }
     }
@@ -641,7 +593,7 @@ static bool emit_guard(arena_t *arena, ir_fn_t *fn, const range_loop_t *loop, co
     ir_val_t v = g->kind == INDEX_WRAPPED ? emit_wrapped_max(arena, fn, loop, g, oom)
                                           : emit_index(arena, fn, loop, g, high, oom);
     ir_val_t len = emit_len(arena, fn, loop, g, oom);
-    return end_guard(arena, fn, first, v, TOK_LT, len, TYPE_UI64, fail, oom);
+    return bounds_end_guard(arena, fn, first, v, TOK_LT, len, TYPE_UI64, fail, oom);
 }
 
 /*
@@ -664,7 +616,7 @@ static bool make_copy(arena_t *arena, ir_fn_t *fn, const range_loop_t *loop,
         }
     }
     for (size_t i = 0; i < plan->guards.len; i++) {
-        if (!emit_guard(arena, fn, loop, &plan->guards.items[i], *entry, oom)) {
+        if (!bounds_emit_guard(arena, fn, loop, &plan->guards.items[i], *entry, oom)) {
             return false;
         }
     }
@@ -688,9 +640,38 @@ static bool set_flags(arena_t *arena, block_flag_array_t *flags, size_t from, si
     return true;
 }
 
+/* Remembers `loop`, or the copy of it whose first block is `copy`, for the loops inside. */
+static bool add_outer(arena_t *arena, outer_loop_array_t *outer, const range_loop_t *loop,
+                      const loop_writes_t *writes, ir_block_id_t copy, size_t nblocks, bool *oom) {
+    outer_loop_t o = {.loop = *loop, .writes = *writes};
+    if (copy != loop->body) {
+        o.loop.nblocks = nblocks;
+        o.loop.blocks = (block_id_array_t){0};
+        o.loop.in_set = arena_alloc_zeroed(arena, nblocks * sizeof(bool));
+        for (size_t i = 0; i < loop->blocks.len && o.loop.in_set != nullptr; i++) {
+            /* Copied in this order, the body first. */
+            ir_block_id_t was = loop->blocks.items[i];
+            ir_block_id_t now = copy + (ir_block_id_t)i;
+            o.loop.in_set[now] = true;
+            o.loop.latch = was == loop->latch ? now : o.loop.latch;
+            o.loop.inc = was == loop->inc ? now : o.loop.inc;
+            if (!array_push(arena, &o.loop.blocks, now)) {
+                *oom = true;
+            }
+        }
+        o.loop.body = copy;
+    }
+    if (*oom || o.loop.in_set == nullptr || !array_push(arena, outer, o)) {
+        *oom = true;
+        return false;
+    }
+    return true;
+}
+
 bool bounds_version_range_loops(arena_t *arena, const ir_module_t *mod, ir_fn_t *fn, bool *oom) {
     /* The blocks whose loops get no copies. */
     block_flag_array_t done = {0};
+    outer_loop_array_t outer = {0};
     /* This gets to the copies too, which are added at the end. */
     for (size_t b = 0; b < fn->blocks.len; b++) {
         range_loop_t loop;
@@ -711,15 +692,28 @@ bool bounds_version_range_loops(arena_t *arena, const ir_module_t *mod, ir_fn_t 
         }
         bool is_copy = bounds_is_label(&fn->blocks.items[loop.body], "ver.for.body");
         ir_block_id_t entry = loop.body;
+        ir_block_id_t copy = loop.body;
+        if (sure.any_moving) {
+            copy = (ir_block_id_t)fn->blocks.len;
+        }
         if (sure.any_moving && !make_copy(arena, fn, &loop, &sure, &entry, oom)) {
             return false;
         }
         if (all.any_moving) {
             /* Only the loops inside the best copy get copies. */
+            copy = (ir_block_id_t)fn->blocks.len;
             if (!set_flags(arena, &done, loop.nblocks, fn->blocks.len, oom) ||
                 !make_copy(arena, fn, &loop, &all, &entry, oom)) {
                 return false;
             }
+        }
+        size_t nblocks = fn->blocks.len;
+        if (entry != loop.body &&
+            !bounds_plan_rows(arena, mod, fn, &outer, (ir_block_id_t)b, &loop, copy, oom)) {
+            return false;
+        }
+        if (!add_outer(arena, &outer, &loop, &writes, copy, nblocks, oom)) {
+            return false;
         }
         if (entry == loop.body) {
             continue;
@@ -732,5 +726,5 @@ bool bounds_version_range_loops(arena_t *arena, const ir_module_t *mod, ir_fn_t 
             }
         }
     }
-    return true;
+    return bounds_make_rows(arena, mod, fn, &outer, oom);
 }

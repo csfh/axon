@@ -144,6 +144,7 @@ for name in \
     closures \
     closures_dynamic \
     closures_rc \
+    columns \
     closure_result \
     results \
     unions \
@@ -282,6 +283,132 @@ for case in \
 }
 \$ r = f([1, 2, 3], 3, 0)
 ^ 0" \
+    "trap_column_short_row|\$ make = (n) {
+  ~ m = [[0]]
+  ~ m = []
+  * i: 0..n - 1 {
+    ~ row = [0]
+    ~ row = []
+    * j: 0..n - 1 {
+      ~ row[] = i + j
+    }
+    ~ m[] = row
+  }
+  ^ m
+}
+\$ f = (a, n, d) {
+  ~ t = 0
+  * j: 0..n - 1 {
+    * k: 0..n - 1 {
+      ~ t = t + a[k][j]
+    }
+  }
+  ^ t
+}
+~ a = make(80)
+~ a[30] = [1, 2, 3]
+\$ r = f(a, 80, 0)
+^ 0" \
+    "trap_column_right|\$ make = (n) {
+  ~ m = [[0]]
+  ~ m = []
+  * i: 0..n - 1 {
+    ~ row = [0]
+    ~ row = []
+    * j: 0..n - 1 {
+      ~ row[] = i + j
+    }
+    ~ m[] = row
+  }
+  ^ m
+}
+\$ f = (a, n, d) {
+  ~ t = 0
+  * j: 0..n - 1 {
+    * k: 0..n - 1 {
+      ~ t = t + a[k][j + d]
+    }
+  }
+  ^ t
+}
+~ a = make(80)
+\$ r = f(a, 80, 1)
+^ 0" \
+    "trap_column_left|\$ make = (n) {
+  ~ m = [[0]]
+  ~ m = []
+  * i: 0..n - 1 {
+    ~ row = [0]
+    ~ row = []
+    * j: 0..n - 1 {
+      ~ row[] = i + j
+    }
+    ~ m[] = row
+  }
+  ^ m
+}
+\$ f = (a, n, d) {
+  ~ t = 0
+  * j: 0..n - 1 {
+    * k: 0..n - 1 {
+      ~ t = t + a[k][j - d]
+    }
+  }
+  ^ t
+}
+~ a = make(80)
+\$ r = f(a, 80, 1)
+^ 0" \
+    "trap_column_below|\$ make = (n) {
+  ~ m = [[0]]
+  ~ m = []
+  * i: 0..n - 1 {
+    ~ row = [0]
+    ~ row = []
+    * j: 0..n - 1 {
+      ~ row[] = i + j
+    }
+    ~ m[] = row
+  }
+  ^ m
+}
+\$ f = (a, n, d) {
+  ~ t = 0
+  * j: 0..n - 1 {
+    * k: 0..n - d {
+      ~ t = t + a[k][j]
+    }
+  }
+  ^ t
+}
+~ a = make(80)
+\$ r = f(a, 80, 0)
+^ 0" \
+    "trap_column_above|\$ make = (n) {
+  ~ m = [[0]]
+  ~ m = []
+  * i: 0..n - 1 {
+    ~ row = [0]
+    ~ row = []
+    * j: 0..n - 1 {
+      ~ row[] = i + j
+    }
+    ~ m[] = row
+  }
+  ^ m
+}
+\$ f = (a, n, d) {
+  ~ t = 0
+  * j: 0..n - 1 {
+    * k: d..n - 1 {
+      ~ t = t + a[k][j]
+    }
+  }
+  ^ t
+}
+~ a = make(80)
+\$ r = f(a, 80, -1)
+^ 0" \
     "trap_str_oob|\$ s = 'abc'
 ^ s[3]" \
     "trap_str_neg|\$ s = 'abc'
@@ -378,6 +505,7 @@ for name in \
     effects_rc \
     effects_top_err \
     closures_rc \
+    columns \
     shapes_eq_const \
     assign_paths \
     objects \

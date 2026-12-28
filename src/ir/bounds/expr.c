@@ -29,6 +29,8 @@ bool bounds_find_writes(arena_t *arena, const ir_module_t *mod, const ir_fn_t *f
             const ir_inst_t *in = &fn->insts.items[blk->first_inst + k];
             if (in->op == IR_STORE_SLOT || in->op == IR_RELEASE_SLOT || in->op == IR_FIELD_SET) {
                 out->slots[in->slot_op.slot] = true;
+            } else if (in->op == IR_ROWS_FIND) {
+                out->slots[in->rows_find.slot] = true;
             } else if ((in->op == IR_LIST_SET || in->op == IR_LIST_PUSH || in->op == IR_CALL ||
                         ir_inst_may_set(mod, in, TYPE_NONE)) &&
                        !array_push(arena, &out->lists, blk->first_inst + k)) {

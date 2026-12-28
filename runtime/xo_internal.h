@@ -17,6 +17,8 @@ uintptr_t xo_align_up(uintptr_t val, size_t align);
 size_t xo_mul_size(size_t a, size_t b);
 
 void xo_rt_mem_reserve(size_t bytes);
+/* Returns false where xo_rt_mem_reserve() ends the program. */
+bool xo_rt_mem_try_reserve(size_t bytes);
 void xo_rt_mem_release(size_t bytes);
 void xo_rt_mem_resize(size_t old_bytes, size_t new_bytes);
 /* Memory of which the caller keeps the size; null when there is none. */

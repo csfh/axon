@@ -355,6 +355,52 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
         llvmgen_set_tbaa(same, g->list_tbaa.md_kind, g->list_tbaa.len);
         return true;
     }
+    case IR_ROWS_FIND: {
+        LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
+        LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
+        LLVMTypeRef params[4] = {ptr_ty, ptr_ty, i64_ty, i64_ty};
+        LLVMTypeRef fn_ty = nullptr;
+        LLVMValueRef find_fn = lg_get_rt_fn(g->mod, g->ctx, "xo_rows_find", i64_ty, params, 4,
+                                            &fn_ty);
+        /* By way of another place, so that LLVM can keep the slot itself in a register. */
+        LLVMValueRef slot = g->slots[in->rows_find.slot];
+        LLVMBuildStore(g->builder, LLVMBuildLoad2(g->builder, ptr_ty, slot, "rows"),
+                       g->rows_alloca);
+        LLVMValueRef args[4] = {g->rows_alloca, g->vals[in->rows_find.list],
+                                g->vals[in->rows_find.first], g->vals[in->rows_find.last]};
+        out = LLVMBuildCall2(g->builder, fn_ty, find_fn, args, 4, "shortest");
+        LLVMBuildStore(g->builder, LLVMBuildLoad2(g->builder, ptr_ty, g->rows_alloca, "rows"),
+                       slot);
+        break;
+    }
+    case IR_ROWS_GET:
+    case IR_ROWS_SET: {
+        if (!g->has_list_tbaa) {
+            llvmgen_init_list_tbaa(g->ctx, &g->list_tbaa);
+            g->has_list_tbaa = true;
+        }
+        LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
+        LLVMTypeRef elem_ty = lg_llvm_type_of(g, in->aux_type);
+        if (elem_ty == nullptr) {
+            return true;
+        }
+        LLVMValueRef row = lg_idx_to_i64(g, g->vals[in->rows_op.row], in->rows_op.row_type);
+        LLVMValueRef col = lg_idx_to_i64(g, g->vals[in->rows_op.col], in->rows_op.col_type);
+        LLVMValueRef rows = LLVMBuildLoad2(g->builder, ptr_ty, g->slots[in->rows_op.slot], "rows");
+        LLVMValueRef data = LLVMBuildLoad2(
+            g->builder, ptr_ty, LLVMBuildGEP2(g->builder, ptr_ty, rows, &row, 1, "rowp"), "data");
+        llvmgen_set_tbaa(data, g->list_tbaa.md_kind, g->list_tbaa.data);
+        LLVMValueRef ep = LLVMBuildGEP2(g->builder, elem_ty, data, &col, 1, "ep");
+        if (in->op == IR_ROWS_SET) {
+            LLVMValueRef st = LLVMBuildStore(g->builder, g->vals[in->rows_op.val], ep);
+            llvmgen_set_elem_tbaa(st, elem_ty, &g->list_tbaa);
+            return true;
+        }
+        out = LLVMBuildLoad2(g->builder, elem_ty, ep, "lelm");
+        llvmgen_set_elem_tbaa(out, elem_ty, &g->list_tbaa);
+        lg_add_ref_metadata(g, out, in->type);
+        break;
+    }
     case IR_LIST_SORT: {
         LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
         LLVMTypeRef i32_ty = LLVMInt32TypeInContext(g->ctx);
