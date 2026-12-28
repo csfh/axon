@@ -411,6 +411,74 @@ else
     failures=$((failures + 1))
 fi
 
+# `xo syntax [-o <file>]` TextMate grammar generation.
+check_case "help_syntax"      0 '  syntax \[-o <file>\][[:space:]]+emit a TextMate grammar' '' help
+check_case "syntax_stdout"    0 '"scopeName": "source\.xo"' '' syntax
+check_case "syntax_bad_opt"   2 '' "xo syntax: unknown option '--bogus'" syntax --bogus
+check_case "syntax_pos_arg"   2 '' "xo syntax: unexpected argument 'extra'" syntax extra
+check_case "syntax_no_out"    2 '' "xo syntax: '-o' requires an output path" syntax -o
+check_case "syntax_dup_out"   2 '' "xo syntax: duplicate '-o' option" syntax -o a -o b
+check_case "syntax_bad_path"  1 '' "xo syntax: cannot open '/no/such/dir/xo\.tmLanguage\.json'" syntax -o /no/such/dir/xo.tmLanguage.json
+
+syntax_file=$(mktemp)
+"$BIN" syntax >"$tmp_out" 2>"$tmp_err"
+rc_stdout=$?
+"$BIN" syntax -o "$syntax_file" >"$tmp_err" 2>&1
+rc_file=$?
+if [ "$rc_stdout" -eq 0 ] && [ "$rc_file" -eq 0 ] && [ ! -s "$tmp_err" ] && cmp -s "$tmp_out" "$syntax_file"; then
+    printf '  ok   syntax_file_matches_stdout\n'
+else
+    printf 'FAIL syntax_file_matches_stdout: rc_stdout=%s rc_file=%s err=%s\n' "$rc_stdout" "$rc_file" "$(cat "$tmp_err")" >&2
+    failures=$((failures + 1))
+fi
+
+if command -v python3 >/dev/null 2>&1; then
+    if python3 - "$syntax_file" <<'PY'
+import json, re, sys
+
+with open(sys.argv[1], "r", encoding="utf-8") as f:
+    g = json.load(f)
+
+assert g["name"] == "xo", g.get("name")
+assert g["scopeName"] == "source.xo", g.get("scopeName")
+assert g["fileTypes"] == ["xo"], g.get("fileTypes")
+assert "$schema" in g
+repo = g["repository"]
+assert isinstance(repo, dict) and len(repo) > 0
+
+seen = set()
+def walk(node):
+    if isinstance(node, list):
+        for item in node:
+            walk(item)
+    elif isinstance(node, dict):
+        inc = node.get("include")
+        if isinstance(inc, str) and inc.startswith("#"):
+            key = inc[1:]
+            assert key in repo, f"missing repository target: {inc}"
+            if key not in seen:
+                seen.add(key)
+                walk(repo[key])
+        for field in ("match", "begin", "end"):
+            if field in node:
+                re.compile(node[field])
+        for k, v in node.items():
+            if k not in ("include", "match", "begin", "end"):
+                walk(v)
+
+walk(g["patterns"])
+unused = set(repo.keys()) - seen
+assert not unused, f"unreachable repository entries: {sorted(unused)}"
+PY
+    then
+        printf '  ok   syntax_json_and_regex_valid\n'
+    else
+        printf 'FAIL syntax_json_and_regex_valid\n' >&2
+        failures=$((failures + 1))
+    fi
+fi
+rm -f "$syntax_file"
+
 rm -rf "$mod_dir"
 rm -rf "$cache_dir" "$src_dir" "$bin_a" "$bin_b"
 

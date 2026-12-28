@@ -10,6 +10,7 @@
  */
 
 #include "syntax/lexer/internal.h"
+#include "syntax/spec.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -94,6 +95,18 @@ const char *token_kind_name(token_kind_t kind) {
     return "unknown";
 }
 
+static token_kind_t string_prefix_kind(unsigned char c) {
+    switch (c) {
+#define XO_PREFIX_CASE(ch, kind, scope) \
+    case (unsigned char)(ch):           \
+        return TOK_##kind;
+        XO_STRING_PREFIXES(XO_PREFIX_CASE)
+#undef XO_PREFIX_CASE
+    default:
+        return TOK_EOF;
+    }
+}
+
 /* See lexer.h. */
 token_array_t lex_file(arena_t *arena, str_t src, diag_array_t *diags) {
     if (arena == nullptr || (src.ptr == nullptr && src.len > 0)) {
@@ -124,9 +137,9 @@ token_array_t lex_file(arena_t *arena, str_t src, diag_array_t *diags) {
             lx_emit(&lx, TOK_NEWLINE, start);
             lx.line++;
             lx.line_start = lx.pos;
-        } else if ((c == 'b' || c == 'p') &&
+        } else if (string_prefix_kind(c) != TOK_EOF &&
                    (lx_byte_at(&lx, start + 1) == '\'' || lx_byte_at(&lx, start + 1) == '"')) {
-            lx_scan_string(&lx, c == 'b' ? TOK_BYTES : TOK_LOCATOR);
+            lx_scan_string(&lx, string_prefix_kind(c));
         } else if (c == '\'' || c == '"') {
             lx_scan_string(&lx, TOK_STRING);
         } else if (c == '_' && !lx_is_name_char(lx_byte_at(&lx, start + 1))) {
