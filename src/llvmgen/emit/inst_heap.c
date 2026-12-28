@@ -75,7 +75,7 @@ static LLVMValueRef emit_rtcall(gen_t *g, const ir_inst_t *in) {
             }
             continue;
         }
-        params[n] = i64_ty;
+        params[n] = call->args[i] == RTCALL_ARG_INTS ? ptr_ty : i64_ty;
         args[n++] = v;
     }
 
@@ -91,7 +91,7 @@ static LLVMValueRef emit_rtcall(gen_t *g, const ir_inst_t *in) {
         params[n] = ptr_ty;
         args[n++] = lg_get_list_drop_fn(g, in->type);
     } else {
-        if (call->ret == RTCALL_RES_LIST) {
+        if (call->ret == RTCALL_RES_LIST || call->ret == RTCALL_RES_INTS) {
             list_slot = lg_entry_alloca(g, ptr_ty, "rtlist");
             params[n] = ptr_ty;
             args[n++] = lg_get_list_drop_fn(g, type_result_sig(g->ir->types, in->type)->ok);
@@ -542,7 +542,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
                 } else {
                     lg_emit_fmt_value(g->arena, g->ctx, g->mod, g->builder, sb, g->ir->types,
                                       g->shape_descs, g->nshape_descs, p.type, g->vals[p.val],
-                                      false, &g->error, &g->oom);
+                                      false, p.json, &g->error, &g->oom);
                 }
             }
         }

@@ -1,0 +1,328 @@
+; std/json - Reading and writing JSON.
+;
+;   $ load = (text) {
+;     & user = {
+;       $ v = json.parse(text)
+;       $ name = v.get("name").str()
+;       $ city = v.get("address").get("city").str()
+;       ^ { name: name, city: city }
+;     }
+;     ^ user
+;   }
+;   io.print(json.write({ name: "Ann", tags: ["a", "b"] }))
+;
+; Looking for something that is not there is no error yet, so that one get() can follow the
+; other. What takes a value out then says what was missing: err("'address' is missing").
+/ runtime
+
+; Kinds of values, as in runtime/json/json.h, where it says how a tape is laid out.
+# NULL = 0
+# BOOL = 1
+# INT = 2
+# NUMBER = 3
+# STR = 4
+# STR_ESCAPED = 5
+# LIST = 6
+# OBJECT = 7
+# NAME_ESCAPED = 9
+# NAME_DEAD = 10
+; And one for when there is no value.
+# MISSING = 11
+
+; A value in a text that was parsed. `tape` is open only because a list has no default, and
+; without one a program that reads no JSON could not tell its type.
+% value(tape) {
+  $ text = ''
+  $ tape         ; what all values in the text are, and where
+  $ pos = 0      ; where this one is on the tape
+  $ problem = '' ; why there is no value, when there is none
+}
+
+; Reads JSON: result(value, str). The error says in which line and column.
+$ parse = (text) {
+  | runtime.json_parse(text) {
+    $ tape {
+      ^ value{ text: text, tape: tape, pos: 0 }
+    }
+    ! e {
+      ! e
+    }
+  }
+}
+
+; `x` as JSON, without blanks. Shapes, objects, and maps with str keys become objects, lists
+; and tuples lists, and none null, as do nan and inf, which JSON does not have. A duration
+; becomes a string.
+$ write = (x) {
+  ^ runtime.json_text(x, value{ tape: [0] })
+}
+
+; The same with every field and element on a line of its own, indented by two spaces.
+$ pretty = (x) {
+  | runtime.json_indent(write(x)) {
+    $ text {
+      ^ text
+    }
+    ! e {
+      ^ ''
+    }
+  }
+}
+
+; What a string, a name, or a number is in the text, by its word on the tape.
+$ text_of = (text, word) {
+  $ from = word >> 32
+  $ end = runtime.json_end(text, word)
+  $ kind = word & 15
+  ? kind == STR_ESCAPED || kind == NAME_ESCAPED {
+    ^ or_empty(runtime.json_unescape(text, from, end))
+  }
+  ^ or_empty(runtime.str_slice(text, from, end))
+}
+
+$ or_empty = (part) {
+  | part {
+    $ s {
+      ^ s
+    }
+    ! e {
+      ^ ''
+    }
+  }
+}
+
+; How many elements or fields the value at `pos` has.
+$ count = (tape, pos) {
+  $ kind = tape[pos] & 15
+  ? kind == LIST || kind == OBJECT {
+    ^ tape[pos + 1] >> 32
+  }
+  ^ 0
+}
+
+; Where the value after the one at `pos` is, or the name of the next field.
+$ after = (tape, pos) {
+  $ kind = tape[pos] & 15
+  ? kind == LIST || kind == OBJECT {
+    ^ pos + (tape[pos + 1] & 4294967295)
+  }
+  ^ pos + 1
+}
+
+; An empty list for elements like `x`.
+$ none_like = (x) {
+  ? _ {
+    ^ [x]
+  }
+  ^ []
+}
+
+@ value {
+  ; The field `name` of an object.
+  $ get = (name) {
+    ? .problem != '' {
+      ^ .
+    }
+    $ pos = runtime.json_find(.text, .tape, .pos, name)
+    ? pos == -1 {
+      ^ .without("'{name}' is missing")
+    }
+    ? pos == -2 {
+      ^ .without(.is_not('an object'))
+    }
+    ^ .value_at(pos)
+  }
+
+  ; Element `i` of a list, counted from 0.
+  $ at = (i) {
+    ? .problem != '' {
+      ^ .
+    }
+    $ pos = runtime.json_element(.tape, .pos, i)
+    ? pos == -1 {
+      ^ .without("{.called('this list')} has {.len()} elements, and no element {i}")
+    }
+    ? pos == -2 {
+      ^ .without(.is_not('a list'))
+    }
+    ^ .value_at(pos)
+  }
+
+  $ str = () {
+    $ kind = .tag()
+    ? kind != STR && kind != STR_ESCAPED {
+      ! .is_not('a string')
+    }
+    ^ text_of(.text, .tape[.pos])
+  }
+
+  ; An i64. 1.0 and 25e2 are integers too, but 1.5 is none, and nothing is rounded.
+  $ int = () {
+    $ kind = .tag()
+    ? kind == INT {
+      ^ .tape[.pos] >> 5
+    }
+    ? kind != NUMBER {
+      ! .is_not('an integer')
+    }
+    $ word = .tape[.pos]
+    $ whole = runtime.json_whole(.text, word >> 32, runtime.json_end(.text, word))
+    ? whole.len == 0 {
+      ! .is_not('an integer')
+    }
+    ? whole[1] == 0 {
+      ! .too_big('an i64')
+    }
+    ^ whole[0]
+  }
+
+  ; The f64 that is nearest to the number.
+  $ float = () {
+    $ kind = .tag()
+    ? kind == INT {
+      ^ <f64> (.tape[.pos] >> 5)
+    }
+    ? kind != NUMBER {
+      ! .is_not('a number')
+    }
+    | runtime.str_parse_float(text_of(.text, .tape[.pos])) {
+      $ x {
+        ^ x
+      }
+      ! e {
+        ! .too_big('an f64')
+      }
+    }
+  }
+
+  $ bool = () {
+    ? .tag() != BOOL {
+      ! .is_not('true or false')
+    }
+    ^ .tape[.pos] >> 5 == 1
+  }
+
+  ; All elements of a list.
+  $ items = () {
+    ? .tag() != LIST {
+      ! .is_not('a list')
+    }
+    ~ all = none_like(.)
+    ~ pos = .pos + 2
+    * i: 1..count(.tape, .pos) {
+      ~ all[] = .value_at(pos)
+      ~ pos = after(.tape, pos)
+    }
+    ^ all
+  }
+
+  ; All fields of an object, as (name, value).
+  $ fields = () {
+    ? .tag() != OBJECT {
+      ! .is_not('an object')
+    }
+    ~ all = none_like(('', .))
+    ~ pos = .pos + 2
+    $ n = count(.tape, .pos)
+    * all.len < n {
+      $ word = .tape[pos]
+      ? (word & 15) != NAME_DEAD {
+        ~ all[] = (text_of(.text, word), .value_at(pos + 1))
+      }
+      ~ pos = after(.tape, pos + 1)
+    }
+    ^ all
+  }
+
+  ; Whether this is an object with a field `name`, which may be null.
+  $ has = (name) {
+    ^ .problem == '' && runtime.json_find(.text, .tape, .pos, name) >= 0
+  }
+
+  ; How many elements or fields there are: 0 for what is no list or object.
+  $ len = () {
+    ? .problem != '' {
+      ^ 0
+    }
+    ^ count(.tape, .pos)
+  }
+
+  ; 'object', 'list', 'str', 'number', 'bool', 'null', or 'missing'.
+  $ kind = () {
+    | .tag() {
+      NULL {
+        ^ 'null'
+      }
+      BOOL {
+        ^ 'bool'
+      }
+      INT, NUMBER {
+        ^ 'number'
+      }
+      STR, STR_ESCAPED {
+        ^ 'str'
+      }
+      LIST {
+        ^ 'list'
+      }
+      OBJECT {
+        ^ 'object'
+      }
+      : {
+        ^ 'missing'
+      }
+    }
+  }
+
+  ; One of the numbers above.
+  $ tag = () {
+    ? .problem != '' {
+      ^ MISSING
+    }
+    ^ .tape[.pos] & 15
+  }
+
+  $ value_at = (pos) {
+    ^ value{ text: .text, tape: .tape, pos: pos }
+  }
+
+  $ without = (problem) {
+    ^ value{ text: .text, tape: .tape, pos: .pos, problem: problem }
+  }
+
+  ; What an error calls this: by its name if it is a field.
+  $ called = (other) {
+    ? (.tape[.pos] & 16) != 0 {
+      ^ "'{text_of(.text, .tape[.pos - 1])}'"
+    }
+    ^ other
+  }
+
+  ; Why this is no `wanted`: "'age' is a string, not an integer".
+  $ is_not = (wanted) {
+    ? .problem != '' {
+      ^ .problem
+    }
+    ^ "{.called('this')} is {.shown()}, not {wanted}"
+  }
+
+  $ too_big = (type) {
+    ^ "{.called('this')} is {.shown()}, which does not fit in {type}"
+  }
+
+  $ shown = () {
+    $ kind = .tag()
+    ? kind == LIST {
+      ^ 'a list'
+    }
+    ? kind == OBJECT {
+      ^ 'an object'
+    }
+    ? kind == STR || kind == STR_ESCAPED {
+      ^ 'a string'
+    }
+    ^ write(.)
+  }
+}
+
+\ parse, write, pretty

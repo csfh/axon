@@ -18,7 +18,8 @@ static void test_rows(void) {
         /* Names are unique, and every argument is a type the ABI knows. */
         CHECK(rtcall_find((str_t){.ptr = call->name, .len = strlen(call->name)}) == n);
         for (uint32_t i = 0; i < call->nargs; i++) {
-            CHECK(call->args[i] == TYPE_STR || call->args[i] == TYPE_I64);
+            CHECK(call->args[i] == TYPE_STR || call->args[i] == TYPE_I64 ||
+                  call->args[i] == RTCALL_ARG_INTS);
         }
         n++;
     }

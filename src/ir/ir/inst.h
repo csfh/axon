@@ -254,6 +254,8 @@ typedef struct ir_str_part_t {
     uint32_t str_id;  /* when !is_hole */
     ir_val_t val;     /* when is_hole */
     type_id_t type;   /* when is_hole */
+    /* When is_hole: the type of `value` in std/json if this is to be JSON, or TYPE_NONE. */
+    type_id_t json;
 } ir_str_part_t;
 
 typedef array_t(ir_str_part_t) ir_str_part_array_t;

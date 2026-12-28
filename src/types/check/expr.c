@@ -238,7 +238,7 @@ static type_id_t check_rtcall(checker_t *k, node_id_t id, const ast_node_t *node
     node_list_t args = ast_kids(k->c->ast, id);
     bool any_err = call == nullptr || args.len != call->nargs;
     for (uint32_t i = 0; i < args.len; i++) {
-        type_id_t want = any_err ? TYPE_NONE : call->args[i];
+        type_id_t want = any_err ? TYPE_NONE : rtcall_arg_type(&k->c->types, call, i);
         type_id_t aty = (want == TYPE_I64 && ck_int_literal(k, args.items[i]) != NODE_NONE)
                             ? ck_check_literal_as(k, args.items[i], TYPE_I64)
                             : ck_check_expr(k, args.items[i]);
@@ -299,6 +299,114 @@ static type_id_t check_math(checker_t *k, node_id_t id, const ast_node_t *node) 
         }
     }
     return any_err ? TYPE_ERROR : any_unk ? TYPE_UNKNOWN : mathfn_result(fn, type);
+}
+
+/* The types that not_json() is in. */
+typedef struct json_path_t {
+    type_id_t type;
+    const struct json_path_t *outer;
+} json_path_t;
+
+/* What of `ty` JSON cannot hold, or TYPE_NONE. `value` is the type of std/json for what it
+ * read. */
+static type_id_t not_json(const checker_t *k, type_id_t ty, type_id_t value,
+                          const json_path_t *outer) {
+    const type_table_t *types = &k->c->types;
+    for (const json_path_t *at = outer; at != nullptr; at = at->outer) {
+        if (at->type == ty) {
+            return TYPE_NONE; /* a shape that holds more of itself, in a list */
+        }
+    }
+    json_path_t here = {.type = ty, .outer = outer};
+    if (ty == TYPE_NONE || ty == value || ty == TYPE_UNIT || type_is_sentinel(ty)) {
+        return TYPE_NONE;
+    }
+    if (type_is_primitive(ty) || ty == TYPE_STR || ty == TYPE_LOCATOR || ty == TYPE_DURATION) {
+        return TYPE_NONE;
+    }
+    if (type_is_list(types, ty)) {
+        return not_json(k, type_list_elem(types, ty), value, &here);
+    }
+    if (type_is_option(types, ty)) {
+        return not_json(k, type_option_elem(types, ty), value, &here);
+    }
+    if (type_is_map(types, ty) || type_is_map_pending(types, ty)) {
+        /* Nothing is known of one that nobody has put anything in. */
+        type_id_t key = TYPE_NONE;
+        type_id_t val = TYPE_NONE;
+        if (type_is_map(types, ty)) {
+            key = type_map_sig(types, ty)->key;
+            val = type_map_sig(types, ty)->val;
+        } else if (!ck_map_query_kv(k, ty, &key, &val)) {
+            return TYPE_NONE;
+        }
+        return key != TYPE_NONE && key != TYPE_STR && !type_is_sentinel(key)
+                   ? ty
+                   : not_json(k, val, value, &here);
+    }
+    const type_id_t *parts = nullptr;
+    uint32_t n = 0;
+    if (type_is_tuple(types, ty)) {
+        const tuple_sig_t *ts = type_tuple_sig(types, ty);
+        parts = ts->elems;
+        n = ts->nelems;
+    } else if (type_is_union(types, ty)) {
+        const union_sig_t *us = type_union_sig(types, ty);
+        parts = us->variants;
+        n = us->nvariants;
+    } else if (type_is_shape(types, ty) && type_shape_id(types, ty) < k->c->names.shapes.len) {
+        n = k->c->names.shapes.items[type_shape_id(types, ty)].nfields;
+    } else {
+        return ty;
+    }
+    for (uint32_t i = 0; i < n; i++) {
+        type_id_t part = parts != nullptr ? parts[i]
+                                          : ck_field_type(k, type_shape_id(types, ty), i);
+        type_id_t bad = not_json(k, part, value, &here);
+        if (bad != TYPE_NONE) {
+            return bad;
+        }
+    }
+    return TYPE_NONE;
+}
+
+/* `runtime.json_text(x, value)`: x as JSON. The message is for who calls `std/json`. */
+static type_id_t check_json_text(checker_t *k, node_list_t args) {
+    if (args.len != 2) {
+        return TYPE_ERROR;
+    }
+    type_id_t ty = ck_check_expr(k, args.items[0]);
+    type_id_t value = ck_check_expr(k, args.items[1]);
+    if (ty == TYPE_UNKNOWN) {
+        ck_saw_unknown(k);
+        return TYPE_STR;
+    }
+    if (ty == TYPE_ERROR || value == TYPE_ERROR) {
+        return TYPE_ERROR;
+    }
+    type_id_t bad = not_json(k, ty, value, nullptr);
+    if (bad == TYPE_NONE) {
+        return TYPE_STR;
+    }
+    const type_table_t *types = &k->c->types;
+    const char *what = "a function";
+    const char *why = "";
+    if (type_is_map(types, bad) || type_is_map_pending(types, bad)) {
+        what = "a map";
+        why = ": its keys have to be str";
+    } else if (type_is_result(types, bad)) {
+        what = "a result";
+        why = ": take the value out first";
+    } else if (type_is_task(types, bad)) {
+        what = "a task";
+    } else if (bad == TYPE_BYTES) {
+        what = "bytes";
+        why = ": JSON is text";
+    }
+    REPORT(k, args.items[0],
+           bad == ty ? "cannot write %s as JSON%s"
+                     : "cannot write this as JSON, because it holds %s%s", what, why);
+    return TYPE_ERROR;
 }
 
 static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *node, size_t base,
@@ -401,6 +509,9 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
         const ast_node_t *callee = ast_get(k->c->ast, node->a);
         str_t mname = callee != nullptr ? ast_node_text(k->c->ast, callee->b) : STR("");
         node_list_t args = ast_kids(k->c->ast, id);
+        if (str_eq_cstr(mname, "json_text")) {
+            return check_json_text(k, args);
+        }
         bool is_slice = str_eq_cstr(mname, "str_slice");
         bool is_repeat = str_eq_cstr(mname, "str_repeat");
         bool is_join = str_eq_cstr(mname, "str_join");

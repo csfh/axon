@@ -542,6 +542,10 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
                     if (part.is_hole) {
                         xo_blake3_u32(h, canon_id(&vals, part.val));
                         hash_type(h, mod, part.type, 0);
+                        xo_blake3_u8(h, part.json != TYPE_NONE ? 1u : 0u);
+                        if (part.json != TYPE_NONE) {
+                            hash_type(h, mod, part.json, 0);
+                        }
                     } else {
                         hash_str_id(h, mod, part.str_id);
                     }

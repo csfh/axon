@@ -147,6 +147,7 @@ for name in \
     closures_stored \
     std_fs_write \
     std_math \
+    std_json \
     columns \
     closure_result \
     results \
@@ -511,6 +512,7 @@ for name in \
     closures_stored \
     std_fs_write \
     std_math \
+    std_json \
     columns \
     shapes_eq_const \
     assign_paths \

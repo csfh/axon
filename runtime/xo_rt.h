@@ -522,6 +522,30 @@ xo_list_t *xo_regex_lines(const char *re, int64_t re_len, const char *text, int6
                           int64_t from, int64_t end, int64_t max, void (*drop_fn)(void *payload));
 
 /*
+ * JSON (runtime/json/), in the same calling convention: std/json.xo reads values from the
+ * tape that xo_json_parse() makes (see runtime/json/json.h). Compiled code writes values
+ * with xo_strbuf_json_*().
+ */
+uint8_t xo_json_parse(const char *text, int64_t len, void (*drop_fn)(void *payload),
+                      xo_list_t **out, xo_str_t *err_out);
+int64_t xo_json_end(const char *text, int64_t len, int64_t word);
+uint8_t xo_json_unescape(const char *text, int64_t len, int64_t from, int64_t end,
+                         xo_str_t *out);
+int64_t xo_json_find(const char *text, int64_t len, const xo_list_t *tape, int64_t at,
+                     const char *name, int64_t name_len);
+int64_t xo_json_element(const xo_list_t *tape, int64_t at, int64_t i);
+xo_list_t *xo_json_whole(const char *text, int64_t len, int64_t from, int64_t end,
+                         void (*drop_fn)(void *payload));
+uint8_t xo_json_indent(const char *text, int64_t len, xo_str_t *out);
+void xo_strbuf_json_str(xo_strbuf_t *sb, const char *ptr, int64_t len);
+void xo_strbuf_json_bool(xo_strbuf_t *sb, uint8_t val);
+void xo_strbuf_json_f32(xo_strbuf_t *sb, float val);
+void xo_strbuf_json_f64(xo_strbuf_t *sb, double val);
+void xo_strbuf_json_duration(xo_strbuf_t *sb, int64_t ns);
+void xo_strbuf_json_value(xo_strbuf_t *sb, const char *text, int64_t len, const xo_list_t *tape,
+                          int64_t at, int64_t problem);
+
+/*
  * A failed contract check: flushes stdout, writes `msg` (`len` bytes: file,
  * line and clause) to stderr and exits with status 1.
  */

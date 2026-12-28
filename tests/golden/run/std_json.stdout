@@ -1,0 +1,122 @@
+ok({ age: 30, city: "Oslo", name: "Ann" })
+err("'address' is missing")
+err("'age' is a string, not an integer")
+err("'address' is null, not an object")
+err("'city' is a list, not a string")
+err("line 1, column 16: expected ',' or '}'")
+cannot read: line 1, column 18: expected a value
+null
+none: null 0 |
+yes: bool 0 |
+no: bool 0 |
+n: number 0 |
+x: number 0 |
+s: str 0 |
+list: list 4 |
+empty: list 0 |
+object: object 0 |
+: str 0 |
+escape
+: str 0 |
+nope: missing 0 _
+[ok(|), ok(_), err("'none' is null, not true or false")]
+[ok("a\"b\\c/d
+	é€😀"), ok("<�>"), ok("no name")]
+[ok(12), ok(1.5), err("'s' is a string, not a number")]
+[ok(1), ok(3), ok(4)]
+[err("this is a string, not an integer"), err("'list' has 4 elements, and no element 4"), err("'list' has 4 elements, and no element -1"), err("'list' has 4 elements, and no element 9")]
+[err("'list' is a list, not an object"), err("this is an object, not a list"), err("this list has 2 elements, and no element 5"), err("this is 1, not an object")]
+[err("'list' is a list, not a string"), err("this is an object, not a string"), err("'n' is 12, not a string"), err("'x' is 1.5, not a string"), err("'yes' is true, not a string")]
+number 1
+list [2,3]
+object {"k":4}
+str "five"
+"none" "yes" "no" "n" "x" "s" "list" "empty" "object" "" "escape\n" "half" 12
+["this is an object, not a list", "0 items", "'s' is a string, not a list", "'zip' is missing"]
+0: ok(0) ok(0)
+-0: ok(0) ok(-0)
+99999999999999999: ok(99999999999999999) ok(1e+17)
+100000000000000000: ok(100000000000000000) ok(1e+17)
+-9223372036854775808: ok(-9223372036854775808) ok(-9.2233720368547758e+18)
+9223372036854775807: ok(9223372036854775807) ok(9.2233720368547758e+18)
+9223372036854775808: err("this is 9223372036854775808, which does not fit in an i64") ok(9.2233720368547758e+18)
+1.0: ok(1) ok(1)
+1.50: err("this is 1.50, not an integer") ok(1.5)
+25e2: ok(2500) ok(2500)
+2500e-2: ok(25) ok(25)
+1e-1: err("this is 1e-1, not an integer") ok(0.10000000000000001)
+0.0e9: ok(0) ok(0)
+9007199254740993.0: ok(9007199254740993) ok(9007199254740992)
+1e19: err("this is 1e19, which does not fit in an i64") ok(1e+19)
+-12.000: ok(-12) ok(-12)
+1e999999999999999999999: err("this is 1e999999999999999999999, which does not fit in an i64") err("this is 1e999999999999999999999, which does not fit in an f64")
+{"a":3,"\u0062":4,"c":5}
+2
+[700, 1000]
+[ok(700), ok(999), ok(300), ok(699), err("'k700' is missing")]
+[ok(1), ok(500), ok(999), err("this list has 1000 elements, and no element 1000")]
+"": line 1, column 1: expected a value, but the text ends
+"  ": line 1, column 3: expected a value, but the text ends
+"[1, 2": line 1, column 6: expected ',' or ']', but the text ends
+"[1 2]": line 1, column 4: expected ',' or ']'
+"[1,]": line 1, column 3: there cannot be a ',' before ']'
+"[,1]": line 1, column 2: expected a value
+"{\"a\":1,}": line 1, column 7: there cannot be a ',' before '}'
+"{a: 1}": line 1, column 2: expected the name of a field in double quotes
+"{'a': 1}": line 1, column 2: a name needs double quotes
+"{\"a\" 1}": line 1, column 6: expected ':' after the name
+"{\"a\"": line 1, column 5: expected ':' after the name, but the text ends
+"\"abc": line 1, column 1: this string does not end
+"\"a\\": line 1, column 1: this string does not end
+"\"\\x\"": line 1, column 2: JSON has no such escape
+"\"\\u12g4\"": line 1, column 2: \u needs four hex digits
+"\"a\nb\"": line 1, column 3: a string cannot go over the end of a line: write \n
+"\"a\u0001b\"": line 1, column 3: a control character in a string needs an escape, as \t
+"'a'": line 1, column 1: a string needs double quotes
+"tru": line 1, column 1: expected a value
+"True": line 1, column 1: expected a value
+"nan": line 1, column 1: expected a value
+"01": line 1, column 1: a number cannot start with 0
+"-": line 1, column 2: expected a digit, but the text ends
+"1.": line 1, column 3: expected a digit after '.', but the text ends
+".5": line 1, column 1: expected a value
+"+1": line 1, column 1: expected a value
+"1e": line 1, column 3: expected a digit in the exponent, but the text ends
+"1 2": line 1, column 3: there is something after the value
+"[1] // one": line 1, column 5: JSON has no comments
+"/* one */ 1": line 1, column 1: JSON has no comments
+"{\n  \"é\": x\n}": line 2, column 8: expected a value
+"\"�\"": line 1, column 2: this is not UTF-8
+"[[[": line 1, column 4: expected a value, but the text ends
+"]": line 1, column 1: expected a value
+"\"a\": 1": line 1, column 4: there is something after the value
+{"at":{"x":1.5,"y":0},"name":"Ann","tags":["a","b"]}
+[1,"two",[3],true,false,[4,"5s"],"dir/file"]
+[1,null]
+[1,"few"]
+[-128,127]18446744073709551615{}
+"quote \" backslash \\ line \n tab \t bell \u0007 é € 😀 /  bad ��"
+[0.1,1,-0,1e+21,100000000000000000000,123456789012345680,0.000001,1e-7,0.3333333333333333,5e-324,1.7976931348623157e+308]
+[null,null,null]
+[0.1,16777216,3.4e+38]
+{}
+{"one":[1],"two \"2\"":[1,2]}
+{"big":123456789012345678901234567890,"f":1.50,"s":"\u00e9\/","l":[],"o":{},"d":[[[]]]}
+{"list":["\u00e9\/",[[[]]]],"none":null,"v":1.50}
+{
+  "again": [
+    [
+      []
+    ]
+  ],
+  "empty": [
+    {},
+    1
+  ],
+  "name": "a, [b]: {\"c\"}",
+  "tags": [
+    "x",
+    "y"
+  ]
+}
+400001

@@ -180,12 +180,16 @@ LLVMValueRef lg_emit_unary_op(gen_t *g, token_kind_t op, LLVMValueRef val, type_
 /* order.c */
 LLVMValueRef lg_emit_before(gen_t *g, LLVMValueRef lhs, LLVMValueRef rhs, type_id_t ty);
 
-/* print_fmt.c */
+/*
+ * print/fmt.c. Adds `val` to the string buffer `sb`, as print() shows it or, when `json` is
+ * not TYPE_NONE, as JSON. It then is the type of `value` in std/json, which holds JSON.
+ */
 void lg_emit_fmt_value(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
                        LLVMBuilderRef builder, LLVMValueRef sb,
                        const type_table_t *types, const llvmgen_shape_t *shapes,
                        uint32_t nshapes, type_id_t ty, LLVMValueRef val,
-                       bool quote_str, const char **err_out, bool *oom_out);
+                       bool quote_str, type_id_t json, const char **err_out,
+                       bool *oom_out);
 void lg_emit_print_value(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
                          LLVMBuilderRef builder, const type_table_t *types,
                          const llvmgen_shape_t *shapes, uint32_t nshapes,

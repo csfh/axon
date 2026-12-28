@@ -1496,7 +1496,7 @@ static void emit_runner_complete_err_leaf(gen_t *g, LLVMBuilderRef b, LLVMValueR
     } else if (lg_is_printable_type(g->ir, leaf_ty, 0)) {
         lg_emit_fmt_value(g->arena, g->ctx, g->mod, b, sb_ptr, g->ir->types, g->shape_descs,
                           g->nshape_descs, leaf_ty, leaf_val, /*quote_str=*/false,
-                          &g->error, &g->oom);
+                          /*json=*/TYPE_NONE, &g->error, &g->oom);
     } else {
         const char *fb = type_is_task(g->ir->types, leaf_ty) ? "<task>" : "<fn>";
         LLVMTypeRef sp[2] = {ptr_ty, ptr_ty};

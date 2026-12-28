@@ -624,8 +624,15 @@ bool ir_verify_inst(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
         }
         produces_val = call->ret != RTCALL_UNIT;
         for (uint32_t k = 0; k < call->nargs; k++) {
-            if (!ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->rtcall.args[k],
-                                         call->args[k], diags, call->name)) {
+            type_id_t want = call->args[k];
+            ir_val_t arg = in->rtcall.args[k];
+            if (want == RTCALL_ARG_INTS && arg < fn->nvalues &&
+                type_is_list(mod->types, val_ty[arg]) &&
+                type_list_elem(mod->types, val_ty[arg]) == TYPE_I64) {
+                want = val_ty[arg];
+            }
+            if (!ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->rtcall.args[k], want,
+                                         diags, call->name)) {
                 ok = false;
             }
         }

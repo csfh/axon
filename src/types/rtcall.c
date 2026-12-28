@@ -47,6 +47,13 @@ static const rtcall_t rtcalls[] = {
     {"fs_copy", "xo_fs_copy", RTCALL_RES_UNIT, 2, {TYPE_STR, TYPE_STR}},
     {"fs_remove", "xo_fs_remove", RTCALL_RES_UNIT, 1, {TYPE_STR}},
     {"fs_remove_all", "xo_fs_remove_all", RTCALL_RES_UNIT, 1, {TYPE_STR}},
+    {"json_parse", "xo_json_parse", RTCALL_RES_INTS, 1, {TYPE_STR}},
+    {"json_end", "xo_json_end", RTCALL_I64, 2, {TYPE_STR, TYPE_I64}},
+    {"json_unescape", "xo_json_unescape", RTCALL_RES_STR, 3, {TYPE_STR, TYPE_I64, TYPE_I64}},
+    {"json_find", "xo_json_find", RTCALL_I64, 4, {TYPE_STR, RTCALL_ARG_INTS, TYPE_I64, TYPE_STR}},
+    {"json_element", "xo_json_element", RTCALL_I64, 3, {RTCALL_ARG_INTS, TYPE_I64, TYPE_I64}},
+    {"json_whole", "xo_json_whole", RTCALL_INTS, 3, {TYPE_STR, TYPE_I64, TYPE_I64}},
+    {"json_indent", "xo_json_indent", RTCALL_RES_STR, 1, {TYPE_STR}},
 };
 
 static constexpr uint32_t NRTCALLS = sizeof rtcalls / sizeof rtcalls[0];
@@ -64,6 +71,10 @@ const rtcall_t *rtcall_get(uint32_t id) {
     return id < NRTCALLS ? &rtcalls[id] : nullptr;
 }
 
+type_id_t rtcall_arg_type(type_table_t *types, const rtcall_t *call, uint32_t i) {
+    return call->args[i] == RTCALL_ARG_INTS ? type_list(types, TYPE_I64) : call->args[i];
+}
+
 type_id_t rtcall_type(type_table_t *types, const rtcall_t *call) {
     type_id_t ok = TYPE_STR;
     switch (call->ret) {
@@ -78,6 +89,9 @@ type_id_t rtcall_type(type_table_t *types, const rtcall_t *call) {
     case RTCALL_RES_LIST:
         ok = type_list(types, TYPE_STR);
         break;
+    case RTCALL_RES_INTS:
+        ok = type_list(types, TYPE_I64);
+        break;
     case RTCALL_RES_UNIT:
         ok = TYPE_UNIT;
         break;
@@ -91,18 +105,17 @@ bool rtcall_returns(const type_table_t *types, const rtcall_t *call, type_id_t t
     if (call->ret == RTCALL_UNIT || call->ret == RTCALL_I64) {
         return type == (call->ret == RTCALL_UNIT ? TYPE_UNIT : TYPE_I64);
     }
-    if (call->ret == RTCALL_INTS) {
-        return type_is_list(types, type) && type_list_elem(types, type) == TYPE_I64;
-    }
-    if (call->ret != RTCALL_LIST) {
+    if (call->ret != RTCALL_LIST && call->ret != RTCALL_INTS) {
         const result_sig_t *rs = type_result_sig(types, type);
         if (rs == nullptr || rs->err != TYPE_STR) {
             return false;
         }
         type = rs->ok;
-        if (call->ret != RTCALL_RES_LIST) {
+        if (call->ret == RTCALL_RES_STR || call->ret == RTCALL_RES_UNIT) {
             return type == (call->ret == RTCALL_RES_STR ? TYPE_STR : TYPE_UNIT);
         }
     }
-    return type_is_list(types, type) && type_list_elem(types, type) == TYPE_STR;
+    bool ints = call->ret == RTCALL_INTS || call->ret == RTCALL_RES_INTS;
+    return type_is_list(types, type) &&
+           type_list_elem(types, type) == (ints ? TYPE_I64 : TYPE_STR);
 }

@@ -334,6 +334,11 @@ bool ir_verify_inst_mem(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t
                     *ok = false;
                 }
             } else {
+                if (p.json != TYPE_NONE && !type_is_shape(mod->types, p.json)) {
+                    ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32
+                              " str.build has no shape for JSON", fn->id);
+                    *ok = false;
+                }
                 if (!ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, p.val, p.type, diags,
                                    "str.build hole")) {
                     *ok = false;

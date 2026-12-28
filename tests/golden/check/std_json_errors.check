@@ -1,0 +1,259 @@
+shape value
+  $ field text: str (default)
+  $ field tape: open
+  $ field pos: i64 (default)
+  $ field problem: str (default)
+  $ method get
+  $ method at
+  $ method str
+  $ method int
+  $ method float
+  $ method bool
+  $ method items
+  $ method fields
+  $ method has
+  $ method len
+  $ method kind
+  $ method tag
+  $ method value_at
+  $ method without
+  $ method called
+  $ method is_not
+  $ method too_big
+  $ method shown
+shape button
+  $ field label: str
+  $ field press: fn() -> i64
+shape value([i64])
+  $ field text: str (default)
+  $ field tape: [i64]
+  $ field pos: i64 (default)
+  $ field problem: str (default)
+  $ method get
+  $ method at
+  $ method str
+  $ method int
+  $ method float
+  $ method bool
+  $ method items
+  $ method fields
+  $ method has
+  $ method len
+  $ method kind
+  $ method tag
+  $ method value_at
+  $ method without
+  $ method called
+  $ method is_not
+  $ method too_big
+  $ method shown
+instance 0 <main>() -> unit
+  #28 bind_item: fn#30 $ sym 112 f slot 87:31
+  #30 function: fn#30
+  #35 bind_item: map(i64, str) $ sym 114 m slot 87:33
+  #38 field: fn#168
+  #40 call: map(i64, str)
+  #42 ident: map(i64, str) sym 114 m
+  #45 call: map(i64, str)
+  #46 number: i64
+  #47 string: str
+  #50 field: fn#219
+  #52 call: <error>
+  #54 field: fn#464
+  #56 call: <error> -> instance 1
+  #57 ident: fn#30 sym 112 f
+  #60 field: fn#219
+  #62 call: <error>
+  #64 field: fn#464
+  #66 call: <error> -> instance 2
+  #67 list: [map(i64, str)]
+  #68 ident: map(i64, str) sym 114 m
+  #71 field: fn#219
+  #73 call: <error>
+  #75 field: fn#464
+  #77 call: <error> -> instance 3
+  #78 tuple: (i64, bytes)
+  #79 number: i64
+  #80 bytes: bytes
+  #83 field: fn#219
+  #85 call: <error>
+  #87 field: fn#464
+  #89 call: <error> -> instance 5
+  #91 field: fn#430
+  #93 call: result(value([i64]), str) -> instance 4
+  #94 string: str
+  #96 bind_item: fn#98 $ sym 113 three slot 87:32
+  #98 function: fn#98
+  #104 field: fn#219
+  #106 call: unit -> instance 9
+  #108 field: fn#484
+  #110 call: str -> instance 7
+  #116 string: str
+  #119 ident: fn() -> i64 sym 113 three
+  #120 named_struct: button
+  #121 spawn: task(i64, never) $ sym 115 t slot 87:34
+  #123 ident: fn#30 sym 112 f
+  #124 call: i64 -> instance 10
+  #127 field: fn#219
+  #129 call: <error>
+  #131 field: fn#464
+  #133 call: <error> -> instance 11
+  #134 ident: task(i64, never) sym 115 t
+  #135 join: unit
+  #136 ident: task(i64, never) sym 115 t
+  #139 field: fn#219
+  #141 call: <error>
+  #143 field: fn#430
+  #145 call: <error> -> instance 12
+  #146 bytes: bytes
+  #149 field: fn#219
+  #151 call: <error>
+  #153 field: fn#430
+  #155 call: result(value([i64]), str) -> instance 4
+  #156 string: str
+  #159 call: <error>
+  #160 string: str
+  #166 bind_item: fn#168 $ sym 1 make slot 0:0
+  #168 function: fn#168
+  #176 bind_item: fn#178 $ sym 2 from_indexed slot 0:1
+  #178 function: fn#178
+  #217 bind_item: fn#219 $ sym 8 print slot 4:2
+  #219 function: fn#219
+  #229 bind_item: fn#231 $ sym 9 write slot 4:3
+  #231 function: fn#231
+  #246 bind_item: fn#248 $ sym 10 write_range slot 4:4
+  #248 function: fn#248
+  #263 bind_item: fn#265 $ sym 11 hold slot 4:5
+  #265 function: fn#265
+  #273 bind_item: fn#275 $ sym 12 held slot 4:6
+  #275 function: fn#275
+  #283 bind_item: fn#285 $ sym 13 eprint slot 4:7
+  #285 function: fn#285
+  #304 bind_item: fn#306 $ sym 14 read slot 4:8
+  #306 function: fn#306
+  #314 bind_item: fn#316 $ sym 15 read_lines slot 4:9
+  #316 function: fn#316
+  #324 bind_item: fn#326 $ sym 16 is_stdin_tty slot 4:10
+  #326 function: fn#326
+  #337 bind_item: fn#339 $ sym 17 is_stdout_tty slot 4:11
+  #339 function: fn#339
+  #365 bind_item: i64 # sym 33 NULL slot 15:20
+  #367 number: i64
+  #369 bind_item: i64 # sym 34 BOOL slot 15:21
+  #371 number: i64
+  #373 bind_item: i64 # sym 35 INT slot 15:22
+  #375 number: i64
+  #377 bind_item: i64 # sym 36 NUMBER slot 15:23
+  #379 number: i64
+  #381 bind_item: i64 # sym 37 STR slot 15:24
+  #383 number: i64
+  #385 bind_item: i64 # sym 38 STR_ESCAPED slot 15:25
+  #387 number: i64
+  #389 bind_item: i64 # sym 39 LIST slot 15:26
+  #391 number: i64
+  #393 bind_item: i64 # sym 40 OBJECT slot 15:27
+  #395 number: i64
+  #397 bind_item: i64 # sym 41 NAME_ESCAPED slot 15:28
+  #399 number: i64
+  #401 bind_item: i64 # sym 42 NAME_DEAD slot 15:29
+  #403 number: i64
+  #405 bind_item: i64 # sym 43 MISSING slot 15:30
+  #407 number: i64
+  #428 bind_item: fn#430 $ sym 25 parse slot 15:12
+  #430 function: fn#430
+  #462 bind_item: fn#464 $ sym 26 write slot 15:13
+  #464 function: fn#464
+  #482 bind_item: fn#484 $ sym 27 pretty slot 15:14
+  #484 function: fn#484
+  #506 bind_item: fn#508 $ sym 28 text_of slot 15:15
+  #508 function: fn#508
+  #563 bind_item: fn#565 $ sym 29 or_empty slot 15:16
+  #565 function: fn#565
+  #581 bind_item: fn#583 $ sym 30 count slot 15:17
+  #583 function: fn#583
+  #615 bind_item: fn#617 $ sym 31 after slot 15:18
+  #617 function: fn#617
+  #654 bind_item: fn#656 $ sym 32 none_like slot 15:19
+  #656 function: fn#656
+instance 1 write(fn#30) -> <error>
+  #465 ident: fn#30 param sym 47 x slot 19:0
+  #471 call: <error>
+  #472 ident: fn#30 sym 47 x
+  #478 list: [i64]
+  #479 number: i64
+  #480 named_struct: value([i64])
+instance 2 write([map(i64, str)]) -> <error>
+  #465 ident: [map(i64, str)] param sym 47 x slot 19:0
+  #471 call: <error>
+  #472 ident: [map(i64, str)] sym 47 x
+  #478 list: [i64]
+  #479 number: i64
+  #480 named_struct: value([i64])
+instance 3 write((i64, bytes)) -> <error>
+  #465 ident: (i64, bytes) param sym 47 x slot 19:0
+  #471 call: <error>
+  #472 ident: (i64, bytes) sym 47 x
+  #478 list: [i64]
+  #479 number: i64
+  #480 named_struct: value([i64])
+instance 4 parse(str) -> result(value([i64]), str)
+  #431 ident: str param sym 44 text slot 16:0
+  #437 call: result([i64], str)
+  #438 ident: str sym 44 text
+  #440 ident: [i64] param sym 45 tape slot 17:1
+  #448 ident: str sym 44 text
+  #451 ident: [i64] sym 45 tape
+  #454 number: i64
+  #455 named_struct: value([i64])
+  #457 ident: str param sym 46 e slot 18:2
+  #460 ident: str sym 46 e
+instance 5 write(result(value([i64]), str)) -> <error>
+  #465 ident: result(value([i64]), str) param sym 47 x slot 19:0
+  #471 call: <error>
+  #472 ident: result(value([i64]), str) sym 47 x
+  #478 list: [i64]
+  #479 number: i64
+  #480 named_struct: value([i64])
+instance 6 three() -> i64
+  #101 number: i64
+instance 7 pretty(button) -> str
+  #485 ident: button param sym 48 x slot 20:0
+  #491 call: <error>
+  #492 ident: fn#464 sym 26 write
+  #493 call: <error> -> instance 8
+  #494 ident: button sym 48 x
+  #496 ident: <error> param sym 49 text slot 21:1
+  #499 ident: <error> sym 49 text
+  #501 ident: <error> param sym 50 e slot 22:2
+  #504 string: str
+instance 8 write(button) -> <error>
+  #465 ident: button param sym 47 x slot 19:0
+  #471 call: <error>
+  #472 ident: button sym 47 x
+  #478 list: [i64]
+  #479 number: i64
+  #480 named_struct: value([i64])
+instance 9 print(str) -> unit
+  #220 ident: str param sym 18 x slot 5:0
+  #226 call: unit
+  #227 ident: str sym 18 x
+instance 10 f() -> i64
+  #33 number: i64
+instance 11 write(task(i64, never)) -> <error>
+  #465 ident: task(i64, never) param sym 47 x slot 19:0
+  #471 call: <error>
+  #472 ident: task(i64, never) sym 47 x
+  #478 list: [i64]
+  #479 number: i64
+  #480 named_struct: value([i64])
+instance 12 parse(bytes) -> <error>
+  #431 ident: bytes param sym 44 text slot 16:0
+  #437 call: <error>
+  #438 ident: bytes sym 44 text
+  #440 ident: <error> param sym 45 tape slot 17:1
+  #448 ident: bytes sym 44 text
+  #451 ident: <error> sym 45 tape
+  #454 number: i64
+  #455 named_struct: <error>
+  #457 ident: <error> param sym 46 e slot 18:2
+  #460 ident: <error> sym 46 e

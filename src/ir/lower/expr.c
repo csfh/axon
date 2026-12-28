@@ -452,8 +452,10 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
         type_id_t op_ty = lw_cur_type_of(l, node->a);
         if (op == TOK_PLUS && (op_ty == TYPE_STR || op_ty == TYPE_BYTES)) {
             uint32_t part_start = (uint32_t)l->fn->str_parts.len;
-            ir_str_part_t p0 = {.is_hole = true, .val = lhs, .type = op_ty};
-            ir_str_part_t p1 = {.is_hole = true, .val = rhs, .type = op_ty};
+            ir_str_part_t p0 = {
+                .is_hole = true, .val = lhs, .type = op_ty, .json = TYPE_NONE};
+            ir_str_part_t p1 = {
+                .is_hole = true, .val = rhs, .type = op_ty, .json = TYPE_NONE};
             if (!array_push(l->arena, &l->fn->str_parts, p0) ||
                 !array_push(l->arena, &l->fn->str_parts, p1)) {
                 l->oom = true;
@@ -692,6 +694,32 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
             const ast_node_t *scallee = ast_get(ast, node->a);
             str_t mname = scallee != nullptr ? ast_node_text(ast, scallee->b) : STR("");
             node_list_t arg_nodes = ast_kids(ast, id);
+            if (str_eq_cstr(mname, "json_text")) {
+                /* Of the second argument only the type counts. */
+                ir_str_part_t part = {.is_hole = true,
+                                      .val = lw_lower_expr(l, arg_nodes.items[0]),
+                                      .type = lw_cur_type_of(l, arg_nodes.items[0]),
+                                      .json = lw_cur_type_of(l, arg_nodes.items[1])};
+                uint32_t start = (uint32_t)l->fn->str_parts.len;
+                if (l->oom || l->error != nullptr) return IR_VAL_NONE;
+                if (!array_push(l->arena, &l->fn->str_parts, part)) {
+                    l->oom = true;
+                    return IR_VAL_NONE;
+                }
+                ir_inst_t in = {
+                    .op = IR_STR_BUILD,
+                    .tok_op = TOK_EOF,
+                    .type = TYPE_STR,
+                    .aux_type = TYPE_NONE,
+                    .str_build = {
+                        .part_start = start,
+                        .part_count = 1,
+                        .kind = IR_ALLOC_NONE,
+                        .scope_id = UINT32_MAX,
+                    },
+                };
+                return lw_emit_inst(l, in, true);
+            }
             if (str_eq_cstr(mname, "str_slice")) {
                 ir_val_t sv = lw_lower_expr(l, arg_nodes.items[0]);
                 ir_val_t st = lw_lower_expr(l, arg_nodes.items[1]);

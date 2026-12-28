@@ -23,22 +23,49 @@ void lg_pf_emit_write_str(LLVMModuleRef mod, LLVMContextRef ctx, LLVMBuilderRef 
 
 void lg_pf_emit_sb_str(LLVMModuleRef mod, LLVMContextRef ctx, LLVMBuilderRef builder,
                         LLVMValueRef sb, const char *s) {
+    if (s == nullptr || s[0] == '\0') {
+        return;
+    }
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
-    LLVMTypeRef params[2] = {ptr_ty, ptr_ty};
+    LLVMTypeRef i64_ty = LLVMInt64TypeInContext(ctx);
+    LLVMTypeRef params[3] = {ptr_ty, ptr_ty, i64_ty};
     LLVMTypeRef fn_ty = nullptr;
-    LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_strbuf_str", params, 2, &fn_ty);
+    LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_strbuf_bytes", params, 3, &fn_ty);
     LLVMValueRef str_val = LLVMBuildGlobalStringPtr(builder, s, "str");
-    LLVMValueRef args[2] = {sb, str_val};
-    LLVMBuildCall2(builder, fn_ty, fn, args, 2, "");
+    LLVMValueRef args[3] = {sb, str_val, LLVMConstInt(i64_ty, strlen(s), 0)};
+    LLVMBuildCall2(builder, fn_ty, fn, args, 3, "");
 }
 
+
+/* Writes `val`, a `value` of std/json: { text, tape, pos, problem }. */
+static void emit_json_value(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef builder,
+                            LLVMValueRef sb, LLVMValueRef val) {
+    LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
+    LLVMTypeRef i64_ty = LLVMInt64TypeInContext(ctx);
+    LLVMValueRef text = LLVMBuildExtractValue(builder, val, 0, "text");
+    LLVMValueRef problem = LLVMBuildExtractValue(builder, val, 3, "problem");
+    LLVMValueRef args[6] = {
+        sb,
+        LLVMBuildExtractValue(builder, text, 0, "tptr"),
+        LLVMBuildExtractValue(builder, text, 1, "tlen"),
+        LLVMBuildExtractValue(builder, val, 1, "tape"),
+        LLVMBuildExtractValue(builder, val, 2, "pos"),
+        LLVMBuildExtractValue(builder, problem, 1, "plen"),
+    };
+    LLVMTypeRef params[6] = {ptr_ty, ptr_ty, i64_ty, ptr_ty, i64_ty, i64_ty};
+    LLVMTypeRef fn_ty = nullptr;
+    LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_strbuf_json_value", params, 6, &fn_ty);
+    LLVMBuildCall2(builder, fn_ty, fn, args, 6, "");
+}
 
 LLVMValueRef lg_pf_shape_fmt_raw(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
                                        const type_table_t *types,
                                        const llvmgen_shape_t *shapes, uint32_t nshapes,
-                                       shape_id_t sid, const char **err_out, bool *oom_out) {
+                                       shape_id_t sid, type_id_t json,
+                                const char **err_out, bool *oom_out) {
+    bool is_json = json != TYPE_NONE;
     char fname[48];
-    snprintf(fname, sizeof fname, "xo.fmt.shape.%" PRIu32, sid);
+    snprintf(fname, sizeof fname, "xo.%s.shape.%" PRIu32, is_json ? "json" : "fmt", sid);
     LLVMValueRef existing = LLVMGetNamedFunction(mod, fname);
     if (existing != nullptr) {
         return existing;
@@ -59,52 +86,26 @@ LLVMValueRef lg_pf_shape_fmt_raw(arena_t *arena, LLVMContextRef ctx, LLVMModuleR
     LLVMValueRef sb = LLVMGetParam(ffn, 0);
     LLVMValueRef agg = LLVMGetParam(ffn, 1);
 
-    char *open_str = arena_alloc(arena, shape->name.len + 4);
-    if (open_str == nullptr) {
-        LLVMDisposeBuilder(builder);
-        if (oom_out != nullptr) *oom_out = true;
-        return nullptr;
-    }
-    memcpy(open_str, shape->name.ptr, shape->name.len);
-    if (shape->nfields == 0) {
-        open_str[shape->name.len] = '{';
-        open_str[shape->name.len + 1] = '}';
-        open_str[shape->name.len + 2] = '\0';
-        lg_pf_emit_sb_str(mod, ctx, builder, sb, open_str);
-        LLVMBuildRetVoid(builder);
-        LLVMDisposeBuilder(builder);
-        return ffn;
-    }
-    open_str[shape->name.len] = '{';
-    open_str[shape->name.len + 1] = ' ';
-    open_str[shape->name.len + 2] = '\0';
-    lg_pf_emit_sb_str(mod, ctx, builder, sb, open_str);
-
+    /* `name{ a: 1, b: 2 }`, or `{"a":1,"b":2}`. */
+    str_t name = is_json ? STR("") : shape->name;
+    const char *quote = is_json ? "\"" : "";
+    const char *blank = is_json ? "" : " ";
     for (uint32_t f = 0; f < shape->nfields; f++) {
         const llvmgen_shape_field_t *fld = &shape->fields[f];
-        size_t label_len = (f > 0 ? 2 : 0) + fld->name.len + 2;
-        char *label = arena_alloc(arena, label_len + 1);
-        if (label == nullptr) {
-            LLVMDisposeBuilder(builder);
-            if (oom_out != nullptr) *oom_out = true;
-            return nullptr;
-        }
-        size_t pos = 0;
-        if (f > 0) {
-            label[pos++] = ',';
-            label[pos++] = ' ';
-        }
-        memcpy(label + pos, fld->name.ptr, fld->name.len);
-        pos += fld->name.len;
-        label[pos++] = ':';
-        label[pos++] = ' ';
-        label[pos] = '\0';
+        const char *label =
+            f == 0 ? lg_fmt_error(arena, "%.*s{%s%s%.*s%s:%s", STR_ARG(name), blank, quote,
+                                  STR_ARG(fld->name), quote, blank)
+                   : lg_fmt_error(arena, ",%s%s%.*s%s:%s", blank, quote, STR_ARG(fld->name),
+                                  quote, blank);
         lg_pf_emit_sb_str(mod, ctx, builder, sb, label);
         LLVMValueRef fval = LLVMBuildExtractValue(builder, agg, f, "ffld");
         lg_emit_fmt_value(arena, ctx, mod, builder, sb, types, shapes, nshapes, fld->type, fval,
-                       true, err_out, oom_out);
+                          true, json, err_out, oom_out);
     }
-    lg_pf_emit_sb_str(mod, ctx, builder, sb, " }");
+    lg_pf_emit_sb_str(mod, ctx, builder, sb,
+                      shape->nfields == 0 ? lg_fmt_error(arena, "%.*s{}", STR_ARG(name))
+                      : is_json           ? "}"
+                                          : " }");
     LLVMBuildRetVoid(builder);
     LLVMDisposeBuilder(builder);
     return ffn;
@@ -113,9 +114,11 @@ LLVMValueRef lg_pf_shape_fmt_raw(arena_t *arena, LLVMContextRef ctx, LLVMModuleR
 LLVMValueRef lg_pf_list_fmt_raw(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
                                       const type_table_t *types,
                                       const llvmgen_shape_t *shapes, uint32_t nshapes,
-                                      type_id_t list_ty, const char **err_out, bool *oom_out) {
+                                      type_id_t list_ty, type_id_t json,
+                                const char **err_out, bool *oom_out) {
+    bool is_json = json != TYPE_NONE;
     char fname[48];
-    snprintf(fname, sizeof fname, "xo.fmt.list.%" PRIu32, list_ty);
+    snprintf(fname, sizeof fname, "xo.%s.list.%" PRIu32, is_json ? "json" : "fmt", list_ty);
     LLVMValueRef existing = LLVMGetNamedFunction(mod, fname);
     if (existing != nullptr) {
         return existing;
@@ -159,14 +162,14 @@ LLVMValueRef lg_pf_list_fmt_raw(arena_t *arena, LLVMContextRef ctx, LLVMModuleRe
                     sep_bb, emit_bb);
 
     LLVMPositionBuilderAtEnd(builder, sep_bb);
-    lg_pf_emit_sb_str(mod, ctx, builder, sb, ", ");
+    lg_pf_emit_sb_str(mod, ctx, builder, sb, is_json ? "," : ", ");
     LLVMBuildBr(builder, emit_bb);
 
     LLVMPositionBuilderAtEnd(builder, emit_bb);
     LLVMValueRef ev = LLVMBuildLoad2(builder, elem_llvm_ty,
                                      LLVMBuildGEP2(builder, elem_llvm_ty, data, &ci, 1, "ep"), "ev");
     lg_emit_fmt_value(arena, ctx, mod, builder, sb, types, shapes, nshapes, elem_ty, ev,
-                   true, err_out, oom_out);
+                   true, json, err_out, oom_out);
     LLVMBuildStore(builder, LLVMBuildAdd(builder, ci, LLVMConstInt(i64_ty, 1, 0), "ni"), idx_slot);
     LLVMBuildBr(builder, cond);
 
@@ -181,7 +184,9 @@ void lg_emit_fmt_value(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
                            LLVMBuilderRef builder, LLVMValueRef sb,
                            const type_table_t *types, const llvmgen_shape_t *shapes,
                            uint32_t nshapes, type_id_t ty, LLVMValueRef val,
-                           bool quote_str, const char **err_out, bool *oom_out) {
+                           bool quote_str, type_id_t json, const char **err_out,
+                           bool *oom_out) {
+    bool is_json = json != TYPE_NONE;
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(ctx);
     if (type_is_signed_int(ty)) {
@@ -207,27 +212,31 @@ void lg_emit_fmt_value(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
         val = LLVMBuildZExt(builder, val, i8_ty, "zext");
         LLVMTypeRef params[2] = {ptr_ty, i8_ty};
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_strbuf_bool", params, 2, &fn_ty);
+        LLVMValueRef fn = lg_get_rt_helper(
+            mod, ctx, is_json ? "xo_strbuf_json_bool" : "xo_strbuf_bool", params, 2, &fn_ty);
         LLVMValueRef args[2] = {sb, val};
         LLVMBuildCall2(builder, fn_ty, fn, args, 2, "");
     } else if (ty == TYPE_F32) {
         LLVMTypeRef f32_ty = LLVMFloatTypeInContext(ctx);
         LLVMTypeRef params[2] = {ptr_ty, f32_ty};
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_strbuf_f32", params, 2, &fn_ty);
+        LLVMValueRef fn = lg_get_rt_helper(
+            mod, ctx, is_json ? "xo_strbuf_json_f32" : "xo_strbuf_f32", params, 2, &fn_ty);
         LLVMValueRef args[2] = {sb, val};
         LLVMBuildCall2(builder, fn_ty, fn, args, 2, "");
     } else if (ty == TYPE_F64) {
         LLVMTypeRef f64_ty = LLVMDoubleTypeInContext(ctx);
         LLVMTypeRef params[2] = {ptr_ty, f64_ty};
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_strbuf_f64", params, 2, &fn_ty);
+        LLVMValueRef fn = lg_get_rt_helper(
+            mod, ctx, is_json ? "xo_strbuf_json_f64" : "xo_strbuf_f64", params, 2, &fn_ty);
         LLVMValueRef args[2] = {sb, val};
         LLVMBuildCall2(builder, fn_ty, fn, args, 2, "");
     } else if (type_is_str_like(ty)) {
         LLVMTypeRef params[3] = {ptr_ty, ptr_ty, i64_ty};
         LLVMTypeRef fn_ty = nullptr;
-        const char *hname = ty == TYPE_BYTES
+        const char *hname = is_json ? "xo_strbuf_json_str"
+                            : ty == TYPE_BYTES
                                 ? "xo_strbuf_bytes_lit"
                                 : (ty == TYPE_LOCATOR
                                        ? "xo_strbuf_locator_lit"
@@ -242,40 +251,45 @@ void lg_emit_fmt_value(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
     } else if (ty == TYPE_DURATION) {
         LLVMTypeRef params[2] = {ptr_ty, i64_ty};
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_strbuf_duration", params, 2, &fn_ty);
+        LLVMValueRef fn = lg_get_rt_helper(
+            mod, ctx, is_json ? "xo_strbuf_json_duration" : "xo_strbuf_duration", params, 2, &fn_ty);
         LLVMValueRef args[2] = {sb, val};
         LLVMBuildCall2(builder, fn_ty, fn, args, 2, "");
+    } else if (is_json && ty == json) {
+        emit_json_value(ctx, mod, builder, sb, val);
+    } else if (is_json && ty == TYPE_UNIT) {
+        lg_pf_emit_sb_str(mod, ctx, builder, sb, "null");
     } else if (type_is_shape(types, ty)) {
         LLVMValueRef ffn = lg_pf_shape_fmt_raw(arena, ctx, mod, types, shapes, nshapes,
-                                              type_shape_id(types, ty), err_out, oom_out);
+                                              type_shape_id(types, ty), json, err_out, oom_out);
         if (ffn != nullptr) {
             LLVMValueRef args[2] = {sb, val};
             LLVMBuildCall2(builder, LLVMGlobalGetValueType(ffn), ffn, args, 2, "");
         }
     } else if (type_is_sum(types, ty)) {
         LLVMValueRef ffn = lg_pf_sum_fmt_raw(arena, ctx, mod, types, shapes, nshapes,
-                                             ty, err_out, oom_out);
+                                             ty, json, err_out, oom_out);
         if (ffn != nullptr) {
             LLVMValueRef args[2] = {sb, val};
             LLVMBuildCall2(builder, LLVMGlobalGetValueType(ffn), ffn, args, 2, "");
         }
     } else if (type_is_list(types, ty)) {
         LLVMValueRef ffn = lg_pf_list_fmt_raw(arena, ctx, mod, types, shapes, nshapes,
-                                             ty, err_out, oom_out);
+                                             ty, json, err_out, oom_out);
         if (ffn != nullptr) {
             LLVMValueRef args[2] = {sb, val};
             LLVMBuildCall2(builder, LLVMGlobalGetValueType(ffn), ffn, args, 2, "");
         }
     } else if (type_is_map(types, ty)) {
         LLVMValueRef ffn = lg_pf_map_fmt_raw(arena, ctx, mod, types, shapes, nshapes,
-                                             ty, err_out, oom_out);
+                                             ty, json, err_out, oom_out);
         if (ffn != nullptr) {
             LLVMValueRef args[2] = {sb, val};
             LLVMBuildCall2(builder, LLVMGlobalGetValueType(ffn), ffn, args, 2, "");
         }
     } else if (type_is_tuple(types, ty)) {
         LLVMValueRef ffn = lg_pf_tuple_fmt_raw(arena, ctx, mod, types, shapes, nshapes,
-                                               ty, err_out, oom_out);
+                                               ty, json, err_out, oom_out);
         if (ffn != nullptr) {
             LLVMValueRef args[2] = {sb, val};
             LLVMBuildCall2(builder, LLVMGlobalGetValueType(ffn), ffn, args, 2, "");
@@ -285,10 +299,11 @@ void lg_emit_fmt_value(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
 
 LLVMValueRef lg_pf_tuple_fmt_raw(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
                                  const type_table_t *types, const llvmgen_shape_t *shapes,
-                                 uint32_t nshapes, type_id_t tuple_ty,
-                                 const char **err_out, bool *oom_out) {
+                                 uint32_t nshapes, type_id_t tuple_ty, type_id_t json,
+                                const char **err_out, bool *oom_out) {
+    bool is_json = json != TYPE_NONE;
     char fname[48];
-    snprintf(fname, sizeof fname, "xo.fmt.tuple.%" PRIu32, tuple_ty);
+    snprintf(fname, sizeof fname, "xo.%s.tuple.%" PRIu32, is_json ? "json" : "fmt", tuple_ty);
     LLVMValueRef existing = LLVMGetNamedFunction(mod, fname);
     if (existing != nullptr) {
         return existing;
@@ -312,16 +327,16 @@ LLVMValueRef lg_pf_tuple_fmt_raw(arena_t *arena, LLVMContextRef ctx, LLVMModuleR
     LLVMPositionBuilderAtEnd(b, entry);
     LLVMValueRef sb = LLVMGetParam(ffn, 0);
     LLVMValueRef agg = LLVMGetParam(ffn, 1);
-    lg_pf_emit_sb_str(mod, ctx, b, sb, "(");
+    lg_pf_emit_sb_str(mod, ctx, b, sb, is_json ? "[" : "(");
     for (uint32_t i = 0; i < ts->nelems; i++) {
         if (i > 0) {
-            lg_pf_emit_sb_str(mod, ctx, b, sb, ", ");
+            lg_pf_emit_sb_str(mod, ctx, b, sb, is_json ? "," : ", ");
         }
         LLVMValueRef ev = LLVMBuildExtractValue(b, agg, i, "te");
         lg_emit_fmt_value(arena, ctx, mod, b, sb, types, shapes, nshapes, ts->elems[i], ev,
-                          true, err_out, oom_out);
+                          true, json, err_out, oom_out);
     }
-    lg_pf_emit_sb_str(mod, ctx, b, sb, ")");
+    lg_pf_emit_sb_str(mod, ctx, b, sb, is_json ? "]" : ")");
     LLVMBuildRetVoid(b);
     LLVMDisposeBuilder(b);
     return ffn;
@@ -329,10 +344,11 @@ LLVMValueRef lg_pf_tuple_fmt_raw(arena_t *arena, LLVMContextRef ctx, LLVMModuleR
 
 LLVMValueRef lg_pf_map_fmt_raw(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
                                const type_table_t *types, const llvmgen_shape_t *shapes,
-                               uint32_t nshapes, type_id_t map_ty,
-                               const char **err_out, bool *oom_out) {
+                               uint32_t nshapes, type_id_t map_ty, type_id_t json,
+                                const char **err_out, bool *oom_out) {
+    bool is_json = json != TYPE_NONE;
     char fname[48];
-    snprintf(fname, sizeof fname, "xo.fmt.map.%" PRIu32, map_ty);
+    snprintf(fname, sizeof fname, "xo.%s.map.%" PRIu32, is_json ? "json" : "fmt", map_ty);
     LLVMValueRef existing = LLVMGetNamedFunction(mod, fname);
     if (existing != nullptr) {
         return existing;
@@ -379,7 +395,7 @@ LLVMValueRef lg_pf_map_fmt_raw(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef
                     empty_bb, nonempty_bb);
 
     LLVMPositionBuilderAtEnd(b, empty_bb);
-    lg_pf_emit_sb_str(mod, ctx, b, sb, "map{}");
+    lg_pf_emit_sb_str(mod, ctx, b, sb, is_json ? "{}" : "map{}");
     LLVMBuildRetVoid(b);
 
     LLVMPositionBuilderAtEnd(b, nonempty_bb);
@@ -387,7 +403,7 @@ LLVMValueRef lg_pf_map_fmt_raw(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef
         LLVMBuildLoad2(b, ptr_ty, LLVMBuildStructGEP2(b, mhdr_ty, mp, 0, "ep"), "entries");
     LLVMValueRef used =
         LLVMBuildLoad2(b, i64_ty, LLVMBuildStructGEP2(b, mhdr_ty, mp, 3, "up"), "used");
-    lg_pf_emit_sb_str(mod, ctx, b, sb, "map{ ");
+    lg_pf_emit_sb_str(mod, ctx, b, sb, is_json ? "{" : "map{ ");
     LLVMBuildStore(b, LLVMConstInt(i64_ty, 0, 0), idx_slot);
     LLVMBuildStore(b, LLVMConstInt(i64_ty, 0, 0), em_slot);
     LLVMBuildBr(b, cond);
@@ -410,21 +426,21 @@ LLVMValueRef lg_pf_map_fmt_raw(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef
                     sep_bb, emit_bb);
 
     LLVMPositionBuilderAtEnd(b, sep_bb);
-    lg_pf_emit_sb_str(mod, ctx, b, sb, ", ");
+    lg_pf_emit_sb_str(mod, ctx, b, sb, is_json ? "," : ", ");
     LLVMBuildBr(b, emit_bb);
 
     LLVMPositionBuilderAtEnd(b, emit_bb);
     LLVMValueRef koff = LLVMBuildAdd(b, base_off, LLVMConstInt(i64_ty, ml.key_off, 0), "koff");
     LLVMValueRef kv =
         LLVMBuildLoad2(b, klt, LLVMBuildGEP2(b, i8_ty, entries, &koff, 1, "kptr"), "kv");
-    lg_emit_fmt_value(arena, ctx, mod, b, sb, types, shapes, nshapes, ms->key, kv, true, err_out,
-                      oom_out);
-    lg_pf_emit_sb_str(mod, ctx, b, sb, ": ");
+    lg_emit_fmt_value(arena, ctx, mod, b, sb, types, shapes, nshapes, ms->key, kv, true, json,
+                      err_out, oom_out);
+    lg_pf_emit_sb_str(mod, ctx, b, sb, is_json ? ":" : ": ");
     LLVMValueRef voff = LLVMBuildAdd(b, base_off, LLVMConstInt(i64_ty, ml.val_off, 0), "voff");
     LLVMValueRef vv =
         LLVMBuildLoad2(b, vlt, LLVMBuildGEP2(b, i8_ty, entries, &voff, 1, "vptr"), "vv");
-    lg_emit_fmt_value(arena, ctx, mod, b, sb, types, shapes, nshapes, ms->val, vv, true, err_out,
-                      oom_out);
+    lg_emit_fmt_value(arena, ctx, mod, b, sb, types, shapes, nshapes, ms->val, vv, true, json,
+                      err_out, oom_out);
     LLVMBuildStore(b, LLVMBuildAdd(b, em, LLVMConstInt(i64_ty, 1, 0), "nem"), em_slot);
     LLVMBuildBr(b, step);
 
@@ -433,7 +449,7 @@ LLVMValueRef lg_pf_map_fmt_raw(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef
     LLVMBuildBr(b, cond);
 
     LLVMPositionBuilderAtEnd(b, done);
-    lg_pf_emit_sb_str(mod, ctx, b, sb, " }");
+    lg_pf_emit_sb_str(mod, ctx, b, sb, is_json ? "}" : " }");
     LLVMBuildRetVoid(b);
     LLVMDisposeBuilder(b);
     return ffn;
@@ -441,10 +457,11 @@ LLVMValueRef lg_pf_map_fmt_raw(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef
 
 LLVMValueRef lg_pf_sum_fmt_raw(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
                                const type_table_t *types, const llvmgen_shape_t *shapes,
-                               uint32_t nshapes, type_id_t sum_ty,
-                               const char **err_out, bool *oom_out) {
+                               uint32_t nshapes, type_id_t sum_ty, type_id_t json,
+                                const char **err_out, bool *oom_out) {
+    bool is_json = json != TYPE_NONE;
     char fname[48];
-    snprintf(fname, sizeof fname, "xo.fmt.sum.%" PRIu32, sum_ty);
+    snprintf(fname, sizeof fname, "xo.%s.sum.%" PRIu32, is_json ? "json" : "fmt", sum_ty);
     LLVMValueRef existing = LLVMGetNamedFunction(mod, fname);
     if (existing != nullptr) {
         return existing;
@@ -485,14 +502,14 @@ LLVMValueRef lg_pf_sum_fmt_raw(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef
         LLVMPositionBuilderAtEnd(b, vbb);
         if (is_opt) {
             if (v == 1) {
-                lg_pf_emit_sb_str(mod, ctx, b, sb, "none");
+                lg_pf_emit_sb_str(mod, ctx, b, sb, is_json ? "null" : "none");
             } else {
-                lg_pf_emit_sb_str(mod, ctx, b, sb, "some(");
+                lg_pf_emit_sb_str(mod, ctx, b, sb, is_json ? "" : "some(");
                 LLVMTypeRef vllvm = lg_pf_type_of_with_nshapes(ctx, types, nshapes, vty);
                 LLVMValueRef pv = LLVMBuildLoad2(b, vllvm, pay_ptr, "pv");
                 lg_emit_fmt_value(arena, ctx, mod, b, sb, types, shapes, nshapes, vty, pv,
-                                  true, err_out, oom_out);
-                lg_pf_emit_sb_str(mod, ctx, b, sb, ")");
+                                  true, json, err_out, oom_out);
+                lg_pf_emit_sb_str(mod, ctx, b, sb, is_json ? "" : ")");
             }
             LLVMBuildBr(b, done);
             continue;
@@ -501,12 +518,12 @@ LLVMValueRef lg_pf_sum_fmt_raw(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef
             lg_pf_emit_sb_str(mod, ctx, b, sb, v == 0 ? "ok(" : "err(");
         }
         if (vty == TYPE_UNIT) {
-            lg_pf_emit_sb_str(mod, ctx, b, sb, "unit");
+            lg_pf_emit_sb_str(mod, ctx, b, sb, is_json ? "null" : "unit");
         } else {
             LLVMTypeRef vllvm = lg_pf_type_of_with_nshapes(ctx, types, nshapes, vty);
             LLVMValueRef pv = LLVMBuildLoad2(b, vllvm, pay_ptr, "pv");
             lg_emit_fmt_value(arena, ctx, mod, b, sb, types, shapes, nshapes, vty, pv,
-                              true, err_out, oom_out);
+                              true, json, err_out, oom_out);
         }
         if (is_res) {
             lg_pf_emit_sb_str(mod, ctx, b, sb, ")");

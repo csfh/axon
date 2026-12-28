@@ -7,7 +7,8 @@
  * symbol table; the checker, IR passes, and codegen read the row.
  *
  * C ABI. Arguments are passed in order: `str` as `(const char *ptr, int64_t
- * len)` and `i64` as `int64_t`. The result shape decides the rest:
+ * len)`, `i64` as `int64_t`, and `[i64]` as `const xo_list_t *`. The result
+ * shape decides the rest:
  *
  *   RTCALL_UNIT      void f(args...)
  *   RTCALL_I64       int64_t f(args...)
@@ -16,6 +17,7 @@
  *   RTCALL_RES_STR   uint8_t f(args..., xo_str_t *out)
  *   RTCALL_RES_UNIT  uint8_t f(args..., xo_str_t *out)
  *   RTCALL_RES_LIST  uint8_t f(args..., drop_fn, xo_list_t **out, xo_str_t *err)
+ *   RTCALL_RES_INTS  uint8_t f(args..., drop_fn, xo_list_t **out, xo_str_t *err)
  *
  * The `RES` forms return 1 with the `ok` value (an empty string for unit) or 0
  * with an `str` error.
@@ -43,14 +45,18 @@ typedef enum : uint8_t {
     RTCALL_RES_STR,  /* result(str, str) */
     RTCALL_RES_LIST, /* result([str], str) */
     RTCALL_RES_UNIT, /* result(unit, str) */
+    RTCALL_RES_INTS, /* result([i64], str) */
 } rtcall_ret_t;
+
+/* Stands for `[i64]` in `rtcall_t.args`: the ids of lists differ from program to program. */
+static constexpr type_id_t RTCALL_ARG_INTS = TYPE_NONE;
 
 typedef struct rtcall_t {
     const char *name;   /* `runtime.<name>` */
     const char *symbol; /* C function in runtime/ */
     rtcall_ret_t ret;
     uint8_t nargs;
-    type_id_t args[RTCALL_MAX_ARGS]; /* TYPE_STR or TYPE_I64 */
+    type_id_t args[RTCALL_MAX_ARGS]; /* TYPE_STR, TYPE_I64, or RTCALL_ARG_INTS */
 } rtcall_t;
 
 /* Not a valid index in the table. */
@@ -61,6 +67,9 @@ uint32_t rtcall_find(str_t name);
 
 /* The row at `id`, or nullptr when out of range. */
 const rtcall_t *rtcall_get(uint32_t id);
+
+/* The xo type of argument `i`, or TYPE_NONE when out of memory. */
+type_id_t rtcall_arg_type(type_table_t *types, const rtcall_t *call, uint32_t i);
 
 /* The xo type a call returns, or TYPE_NONE when out of memory. */
 type_id_t rtcall_type(type_table_t *types, const rtcall_t *call);

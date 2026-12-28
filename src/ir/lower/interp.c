@@ -23,7 +23,7 @@ ir_val_t lw_lower_interp_string(lower_t *l, node_id_t id) {
         const interp_piece_t *p = &info->pieces[i];
         if (!p->is_hole) {
             uint32_t sid = lw_intern_string(l, p->text);
-            parts[i] = (ir_str_part_t){.is_hole = false, .str_id = sid};
+            parts[i] = (ir_str_part_t){.is_hole = false, .str_id = sid, .json = TYPE_NONE};
             continue;
         }
         const interp_hole_types_t *ht = &inst_info->holes[i];
@@ -53,7 +53,8 @@ ir_val_t lw_lower_interp_string(lower_t *l, node_id_t id) {
         l->hole_targets = saved_targets;
         l->hole_count = saved_count;
 
-        parts[i] = (ir_str_part_t){.is_hole = true, .val = hv, .type = ht->expr_type};
+        parts[i] = (ir_str_part_t){
+            .is_hole = true, .val = hv, .type = ht->expr_type, .json = TYPE_NONE};
     }
     if (l->oom || l->error != nullptr) {
         return IR_VAL_NONE;

@@ -1,0 +1,27 @@
+; What JSON cannot hold.
+/ std/collections/map
+/ std/io
+/ std/json
+
+% button {
+  $ label
+  $ press
+}
+$ f = () {
+  ^ 1
+}
+$ m = map.make()
+m.put(1, 'one')
+io.print(json.write(f))
+io.print(json.write([m]))
+io.print(json.write((1, b'raw')))
+io.print(json.write(json.parse('1')))
+$ three = () {
+  ^ 3
+}
+io.print(json.pretty(button{ label: 'ok', press: three }))
++ t = f()
+io.print(json.write(t))
+- t
+io.print(json.parse(b'1'))
+io.print(json.parse('1').get('a'))

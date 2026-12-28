@@ -1,0 +1,172 @@
+; std/json: reading, writing, and what the errors say.
+/ std/collections/map
+/ std/io
+/ std/json
+/ std/math
+/ std/str
+
+$ load = (text) {
+  & user = {
+    $ v = json.parse(text)
+    $ name = v.get('name').str()
+    $ age = v.get('age').int()
+    $ city = v.get('address').get('city').str()
+    ^ { name: name, age: age, city: city }
+  }
+  ^ user
+}
+io.print(load('{"name": "Ann", "age": 30, "address": {"city": "Oslo"}}'))
+io.print(load('{"name": "Ann", "age": 30}'))
+io.print(load('{"name": "Ann", "age": "30"}'))
+io.print(load('{"name": "Ann", "age": 30, "address": null}'))
+io.print(load('{"name": "Ann", "age": 30, "address": {"city": ["Oslo"]}}'))
+io.print(load('{"name": "Ann" "age": 30}'))
+
+; For texts that are right.
+$ read = (text) {
+  | json.parse(text) {
+    $ v {
+      ^ v
+    }
+    ! e {
+      io.print("cannot read: {e}")
+    }
+  }
+  ^ read('null')
+}
+
+$ all = read("\{\"a\": null, \"b\": |, \"c\": []}")
+io.print(all.kind())
+$ doc = read(str.join([
+  '{"none": null, "yes": true, "no": false, "n": 12, "x": 1.5, "s": "text",',
+  ' "list": [1, [2, 3], {"k": 4}, "five"], "empty": [], "object": {}, "": "no name",',
+  ' "esc\u0061pe\n": "a\"b\\c\/d\b\f\n\r\t\u00e9\u20AC\ud83d\ude00", "half": "<\ud83d>"}'
+], ''))
+* name: ['none', 'yes', 'no', 'n', 'x', 's', 'list', 'empty', 'object', '', "escape\n", 'nope'] {
+  $ v = doc.get(name)
+  io.print("{name}: {v.kind()} {v.len()} {doc.has(name)}")
+}
+io.print([doc.get('yes').bool(), doc.get('no').bool(), doc.get('none').bool()])
+io.print([doc.get("escape\n").str(), doc.get('half').str(), doc.get('').str()])
+io.print([doc.get('n').float(), doc.get('x').float(), doc.get('s').float()])
+
+$ list = doc.get('list')
+io.print([list.at(0).int(), list.at(1).at(1).int(), list.at(2).get('k').int()])
+io.print([list.at(3).int(), list.at(4).int(), list.at(-1).int(), list.at(9).at(1).get('a').int()])
+io.print([list.get('a').int(), doc.at(0).int(), list.at(1).at(5).int(), list.at(0).get('x').int()])
+io.print([list.str(), doc.str(), doc.get('n').str(), doc.get('x').str(), doc.get('yes').str()])
+| list.items() {
+  $ items {
+    * v: items {
+      io.print("{v.kind()} {json.write(v)}")
+    }
+  }
+  ! e {
+    io.print(e)
+  }
+}
+| doc.fields() {
+  $ fields {
+    * (name, v): fields {
+      io.write("{json.write(name)} ")
+    }
+    io.print(fields.len)
+  }
+  ! e {
+    io.print(e)
+  }
+}
+$ kinds = (v) {
+  | v.items() {
+    $ items {
+      ^ "{items.len} items"
+    }
+    ! e {
+      ^ e
+    }
+  }
+}
+io.print([kinds(doc), kinds(doc.get('empty')), kinds(doc.get('s')), kinds(doc.get('zip'))])
+
+; Integers are exact or an error, never rounded.
+* text: ['0', '-0', '99999999999999999', '100000000000000000', '-9223372036854775808', '9223372036854775807', '9223372036854775808', '1.0', '1.50', '25e2', '2500e-2', '1e-1', '0.0e9', '9007199254740993.0', '1e19', '-12.000', '1e999999999999999999999'] {
+  $ v = read(text)
+  io.print("{text}: {v.int()} {v.float()}")
+}
+
+; Names that come again: the last one counts.
+io.print(json.write(read('{"a": 1, "b": 2, "a": 3, "\u0062": 4, "c": 5}')))
+io.print(read('{"a": 1, "b": 2, "a": 3}').len())
+
+; Objects and lists with many values have an index.
+~ parts = ['"k0": 0']
+~ mixed = ['[]']
+* i: 1..999 {
+  ~ parts[] = "\"k{i % 700}\": {i}"
+  ~ mixed[] = "[{i}]"
+}
+$ big = read('{' + str.join(parts, ', ') + '}')
+$ long = read('[' + str.join(mixed, ',') + ']')
+io.print([big.len(), long.len()])
+io.print([big.get('k0').int(), big.get('k299').int(), big.get('k300').int(), big.get('k699').int(), big.get('k700').int()])
+io.print([long.at(1).at(0).int(), long.at(500).at(0).int(), long.at(999).at(0).int(), long.at(1000).at(0).int()])
+
+; Texts that are wrong.
+* text: [
+  '', '  ', '[1, 2', '[1 2]', '[1,]', '[,1]', '{"a":1,}', '{a: 1}', "\{'a': 1}", '{"a" 1}', '{"a"',
+  '"abc', '"a\', '"\x"', '"\u12g4"', "\"a\nb\"", "\"a\x01b\"", "'a'", 'tru', 'True', 'nan', '01', '-', '1.', '.5', '+1',
+  '1e', '1 2', '[1] // one', '/* one */ 1', "\{\n  \"é\": x\n}", "\"\xff\"", '[[[', ']', '"a": 1'
+] {
+  | json.parse(text) {
+    $ v {
+      io.print("fine: {json.write(v)}")
+    }
+    ! e {
+      io.print("{json.write(text)}: {e}")
+    }
+  }
+}
+
+; Writing.
+% point {
+  $ x
+  $ y = 0
+}
+$ maybe = (n) {
+  ? n > 0 {
+    ^ n
+  }
+  ^
+}
+$ either = (n) {
+  & r = {
+    ? n > 0 {
+      ^ n
+    }
+    ^ 'few'
+  }
+  ^ r
+}
+io.print(json.write({ name: "Ann", tags: ["a", "b"], at: point{ x: 1.5 } }))
+io.print(json.write((1, 'two', [3.0], |, _, (4, 5s), p'dir/file')))
+io.print(json.write([maybe(1), maybe(0)]))
+io.print(json.write([either(1), either(0)]))
+io.print(json.write([<i8> -128, <i8> 127]) + json.write(<ui64> 18446744073709551615) + json.write({}))
+io.print(json.write("quote \" backslash \\ line \n tab \t bell \x07 é € 😀 / \x7f bad \xff\xc3"))
+io.print(json.write([0.1, 1.0, -0.0, 1e21, 1e20, 123456789012345680.0, 1e-6, 1e-7, 1.0 / 3.0, 5e-324, 1.7976931348623157e308]))
+io.print(json.write([math.NAN, math.INF, -math.INF]))
+io.print(json.write([<f32> 0.1, <f32> 16777216.0, <f32> 3.4e38]))
+$ m = map.make()
+io.print(json.write(m))
+m.put('one', [1]).put("two \"2\"", [1, 2])
+io.print(json.write(m))
+
+; What was read is written as it was, but without blanks.
+$ again = read('  {"big": 123456789012345678901234567890, "f": 1.50, "s": "\u00e9\/", "l": [ ], "o": { }, "d": [[[]]] } ')
+io.print(json.write(again))
+io.print(json.write({ v: again.get('f'), none: again.get('zip'), list: [again.get('s'), again.get('d')] }))
+io.print(json.pretty({ name: "a, [b]: \{\"c\"}", empty: ({}, 1), tags: ["x", "y"], again: again.get('d') }))
+
+; Deeper than any stack.
+$ deep = read(str.repeat('[', 200000) + '7' + str.repeat(']', 200000))
+io.print(json.write(deep).len)

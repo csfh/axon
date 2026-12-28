@@ -926,6 +926,9 @@ static void exec_str_build(smt_frame_t *f, const ir_inst_t *in) {
         if (!part.is_hole) {
             ir_str_t s = mod->strings.items[part.str_id];
             smt_sb_printf(&sb, " %s", smt_str_literal(e, s.ptr, (size_t)s.len));
+        } else if (part.json != TYPE_NONE) {
+            opaque(f, in, "depends on JSON");
+            return;
         } else if (part.type == TYPE_STR || part.type == TYPE_BOOL || type_is_int(part.type)) {
             smt_sym_t item = value(f, part.val);
             const char *x = item.term;

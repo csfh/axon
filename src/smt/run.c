@@ -1862,6 +1862,8 @@ static bool exec_fn(run_ctx_t *ctx, const ir_fn_t *fn, const run_val_t *args, ui
                         if (s.len > 0) {
                             xo_strbuf_bytes(&sb, s.ptr, (int64_t)s.len);
                         }
+                    } else if (part.json != TYPE_NONE) {
+                        stop_run(ctx, SMT_RUN_INCONCLUSIVE);
                     } else {
                         fmt_value(mod, &sb, part.type, vals[part.val], false);
                     }

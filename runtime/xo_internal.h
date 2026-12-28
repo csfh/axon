@@ -45,6 +45,15 @@ static inline double xo_unsigned_nan(double val) {
     return val != val ? (double)NAN : val;
 }
 
+/* Room for `extra` more bytes at the end of `sb`, which the caller fills and counts. */
+void xo_strbuf_grow(xo_strbuf_t *sb, size_t extra);
+static inline char *xo_strbuf_room(xo_strbuf_t *sb, size_t extra) {
+    if (extra > sb->cap - sb->len) {
+        xo_strbuf_grow(sb, extra);
+    }
+    return sb->data + sb->len;
+}
+
 /* For calls into the system (runtime/xo_sys.c): a counted copy of a string, the text
  * of an errno as an error (always returns 0), and a C string from malloc(), or null
  * with errno when there is a NUL in it. */

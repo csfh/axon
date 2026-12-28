@@ -357,7 +357,7 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                         if (!p.is_hole) {
                             fprintf(out, "str %" PRIu32, p.str_id);
                         } else {
-                            fprintf(out, "%s %%%" PRIu32,
+                            fprintf(out, "%s%s %%%" PRIu32, p.json != TYPE_NONE ? "json " : "",
                                     type_name(mod->types, p.type, a, sizeof a), p.val);
                         }
                     }

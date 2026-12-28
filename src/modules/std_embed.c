@@ -44,6 +44,10 @@ static const uint8_t std_math_src[] = {
 #embed "../../std/math.xo"
 };
 
+static const uint8_t std_json_src[] = {
+#embed "../../std/json.xo"
+};
+
 static const uint8_t std_map_src[] = {
 #embed "../../std/collections/map.xo"
 };
@@ -102,6 +106,12 @@ static const std_file_t std_files[] = {
         .rel_path = "std/math.xo",
         .data = std_math_src,
         .len = sizeof std_math_src,
+    },
+    {
+        .module_name = "std/json",
+        .rel_path = "std/json.xo",
+        .data = std_json_src,
+        .len = sizeof std_json_src,
     },
     {
         .module_name = "std/collections/map",

@@ -9,14 +9,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-static void xo_strbuf_reserve(xo_strbuf_t *sb, size_t extra) {
+[[gnu::noinline]] void xo_strbuf_grow(xo_strbuf_t *sb, size_t extra) {
     if (extra > SIZE_MAX - sb->len) {
         xo_rt_fatal("string buffer size overflow");
     }
     size_t need = sb->len + extra;
-    if (need <= sb->cap) {
-        return;
-    }
     size_t new_cap = sb->cap > 0 ? sb->cap : 64;
     while (new_cap < need) {
         if (new_cap > SIZE_MAX / 2) {
@@ -61,21 +58,39 @@ void xo_strbuf_bytes(xo_strbuf_t *sb, const char *ptr, int64_t len) {
         return;
     }
     size_t n = (size_t)len;
-    xo_strbuf_reserve(sb, n);
-    memcpy(sb->data + sb->len, ptr, n);
+    char *to = xo_strbuf_room(sb, n);
     sb->len += n;
+    /* Most are short, and copied by two parts that may overlap. */
+    if (n > 16) {
+        memcpy(to, ptr, n);
+    } else if (n >= 8) {
+        uint64_t head;
+        uint64_t tail;
+        memcpy(&head, ptr, sizeof head);
+        memcpy(&tail, ptr + n - sizeof tail, sizeof tail);
+        memcpy(to, &head, sizeof head);
+        memcpy(to + n - sizeof tail, &tail, sizeof tail);
+    } else if (n >= 4) {
+        uint32_t head;
+        uint32_t tail;
+        memcpy(&head, ptr, sizeof head);
+        memcpy(&tail, ptr + n - sizeof tail, sizeof tail);
+        memcpy(to, &head, sizeof head);
+        memcpy(to + n - sizeof tail, &tail, sizeof tail);
+    } else {
+        char middle = ptr[n / 2];
+        char last = ptr[n - 1];
+        to[0] = ptr[0];
+        to[n / 2] = middle;
+        to[n - 1] = last;
+    }
 }
 
 void xo_strbuf_str(xo_strbuf_t *sb, const char *s) {
     if (sb == nullptr || s == nullptr) {
         return;
     }
-    size_t n = strlen(s);
-    if (n > 0) {
-        xo_strbuf_reserve(sb, n);
-        memcpy(sb->data + sb->len, s, n);
-        sb->len += n;
-    }
+    xo_strbuf_bytes(sb, s, (int64_t)strlen(s));
 }
 
 void xo_strbuf_str_quoted(xo_strbuf_t *sb, const char *ptr, int64_t len) {

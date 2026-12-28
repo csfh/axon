@@ -97,7 +97,7 @@ bodies of those that it calls (up to 60 instructions each and 300 in all) as
 a change to one of them compiles its callers again, as any change to a callee does.
 Hot swap (`--watch`) leaves this out, since it can replace each function by itself.
 
-Entries live at `$XO_CACHE_DIR/v20/fn/<hh>/<64-hex>.o` (default
+Entries live at `$XO_CACHE_DIR/v21/fn/<hh>/<64-hex>.o` (default
 `$XDG_CACHE_HOME/xo` or `$HOME/.cache/xo`). Pass `--no-cache` or set
 `XO_NO_CACHE=1` to bypass the cache. `xo cache stats` reports both new `.o`
 entries and any leftover legacy `v1/*.xoc` files; `xo cache clear` deletes
@@ -374,7 +374,7 @@ The rules it enforces:
   `<path>.xo` or a directory module (sorted `*.xo` files with unioned exports).
   Private names stay module-local; only `\ name` / `\ a, b` exports are visible
   via `mod.name` (or `mod.shape{ ... }`). Standard library modules (`std/io`,
-  `std/str`, `std/list`, `std/collection`, `std/os`, `std/fs`, `std/time`, `std/math`, `std/regex`, `std/collections/map`) are versioned with the compiler
+  `std/str`, `std/list`, `std/collection`, `std/os`, `std/fs`, `std/time`, `std/math`, `std/json`, `std/regex`, `std/collections/map`) are versioned with the compiler
   and embedded via C23 `#embed` (override with `XO_STD_DIR`). `std/str` exports
   `from`, `len`, `is_empty`, `cat`, `contains`, `starts_with`, `ends_with`,
   `get`, `slice`, `trim`, `to_lower`, `to_upper`, `split`, `replace`, `join`,
@@ -415,6 +415,25 @@ The rules it enforces:
   `env`, `run`, and `limit_threads`; `std/fs` has `read`, `read_upto`, `map`, `list`, `kind`,
   `stat`, and `real`, and changes files with `write`, `append`, `make_dir`, `rename`,
   `copy`, `remove`, and `remove_all`; failures are `result` errors.
+  `std/json` has `parse`, `write`, and `pretty`. What `parse` returns is read with
+  `get`, `at`, `str`, `int`, `float`, `bool`, `items`, `fields`, `has`, `len`, and
+  `kind`; `get` and `at` never fail, and a field that is missing is an error where
+  a value is taken out. `write` takes any value without functions, tasks, results,
+  and `bytes` in it: shapes, objects, and maps with `str` keys become objects, `none`
+  becomes `null`, and a duration becomes a string:
+
+  ```
+  & user = {
+    $ v = json.parse(text)
+    $ name = v.get("name").str()
+    $ city = v.get("address").get("city").str()   ; err("'address' is missing")
+    ^ { name: name, city: city }
+  }
+  json.write({ name: "Ann", tags: ["a", "b"] })   ; {"name":"Ann","tags":["a","b"]}
+  ```
+
+  The compiler makes the code that writes a type, as it does for `io.print`
+  (`src/llvmgen/print/fmt.c`), and the parser is in `runtime/json/`.
   `std/regex` has
   `compile`, `has`, `find`, `find_all`, `lines`, `replace`, and more on top of
   the engine in `runtime/regex/`, in the syntax of Perl. These are rows of one
@@ -651,13 +670,13 @@ src/base/      arena allocator, string slices, growable arrays, hash map, BLAKE3
 src/cache/     per-function content-addressed on-disk `.o` cache, and proven verdicts (`cache`)
 src/smt/       SMT-LIB2 verifier behind `xo verify`: `sorts`, `effects`, `encode`, `inst`, `calls`, `run`, `solver`
 src/modules/   module loader (`loader/{io,resolve,loader}`), and C23 `#embed` stdlib (`std_embed`)
-std/           versioned xo standard library (`std/io.xo`, `std/str.xo`, `std/list.xo`, `std/collection.xo`, `std/os.xo`, `std/fs.xo`, `std/time.xo`, `std/math.xo`, `std/regex.xo`, `std/collections/map.xo`)
+std/           versioned xo standard library (`std/io.xo`, `std/str.xo`, `std/list.xo`, `std/collection.xo`, `std/os.xo`, `std/fs.xo`, `std/time.xo`, `std/math.xo`, `std/json.xo`, `std/regex.xo`, `std/collections/map.xo`)
 examples/      small programs, `radix/`, a radix sort, and `ripgrep/`, a port of ripgrep in several modules
 src/syntax/    `spec`, `lexer/{lexer,scan}`, `parser/{parser,nodes,expr,stmt,contracts}`, `ast`, and `textmate`
 src/types/     `types/{types,literal,string}`, `rtcall`, `mathfn`, `scope/{table,expr,const,stmt,scope,interp,reach,shapes}`, `check/{sym,expr,expr_list,stmt,stdlist,specialize,diag,interp,print,shapes,methods,check}` (umbrella headers stay at `src/types/{types,scope,check}.h`)
 src/ir/        `ir/{types,inst,module}.h` (re-exported by `ir.h`), `lower/`, `region/`, `rc/`, `borrow`, `presize`, `inline/`, `bounds/`, `hash/`, `verify/`, and `print`
 src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,map_table,fn,object}`, `ops`, `order`, `print/{fmt,compound}`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, and `aot`
-runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_rows`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_sys`, `xo_fs`, public `xo_rt.h`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
+runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_rows`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_sys`, `xo_fs`, public `xo_rt.h`), `json/`: `read` and `write` (the calls of `std/json`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
 tests/unit/    unit tests mirroring every `.c` file under `src/` and `runtime/` (`tests/unit/<dir>/<name>.c`)
 tests/golden/  golden test suites and fixtures (`lex`, `parse`, `check`, `ir`, `emit`, `run`, `verify`, `*.sh`)
 tests/         shared harness (`test.h`, `run_suites.sh`) and CLI/cache/watch/mem_limit/verify integration tests (`{cli,cache,watch,mem_limit,verify,ripgrep}.sh`); the verify ones that need a solver are skipped without `z3`

@@ -878,7 +878,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
             lg_emit_fmt_value(g->arena, g->ctx, g->mod, g->builder, g->strbuf_alloca,
                               g->ir->types, g->shape_descs, g->nshape_descs,
                               in->aux_type, g->vals[in->unop.operand], false,
-                              &g->error, &g->oom);
+                              TYPE_NONE, &g->error, &g->oom);
             LLVMTypeRef ep_ty = nullptr;
             LLVMValueRef ep_fn = lg_get_rt_helper(g->mod, g->ctx, "xo_strbuf_eprint_destroy",
                                                   &ptr_ty, 1, &ep_ty);
