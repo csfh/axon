@@ -56,6 +56,58 @@ static void test_reuse_and_resize(void) {
     test_free(nullptr, 10);
 }
 
+static bool on_line(const uint8_t *block) {
+    return ((uintptr_t)block + XO_LIST_HEADER) % LINE == 0;
+}
+
+static void test_lines(void) {
+    /* Small blocks in between move the place where the next one is cut. */
+    for (size_t size = SMALL + 1; size <= LARGEST; size += size / 7) {
+        CHECK(test_alloc(STEP) != nullptr);
+        CHECK(on_line(test_alloc(size)));
+    }
+}
+
+/* A block goes to a new chunk if only what is left out in front of it is missing. */
+static void test_end_of_chunk(void) {
+    static alignas(4096) uint8_t chunk[8 * LINE];
+    static constexpr size_t SIZE = 6 * LINE;
+    tls_has_chunk = true;
+    for (size_t skip = 0; skip < LINE; skip += alignof(max_align_t)) {
+        tls_chunk = chunk + skip;
+        tls_chunk_left = SIZE;
+        bool fits = on_line(chunk + skip);
+        uint8_t *block = cut(SIZE);
+        REQUIRE(block != nullptr);
+        CHECK((block == chunk + skip) == fits);
+        CHECK(on_line(block) && tls_chunk == block + SIZE);
+        CHECK(fits ? tls_chunk_left == 0 : tls_chunk_left > SIZE && tls_chunk_left < HUGE);
+        if (!fits) {
+            free((void *)((uintptr_t)block / HUGE * HUGE));
+        }
+    }
+    tls_chunk_left = 0;
+}
+
+/* The smallest rest of a chunk that a thread leaves has room for the largest block. */
+static void test_smallest_rest(void) {
+    static alignas(4096) uint8_t chunk[LARGEST + 2 * LINE];
+    for (size_t skip = 0; skip < LINE; skip += alignof(max_align_t)) {
+        tls_chunk = chunk + skip;
+        tls_chunk_left = LARGEST + LINE;
+        test_leave();
+        CHECK(rests == (block_t *)(chunk + skip));
+        uint8_t *block = cut(LARGEST);
+        CHECK(on_line(block));
+        CHECK(block >= chunk + skip && block + LARGEST <= chunk + skip + LARGEST + LINE);
+        CHECK(tls_chunk + tls_chunk_left == chunk + skip + LARGEST + LINE);
+        tls_chunk = chunk;
+        tls_chunk_left = LARGEST + LINE - 1;
+        test_leave();
+        CHECK(rests == nullptr && tls_chunk_left == 0);
+    }
+}
+
 /* Threads trade blocks through a table: each block has to hold what the thread
  * that filled it wrote, wherever it is freed. */
 static constexpr size_t PLACES = 512;
@@ -114,6 +166,9 @@ static void test_threads(void) {
 int main(void) {
     RUN(test_kinds);
     RUN(test_reuse_and_resize);
+    RUN(test_lines);
+    RUN(test_end_of_chunk);
+    RUN(test_smallest_rest);
     RUN(test_threads);
     return test_failures != 0;
 }

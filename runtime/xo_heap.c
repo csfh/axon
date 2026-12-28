@@ -9,6 +9,8 @@
  * blocks, up to a batch in each. When both are full it hands one batch to all
  * threads, and when both are empty it takes one. Without any, blocks are cut
  * from a chunk, and a thread that ends leaves the rest of its chunk to others.
+ * Large vector instructions are slower where they cross a cache line, so blocks
+ * are cut such that the elements of a list start on one, unless it is short.
  * Chunks are never given back, and larger blocks are malloc()'s.
  */
 
@@ -57,11 +59,15 @@ void xo_heap_leave(void) {
 
 #else
 
-/* Sizes are multiples of 32 up to 1024, then four for each power of two. */
+/* Sizes are multiples of 32 up to 256, of a cache line up to 4096, then four for each
+ * power of two. */
 static constexpr size_t STEP = 32;
-static constexpr size_t FINE = 1024;
-static constexpr uint32_t FINE_KINDS = 32;
-static constexpr uint32_t DOUBLINGS = 7;
+static constexpr size_t SMALL = 256;
+static constexpr uint32_t SMALL_KINDS = 8;
+static constexpr size_t LINE = 64;
+static constexpr size_t FINE = 4096;
+static constexpr uint32_t FINE_KINDS = SMALL_KINDS + 60;
+static constexpr uint32_t DOUBLINGS = 5;
 static constexpr size_t LARGEST = FINE << DOUBLINGS;
 static constexpr uint32_t KINDS = FINE_KINDS + DOUBLINGS * 4;
 static constexpr size_t CHUNK = 1024 * 1024; /* the first of a thread */
@@ -96,16 +102,21 @@ static block_t *rests = nullptr; /* of chunks, with their sizes as counts */
 
 /* The kind of block for a size up to LARGEST, and the size of its blocks. */
 static uint32_t kind_of(size_t *size) {
-    if (*size <= FINE) {
+    if (*size <= SMALL) {
         uint32_t kind = *size == 0 ? 0 : (uint32_t)((*size - 1) / STEP);
         *size = (kind + 1) * STEP;
         return kind;
+    }
+    if (*size <= FINE) {
+        size_t lines = (*size - 1) / LINE + 1;
+        *size = lines * LINE;
+        return SMALL_KINDS + (uint32_t)(lines - SMALL / LINE - 1);
     }
     uint32_t power = 63 - (uint32_t)__builtin_clzll(*size - 1);
     uint32_t shift = power - 2;
     size_t quarters = ((*size - 1) >> shift) + 1; /* 5 to 8 */
     *size = quarters << shift;
-    return FINE_KINDS + (power - 10) * 4 + (uint32_t)quarters - 5;
+    return FINE_KINDS + (power - 12) * 4 + (uint32_t)quarters - 5;
 }
 
 /* How many blocks threads exchange at once. */
@@ -168,8 +179,14 @@ static uint8_t *take_rest(size_t *size) {
     return (uint8_t *)rest;
 }
 
+/* What to leave out of the chunk, so that a list's elements start on a cache line. */
+static size_t pad_for(size_t size) {
+    return size % LINE == 0 ? (LINE - XO_LIST_HEADER - (uintptr_t)tls_chunk) % LINE : 0;
+}
+
 static void *cut(size_t size) {
-    if (tls_chunk_left < size) {
+    size_t pad = pad_for(size);
+    if (tls_chunk_left < pad + size) {
         size_t got = 0;
         uint8_t *chunk = take_rest(&got);
         if (chunk == nullptr) {
@@ -180,10 +197,11 @@ static void *cut(size_t size) {
         }
         tls_chunk = chunk;
         tls_chunk_left = got;
+        pad = pad_for(size);
     }
-    void *at = tls_chunk;
-    tls_chunk += size;
-    tls_chunk_left -= size;
+    void *at = tls_chunk + pad;
+    tls_chunk += pad + size;
+    tls_chunk_left -= pad + size;
     return at;
 }
 
@@ -253,7 +271,7 @@ void xo_heap_leave(void) {
         give_batch(kind, &tls_kinds[kind].used);
         give_batch(kind, &tls_kinds[kind].spare);
     }
-    if (tls_chunk_left >= LARGEST) {
+    if (tls_chunk_left >= LARGEST + LINE) { /* enough for any block */
         block_t *rest = (block_t *)tls_chunk;
         rest->count = tls_chunk_left;
         pthread_mutex_lock(&shared_mu);

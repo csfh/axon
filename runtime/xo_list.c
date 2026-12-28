@@ -15,6 +15,7 @@ typedef struct xo_list_buf_hdr_t {
 static constexpr size_t LIST_HDR_SPAN =
     ((sizeof(xo_list_buf_hdr_t) + alignof(max_align_t) - 1) / alignof(max_align_t)) *
     alignof(max_align_t);
+static_assert(LIST_HDR_SPAN == XO_LIST_HEADER);
 
 static void *list_buf_alloc(size_t bytes, size_t align) {
     if (align <= alignof(max_align_t)) {

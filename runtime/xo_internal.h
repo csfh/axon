@@ -21,6 +21,9 @@ void xo_rt_mem_reserve(size_t bytes);
 bool xo_rt_mem_try_reserve(size_t bytes);
 void xo_rt_mem_release(size_t bytes);
 void xo_rt_mem_resize(size_t old_bytes, size_t new_bytes);
+/* What a list has in front of its elements. */
+static constexpr size_t XO_LIST_HEADER = 16;
+
 /* Memory of which the caller keeps the size; null when there is none. */
 void *xo_heap_alloc(size_t size);
 void xo_heap_free(void *at, size_t size);
