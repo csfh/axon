@@ -1,0 +1,10 @@
+tests/golden/check/std_http_errors.xo:15:3: error: shape 'outgoing' has no method 'get'
+tests/golden/check/std_http_errors.xo:17:10: error: cannot access field 'status' on value of type result(reply, str)
+tests/golden/check/std_http_errors.xo:18:6: error: module 'http' does not export 'reply'
+std/http.xo:53:36: error: field 'url' of shape 'outgoing' expects str, found i64
+std/http.xo:43:5: note: in request(str, i64), called here
+tests/golden/check/std_http_errors.xo:5:5: note: in get(i64), called here
+tests/golden/check/std_http_errors.xo:12:1: note: in wrong_url(), called here
+std/http.xo:120:14: error: field 'limit' of shape 'outgoing' expects duration, found i64
+std/http.xo:91:7: note: in outgoing.with(outgoing, str, str, str, i64, str), called here
+tests/golden/check/std_http_errors.xo:16:1: note: in outgoing.timeout(outgoing, i64), called here

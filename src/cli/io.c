@@ -130,13 +130,14 @@ int xo_cli_link_executable(arena_t *arena, const char *const *obj_paths, size_t 
     if (cc == nullptr || cc[0] == '\0') {
         cc = "cc";
     }
-    /* glibc >= 2.34 merged libpthread into libc; pass -pthread on older glibc or non-glibc. */
+    /* glibc >= 2.34 has libpthread and libdl in libc; others need to be told. */
 #if defined(__GLIBC__) && (__GLIBC__ > 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ >= 34))
-    constexpr bool need_pthread_flag = false;
+    constexpr bool in_libc = true;
 #else
-    constexpr bool need_pthread_flag = true;
+    constexpr bool in_libc = false;
 #endif
-    size_t nargs = 3 + n_objs + (need_pthread_flag ? 4 : 3); /* cc -o out objs... rt_obj [-pthread] -lm NULL */
+    /* cc -o out objs... rt_obj [-pthread -ldl] -lm NULL */
+    size_t nargs = 3 + n_objs + (in_libc ? 3 : 5);
     char **args = arena_alloc(arena, nargs * sizeof(char *));
     if (args == nullptr) {
         fprintf(stderr, "xo build: out of memory\n");
@@ -150,8 +151,9 @@ int xo_cli_link_executable(arena_t *arena, const char *const *obj_paths, size_t 
         args[ai++] = (char *)obj_paths[i];
     }
     args[ai++] = (char *)rt_obj;
-    if (need_pthread_flag) {
+    if (!in_libc) {
         args[ai++] = "-pthread";
+        args[ai++] = "-ldl";
     }
     args[ai++] = "-lm";
     args[ai] = nullptr;

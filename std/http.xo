@@ -1,0 +1,151 @@
+; std/http - Asking web servers.
+;
+;   $ find_name = (id) {
+;     & name = {
+;       $ r = http.get("https://api.example.com/users/{id}")
+;       $ user = json.parse(r.body)
+;       $ name = user.get("name").str()
+;       ^ name
+;     }
+;     ^ name
+;   }
+;
+; A server that answers with an error, such as 404, has answered: that is a reply with this
+; `status`. An err is when there was no reply.
+;
+; https uses the OpenSSL of the computer, and always checks who answers.
+/ runtime
+
+# TIMEOUT = 30s
+
+; What a reply ends with, for this module only (see runtime/http/client.c).
+# TAIL = 24
+
+% reply {
+  $ status = 0
+  $ body = ''
+  $ headers = '' ; one on each line, as "Name: value"
+}
+
+; A request that is being made.
+% outgoing {
+  $ method = 'GET'
+  $ url = ''
+  $ headers = ''
+  $ text = ''
+  $ limit = TIMEOUT
+  $ problem = '' ; why it cannot be sent
+}
+
+; Asks for the page at `url`: result(reply, str). Goes where it was moved to, up to 10 times,
+; and gives up after 30 seconds.
+$ get = (url) {
+  ^ request('GET', url).send()
+}
+
+; Sends `body` to `url`: result(reply, str).
+$ post = (url, body) {
+  ^ request('POST', url).body(body).send()
+}
+
+; A request to add more to: http.request("PUT", url).header("Accept", "text/csv").send()
+$ request = (method, url) {
+  ^ outgoing{ method: method, url: url }
+}
+
+@ outgoing {
+  ; Adds a header.
+  $ header = (name, value) {
+    ? .problem != '' {
+      ^ .
+    }
+    | runtime.http_add_header(.headers, name, value) {
+      $ headers {
+        ^ .with(.url, headers, .text, .limit, '')
+      }
+      ! e {
+        ^ .with(.url, .headers, .text, .limit, e)
+      }
+    }
+  }
+
+  ; Adds ?name=value to the URL, or &name=value, with everything escaped that has to be.
+  $ query = (name, value) {
+    | runtime.http_add_query(.url, name, value) {
+      $ url {
+        ^ .with(url, .headers, .text, .limit, .problem)
+      }
+      ! e {
+        ^ .
+      }
+    }
+  }
+
+  ; Sets what is sent.
+  $ body = (text) {
+    ^ .with(.url, .headers, text, .limit, .problem)
+  }
+
+  ; Gives up after `t`, all in all, instead of 30 seconds. With 0s it never does.
+  $ timeout = (t) {
+    ^ .with(.url, .headers, .text, t, .problem)
+  }
+
+  ; Sends it: result(reply, str). GET and HEAD go where the page was moved to.
+  $ send = () {
+    ? .problem != '' {
+      ! .problem
+    }
+    | runtime.http_send(.method, .url, .headers, .text, .limit) {
+      $ text {
+        $ end = runtime.http_body_end(text)
+        ^ reply{
+          status: runtime.http_status(text),
+          body: cut(text, 0, end),
+          headers: cut(text, end, text.len - TAIL)
+        }
+      }
+      ! e {
+        ! e
+      }
+    }
+  }
+
+  $ with = (url, headers, text, limit, problem) {
+    ^ outgoing{
+      method: .method,
+      url: url,
+      headers: headers,
+      text: text,
+      limit: limit,
+      problem: problem
+    }
+  }
+}
+
+@ reply {
+  ; The value of a header, or none. Of several with that name, all with ", " between them.
+  $ header = (name) {
+    | runtime.http_header(.headers, name) {
+      $ value {
+        ^ value
+      }
+      ! e {
+        ^
+      }
+    }
+  }
+}
+
+$ cut = (text, from, end) {
+  | runtime.str_slice(text, from, end) {
+    $ part {
+      ^ part
+    }
+    ! e {
+      ^ ''
+    }
+  }
+}
+
+\ get, post, request

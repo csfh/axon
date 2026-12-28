@@ -1,0 +1,18 @@
+; Mistakes in programs that use std/http.
+/ std/http
+
+$ wrong_url = () {
+  | http.get(80) {
+    $ r {
+    }
+    ! e {
+    }
+  }
+}
+wrong_url()
+
+$ r = http.request('GET', 'http://localhost')
+r.get()
+r.timeout(5)
+r.send().status
+http.reply

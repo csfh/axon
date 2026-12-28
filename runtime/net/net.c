@@ -1,25 +1,22 @@
 /*
- * runtime/xo_net.c - TCP connections and servers: the C side of `runtime.net_*`.
+ * runtime/net/net.c - TCP connections and servers: the C side of `runtime.net_*`.
  *
  * A socket is a string whose owner is a socket_t, and whose text is its addresses. The
  * socket closes when the last reference to that string goes, or in xo_net_close().
  *
- * No call blocks in the system: sockets are non-blocking, and what has to wait does so in
- * wait_for(), which also ends at a deadline or when the program has to stop. Several tasks
- * may use a socket. One reads and one writes at a time, and the others wait for them.
+ * Several tasks may use a socket. One reads and one writes at a time, and the others wait for
+ * them.
  *
  * Errors start with the address they are about, as those of runtime/xo_fs.c do with a path.
  */
 
 #define _GNU_SOURCE
 
-#include "xo_internal.h"
+#include "net/net.h"
 
 #include <errno.h>
 #include <netdb.h>
 #include <netinet/in.h>
-#include <netinet/tcp.h>
-#include <poll.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -29,10 +26,6 @@
 #include <time.h>
 #include <unistd.h>
 
-static constexpr int64_t SECOND = 1000000000;
-static constexpr int64_t NEVER = INT64_MAX;
-static constexpr int64_t NEXT_TRY = SECOND / 4; /* before another address is tried as well */
-static constexpr size_t MAX_TRIES = 16;
 static constexpr size_t MIN_BUFFER = 16 * 1024;
 static constexpr size_t MAX_BUFFER = 256 * 1024; /* but for a long line */
 static constexpr size_t MAX_LINE = 1024 * 1024;
@@ -62,84 +55,15 @@ static socket_t *socket_of(const char *text) {
     return (socket_t *)(uintptr_t)(text - offsetof(socket_t, text));
 }
 
-static int64_t deadline_in(int64_t timeout) {
-    int64_t now = xo_time_ns();
-    return timeout <= 0 || timeout > NEVER - now ? NEVER : now + timeout;
-}
-
-/* Waits for one of `fds`, which has room for one more. Returns 0 or an errno: ETIMEDOUT at
- * the deadline, and ECANCELED when the program has to stop. */
-static int wait_for(struct pollfd *fds, size_t n, int64_t deadline) {
-    fds[n] = (struct pollfd){.fd = xo_rt_stop_fd(), .events = POLLIN};
-    for (;;) {
-        if (xo_rt_stop_requested()) {
-            return ECANCELED;
-        }
-        struct timespec left = {0};
-        if (deadline != NEVER) {
-            int64_t ns = deadline - xo_time_ns();
-            if (ns > 0) {
-                left = (struct timespec){.tv_sec = ns / SECOND, .tv_nsec = ns % SECOND};
-            }
-        }
-        int ready = ppoll(fds, n + 1, deadline != NEVER ? &left : nullptr, nullptr);
-        if (ready == 0) {
-            return ETIMEDOUT;
-        }
-        if (ready < 0 && errno != EINTR) {
-            return errno;
-        }
-        if (ready > 0 && fds[n].revents == 0) {
-            return 0;
-        }
-    }
-}
-
-static int wait_one(int fd, short events, int64_t deadline) {
-    struct pollfd fds[2] = {{.fd = fd, .events = events}};
-    return wait_for(fds, 1, deadline);
-}
-
-/* The error "about: why". */
-static uint8_t fail(const char *about, size_t len, const char *why, xo_str_t *out) {
-    size_t n = strlen(why);
-    char *text = xo_rc_alloc(len + 2 + n, 1, nullptr);
-    if (len > 0) {
-        memcpy(text, about, len);
-    }
-    memcpy(text + len, ": ", 2);
-    memcpy(text + len + 2, why, n);
-    *out = (xo_str_t){.ptr = text, .len = (int64_t)(len + 2 + n), .owner = text};
-    return 0;
-}
-
-static uint8_t fail_err(const char *about, size_t len, int err, int64_t timeout, xo_str_t *out) {
-    /* Here a program that has to stop leaves, when nothing is locked anymore. */
-    xo_rt_check_stop();
-    if (err == ETIMEDOUT && timeout > 0) {
-        xo_strbuf_t sb;
-        xo_strbuf_init(&sb);
-        xo_strbuf_bytes(&sb, "timed out after ", 16);
-        xo_strbuf_duration(&sb, timeout);
-        xo_strbuf_bytes(&sb, "\0", 1);
-        uint8_t failed = fail(about, len, sb.data, out);
-        xo_strbuf_destroy(&sb);
-        return failed;
-    }
-    if (err == ERR_CLOSED) {
-        return fail(about, len, "this was closed", out);
-    }
-    if (err == ERR_LONG_LINE) {
-        return fail(about, len, "a line of more than 1 MB", out);
-    }
-    char buf[128];
-    char why[192];
-    (void)snprintf(why, sizeof why, "%s (os error %d)", strerror_r(err, buf, sizeof buf), err);
-    return fail(about, len, why, out);
-}
-
 static uint8_t fail_socket(const socket_t *s, int err, int64_t timeout, xo_str_t *out) {
-    return fail_err(s->text + s->peer, s->len - s->peer, err, timeout, out);
+    const char *about = s->text + s->peer;
+    size_t len = s->len - s->peer;
+    if (err != ERR_CLOSED && err != ERR_LONG_LINE) {
+        return net_fail_errno(about, len, err, timeout, out);
+    }
+    xo_rt_check_stop();
+    return net_fail(about, len,
+                    err == ERR_CLOSED ? "this was closed" : "a line of more than 1 MB", out);
 }
 
 /* --- Addresses --- */
@@ -181,17 +105,6 @@ static const char *split_address(const char *ptr, int64_t len, address_t *out) {
     out->host = host;
     out->port = port;
     return nullptr;
-}
-
-/* The addresses behind a name. Returns null, or why there are none. */
-static const char *look_up(const address_t *address, bool to_listen, struct addrinfo **out) {
-    struct addrinfo hints = {
-        .ai_family = AF_UNSPEC,
-        .ai_socktype = SOCK_STREAM,
-        .ai_flags = AI_NUMERICSERV | (to_listen ? AI_PASSIVE : 0),
-    };
-    int err = getaddrinfo(address->host, address->port, &hints, out);
-    return err == 0 ? nullptr : gai_strerror(err);
 }
 
 /* Writes "127.0.0.1:80" or "[::1]:80". */
@@ -253,14 +166,7 @@ static uint8_t make_socket(int fd, bool is_server, xo_str_t *out) {
         xo_strbuf_str(&sb, " -> ");
         peer = sb.len;
         write_address(&sb, &there);
-        int on = 1;
-        int idle = 60;
-        int between = 15;
-        /* Answers go out at once, and who vanished without a word is noticed in 3 minutes. */
-        (void)setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &on, sizeof on);
-        (void)setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &on, sizeof on);
-        (void)setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof idle);
-        (void)setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &between, sizeof between);
+        net_tune(fd);
     }
     socket_t *s = xo_rc_alloc(sizeof *s + sb.len, alignof(socket_t), drop_socket);
     *s = (socket_t){.fd = fd, .len = sb.len, .peer = peer};
@@ -276,10 +182,10 @@ static uint8_t make_socket(int fd, bool is_server, xo_str_t *out) {
 
 /* Starts to use `s`, as the only one with `lock` if there is one. Returns 0 or an error. */
 static int enter(socket_t *s, pthread_mutex_t *lock, int64_t deadline) {
-    if (lock != nullptr && deadline == NEVER) {
+    if (lock != nullptr && deadline == NET_NEVER) {
         (void)pthread_mutex_lock(lock);
     } else if (lock != nullptr) {
-        struct timespec at = {.tv_sec = deadline / SECOND, .tv_nsec = deadline % SECOND};
+        struct timespec at = {.tv_sec = deadline / NET_SECOND, .tv_nsec = deadline % NET_SECOND};
         int err = pthread_mutex_clocklock(lock, CLOCK_MONOTONIC, &at);
         if (err != 0) {
             return err;
@@ -327,90 +233,26 @@ void xo_net_share(void) {
 
 /* --- Connecting --- */
 
-/*
- * Connects to the first of `list` that answers. The next one is tried when one fails, but
- * also when it takes a while: often it is only IPv6 that does not work.
- */
-static int connect_any(const struct addrinfo *list, int64_t deadline, int *out_fd) {
-    struct pollfd fds[MAX_TRIES + 1];
-    size_t n = 0;
-    size_t open = 0;
-    int first_err = 0;
-    int err = 0;
-    int64_t start_next = 0;
-    *out_fd = -1;
-    while (*out_fd < 0) {
-        if (list != nullptr && n < MAX_TRIES && (open == 0 || xo_time_ns() >= start_next)) {
-            int fd = socket(list->ai_family, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
-            err = fd < 0 || connect(fd, list->ai_addr, list->ai_addrlen) != 0 ? errno : 0;
-            if (err == 0) {
-                *out_fd = fd;
-            } else if (fd >= 0 && err == EINPROGRESS) {
-                fds[n++] = (struct pollfd){.fd = fd, .events = POLLOUT};
-                open++;
-                start_next = xo_time_ns() + NEXT_TRY;
-            } else {
-                if (fd >= 0) {
-                    (void)close(fd);
-                }
-                first_err = first_err != 0 ? first_err : err;
-            }
-            list = list->ai_next;
-            continue;
-        }
-        if (open == 0) {
-            break;
-        }
-        bool more = list != nullptr && n < MAX_TRIES && start_next < deadline;
-        err = wait_for(fds, n, more ? start_next : deadline);
-        if (err == ETIMEDOUT && more) {
-            continue;
-        }
-        if (err != 0) {
-            first_err = err;
-            break;
-        }
-        for (size_t i = 0; i < n && *out_fd < 0; i++) {
-            if (fds[i].fd < 0 || fds[i].revents == 0) {
-                continue;
-            }
-            socklen_t len = sizeof err;
-            if (getsockopt(fds[i].fd, SOL_SOCKET, SO_ERROR, &err, &len) != 0) {
-                err = errno;
-            }
-            if (err == 0) {
-                *out_fd = fds[i].fd;
-            } else {
-                (void)close(fds[i].fd);
-                first_err = first_err != 0 ? first_err : err;
-            }
-            fds[i].fd = -1;
-            open--;
-        }
-    }
-    for (size_t i = 0; i < n; i++) {
-        if (fds[i].fd >= 0) {
-            (void)close(fds[i].fd);
-        }
-    }
-    return *out_fd >= 0 ? 0 : first_err;
-}
-
 uint8_t xo_net_connect(const char *address, int64_t len, int64_t timeout, xo_str_t *out) {
     address_t parts = {0};
     struct addrinfo *list = nullptr;
-    int64_t deadline = deadline_in(timeout);
+    int64_t deadline = net_deadline(timeout);
+    int fd = -1;
+    int err = 0;
     const char *why = xo_task_share_files() ? split_address(address, len, &parts) : LATE;
-    why = why == nullptr ? look_up(&parts, false, &list) : why;
+    if (why == nullptr) {
+        err = net_look_up(parts.host, parts.port, deadline, &list, &why);
+    }
     free(parts.text);
     if (why != nullptr) {
-        return fail(address, (size_t)len, why, out);
+        return net_fail(address, (size_t)len, why, out);
     }
-    int fd = -1;
-    int err = connect_any(list, deadline, &fd);
-    freeaddrinfo(list);
+    if (err == 0) {
+        err = net_connect_any(list, deadline, &fd);
+        freeaddrinfo(list);
+    }
     return err == 0 ? make_socket(fd, false, out)
-                    : fail_err(address, (size_t)len, err, timeout, out);
+                    : net_fail_errno(address, (size_t)len, err, timeout, out);
 }
 
 /* --- Servers --- */
@@ -435,28 +277,34 @@ static int listen_at(const struct addrinfo *at, int *out_fd) {
 uint8_t xo_net_listen(const char *address, int64_t len, xo_str_t *out) {
     address_t parts = {0};
     struct addrinfo *list = nullptr;
+    int fd = -1;
+    int err = 0;
     const char *why = xo_task_share_files() ? split_address(address, len, &parts) : LATE;
-    why = why == nullptr ? look_up(&parts, true, &list) : why;
+    if (why == nullptr) {
+        err = net_look_up(parts.host, parts.port, NET_NEVER, &list, &why);
+    }
     free(parts.text);
     if (why != nullptr) {
-        return fail(address, (size_t)len, why, out);
+        return net_fail(address, (size_t)len, why, out);
     }
-    /* A name such as localhost has addresses of both kinds. Everybody tries IPv4. */
-    const struct addrinfo *at = list;
-    while (at != nullptr && at->ai_family != AF_INET) {
-        at = at->ai_next;
+    if (err == 0) {
+        /* A name such as localhost has addresses of both kinds. Everybody tries IPv4. */
+        const struct addrinfo *at = list;
+        while (at != nullptr && at->ai_family != AF_INET) {
+            at = at->ai_next;
+        }
+        err = listen_at(at != nullptr ? at : list, &fd);
+        freeaddrinfo(list);
     }
-    int fd = -1;
-    int err = listen_at(at != nullptr ? at : list, &fd);
-    freeaddrinfo(list);
-    return err == 0 ? make_socket(fd, true, out) : fail_err(address, (size_t)len, err, 0, out);
+    return err == 0 ? make_socket(fd, true, out)
+                    : net_fail_errno(address, (size_t)len, err, 0, out);
 }
 
 uint8_t xo_net_accept(const char *socket, int64_t len, xo_str_t *out) {
     (void)len;
     socket_t *s = socket_of(socket);
     int fd = -1;
-    int err = enter(s, nullptr, NEVER);
+    int err = enter(s, nullptr, NET_NEVER);
     if (err != 0) {
         return fail_socket(s, err, 0, out);
     }
@@ -464,7 +312,7 @@ uint8_t xo_net_accept(const char *socket, int64_t len, xo_str_t *out) {
         fd = accept4(s->fd, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC);
         err = fd < 0 ? errno : 0;
         if (err == EAGAIN) {
-            err = wait_one(s->fd, POLLIN, NEVER);
+            err = net_wait_one(s->fd, POLLIN, NET_NEVER);
         } else if (err == EINTR || err == ECONNABORTED) {
             err = 0; /* the client left before it was its turn */
         }
@@ -516,7 +364,7 @@ static int receive(socket_t *s, int64_t deadline) {
             s->end += (size_t)n;
             return n == 0 && is_closed(s) ? ERR_CLOSED : 0;
         }
-        int err = errno == EAGAIN ? wait_one(s->fd, POLLIN, deadline) : errno;
+        int err = errno == EAGAIN ? net_wait_one(s->fd, POLLIN, deadline) : errno;
         if (err != 0 && err != EINTR) {
             return err;
         }
@@ -579,7 +427,7 @@ static uint8_t read_with(const char *socket, int (*how)(socket_t *, int64_t, xo_
                          xo_str_t *out) {
     socket_t *s = socket_of(socket);
     int64_t timeout = atomic_load(&s->timeout);
-    int64_t deadline = deadline_in(timeout);
+    int64_t deadline = net_deadline(timeout);
     int err = enter(s, &s->read_mu, deadline);
     if (err == 0) {
         err = leave(s, &s->read_mu, how(s, deadline, out));
@@ -606,7 +454,7 @@ static int send_all(socket_t *s, const char *ptr, size_t len, int64_t timeout) {
             len -= (size_t)n;
             continue;
         }
-        int err = errno == EAGAIN ? wait_one(s->fd, POLLOUT, deadline_in(timeout)) : errno;
+        int err = errno == EAGAIN ? net_wait_one(s->fd, POLLOUT, net_deadline(timeout)) : errno;
         if (err != 0 && err != EINTR) {
             return err;
         }
@@ -619,7 +467,7 @@ uint8_t xo_net_write(const char *socket, int64_t len, const char *text, int64_t 
     (void)len;
     socket_t *s = socket_of(socket);
     int64_t timeout = atomic_load(&s->timeout);
-    int err = enter(s, &s->write_mu, deadline_in(timeout));
+    int err = enter(s, &s->write_mu, net_deadline(timeout));
     if (err == 0) {
         err = leave(s, &s->write_mu, send_all(s, text, (size_t)text_len, timeout));
     }

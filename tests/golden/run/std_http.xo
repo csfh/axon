@@ -1,0 +1,128 @@
+; std/http: asks a server that is written here with std/net, since tests do not need the
+; internet. What is printed leaves its port out.
+/ std/http
+/ std/io
+/ std/json
+/ std/net
+/ std/str
+
+; Reads one request: its first line, its headers, and a body of the length they give.
+$ read_request = (conn) {
+  & r = {
+    ~ head = ''
+    ~ length = 0
+    ~ line = conn.read_line()
+    * line != '' {
+      ~ head = "{head}{line}|"
+      ? str.starts_with(line, 'Content-Length: ') {
+        $ digits = str.slice(line, 16, line.len)
+        $ n = str.parse_int(digits)
+        ~ length = n
+      }
+      $ next = conn.read_line()
+      ~ line = next
+    }
+    ~ body = ''
+    * body.len < length {
+      $ part = conn.read()
+      ~ body = "{body}{part}"
+    }
+    ^ "{head}{body}"
+  }
+  ^ r
+}
+
+$ answer = (asked) {
+  ? str.starts_with(asked, 'GET /moved ') {
+    ^ "301 Moved\r\nLocation: /json?from=moved"
+  }
+  ? str.starts_with(asked, 'GET /missing ') {
+    ^ "404 Not Found"
+  }
+  ^ "200 OK\r\nX-Tag: a\r\nx-tag: b\r\nEmpty:"
+}
+
+$ body_for = (asked, address) {
+  ? str.starts_with(asked, 'GET /json') {
+    ^ json.write({ name: 'Ann', tags: ['a', 'b'] })
+  }
+  ^ str.replace(asked, address, 'HOST')
+}
+
+; Answers `n` requests, which all come on one connection.
+$ serve = (server, n) {
+  & r = {
+    $ conn = server.accept()
+    * i: 1..n {
+      $ asked = read_request(conn)
+      $ body = body_for(asked, server.address())
+      conn.write("HTTP/1.1 {answer(asked)}\r\nContent-Length: {body.len}\r\n\r\n{body}")
+    }
+  }
+  ^ r
+}
+
+$ show = (r) {
+  | r {
+    $ reply {
+      io.print("{reply.status}: {reply.body}")
+    }
+    ! e {
+      io.print("error: {e}")
+    }
+  }
+}
+
+$ name_of = (reply) {
+  & name = {
+    $ v = json.parse(reply.body)
+    $ name = v.get('name').str()
+    ^ name
+  }
+  ^ name
+}
+
+$ talk = (address) {
+  $ base = "http://{address}"
+  show(http.get("{base}/a b?c=d#e"))
+  show(http.post("{base}/post", 'some text'))
+  show(http.request('PUT', "{base}/put").header('Accept', 'text/csv').body('x,y').send())
+  $ search = http.request('get', "{base}/search").query('q', 'bread & butter')
+  show(search.query('page', '2').timeout(5s).send())
+  show(http.get("{base}/moved"))
+  show(http.get("{base}/missing"))
+  | http.get("{base}/json") {
+    $ r {
+      io.print([r.header('X-TAG'), r.header('empty'), r.header('nothing')])
+      io.print(name_of(r))
+      io.print(json.write(r.headers))
+    }
+    ! e {
+      io.print(e)
+    }
+  }
+}
+
+$ run = () {
+  & r = {
+    $ server = net.listen('127.0.0.1:0')
+    + serving = serve(server, 8)
+    talk(server.address())
+    - serving
+    ^ 'done'
+  }
+  ^ r
+}
+
+show(http.get('example.com'))
+show(http.get('ftp://example.com'))
+show(http.request('NO GOOD', 'http://localhost/').send())
+show(http.request('GET', 'http://localhost/').header('A', "b\r\nEvil: c").header('D', 'e').send())
+| run() {
+  $ done {
+    io.print(done)
+  }
+  ! e {
+    io.print(e)
+  }
+}

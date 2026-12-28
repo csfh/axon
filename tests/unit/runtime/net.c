@@ -1,5 +1,5 @@
 /*
- * tests/unit/runtime/net.c - Unit tests for runtime/xo_net.c.
+ * tests/unit/runtime/net.c - Unit tests for runtime/net/.
  */
 
 #include <pthread.h>

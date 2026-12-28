@@ -65,6 +65,13 @@ static const rtcall_t rtcalls[] = {
     {"net_timeout", "xo_net_timeout", RTCALL_UNIT, 2, {TYPE_STR, TYPE_DURATION}},
     {"net_close", "xo_net_close", RTCALL_UNIT, 1, {TYPE_STR}},
     {"net_share", "xo_net_share", RTCALL_UNIT, 0, {}},
+    {"http_send", "xo_http_send", RTCALL_RES_STR, 5,
+     {TYPE_STR, TYPE_STR, TYPE_STR, TYPE_STR, TYPE_DURATION}},
+    {"http_add_header", "xo_http_add_header", RTCALL_RES_STR, 3, {TYPE_STR, TYPE_STR, TYPE_STR}},
+    {"http_add_query", "xo_http_add_query", RTCALL_RES_STR, 3, {TYPE_STR, TYPE_STR, TYPE_STR}},
+    {"http_header", "xo_http_header", RTCALL_RES_STR, 2, {TYPE_STR, TYPE_STR}},
+    {"http_status", "xo_http_status", RTCALL_I64, 1, {TYPE_STR}},
+    {"http_body_end", "xo_http_body_end", RTCALL_I64, 1, {TYPE_STR}},
 };
 
 static constexpr uint32_t NRTCALLS = sizeof rtcalls / sizeof rtcalls[0];
@@ -83,7 +90,7 @@ const rtcall_t *rtcall_get(uint32_t id) {
 }
 
 bool rtcall_shares_files(const rtcall_t *call) {
-    return strncmp(call->symbol, "xo_net_", 7) == 0;
+    return strncmp(call->symbol, "xo_net_", 7) == 0 || strncmp(call->symbol, "xo_http_", 8) == 0;
 }
 
 type_id_t rtcall_arg_type(type_table_t *types, const rtcall_t *call, uint32_t i) {

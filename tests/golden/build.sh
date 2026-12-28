@@ -149,6 +149,7 @@ for name in \
     std_math \
     std_json \
     std_net \
+    std_http \
     effect_none_loop \
     columns \
     closure_result \
@@ -516,6 +517,7 @@ for name in \
     std_math \
     std_json \
     std_net \
+    std_http \
     effect_none_loop \
     columns \
     shapes_eq_const \

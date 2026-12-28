@@ -1,0 +1,145 @@
+shape reply
+  $ field status: i64 (default)
+  $ field body: str (default)
+  $ field headers: str (default)
+  $ method header
+shape outgoing
+  $ field method: str (default)
+  $ field url: str (default)
+  $ field headers: str (default)
+  $ field text: str (default)
+  $ field limit: duration (default)
+  $ field problem: str (default)
+  $ method header
+  $ method query
+  $ method body
+  $ method timeout
+  $ method send
+  $ method with
+instance 0 <main>() -> unit
+  #7 bind_item: fn#9 $ sym 46 wrong_url slot 24:6
+  #9 function: fn#9
+  #24 ident: fn#9 sym 46 wrong_url
+  #25 call: unit -> instance 1
+  #27 bind_item: outgoing $ sym 49 r slot 24:7
+  #30 field: fn#147
+  #32 call: outgoing -> instance 6
+  #33 string: str
+  #34 string: str
+  #36 ident: outgoing sym 49 r
+  #39 call: <error>
+  #41 ident: outgoing sym 49 r
+  #42 field: fn#279
+  #44 call: outgoing -> instance 7
+  #45 number: i64
+  #47 ident: outgoing sym 49 r
+  #48 field: fn#298
+  #50 call: result(reply, str) -> instance 4
+  #51 field: <error>
+  #54 ident: <error>
+  #55 field: <error>
+  #62 bind_item: duration # sym 5 TIMEOUT slot 0:4
+  #64 duration: duration
+  #66 bind_item: i64 # sym 6 TAIL slot 0:5
+  #68 number: i64
+  #112 bind_item: fn#114 $ sym 1 get slot 0:0
+  #114 function: fn#114
+  #126 bind_item: fn#128 $ sym 2 post slot 0:1
+  #128 function: fn#128
+  #145 bind_item: fn#147 $ sym 3 request slot 0:2
+  #147 function: fn#147
+  #431 bind_item: fn#433 $ sym 4 cut slot 0:3
+  #433 function: fn#433
+instance 1 wrong_url() -> unit
+  #13 field: fn#114
+  #15 call: result(reply, str) -> instance 2
+  #16 number: i64
+  #18 ident: reply param sym 47 r slot 26:0
+  #21 ident: str param sym 48 e slot 27:1
+instance 2 get(i64) -> result(reply, str)
+  #115 ident: i64 param sym 7 url slot 1:0
+  #118 ident: fn#147 sym 3 request
+  #119 call: outgoing -> instance 3
+  #120 string: str
+  #121 ident: i64 sym 7 url
+  #122 field: fn#298
+  #124 call: result(reply, str) -> instance 4
+instance 3 request(str, i64) -> outgoing
+  #148 ident: str param sym 10 method slot 3:0
+  #149 ident: i64 param sym 11 url slot 3:1
+  #157 ident: str sym 10 method
+  #160 ident: i64 sym 11 url
+  #161 named_struct: outgoing
+instance 4 outgoing.send(outgoing) -> result(reply, str)
+  #301 receiver: str
+  #303 string: str
+  #304 binary: bool
+  #307 receiver: str
+  #313 call: result(str, str)
+  #314 receiver: str
+  #316 receiver: str
+  #318 receiver: str
+  #320 receiver: str
+  #322 receiver: duration
+  #325 ident: str param sym 27 text slot 15:1
+  #328 bind_item: i64 $ sym 28 end slot 15:2
+  #333 call: i64
+  #334 ident: str sym 27 text
+  #344 call: i64
+  #345 ident: str sym 27 text
+  #348 ident: fn#433 sym 4 cut
+  #349 call: str -> instance 5
+  #350 ident: str sym 27 text
+  #351 number: i64
+  #352 ident: i64 sym 28 end
+  #355 ident: fn#433 sym 4 cut
+  #356 call: str -> instance 5
+  #357 ident: str sym 27 text
+  #358 ident: i64 sym 28 end
+  #359 ident: str sym 27 text
+  #360 field: i64
+  #362 ident: i64 sym 6 TAIL
+  #363 binary: i64
+  #364 named_struct: reply
+  #366 ident: str param sym 29 e slot 16:3
+  #369 ident: str sym 29 e
+instance 5 cut(str, i64, i64) -> str
+  #434 ident: str param sym 40 text slot 21:0
+  #435 ident: i64 param sym 41 from slot 21:1
+  #436 ident: i64 param sym 42 end slot 21:2
+  #442 call: result(str, str)
+  #443 ident: str sym 40 text
+  #444 ident: i64 sym 41 from
+  #445 ident: i64 sym 42 end
+  #447 ident: str param sym 43 part slot 22:3
+  #450 ident: str sym 43 part
+  #452 ident: str param sym 44 e slot 23:4
+  #455 string: str
+instance 6 request(str, str) -> outgoing
+  #148 ident: str param sym 10 method slot 3:0
+  #149 ident: str param sym 11 url slot 3:1
+  #157 ident: str sym 10 method
+  #160 ident: str sym 11 url
+  #161 named_struct: outgoing
+instance 7 outgoing.timeout(outgoing, i64) -> outgoing
+  #280 ident: i64 param sym 25 t slot 12:1
+  #283 receiver: fn#373
+  #285 call: outgoing -> instance 8
+  #286 receiver: str
+  #288 receiver: str
+  #290 receiver: str
+  #292 ident: i64 sym 25 t
+  #293 receiver: str
+instance 8 outgoing.with(outgoing, str, str, str, i64, str) -> outgoing
+  #374 ident: str param sym 31 url slot 17:1
+  #375 ident: str param sym 32 headers slot 17:2
+  #376 ident: str param sym 33 text slot 17:3
+  #377 ident: i64 param sym 34 limit slot 17:4
+  #378 ident: str param sym 35 problem slot 17:5
+  #386 receiver: str
+  #390 ident: str sym 31 url
+  #393 ident: str sym 32 headers
+  #396 ident: str sym 33 text
+  #399 ident: i64 sym 34 limit
+  #402 ident: str sym 35 problem
+  #403 named_struct: outgoing
