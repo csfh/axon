@@ -1,0 +1,37 @@
+make_dir: ok
+again: ok
+write: ok
+write over: ok
+append: ok
+append new: ok
+["1
+two
+", ""]
+copy: ok
+copy to itself: ok
+rename: ok
+["1
+two
+", "1
+two
+", "none"]
+write: TOP/none/x: No such file or directory (os error 2)
+write: TOP/a: Is a directory (os error 21)
+make_dir: TOP/a/new.txt: File exists (os error 17)
+make_dir: TOP/a/new.txt/x: Not a directory (os error 20)
+rename: TOP/none -> TOP/x: No such file or directory (os error 2)
+copy: TOP/none: No such file or directory (os error 2)
+copy: TOP/a: Is a directory (os error 21)
+copy: TOP/a/b: Is a directory (os error 21)
+remove: TOP/none: No such file or directory (os error 2)
+remove: TOP/a: Directory not empty (os error 39)
+remove_all: TOP/a/.: Invalid argument (os error 22)
+save: ok
+save: TOP/none/save: No such file or directory (os error 2)
+xy
+remove: ok
+remove: ok
+ok([("b", "dir"), ("new.txt", "file")])
+remove_all: ok
+again: ok
+none

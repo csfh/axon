@@ -14,9 +14,11 @@
  *   RTCALL_LIST      xo_list_t *f(args..., drop_fn)
  *   RTCALL_INTS      xo_list_t *f(args..., drop_fn)
  *   RTCALL_RES_STR   uint8_t f(args..., xo_str_t *out)
+ *   RTCALL_RES_UNIT  uint8_t f(args..., xo_str_t *out)
  *   RTCALL_RES_LIST  uint8_t f(args..., drop_fn, xo_list_t **out, xo_str_t *err)
  *
- * The `RES` forms return 1 with the `ok` value or 0 with an `str` error.
+ * The `RES` forms return 1 with the `ok` value (an empty string for unit) or 0
+ * with an `str` error.
  * A function that returns nothing also gets `void *owner` after each `len`:
  * what it has to retain to keep the string, or null when it has to copy it.
  * Arguments are borrowed. Returned strings and lists are RC-owned by the
@@ -40,6 +42,7 @@ typedef enum : uint8_t {
     RTCALL_INTS,     /* [i64] */
     RTCALL_RES_STR,  /* result(str, str) */
     RTCALL_RES_LIST, /* result([str], str) */
+    RTCALL_RES_UNIT, /* result(unit, str) */
 } rtcall_ret_t;
 
 typedef struct rtcall_t {

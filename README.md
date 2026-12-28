@@ -413,7 +413,8 @@ The rules it enforces:
   stderr (`eprint`), reads stdin (`read`, `read_lines`), and collects what a task
   writes (`hold`, `held`); `std/os` has `args`,
   `env`, `run`, and `limit_threads`; `std/fs` has `read`, `read_upto`, `map`, `list`, `kind`,
-  `stat`, and `real`, whose failures are `result` errors. `std/regex` has
+  `stat`, and `real`, and changes files with `write`, `append`, `make_dir`, `rename`,
+  `copy`, `remove`, and `remove_all`; failures are `result` errors. `std/regex` has
   `compile`, `has`, `find`, `find_all`, `lines`, `replace`, and more on top of
   the engine in `runtime/regex/`, in the syntax of Perl. These are rows of one
   table of runtime calls
@@ -652,7 +653,7 @@ src/syntax/    `spec`, `lexer/{lexer,scan}`, `parser/{parser,nodes,expr,stmt,con
 src/types/     `types/{types,literal,string}`, `rtcall`, `scope/{table,expr,const,stmt,scope,interp,reach,shapes}`, `check/{sym,expr,expr_list,stmt,stdlist,specialize,diag,interp,print,shapes,methods,check}` (umbrella headers stay at `src/types/{types,scope,check}.h`)
 src/ir/        `ir/{types,inst,module}.h` (re-exported by `ir.h`), `lower/`, `region/`, `rc/`, `borrow`, `presize`, `inline/`, `bounds/`, `hash/`, `verify/`, and `print`
 src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,map_table,fn,object}`, `ops`, `order`, `print/{fmt,compound}`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, and `aot`
-runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_rows`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_sys`, public `xo_rt.h`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
+runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_rows`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_sys`, `xo_fs`, public `xo_rt.h`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
 tests/unit/    unit tests mirroring every `.c` file under `src/` and `runtime/` (`tests/unit/<dir>/<name>.c`)
 tests/golden/  golden test suites and fixtures (`lex`, `parse`, `check`, `ir`, `emit`, `run`, `verify`, `*.sh`)
 tests/         shared harness (`test.h`, `run_suites.sh`) and CLI/cache/watch/mem_limit/verify integration tests (`{cli,cache,watch,mem_limit,verify,ripgrep}.sh`); the verify ones that need a solver are skipped without `z3`

@@ -40,6 +40,13 @@ static const rtcall_t rtcalls[] = {
     {"io_held", "xo_io_held", RTCALL_LIST, 0, {}},
     {"str_find_last_byte", "xo_str_find_last_byte", RTCALL_I64, 3, {TYPE_STR, TYPE_I64, TYPE_I64}},
     {"os_limit_threads", "xo_os_limit_threads", RTCALL_UNIT, 1, {TYPE_I64}},
+    {"fs_write", "xo_fs_write", RTCALL_RES_UNIT, 2, {TYPE_STR, TYPE_STR}},
+    {"fs_append", "xo_fs_append", RTCALL_RES_UNIT, 2, {TYPE_STR, TYPE_STR}},
+    {"fs_make_dir", "xo_fs_make_dir", RTCALL_RES_UNIT, 1, {TYPE_STR}},
+    {"fs_rename", "xo_fs_rename", RTCALL_RES_UNIT, 2, {TYPE_STR, TYPE_STR}},
+    {"fs_copy", "xo_fs_copy", RTCALL_RES_UNIT, 2, {TYPE_STR, TYPE_STR}},
+    {"fs_remove", "xo_fs_remove", RTCALL_RES_UNIT, 1, {TYPE_STR}},
+    {"fs_remove_all", "xo_fs_remove_all", RTCALL_RES_UNIT, 1, {TYPE_STR}},
 };
 
 static constexpr uint32_t NRTCALLS = sizeof rtcalls / sizeof rtcalls[0];
@@ -71,6 +78,9 @@ type_id_t rtcall_type(type_table_t *types, const rtcall_t *call) {
     case RTCALL_RES_LIST:
         ok = type_list(types, TYPE_STR);
         break;
+    case RTCALL_RES_UNIT:
+        ok = TYPE_UNIT;
+        break;
     case RTCALL_RES_STR:
         break;
     }
@@ -90,8 +100,8 @@ bool rtcall_returns(const type_table_t *types, const rtcall_t *call, type_id_t t
             return false;
         }
         type = rs->ok;
-        if (call->ret == RTCALL_RES_STR) {
-            return type == TYPE_STR;
+        if (call->ret != RTCALL_RES_LIST) {
+            return type == (call->ret == RTCALL_RES_STR ? TYPE_STR : TYPE_UNIT);
         }
     }
     return type_is_list(types, type) && type_list_elem(types, type) == TYPE_STR;

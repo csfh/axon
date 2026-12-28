@@ -145,6 +145,7 @@ for name in \
     closures_dynamic \
     closures_rc \
     closures_stored \
+    std_fs_write \
     columns \
     closure_result \
     results \
@@ -507,6 +508,7 @@ for name in \
     effects_top_err \
     closures_rc \
     closures_stored \
+    std_fs_write \
     columns \
     shapes_eq_const \
     assign_paths \

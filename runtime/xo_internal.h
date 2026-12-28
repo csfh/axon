@@ -39,11 +39,23 @@ void xo_rt_share(bool on);
  * ends calls this too, to give back what it has not used. */
 void xo_rt_mem_share(bool on);
 
+/* For calls into the system (runtime/xo_sys.c): a counted copy of a string, the text
+ * of an errno as an error (always returns 0), and a C string from malloc(), or null
+ * with errno when there is a NUL in it. */
+xo_str_t xo_rc_str(const char *ptr, size_t len);
+uint8_t xo_fail_errno(int err, xo_str_t *out);
+char *xo_c_string(const char *ptr, int64_t len);
+
 /* Where this task's output goes: stdout, or what xo_io_hold() opened. The other
  * sets that, null for stdout, and returns what it was. */
 typedef struct xo_held_t xo_held_t;
 FILE *xo_out(void);
 xo_held_t *xo_out_switch(xo_held_t *held);
+
+/* The length of `path` without slashes at its end, or 0 if xo_fs_remove_all() has to
+ * refuse it: it is empty, the root, or ends in `.` or `..`, which cannot be removed
+ * after they have been emptied. Only looks at the text. */
+size_t xo_fs_removable(const char *path);
 
 /* Pure parsing/clamping helpers exposed for unit testing. */
 bool xo_rt_parse_meminfo_total(const char *text, uint64_t *out_bytes);

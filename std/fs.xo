@@ -1,4 +1,4 @@
-; std/fs - Reading files and directories.
+; std/fs - Reading and changing files and directories.
 ;
 ; A `str` read from a file holds the file's bytes as they are, UTF-8 or not.
 / runtime
@@ -14,7 +14,8 @@ $ read_upto = (path, max) {
 }
 
 ; The whole file without copying it, which is quick for a large one. The text
-; changes when the file does, and a file cut short ends the program.
+; changes when the file does, and a file cut short ends the program: do not
+; write what comes from it back to the same file.
 $ map = (path) {
   ^ runtime.fs_map(path)
 }
@@ -103,4 +104,46 @@ $ stat = (path) {
   }
 }
 
+; What changes something gives result(unit, str). The error starts with the path
+; it is about.
+
+; Makes the file, or replaces what is in it. Whoever reads it meanwhile may see a
+; part: write another file and rename() it where that matters.
+$ write = (path, text) {
+  ^ runtime.fs_write(path, text)
+}
+
+; Adds to the end of the file, which is made if it is not there.
+$ append = (path, text) {
+  ^ runtime.fs_append(path, text)
+}
+
+; Makes a directory, with the ones around it. One that is there already is fine.
+$ make_dir = (path) {
+  ^ runtime.fs_make_dir(path)
+}
+
+; Gives a file or directory another path in the same file system. A file that is
+; at `to` is replaced, in one step.
+$ rename = (from, to) {
+  ^ runtime.fs_rename(from, to)
+}
+
+; Copies a file, with its permissions, over the one at `to` if there is one.
+$ copy = (from, to) {
+  ^ runtime.fs_copy(from, to)
+}
+
+; Removes a file, a symlink, or an empty directory.
+$ remove = (path) {
+  ^ runtime.fs_remove(path)
+}
+
+; Removes what is at `path`, a directory with all that is in it. Symlinks are
+; removed and not followed. It is fine if there is nothing.
+$ remove_all = (path) {
+  ^ runtime.fs_remove_all(path)
+}
+
 \ read, read_upto, map, kind, stat, real, list
+\ write, append, make_dir, rename, copy, remove, remove_all

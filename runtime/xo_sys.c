@@ -2,7 +2,8 @@
  * runtime/xo_sys.c - Arguments, environment, other programs, files, standard
  * streams, byte search, and text encodings: the C side of `runtime.os_*`,
  * `fs_*`, `io_*`, `str_find*`, `str_cut`, and `str_decode` (see
- * src/types/rtcall.h for the calling convention).
+ * src/types/rtcall.h for the calling convention). What changes files is in
+ * runtime/xo_fs.c.
  *
  * Paths come from `str` values, which are not NUL-terminated and may hold any
  * bytes. Errors read "No such file or directory (os error 2)".
@@ -38,7 +39,7 @@ void xo_rt_set_main_args(int argc, char **argv) {
     xo_rt_set_args(argc > 0 ? argc - 1 : 0, argc > 0 ? argv + 1 : argv);
 }
 
-static xo_str_t rc_str(const char *ptr, size_t len) {
+xo_str_t xo_rc_str(const char *ptr, size_t len) {
     if (len == 0) {
         return (xo_str_t){0};
     }
@@ -47,16 +48,15 @@ static xo_str_t rc_str(const char *ptr, size_t len) {
     return (xo_str_t){.ptr = copy, .len = (int64_t)len, .owner = copy};
 }
 
-static uint8_t fail_errno(int err, xo_str_t *out) {
+uint8_t xo_fail_errno(int err, xo_str_t *out) {
     char text[128];
     char msg[192];
     int n = snprintf(msg, sizeof msg, "%s (os error %d)", strerror_r(err, text, sizeof text), err);
-    *out = rc_str(msg, n < (int)sizeof msg ? (size_t)n : sizeof msg - 1);
+    *out = xo_rc_str(msg, n < (int)sizeof msg ? (size_t)n : sizeof msg - 1);
     return 0;
 }
 
-/* Copies `ptr[0..len)` to a C string, or returns NULL (with errno) when it has a NUL. */
-static char *c_string(const char *ptr, int64_t len) {
+char *xo_c_string(const char *ptr, int64_t len) {
     if (len > 0 && memchr(ptr, '\0', (size_t)len) != nullptr) {
         errno = EINVAL;
         return nullptr;
@@ -84,7 +84,7 @@ xo_list_t *xo_os_args(void (*drop_fn)(void *payload)) {
 }
 
 uint8_t xo_os_env(const char *name, int64_t name_len, xo_str_t *out) {
-    char *key = c_string(name, name_len);
+    char *key = xo_c_string(name, name_len);
     const char *val = key != nullptr ? getenv(key) : nullptr;
     free(key);
     if (val == nullptr) {
@@ -92,7 +92,7 @@ uint8_t xo_os_env(const char *name, int64_t name_len, xo_str_t *out) {
         *out = (xo_str_t){.ptr = msg, .len = sizeof msg - 1};
         return 0;
     }
-    *out = rc_str(val, strlen(val));
+    *out = xo_rc_str(val, strlen(val));
     return 1;
 }
 
@@ -120,7 +120,7 @@ static uint8_t read_fd(int fd, size_t hint, bool is_size, size_t max, xo_str_t *
             if (n < 0) {
                 int err = errno;
                 xo_rc_release(buf);
-                return fail_errno(err, out);
+                return xo_fail_errno(err, out);
             }
             if (n == 0) {
                 break;
@@ -145,7 +145,7 @@ static uint8_t read_fd(int fd, size_t hint, bool is_size, size_t max, xo_str_t *
         if (n < 0) {
             int err = errno;
             xo_rc_release(buf);
-            return fail_errno(err, out);
+            return xo_fail_errno(err, out);
         }
         if (n == 0) {
             break;
@@ -166,15 +166,15 @@ static uint8_t read_fd(int fd, size_t hint, bool is_size, size_t max, xo_str_t *
 
 /* Reads a whole file, or only its first `max` bytes when `max` is not negative. */
 uint8_t xo_fs_read(const char *path, int64_t path_len, int64_t max, xo_str_t *out) {
-    char *cpath = c_string(path, path_len);
+    char *cpath = xo_c_string(path, path_len);
     if (cpath == nullptr) {
-        return fail_errno(errno, out);
+        return xo_fail_errno(errno, out);
     }
     int fd = open(cpath, O_RDONLY | O_CLOEXEC);
     int err = errno;
     free(cpath);
     if (fd < 0) {
-        return fail_errno(err, out);
+        return xo_fail_errno(err, out);
     }
     struct stat st;
     size_t hint = fstat(fd, &st) == 0 && st.st_size > 0 ? (size_t)st.st_size : 0;
@@ -198,7 +198,7 @@ static void drop_mapping(void *payload) {
  * show in it. What cannot be mapped is read.
  */
 uint8_t xo_fs_map(const char *path, int64_t path_len, xo_str_t *out) {
-    char *cpath = c_string(path, path_len);
+    char *cpath = xo_c_string(path, path_len);
     int fd = cpath != nullptr ? open(cpath, O_RDONLY | O_CLOEXEC) : -1;
     free(cpath);
     struct stat st;
@@ -248,7 +248,7 @@ uint8_t xo_io_read_lines(xo_str_t *out) {
             continue;
         }
         if (n < 0) {
-            return fail_errno(errno, out);
+            return xo_fail_errno(errno, out);
         }
         if (n == 0) {
             break;
@@ -257,7 +257,7 @@ uint8_t xo_io_read_lines(xo_str_t *out) {
         len += (size_t)n;
     }
     size_t size = nl != nullptr ? (size_t)(nl - buf) + 1 : len;
-    *out = rc_str(buf, size);
+    *out = xo_rc_str(buf, size);
     len -= size;
     memmove(buf, buf + size, len);
     return 1;
@@ -270,7 +270,7 @@ uint8_t xo_io_read_lines(xo_str_t *out) {
  */
 uint8_t xo_os_run(const char *args, int64_t args_len, const char *input, int64_t input_len,
                   xo_str_t *out) {
-    char *path = input_len > 0 ? c_string(input, input_len) : strdup("/dev/null");
+    char *path = input_len > 0 ? xo_c_string(input, input_len) : strdup("/dev/null");
     char *words = malloc((size_t)args_len + 1);
     char **argv = calloc((size_t)args_len + 2, sizeof *argv);
     if (words == nullptr || argv == nullptr) {
@@ -300,7 +300,7 @@ uint8_t xo_os_run(const char *args, int64_t args_len, const char *input, int64_t
         posix_spawn_file_actions_destroy(&actions);
         (void)close(fds[1]);
     }
-    uint8_t ok = err == 0 ? read_fd(fds[0], 65536, false, (size_t)INT64_MAX, out) : fail_errno(err, out);
+    uint8_t ok = err == 0 ? read_fd(fds[0], 65536, false, (size_t)INT64_MAX, out) : xo_fail_errno(err, out);
     if (err == 0) {
         int status = 0;
         while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
@@ -335,7 +335,7 @@ static int64_t mode_kind(mode_t mode) {
 
 /* What `path` is, following symlinks; 0 also covers a dangling one. */
 int64_t xo_fs_kind(const char *path, int64_t path_len) {
-    char *cpath = c_string(path, path_len);
+    char *cpath = xo_c_string(path, path_len);
     if (cpath == nullptr) {
         return 0;
     }
@@ -352,7 +352,7 @@ static int64_t nanoseconds(struct statx_timestamp t) {
 /* Kind, size, device, and when a file was modified, accessed, and created (0
  * when not known), in nanoseconds since 1970. Empty when nothing is there. */
 xo_list_t *xo_fs_stat(const char *path, int64_t path_len, void (*drop_fn)(void *payload)) {
-    char *cpath = c_string(path, path_len);
+    char *cpath = xo_c_string(path, path_len);
     struct statx st;
     int rc = cpath != nullptr
                  ? statx(AT_FDCWD, cpath, 0, STATX_BASIC_STATS | STATX_BTIME, &st)
@@ -374,17 +374,17 @@ xo_list_t *xo_fs_stat(const char *path, int64_t path_len, void (*drop_fn)(void *
 
 /* The absolute path without symlinks, `.`, or `..`. */
 uint8_t xo_fs_real(const char *path, int64_t path_len, xo_str_t *out) {
-    char *cpath = c_string(path, path_len);
+    char *cpath = xo_c_string(path, path_len);
     if (cpath == nullptr) {
-        return fail_errno(errno, out);
+        return xo_fail_errno(errno, out);
     }
     char *real = realpath(cpath, nullptr);
     int err = errno;
     free(cpath);
     if (real == nullptr) {
-        return fail_errno(err, out);
+        return xo_fail_errno(err, out);
     }
-    *out = rc_str(real, strlen(real));
+    *out = xo_rc_str(real, strlen(real));
     free(real);
     return 1;
 }
@@ -403,15 +403,15 @@ static int cmp_name(const void *a, const void *b) {
  */
 uint8_t xo_fs_list(const char *path, int64_t path_len, void (*drop_fn)(void *payload),
                    xo_list_t **out, xo_str_t *err_out) {
-    char *cpath = c_string(path, path_len);
+    char *cpath = xo_c_string(path, path_len);
     if (cpath == nullptr) {
-        return fail_errno(errno, err_out);
+        return xo_fail_errno(errno, err_out);
     }
     DIR *dir = opendir(cpath);
     int err = errno;
     free(cpath);
     if (dir == nullptr) {
-        return fail_errno(err, err_out);
+        return xo_fail_errno(err, err_out);
     }
     xo_list_t *list = xo_list_new_rc(0, sizeof(xo_str_t), alignof(xo_str_t), drop_fn);
     for (;;) {
@@ -451,7 +451,7 @@ uint8_t xo_fs_list(const char *path, int64_t path_len, void (*drop_fn)(void *pay
     (void)closedir(dir);
     if (err != 0) {
         xo_rc_release(list);
-        return fail_errno(err, err_out);
+        return xo_fail_errno(err, err_out);
     }
     if (list->len > 1) {
         qsort(list->data, (size_t)list->len, sizeof(xo_str_t), cmp_name);
@@ -661,7 +661,7 @@ int64_t xo_str_count_byte(const char *ptr, int64_t len, int64_t byte, int64_t st
 
 /* `ptr[start..end)`, clamped to the string, wherever that cuts characters. */
 uint8_t xo_str_cut(const char *ptr, int64_t len, int64_t start, int64_t end, xo_str_t *out) {
-    *out = clamp_range(len, &start, &end) ? rc_str(ptr + start, (size_t)(end - start))
+    *out = clamp_range(len, &start, &end) ? xo_rc_str(ptr + start, (size_t)(end - start))
                                           : (xo_str_t){0};
     return 1;
 }
@@ -669,7 +669,7 @@ uint8_t xo_str_cut(const char *ptr, int64_t len, int64_t start, int64_t end, xo_
 /* The string of a single byte. */
 uint8_t xo_str_of_byte(int64_t byte, xo_str_t *out) {
     char b = (char)byte;
-    *out = rc_str(&b, 1);
+    *out = xo_rc_str(&b, 1);
     return 1;
 }
 
@@ -677,7 +677,7 @@ uint8_t xo_str_of_byte(int64_t byte, xo_str_t *out) {
  * what is not valid in it. */
 uint8_t xo_str_decode(const char *ptr, int64_t len, const char *from, int64_t from_len,
                       xo_str_t *out) {
-    char *name = c_string(from, from_len);
+    char *name = xo_c_string(from, from_len);
     iconv_t conv = name != nullptr ? iconv_open("UTF-8", name) : (iconv_t)-1;
     free(name);
     if (conv == (iconv_t)-1) {
@@ -710,7 +710,7 @@ uint8_t xo_str_decode(const char *ptr, int64_t len, const char *from, int64_t fr
     }
     (void)iconv_close(conv);
     (void)fclose(f);
-    *out = rc_str(text, size);
+    *out = xo_rc_str(text, size);
     free(text);
     return 1;
 }

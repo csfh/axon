@@ -494,6 +494,19 @@ int64_t xo_str_find_last_byte(const char *ptr, int64_t len, int64_t byte, int64_
 int64_t xo_str_count_byte(const char *ptr, int64_t len, int64_t byte, int64_t start,
                           int64_t end);
 
+/* Changing files and directories (runtime/xo_fs.c), in the same calling convention. */
+uint8_t xo_fs_write(const char *path, int64_t path_len, const char *text, int64_t text_len,
+                    xo_str_t *out);
+uint8_t xo_fs_append(const char *path, int64_t path_len, const char *text, int64_t text_len,
+                     xo_str_t *out);
+uint8_t xo_fs_make_dir(const char *path, int64_t path_len, xo_str_t *out);
+uint8_t xo_fs_rename(const char *from, int64_t from_len, const char *to, int64_t to_len,
+                     xo_str_t *out);
+uint8_t xo_fs_copy(const char *from, int64_t from_len, const char *to, int64_t to_len,
+                   xo_str_t *out);
+uint8_t xo_fs_remove(const char *path, int64_t path_len, xo_str_t *out);
+uint8_t xo_fs_remove_all(const char *path, int64_t path_len, xo_str_t *out);
+
 /*
  * Regular expressions (runtime/regex/), in the same calling convention. A
  * compiled regex is a string only this module can read.
