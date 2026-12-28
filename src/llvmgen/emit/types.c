@@ -412,12 +412,22 @@ LLVMTypeRef lg_llvm_type_of(gen_t *g, type_id_t id) {
     return t;
 }
 
-LLVMValueRef lg_get_trap(gen_t *g) {
+void lg_build_trap(gen_t *g) {
     if (g->trap_fn == nullptr) {
         g->trap_ty = LLVMFunctionType(LLVMVoidTypeInContext(g->ctx), nullptr, 0, 0);
         g->trap_fn = LLVMAddFunction(g->mod, "llvm.trap", g->trap_ty);
     }
-    return g->trap_fn;
+    LLVMValueRef call = LLVMBuildCall2(g->builder, g->trap_ty, g->trap_fn, nullptr, 0, "");
+    /*
+     * LLVM does not know this about a trap. It loads the header of a parameter in front of
+     * a loop only if nothing in the function may free it.
+     */
+    static const char *const names[] = {"nofree", "nosync"};
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+        unsigned kind = LLVMGetEnumAttributeKindForName(names[i], strlen(names[i]));
+        LLVMAddCallSiteAttribute(call, LLVMAttributeFunctionIndex,
+                                 LLVMCreateEnumAttribute(g->ctx, kind, 0));
+    }
 }
 
 void lg_emit_trap_if(gen_t *g, LLVMValueRef cond, const char *reason) {
@@ -426,8 +436,7 @@ void lg_emit_trap_if(gen_t *g, LLVMValueRef cond, const char *reason) {
     LLVMBuildCondBr(g->builder, cond, trap_bb, cont_bb);
 
     LLVMPositionBuilderAtEnd(g->builder, trap_bb);
-    LLVMValueRef trap = lg_get_trap(g);
-    LLVMBuildCall2(g->builder, g->trap_ty, trap, nullptr, 0, "");
+    lg_build_trap(g);
     LLVMBuildUnreachable(g->builder);
 
     LLVMPositionBuilderAtEnd(g->builder, cont_bb);
@@ -1833,8 +1842,7 @@ LLVMValueRef lg_decode_leaf_into_type(gen_t *g, type_id_t dst_ty,
     }
 
     LLVMPositionBuilderAtEnd(g->builder, trap_bb);
-    LLVMValueRef trap = lg_get_trap(g);
-    LLVMBuildCall2(g->builder, g->trap_ty, trap, nullptr, 0, "");
+    lg_build_trap(g);
     LLVMBuildUnreachable(g->builder);
 
     LLVMPositionBuilderAtEnd(g->builder, done_bb);

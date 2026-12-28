@@ -218,7 +218,7 @@ LLVMValueRef lg_get_task_runner(gen_t *g, uint32_t target_id);
 LLVMValueRef lg_decode_leaf_into_type(gen_t *g, type_id_t dst_ty,
                                       LLVMValueRef buf_ptr, LLVMValueRef hash_val);
 LLVMValueRef lg_get_closure_thunk(gen_t *g, uint32_t target_id, type_id_t closure_ty);
-LLVMValueRef lg_get_trap(gen_t *g);
+void lg_build_trap(gen_t *g);
 LLVMValueRef lg_get_str_const(gen_t *g, uint32_t str_id);
 LLVMValueRef lg_get_list_drop_fn(gen_t *g, type_id_t list_ty);
 LLVMValueRef lg_find_region_alloca(const gen_t *g, uint32_t scope_id);
