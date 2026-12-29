@@ -104,7 +104,8 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
             type_id_t pt = fn->slots.items[fn->params[p]].type;
             fprintf(out, "%s%s", p > 0 ? ", " : "", type_name(mod->types, pt, a, sizeof a));
         }
-        fprintf(out, ") -> %s\n", type_name(mod->types, fn->return_type, a, sizeof a));
+        fprintf(out, ") -> %s%s\n", type_name(mod->types, fn->return_type, a, sizeof a),
+                fn->owns_result ? " own" : "");
 
         for (uint32_t c = 0; c < fn->ncaptures; c++) {
             fprintf(out, "  cap %" PRIu32 " slot %" PRIu32 " %s\n", c, fn->captures[c],
@@ -366,6 +367,13 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                         fprintf(out, " region %" PRIu32, in->str_build.scope_id);
                     } else if (in->str_build.kind == IR_ALLOC_RC) {
                         fputs(" rc", out);
+                    }
+                    break;
+                case IR_COPY:
+                    fprintf(out, "%%%" PRIu32 " = copy %s %%%" PRIu32, in->result,
+                            type_name(mod->types, in->type, a, sizeof a), in->unop.operand);
+                    if ((in->flags & IR_F_COPY_MORE) != 0) {
+                        fputs(" with next", out);
                     }
                     break;
                 case IR_STR_LEN:

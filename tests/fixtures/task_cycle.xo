@@ -1,0 +1,19 @@
+/ std/io
+; What a task gets has a cycle: a function that is in the list that it captured. Copying it must
+; end. The counts do not free cycles, so this is not among the golden tests.
+$ inc = (x) {
+  ^ x + 1
+}
+~ fs = [inc]
+$ far = (x) {
+  ^ fs.len + x
+}
+~ fs[] = far
++ a = {
+  $ f = fs[1]
+  ^ f(10)
+}
+~ fs[] = inc
+- n = a
+$ g = fs[1]
+io.print("cycle {n} {g(10)}")

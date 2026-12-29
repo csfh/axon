@@ -92,6 +92,11 @@ typedef struct entry_map_t {
 
 typedef array_t(entry_map_t) entry_map_array_t;
 
+typedef struct copied_t {
+    const void *from;
+    run_val_t to;
+} copied_t;
+
 typedef struct run_ctx_t {
     arena_t *arena;
     const smt_program_t *prog;
@@ -102,6 +107,7 @@ typedef struct run_ctx_t {
 
     entry_list_array_t entry_lists;
     entry_map_array_t entry_maps;
+    array_t(copied_t) copied; /* by the IR_COPYs for one task */
     smt_sb_t overlong;
     uint32_t map_witness_groups;
     bool clamped_lists;
@@ -1156,6 +1162,70 @@ static bool update_shape_field(arena_t *arena, const ir_module_t *mod, run_val_t
     return true;
 }
 
+/*
+ * Sets `out` to `v` with new lists and maps, the same ones where `v` has the same. Only for
+ * lists and maps of each other.
+ */
+static bool copy_val(run_ctx_t *ctx, const ir_module_t *mod, type_id_t ty, run_val_t v,
+                     uint32_t depth, run_val_t *out) {
+    const type_table_t *types = mod->types;
+    *out = v;
+    if (!smt_type_has_heap(mod, ty)) {
+        return true;
+    }
+    const map_sig_t *ms = type_map_sig(types, ty);
+    bool is_list = type_is_list(types, ty);
+    const void *from = nullptr;
+    if (is_list) {
+        from = v.list;
+    } else if (ms != nullptr) {
+        from = v.map;
+    }
+    if (from == nullptr || depth > 8 || ctx->copied.len > SMALL_ENTRY_LIST_LEN) {
+        return false;
+    }
+    for (size_t i = 0; i < ctx->copied.len; i++) {
+        if (ctx->copied.items[i].from == from) {
+            *out = ctx->copied.items[i].to;
+            return true;
+        }
+    }
+    if (is_list) {
+        type_id_t elem = type_list_elem(types, ty);
+        run_list_t *list = arena_new(ctx->arena, run_list_t);
+        size_t len = v.list->len;
+        run_val_t *items = arena_alloc(ctx->arena, (len + 1) * sizeof *items);
+        if (list == nullptr || items == nullptr) {
+            return false;
+        }
+        for (size_t i = 0; i < len; i++) {
+            if (!copy_val(ctx, mod, elem, v.list->items[i], depth + 1, &items[i])) {
+                return false;
+            }
+        }
+        *list = (run_list_t){.items = items, .len = len, .cap = len};
+        out->list = list;
+        return array_push(ctx->arena, &ctx->copied, ((copied_t){.from = from, .to = *out}));
+    }
+    run_map_t *map = arena_new(ctx->arena, run_map_t);
+    run_map_entry_t *entries = arena_alloc(ctx->arena, (v.map->used + 1) * sizeof *entries);
+    if (map == nullptr || entries == nullptr) {
+        return false;
+    }
+    for (size_t i = 0; i < v.map->used; i++) {
+        entries[i] = v.map->entries[i];
+        if (entries[i].alive &&
+            !copy_val(ctx, mod, ms->val, v.map->entries[i].val, depth + 1, &entries[i].val)) {
+            return false;
+        }
+    }
+    *map = *v.map;
+    map->entries = entries;
+    map->cap = v.map->used;
+    out->map = map;
+    return array_push(ctx->arena, &ctx->copied, ((copied_t){.from = from, .to = *out}));
+}
+
 static void fmt_value(const ir_module_t *mod, xo_strbuf_t *sb, type_id_t ty, run_val_t v,
                       bool quote_str) {
     if (type_is_signed_int(ty)) {
@@ -1611,6 +1681,14 @@ static bool exec_fn(run_ctx_t *ctx, const ir_fn_t *fn, const run_val_t *args, ui
                 out.list = list;
                 break;
             }
+            case IR_COPY:
+                if (!copy_val(ctx, mod, in->type, vals[in->unop.operand], 0, &out)) {
+                    stop_run(ctx, SMT_RUN_INCONCLUSIVE);
+                }
+                if ((in->flags & IR_F_COPY_MORE) == 0) {
+                    ctx->copied.len = 0;
+                }
+                break;
             case IR_MAP_HASH_KEY:
             case IR_MAP_BUCKET_INDEX:
                 stop_run(ctx, SMT_RUN_INCONCLUSIVE);
@@ -2009,6 +2087,12 @@ static bool exec_fn(run_ctx_t *ctx, const ir_fn_t *fn, const run_val_t *args, ui
                     ccaps[i] = vals[fn->args.items[in->spawn.arg_start + i]];
                 }
                 (void)exec_fn(ctx, callee, nullptr, 0, ccaps, cnt, nullptr, cell);
+                if (callee->owns_result && !ctx->stopped) {
+                    if (!copy_val(ctx, mod, callee->return_type, *cell, 0, cell)) {
+                        stop_run(ctx, SMT_RUN_INCONCLUSIVE);
+                    }
+                    ctx->copied.len = 0;
+                }
                 out.cell = cell;
                 break;
             }

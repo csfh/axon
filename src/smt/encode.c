@@ -12,6 +12,7 @@
  * post-dominators, so the code after the branch joins again is not).
  */
 
+#include "ir/joins.h"
 #include "smt/internal.h"
 
 #include <inttypes.h>
@@ -1575,7 +1576,7 @@ static loop_owner_kind_t loop_handle_owner(const smt_frame_t *f, const uint32_t 
     if (val == IR_VAL_NONE) {
         return LOOP_OWNER_NONE;
     }
-    uint32_t h_slot = smt_single_def_slot(fn, start_block, start_inst, val);
+    uint32_t h_slot = ir_handle_slot(fn, start_block, start_inst, val);
     uint32_t nb = (uint32_t)fn->blocks.len;
     bool *vis = arena_alloc_zeroed(e->arena, (size_t)nb + 1);
     uint32_t *work = arena_alloc(e->arena, ((size_t)nb + 1) * sizeof *work);
@@ -1595,12 +1596,12 @@ static loop_owner_kind_t loop_handle_owner(const smt_frame_t *f, const uint32_t 
         bool handled = false;
         for (uint32_t idx = from; idx < end; idx++) {
             const ir_inst_t *in = &fn->insts.items[idx];
-            if (in->op == IR_JOIN && smt_val_is_handle(fn, defs, in->unop.operand, val, h_slot)) {
+            if (in->op == IR_JOIN && ir_is_handle(fn, defs, in->unop.operand, val, h_slot)) {
                 handled = true;
                 break;
             }
             if (in->op == IR_STORE_SLOT && in->slot_op.slot != h_slot &&
-                smt_val_is_handle(fn, defs, in->slot_op.val, val, h_slot)) {
+                ir_is_handle(fn, defs, in->slot_op.val, val, h_slot)) {
                 if (found_kind != LOOP_OWNER_NONE &&
                     (found_kind != LOOP_OWNER_SLOT || found_slot != in->slot_op.slot)) {
                     return LOOP_OWNER_NONE;
@@ -1611,7 +1612,7 @@ static loop_owner_kind_t loop_handle_owner(const smt_frame_t *f, const uint32_t 
                 break;
             }
             if (in->op == IR_LIST_PUSH &&
-                smt_val_is_handle(fn, defs, in->binop.rhs, val, h_slot)) {
+                ir_is_handle(fn, defs, in->binop.rhs, val, h_slot)) {
                 ir_val_t lv = in->binop.lhs;
                 if (lv >= fn->nvalues || defs[lv] == UINT32_MAX ||
                     fn->insts.items[defs[lv]].op != IR_LOAD_SLOT) {
@@ -1915,7 +1916,7 @@ static bool loop_joins_all_list(const smt_frame_t *f, const cfg_t *cfg, uint32_t
     if (get_inst == UINT32_MAX || get_val == IR_VAL_NONE) {
         return false;
     }
-    uint32_t elem_slot = smt_single_def_slot(fn, body_bb, get_inst, get_val);
+    uint32_t elem_slot = ir_handle_slot(fn, body_bb, get_inst, get_val);
 
     /* Every path from `get_inst` to `loop->header` must join `get_val` / `elem_slot`. */
     memset(inc_vis, 0, (size_t)nb + 1);
@@ -1931,7 +1932,7 @@ static bool loop_joins_all_list(const smt_frame_t *f, const cfg_t *cfg, uint32_t
         for (uint32_t idx = from; idx < end; idx++) {
             const ir_inst_t *in = &fn->insts.items[idx];
             if (in->op == IR_JOIN &&
-                smt_val_is_handle(fn, defs, in->unop.operand, get_val, elem_slot)) {
+                ir_is_handle(fn, defs, in->unop.operand, get_val, elem_slot)) {
                 joined = true;
                 break;
             }
@@ -2010,7 +2011,7 @@ static void enter_loop(smt_frame_t *f, const cfg_t *cfg, uint32_t li) {
     }
 
     smt_origin_t *org = loop_origins(f, defs, body, written);
-    uint32_t *fdepths = smt_block_frame_depths(e->arena, fn);
+    uint32_t *fdepths = ir_frame_depths(e->arena, fn);
     smt_write_array_t writes = {0};
     loop_spawn_array_t spawn_entries = {0};
     if (org == nullptr || fdepths == nullptr) {

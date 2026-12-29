@@ -1485,7 +1485,9 @@ void smt_spawn(smt_frame_t *f, const ir_inst_t *in) {
                         child_can_fail = true;
                     }
                 }
-                if (!child_can_fail) {
+                /* A copy of the result is not followed. */
+                bool copied = target->owns_result && smt_type_has_heap(mod, target->return_type);
+                if (!child_can_fail && !copied) {
                     outcome =
                         target->return_type == TYPE_UNIT ? (smt_sym_t){.term = "true"} : out.ret;
                     has_outcome = true;

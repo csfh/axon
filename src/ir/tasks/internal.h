@@ -108,11 +108,17 @@ typedef struct flow_t {
     objset_t *now;      /* the same, where the walk is */
     objset_t given;     /* what an object of an input is here, for the call at hand */
     objset_t here;
-    objset_t reached;   /* what reach() found */
+    objset_t reached;   /* what flow_reach() found */
     uint64_t *seen;
     bool changed;
     bool oom;
 } flow_t;
+
+/* The types that a value or box of `type` is made of, one after the other, or TYPE_NONE. */
+type_id_t tasks_part_of(const ir_module_t *mod, type_id_t type, uint32_t i);
+
+/* True if something in `mod` starts a task. */
+bool tasks_any(const ir_module_t *mod);
 
 /* Finds the functions that can run and the types of boxes. Returns false when out of memory. */
 [[nodiscard]] bool tasks_begin(tasks_t *t, arena_t *arena, const ir_module_t *mod);
@@ -122,6 +128,25 @@ typedef struct flow_t {
 
 /* Follows the boxes in one function. Returns false when out of memory. */
 [[nodiscard]] bool flow_run(flow_t *f, tasks_t *t, arena_t *arena, uint32_t fn_id);
+
+/* Boxes that change: those of the type `box` that `obj` stands for. */
+typedef struct changed_t {
+    uint32_t obj;
+    uint32_t box;
+} changed_t;
+
+typedef array_t(changed_t) changed_array_t;
+
+/* Adds to `out` what the instruction `inst` changes. Returns false when out of memory. */
+[[nodiscard]] bool flow_changes(flow_t *f, uint32_t inst, changed_array_t *out);
+
+/* Sets `f->reached` to all that is within the objects of `src`, however deep. */
+void flow_reach(flow_t *f, const objset_t *src);
+
+/* What the value `v` may be. */
+static inline const objset_t *flow_val(const flow_t *f, ir_val_t v) {
+    return &f->vals[v];
+}
 
 /*
  * The objects here that `obj` of an input of `callee` stands for, when `in` calls or starts it.
@@ -136,5 +161,8 @@ ir_val_t flow_input(const flow_t *f, const ir_inst_t *in, uint32_t callee, uint3
 static inline bool flow_may_be(const flow_t *f, uint32_t obj, uint32_t box) {
     return bitset_test(&f->kinds[obj * f->t->box_words], box);
 }
+
+/* Makes the copies `which` in `mod`, that of `t`. Returns false when out of memory. */
+[[nodiscard]] bool tasks_copy(tasks_t *t, ir_module_t *mod, task_copies_t which);
 
 #endif

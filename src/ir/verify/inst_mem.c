@@ -347,6 +347,13 @@ bool ir_verify_inst_mem(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t
         }
         break;
     }
+    case IR_COPY: {
+        if (!ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->unop.operand, in->type, diags,
+                                     "copy")) {
+            *ok = false;
+        }
+        break;
+    }
     case IR_STR_LEN: {
         if (in->type != TYPE_I64 || !type_is_str_like(in->aux_type) ||
             !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->unop.operand, in->aux_type,

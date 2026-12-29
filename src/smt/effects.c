@@ -8,6 +8,7 @@
  * other way means every list of that element type.
  */
 
+#include "ir/joins.h"
 #include "smt/internal.h"
 
 #include <string.h>
@@ -40,6 +41,7 @@ smt_origin_t smt_origin(const ir_fn_t *fn, const uint32_t *defs, const smt_origi
         return slots[in->slot_op.slot];
     case IR_LIST_NEW:
     case IR_MAP_NEW:
+    case IR_COPY:
         return (smt_origin_t){.kind = SMT_ORG_LOCAL};
     case IR_MAP_PUT:
         return smt_origin(fn, defs, slots, in->map_op.map);
@@ -511,14 +513,14 @@ static bool reads_list_len(const ir_inst_t *in) {
     return in->op == IR_LIST_LEN || in->op == IR_MAP_LEN || in->op == IR_MAP_SEED ||
            in->op == IR_MAP_PUT || in->op == IR_MAP_REMOVE || in->op == IR_MAP_KEYS ||
            in->op == IR_MAP_VALUES || in->op == IR_MAP_ENTRIES || in->op == IR_STR_JOIN ||
-           in->op == IR_LIST_SORT;
+           in->op == IR_LIST_SORT || in->op == IR_COPY;
 }
 
 static bool reads_list_data(const ir_module_t *mod, const ir_inst_t *in) {
     if (in->op == IR_LIST_GET || in->op == IR_MAP_GET || in->op == IR_MAP_HAS ||
         in->op == IR_MAP_REMOVE || in->op == IR_MAP_PUT || in->op == IR_MAP_KEYS ||
         in->op == IR_MAP_VALUES || in->op == IR_MAP_ENTRIES || in->op == IR_STR_JOIN ||
-        in->op == IR_LIST_SORT) {
+        in->op == IR_LIST_SORT || in->op == IR_COPY) {
         return true;
     }
     return in->op == IR_BINOP && smt_type_has_heap(mod, in->aux_type);
@@ -566,106 +568,8 @@ bool smt_map_writes_through_args(arena_t *arena, const ir_fn_t *fn, const uint32
     return true;
 }
 
-/*
- * Computes the lexical join-frame nesting depth at the entry of each reachable
- * block of `fn` (0 at block 0; `IR_JOIN_FRAME_ENTER` increments, `EXIT` decrements).
- */
-uint32_t *smt_block_frame_depths(arena_t *arena, const ir_fn_t *fn) {
-    uint32_t nb = (uint32_t)fn->blocks.len;
-    uint32_t *depth = arena_alloc(arena, ((size_t)nb + 1) * sizeof *depth);
-    bool *seen = arena_alloc_zeroed(arena, (size_t)nb + 1);
-    uint32_t *work = arena_alloc(arena, ((size_t)nb + 1) * sizeof *work);
-    if (depth == nullptr || seen == nullptr || work == nullptr) {
-        return nullptr;
-    }
-    memset(depth, 0, ((size_t)nb + 1) * sizeof *depth);
-    if (nb == 0) {
-        return depth;
-    }
-    seen[0] = true;
-    uint32_t top = 0;
-    work[top++] = 0;
-    while (top > 0) {
-        uint32_t b = work[--top];
-        const ir_block_t *blk = &fn->blocks.items[b];
-        uint32_t d = depth[b];
-        for (uint32_t k = 0; k < blk->inst_count; k++) {
-            const ir_inst_t *in = &fn->insts.items[blk->first_inst + k];
-            if (in->op == IR_JOIN_FRAME_ENTER) {
-                d++;
-            } else if (in->op == IR_JOIN_FRAME_EXIT && d > 0) {
-                d--;
-            }
-        }
-        const ir_term_t *t = &blk->term;
-        if ((t->kind == IR_TERM_BR || t->kind == IR_TERM_COND_BR) && t->target < nb &&
-            !seen[t->target]) {
-            seen[t->target] = true;
-            depth[t->target] = d;
-            work[top++] = t->target;
-        }
-        if (t->kind == IR_TERM_COND_BR && t->else_bb < nb && !seen[t->else_bb]) {
-            seen[t->else_bb] = true;
-            depth[t->else_bb] = d;
-            work[top++] = t->else_bb;
-        }
-    }
-    return depth;
-}
-
 static bool block_in_set(const uint64_t *set, uint32_t b) {
     return (set[b / 64] >> (b % 64) & 1) != 0;
-}
-
-/*
- * If `val` (produced at `start_inst` in `start_block`) is immediately stored
- * into a slot (ignoring RC retain/release instructions) that is never written
- * anywhere else in `fn`, returns that slot index; otherwise UINT32_MAX.
- */
-uint32_t smt_single_def_slot(const ir_fn_t *fn, uint32_t start_block, uint32_t start_inst,
-                             ir_val_t val) {
-    if (val == IR_VAL_NONE || start_block >= fn->blocks.len) {
-        return UINT32_MAX;
-    }
-    const ir_block_t *sb = &fn->blocks.items[start_block];
-    uint32_t end = sb->first_inst + sb->inst_count;
-    for (uint32_t idx = start_inst + 1; idx < end; idx++) {
-        const ir_inst_t *nxt = &fn->insts.items[idx];
-        if (nxt->op == IR_RETAIN || nxt->op == IR_RELEASE || nxt->op == IR_RELEASE_SLOT) {
-            continue;
-        }
-        if (nxt->op == IR_STORE_SLOT && nxt->slot_op.val == val) {
-            uint32_t cand = nxt->slot_op.slot;
-            for (size_t i = 0; i < fn->insts.len; i++) {
-                if (i == idx) {
-                    continue;
-                }
-                const ir_inst_t *in = &fn->insts.items[i];
-                if ((in->op == IR_STORE_SLOT && in->slot_op.slot == cand) ||
-                    (in->op == IR_FIELD_SET && in->field_set.slot == cand)) {
-                    return UINT32_MAX;
-                }
-            }
-            return cand;
-        }
-        break;
-    }
-    return UINT32_MAX;
-}
-
-bool smt_val_is_handle(const ir_fn_t *fn, const uint32_t *defs, ir_val_t hv, ir_val_t spawn_val,
-                       uint32_t h_slot) {
-    if (spawn_val == IR_VAL_NONE) {
-        return false;
-    }
-    if (hv == spawn_val) {
-        return true;
-    }
-    if (h_slot != UINT32_MAX && hv < fn->nvalues && defs[hv] != UINT32_MAX) {
-        const ir_inst_t *d = &fn->insts.items[defs[hv]];
-        return d->op == IR_LOAD_SLOT && d->slot_op.slot == h_slot;
-    }
-    return false;
 }
 
 /*
@@ -679,7 +583,7 @@ bool smt_spawn_escapes(arena_t *arena, const ir_fn_t *fn, const uint32_t *defs,
                        uint32_t start_inst) {
     uint32_t nb = (uint32_t)fn->blocks.len;
     ir_val_t spawn_val = fn->insts.items[start_inst].result;
-    uint32_t h_slot = smt_single_def_slot(fn, start_block, start_inst, spawn_val);
+    uint32_t h_slot = ir_handle_slot(fn, start_block, start_inst, spawn_val);
     bool *vis = arena_alloc_zeroed(arena, (size_t)nb + 1);
     uint32_t *work = arena_alloc(arena, ((size_t)nb + 1) * sizeof *work);
     if (vis == nullptr || work == nullptr) {
@@ -697,7 +601,7 @@ bool smt_spawn_escapes(arena_t *arena, const ir_fn_t *fn, const uint32_t *defs,
         for (uint32_t idx = from; idx < end; idx++) {
             const ir_inst_t *in = &fn->insts.items[idx];
             if (in->op == IR_JOIN &&
-                smt_val_is_handle(fn, defs, in->unop.operand, spawn_val, h_slot)) {
+                ir_is_handle(fn, defs, in->unop.operand, spawn_val, h_slot)) {
                 joined = true;
                 break;
             }
@@ -795,7 +699,7 @@ static bool fn_returns_only_spawn(const smt_program_t *prog, const ir_fn_t *fn,
     if (sole_inst == UINT32_MAX || sole_val == IR_VAL_NONE) {
         return false;
     }
-    uint32_t h_slot = smt_single_def_slot(fn, sole_block, sole_inst, sole_val);
+    uint32_t h_slot = ir_handle_slot(fn, sole_block, sole_inst, sole_val);
     uint32_t nb = (uint32_t)fn->blocks.len;
     bool *vis = arena_alloc_zeroed(prog->arena, (size_t)nb + 1);
     uint32_t *work = arena_alloc(prog->arena, ((size_t)nb + 1) * sizeof *work);
@@ -834,7 +738,7 @@ static bool fn_returns_only_spawn(const smt_program_t *prog, const ir_fn_t *fn,
             continue;
         }
         has_ret = true;
-        if (!smt_val_is_handle(fn, defs, t->ret_val, sole_val, h_slot)) {
+        if (!ir_is_handle(fn, defs, t->ret_val, sole_val, h_slot)) {
             return false;
         }
     }
@@ -855,7 +759,7 @@ bool smt_analyze_effects(smt_program_t *prog) {
         const ir_fn_t *fn = &mod->fns.items[i];
         defs[i] = smt_defs(prog->arena, fn);
         slots[i] = defs[i] != nullptr ? summary_slots(prog, fn, defs[i]) : nullptr;
-        frame_depths[i] = smt_block_frame_depths(prog->arena, fn);
+        frame_depths[i] = ir_frame_depths(prog->arena, fn);
         if (slots[i] == nullptr || frame_depths[i] == nullptr) {
             return false;
         }
@@ -987,6 +891,7 @@ static bool shares(const ir_fn_t *fn, const bool *held, const ir_inst_t *in) {
     case IR_MAP_HASH_KEY:
     case IR_MAP_BUCKET_INDEX:
     case IR_STR_BUILD:
+    case IR_COPY:
     case IR_STR_LEN:
     case IR_STR_GET:
     case IR_STR_SLICE:

@@ -12,8 +12,7 @@ static bool is_box(const type_t *type) {
            type->kind == TYPE_KIND_TASK || type->kind == TYPE_KIND_CLOSURE;
 }
 
-/* The types that a value or box of `type` is made of, one after the other, or TYPE_NONE. */
-static type_id_t part_of(const ir_module_t *mod, type_id_t id, uint32_t i) {
+type_id_t tasks_part_of(const ir_module_t *mod, type_id_t id, uint32_t i) {
     const type_table_t *types = mod->types;
     const type_t *type = type_get(types, id);
     switch (type->kind) {
@@ -80,7 +79,7 @@ static bool find_boxes(tasks_t *t) {
         for (type_id_t id = 0; id < n; id++) {
             uint64_t *direct = t->box_of[id] == UINT32_MAX ? direct_of(t, id) : within_of(t, id);
             type_id_t part = TYPE_NONE;
-            for (uint32_t i = 0; (part = part_of(t->mod, id, i)) != TYPE_NONE; i++) {
+            for (uint32_t i = 0; (part = tasks_part_of(t->mod, id, i)) != TYPE_NONE; i++) {
                 if (part < n) {
                     changed |= bitset_or(direct, direct_of(t, part), t->box_words);
                     changed |= bitset_or(within_of(t, id), within_of(t, part), t->box_words);
@@ -175,4 +174,16 @@ bool tasks_begin(tasks_t *t, arena_t *arena, const ir_module_t *mod) {
         }
     }
     return true;
+}
+
+bool tasks_any(const ir_module_t *mod) {
+    for (size_t f = 0; f < mod->fns.len; f++) {
+        const ir_fn_t *fn = &mod->fns.items[f];
+        for (size_t i = 0; i < fn->insts.len; i++) {
+            if (fn->insts.items[i].op == IR_SPAWN) {
+                return true;
+            }
+        }
+    }
+    return false;
 }

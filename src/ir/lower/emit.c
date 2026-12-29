@@ -133,6 +133,7 @@ static void carry_operands(lower_t *l, ir_inst_t *in) {
         break;
     case IR_UNION_TAG:
     case IR_LIST_LEN:
+    case IR_COPY:
     case IR_STR_LEN:
     case IR_STR_PARSE_INT:
     case IR_STR_PARSE_FLOAT:

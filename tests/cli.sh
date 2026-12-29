@@ -125,6 +125,10 @@ case "$first|$second" in
     failures=$((failures + 1)) ;;
 esac
 
+# Counts do not free cycles, so the leak check of debug builds has to be off.
+ASAN_OPTIONS=detect_leaks=0 \
+    check_case "task_cycle" 0 '^cycle 12 13$' '' run tests/fixtures/task_cycle.xo
+
 # Profiling flags (-p / --profile / --json) and `xo bench`.
 check_case "run_profile_short"  0 '^55$' 'profile: examples/fib\.xo' run -p examples/fib.xo
 check_case "run_profile_exec"   0 '^55$' '^  exec ' run -p examples/fib.xo

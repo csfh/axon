@@ -114,11 +114,6 @@ bool smt_map_writes_through_args(arena_t *arena, const ir_fn_t *fn, const uint32
                                  const smt_origin_t *slots, uint32_t arg_start,
                                  uint32_t arg_count, const smt_write_array_t *src,
                                  smt_write_array_t *out);
-uint32_t *smt_block_frame_depths(arena_t *arena, const ir_fn_t *fn);
-uint32_t smt_single_def_slot(const ir_fn_t *fn, uint32_t start_block, uint32_t start_inst,
-                             ir_val_t val);
-bool smt_val_is_handle(const ir_fn_t *fn, const uint32_t *defs, ir_val_t hv, ir_val_t spawn_val,
-                       uint32_t h_slot);
 bool smt_spawn_escapes(arena_t *arena, const ir_fn_t *fn, const uint32_t *defs,
                        const uint64_t *loop_body, uint32_t loop_header, uint32_t start_block,
                        uint32_t start_inst);

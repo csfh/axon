@@ -315,14 +315,12 @@ static uint32_t list_of(const smt_frame_t *f, type_id_t elem) {
     return smt_list_index(f->e->prog, elem);
 }
 
-static void exec_list_new(smt_frame_t *f, const ir_inst_t *in) {
+/*
+ * The number of the list or map that `in` makes, as its result: a number no parameter's has
+ * (those are not negative) and nothing else that is made has.
+ */
+static const char *new_ref(smt_frame_t *f, const ir_inst_t *in) {
     smt_enc_t *e = f->e;
-    type_id_t elem = type_list_elem(e->prog->mod->types, in->type);
-    uint32_t list = list_of(f, elem);
-    /*
-     * Each allocation is its own list: a number no parameter's list has
-     * (those are not negative) and no other allocation has.
-     */
     const char *ref = smt_fmt(e->arena, "(- %" PRIu32 ")", ++e->allocs);
     f->vals[in->result] = (smt_sym_t){.term = ref};
     if (f == e->top) {
@@ -336,6 +334,14 @@ static void exec_list_new(smt_frame_t *f, const ir_inst_t *in) {
             e->script->oom = true;
         }
     }
+    return ref;
+}
+
+static void exec_list_new(smt_frame_t *f, const ir_inst_t *in) {
+    smt_enc_t *e = f->e;
+    type_id_t elem = type_list_elem(e->prog->mod->types, in->type);
+    uint32_t list = list_of(f, elem);
+    const char *ref = new_ref(f, in);
     if (list == UINT32_MAX) {
         return;
     }
@@ -680,19 +686,7 @@ static const char *read_map_val_of(smt_frame_t *f, uint32_t mi, type_id_t val_ty
 static void exec_map_new(smt_frame_t *f, const ir_inst_t *in) {
     smt_enc_t *e = f->e;
     uint32_t mi = map_of(f, in->type);
-    const char *ref = smt_fmt(e->arena, "(- %" PRIu32 ")", ++e->allocs);
-    f->vals[in->result] = (smt_sym_t){.term = ref};
-    if (f == e->top) {
-        smt_own_t own = {
-            .kind = SMT_OWN_ALLOC,
-            .inst = (uint32_t)(in - f->fn->insts.items),
-            .term = ref,
-            .type = in->type,
-        };
-        if (!array_push(e->arena, &e->own, own)) {
-            e->script->oom = true;
-        }
-    }
+    const char *ref = new_ref(f, in);
     if (mi == UINT32_MAX) {
         return;
     }
@@ -708,6 +702,90 @@ static void exec_map_new(smt_frame_t *f, const ir_inst_t *in) {
         e, smt_fmt(e->arena, "(Array Int (Array %s Bool))", ksort),
         smt_fmt(e->arena, "(store %s %s ((as const (Array %s Bool)) false))",
                 smt_mhas_term(e, &f->st, mi), ref, ksort));
+}
+
+/* Has `ref` hold in the array `arr` what `from` holds. `term` is that of the array now. */
+static void copy_ref(smt_frame_t *f, smt_arr_t *arr, const char *term, const char *sort,
+                     const char *ref, smt_sym_t from) {
+    smt_enc_t *e = f->e;
+    const char *writer = nullptr;
+    if (f->mode != SMT_WALK_PURE) {
+        (void)smt_live_writer_cond(e, arr, from.term, &writer);
+    }
+    const char *doubt = either(writer, either(smt_taint_of(e, arr, from.term), from.doubt));
+    arr->term = smt_define(e, sort,
+                           smt_fmt(e->arena, "(store %s %s (select %s %s))", term, ref, term,
+                                   from.term));
+    smt_taint(e, arr, ref, doubt);
+}
+
+/*
+ * The number of the copy that `in` makes of the list or map `from`. If the task gets the same
+ * one twice, it gets the same copy twice.
+ */
+static const char *copied_ref(smt_frame_t *f, const ir_inst_t *in, const char *from) {
+    smt_enc_t *e = f->e;
+    const char *ref = new_ref(f, in);
+    for (const ir_inst_t *at = in; at > f->fn->insts.items;) {
+        at--;
+        if (at->op != IR_COPY) {
+            continue;
+        }
+        if ((at->flags & IR_F_COPY_MORE) == 0) {
+            break;
+        }
+        if (at->type == in->type) {
+            ref = smt_define(e, "Int",
+                             smt_fmt(e->arena, "(ite (= %s %s) %s %s)", from,
+                                     value(f, at->unop.operand).term, f->vals[at->result].term,
+                                     ref));
+        }
+    }
+    f->vals[in->result].term = ref;
+    return ref;
+}
+
+/* A new list or map with what the old one has. Those within it are not followed. */
+static void exec_copy(smt_frame_t *f, const ir_inst_t *in) {
+    static const char WHY[] = "depends on a copy that a task gets";
+    smt_enc_t *e = f->e;
+    const ir_module_t *mod = e->prog->mod;
+    smt_sym_t from = value(f, in->unop.operand);
+    if (type_is_list(mod->types, in->type)) {
+        type_id_t elem = type_list_elem(mod->types, in->type);
+        uint32_t list = list_of(f, elem);
+        const char *ref = copied_ref(f, in, from.term);
+        if (list == UINT32_MAX) {
+            return;
+        }
+        copy_ref(f, &f->st.len[list], smt_len_term(e, &f->st, list), "(Array Int Int)", ref,
+                 from);
+        if (smt_type_has_heap(mod, elem)) {
+            smt_forget_arr_ref(f, list, false, ref, WHY);
+            return;
+        }
+        copy_ref(f, &f->st.data[list], smt_data_term(e, &f->st, list),
+                 smt_fmt(e->arena, "(Array Int (Array Int %s))", smt_sort(e, elem)), ref, from);
+        return;
+    }
+    const map_sig_t *ms = type_map_sig(mod->types, in->type);
+    uint32_t mi = ms != nullptr ? map_of(f, in->type) : UINT32_MAX;
+    if (mi == UINT32_MAX) {
+        opaque(f, in, WHY);
+        return;
+    }
+    const char *ref = copied_ref(f, in, from.term);
+    if (smt_type_has_heap(mod, ms->val)) {
+        smt_forget_map_ref_if(f, mi, ref, "true", WHY);
+        return;
+    }
+    const char *ksort = smt_sort(e, ms->key);
+    copy_ref(f, &f->st.mlen[mi], smt_mlen_term(e, &f->st, mi), "(Array Int Int)", ref, from);
+    copy_ref(f, &f->st.mhas[mi], smt_mhas_term(e, &f->st, mi),
+             smt_fmt(e->arena, "(Array Int (Array %s Bool))", ksort), ref, from);
+    copy_ref(f, &f->st.mval[mi], smt_mval_term(e, &f->st, mi),
+             smt_fmt(e->arena, "(Array Int (Array %s %s))", ksort, smt_sort(e, ms->val)), ref,
+             from);
 }
 
 static void exec_map_put(smt_frame_t *f, const ir_inst_t *in) {
@@ -1075,6 +1153,9 @@ void smt_exec(smt_frame_t *f, const ir_inst_t *in) {
     case IR_CLOSURE_NEW:
     case IR_CLOSURE_AS:
         opaque(f, in, "depends on a function value");
+        break;
+    case IR_COPY:
+        exec_copy(f, in);
         break;
     case IR_ALLOC:
     case IR_PTR_LOAD:

@@ -98,6 +98,7 @@ bool rc_inst_uses(arena_t *arena, const ir_module_t *mod, const ir_fn_t *fn, con
     case IR_JOIN:
     case IR_UNION_TAG:
     case IR_LIST_LEN:
+    case IR_COPY:
     case IR_STR_LEN:
     case IR_STR_PARSE_INT:
     case IR_STR_PARSE_FLOAT:
@@ -391,6 +392,7 @@ bool rc_compute_may_be_rc(arena_t *arena, const ir_module_t *mod,
                             break;
                         }
                         [[fallthrough]];
+                    case IR_COPY:
                     case IR_MAP_KEYS:
                     case IR_MAP_VALUES:
                     case IR_MAP_ENTRIES:

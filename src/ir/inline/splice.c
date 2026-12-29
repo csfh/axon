@@ -212,6 +212,7 @@ static bool emit_remapped(arena_t *arena, ir_fn_t *caller, ir_inst_t in,
         in.str_build.part_start = start;
         break;
     }
+    case IR_COPY:
     case IR_STR_LEN:
     case IR_STR_PARSE_INT:
     case IR_STR_PARSE_FLOAT:

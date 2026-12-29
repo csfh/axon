@@ -1,6 +1,6 @@
 /*
  * tests/unit/ir/tasks.c - Unit tests for src/ir/tasks/: which changes of lists by tasks are
- * refused, and where.
+ * refused, and where, and which tasks get copies.
  */
 
 #include <stdio.h>
@@ -24,7 +24,7 @@ static void expect(const char *what, const char *src, const char *lines) {
     REQUIRE(!c.check.oom && c.diags.len == 0);
     ir_module_t ir = ir_lower(c.arena, &c.check);
     REQUIRE(ir.ok);
-    CHECK(ir_check_tasks(c.arena, &ir, &c.check, &c.diags));
+    CHECK(ir_check_tasks(c.arena, &ir, &c.check, TASK_COPIES_NONE, &c.diags));
     char got[128] = "";
     for (size_t i = 0; i < c.diags.len; i++) {
         size_t len = strlen(got);
@@ -126,7 +126,7 @@ static void notes(void) {
     REQUIRE(c.arena != nullptr && c.diags.len == 0);
     ir_module_t ir = ir_lower(c.arena, &c.check);
     REQUIRE(ir.ok);
-    CHECK(ir_check_tasks(c.arena, &ir, &c.check, &c.diags));
+    CHECK(ir_check_tasks(c.arena, &ir, &c.check, TASK_COPIES_NONE, &c.diags));
     /* One place, so one error, for whatever task. */
     REQUIRE(c.diags.len == 1);
     CHECK(strcmp(c.diags.items[0].message,
@@ -140,6 +140,133 @@ static void notes(void) {
     arena_destroy(c.arena);
 }
 
+/* How many copies there are in the program `src`, and in `owned` how many tasks own the result. */
+static uint32_t count_copies(const char *what, const char *src, task_copies_t which,
+                             uint32_t *owned) {
+    checked_t c;
+    checked_source(&c, src);
+    if (c.arena == nullptr) {
+        return UINT32_MAX;
+    }
+    if (c.diags.len > 0) {
+        printf("%s: %u: %s\n", what, c.diags.items[0].line, c.diags.items[0].message);
+    }
+    CHECK(!c.check.oom && c.diags.len == 0);
+    ir_module_t ir = ir_lower(c.arena, &c.check);
+    CHECK(ir.ok);
+    CHECK(ir_check_tasks(c.arena, &ir, &c.check, which, &c.diags) && c.diags.len == 0);
+    uint32_t n = 0;
+    *owned = 0;
+    for (size_t f = 0; f < ir.fns.len; f++) {
+        *owned += ir.fns.items[f].owns_result;
+        for (size_t i = 0; i < ir.fns.items[f].insts.len; i++) {
+            n += ir.fns.items[f].insts.items[i].op == IR_COPY;
+        }
+    }
+    arena_destroy(c.arena);
+    return n;
+}
+
+/* The program `src` must have `n` copies, and `n_owned` tasks that own the result. */
+static void expect_both(const char *what, const char *src, uint32_t n, uint32_t n_owned) {
+    uint32_t owned = 0;
+    uint32_t got = count_copies(what, src, TASK_COPIES_NEEDED, &owned);
+    if (got != n || owned != n_owned) {
+        printf("%s: %u copies and %u own, not %u and %u\n", what, got, owned, n, n_owned);
+    }
+    CHECK(got == n && owned == n_owned);
+}
+
+static void expect_copies(const char *what, const char *src, uint32_t n) {
+    expect_both(what, src, n, 0);
+}
+
+static void expect_own(const char *what, const char *src, uint32_t n_owned) {
+    expect_both(what, src, 0, n_owned);
+}
+
+#define XS "~ xs = [5]\n"
+#define READ "$ read = (l) {\n  ^ l[0]\n}\n"
+#define CHANGE "~ xs[0] = 1\n"
+
+static void copies_of_what_changes(void) {
+    expect_copies("changed while it may run", READ XS "+ t = read(xs)\n" CHANGE JOIN, 1);
+    expect_copies("changed after it", READ XS "+ t = read(xs)\n- n = t\n" CHANGE "^ n\n", 0);
+    expect_copies("changed before it", READ XS CHANGE "+ t = read(xs)\n" JOIN, 0);
+    expect_copies("another list changes", READ XS "~ ys = [5]\n+ t = read(ys)\n" CHANGE JOIN, 0);
+    expect_copies("captured", XS "+ t = {\n  ^ xs[0]\n}\n" CHANGE JOIN, 1);
+    expect_copies("a list within it changes",
+                  "$ read = (l) {\n  ^ l[0][0]\n}\n" XS
+                  "$ ls = [xs]\n+ t = read(ls)\n" CHANGE JOIN,
+                  1);
+    expect_copies("in a call", READ XS "$ set = (l) {\n  ~ l[0] = 1\n}\n"
+                          "+ t = read(xs)\nset(xs)\n" JOIN,
+                  1);
+    expect_copies("changed after the join block",
+                  READ XS "- {\n  + read(xs)\n}\n" CHANGE, 0);
+    expect_copies("changed in the next round",
+                  READ XS "* i: 1..3 {\n  + t = read(xs)\n  - n = t\n  ~ xs[0] = n + i\n}\n", 0);
+    expect_copies("not waited for in the round",
+                  READ XS "~ ts = [read]\n$ _ = ts\n- {\n  * i: 1..3 {\n    + read(xs)\n"
+                          "    ~ xs[0] = i\n  }\n}\n",
+                  1);
+}
+
+static void copies_by_type(void) {
+#define BOTH                                                                                       \
+    "% both(xs, ys) {\n  ~ xs\n  ~ ys\n}\n$ read = (l) {\n  ^ l[0]\n}\n@ both {\n  $ run = () {\n"
+    expect_copies("another type changes",
+                  BOTH "    + t = read(.xs)\n    ~ .ys[0] = 'b'\n    - n = t\n    ^ n\n  }\n}\n"
+                       "$ b = both{ xs: [1], ys: ['a'] }\n^ b.run()\n",
+                  0);
+    expect_copies("the same type does",
+                  BOTH "    + t = read(.xs)\n    ~ .ys[0] = 2\n    - n = t\n    ^ n\n  }\n}\n"
+                       "$ b = both{ xs: [1], ys: [1] }\n^ b.run()\n",
+                  1);
+#undef BOTH
+}
+
+static void own_results(void) {
+    expect_own("returned", XS "+ t = {\n  ^ xs\n}\n- ys = t\n^ ys[0]\n", 1);
+    expect_own("returned in a list", XS "+ t = {\n  ^ [xs]\n}\n- ys = t\n^ ys[0][0]\n", 1);
+    expect_own("its own", "+ t = {\n  ^ [5]\n}\n- ys = t\n^ ys[0]\n", 0);
+    expect_own("made in the call", "$ same = (l) {\n  ^ l\n}\n+ t = same([5])\n- ys = t\n^ ys[0]\n",
+               0);
+    expect_own("put into what it returns",
+               "$ join = (l, ls) {\n  ~ ls[] = l\n  ^ ls\n}\n" XS
+               "+ t = join(xs, [[1]])\n- ys = t\n^ ys[0][0]\n",
+               1);
+    expect_own("only read", READ XS "+ t = read(xs)\n" JOIN, 0);
+}
+
+static void copies_for_those_left(void) {
+#define START "$ read = (l) {\n  ^ l[0]\n}\n$ start = (l) {\n  + t = read(l)\n  ^ t\n}\n"
+    expect_copies("the caller changes it", START XS "$ t = start(xs)\n" CHANGE JOIN, 1);
+    expect_copies("no caller does", START XS "$ t = start(xs)\n" JOIN, 0);
+    expect_copies("the function waits for it",
+                  READ "$ run = (l) {\n  + t = read(l)\n  - n = t\n  ^ n\n}\n" XS
+                  "$ n = run(xs)\n" CHANGE "^ n\n",
+                  0);
+#undef START
+}
+
+static void copies_of_functions(void) {
+#define ADD XS "$ add = (x) {\n  ^ xs[0] + x\n}\n$ other = (x) {\n  ^ x\n}\n$ fs = [add, other]\n"
+    expect_copies("a kept function captured it",
+                  ADD "+ t = {\n  $ f = fs[0]\n  ^ f(1)\n}\n" CHANGE JOIN, 1);
+    expect_copies("and it does not change", ADD "+ t = {\n  $ f = fs[0]\n  ^ f(1)\n}\n" JOIN, 0);
+#undef ADD
+}
+
+static void copies_when_watched(void) {
+    /* Other code can come in, so what looks fine now is copied too. */
+    uint32_t owned = 0;
+    CHECK(count_copies("watched", READ XS "+ t = read(xs)\n" JOIN, TASK_COPIES_ALWAYS,
+                       &owned) == 1);
+    CHECK(count_copies("a number", "$ inc = (n) {\n  ^ n + 1\n}\n+ t = inc(1)\n" JOIN,
+                       TASK_COPIES_ALWAYS, &owned) == 0);
+}
+
 int main(void) {
     RUN(arguments);
     RUN(own_lists);
@@ -147,5 +274,11 @@ int main(void) {
     RUN(ways);
     RUN(kept_functions);
     RUN(notes);
+    RUN(copies_of_what_changes);
+    RUN(copies_by_type);
+    RUN(own_results);
+    RUN(copies_for_those_left);
+    RUN(copies_of_functions);
+    RUN(copies_when_watched);
     return test_failures != 0;
 }

@@ -74,6 +74,7 @@ bool inline_analyze_leaf(arena_t *arena, const ir_fn_t *fn, leaf_info_t *out, bo
         case IR_MAP_VALUES:
         case IR_MAP_ENTRIES:
         case IR_STR_BUILD:
+        case IR_COPY:
         case IR_STR_LEN:
         case IR_STR_GET:
         case IR_STR_SLICE:
@@ -331,6 +332,7 @@ static bool compact_values(arena_t *arena, ir_fn_t *fn, bool *oom) {
                     }
                 }
                 break;
+            case IR_COPY:
             case IR_STR_LEN:
             case IR_STR_PARSE_INT:
             case IR_STR_PARSE_FLOAT:

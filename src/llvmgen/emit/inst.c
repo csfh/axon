@@ -265,8 +265,15 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
         }
         for (uint32_t c = 0; c < in->closure_new.arg_count; c++) {
             ir_val_t cv = fn->args.items[in->closure_new.arg_start + c];
-            LLVMValueRef fp = LLVMBuildStructGEP2(g->builder, env_ty, env_ptr, c, "ecsp");
+            LLVMValueRef fp = lg_env_field(g, g->builder, env_ty, env_ptr, c, "ecsp");
             LLVMBuildStore(g->builder, g->vals[cv], fp);
+        }
+        if (g->ir->copies_captures) {
+            LLVMValueRef copy_fn = lg_get_env_copy_fn(g, target_id);
+            if (copy_fn == nullptr) {
+                return;
+            }
+            LLVMBuildStore(g->builder, copy_fn, env_ptr);
         }
         LLVMValueRef thunk = lg_get_closure_thunk(g, target_id, in->type);
         if (thunk == nullptr) {
@@ -287,6 +294,9 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
         out = LLVMBuildInsertValue(g->builder, g->vals[in->closure_as.val], thunk, 0, "clas");
         break;
     }
+    case IR_COPY:
+        lg_emit_copies(g, in);
+        return;
     case IR_ALLOC:
     case IR_LIST_NEW:
     case IR_LIST_LEN:
@@ -585,7 +595,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
             env_ptr = LLVMBuildCall2(g->builder, rfn_ty, rfn, rargs, 3, "tenv");
             for (uint32_t c = 0; c < in->spawn.arg_count; c++) {
                 ir_val_t cv = fn->args.items[in->spawn.arg_start + c];
-                LLVMValueRef fp = LLVMBuildStructGEP2(g->builder, env_ty, env_ptr, c, "tecp");
+                LLVMValueRef fp = lg_env_field(g, g->builder, env_ty, env_ptr, c, "tecp");
                 LLVMBuildStore(g->builder, g->vals[cv], fp);
             }
         }

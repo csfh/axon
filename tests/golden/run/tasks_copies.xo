@@ -1,0 +1,101 @@
+; A task keeps the lists and maps that it gets as they were when it started.
+/ std/io
+/ std/time
+/ std/collections/map
+% box(v) {
+  ~ v
+}
+$ slow = (xs) {
+  time.sleep_ms(20)
+  ^ xs[0]
+}
+; changed while it runs
+~ xs = [1, 2]
++ a = slow(xs)
+~ xs[0] = 99
+- n = a
+io.print("list {n} {xs}")
+; not changed until it is done
++ b = slow(xs)
+- m = b
+~ xs[0] = 100
+io.print("after {m} {xs}")
+; returned
++ c = {
+  ^ xs
+}
+- got = c
+~ ys = got
+~ ys[0] = 7
+io.print("returned {ys} {xs}")
+; maps with lists in shapes in them
+$ m1 = map.make()
+m1.put('a', box{ v: [[1], [2, 3]] })
++ d = {
+  time.sleep_ms(20)
+  | m1.get('a') {
+    $ v {
+      ^ v.v
+    }
+    : {
+      ^ [[0]]
+    }
+  }
+}
+| m1.get('a') {
+  $ v {
+    ~ w = v
+    ~ w.v[0][] = 50
+  }
+  : {}
+}
+m1.put('b', box{ v: [[9]] })
+- dd = d
+io.print("map {dd} {m1.len()} {m1.get('a')}")
+; what a kept function captured
+$ first = (x) {
+  ^ xs[0] + x
+}
+$ other = (x) {
+  ^ x
+}
+~ fs = [first]
+~ fs[] = other
++ e = {
+  time.sleep_ms(20)
+  $ f = fs[0]
+  ^ f(1)
+}
+~ xs[0] = 1000
+- ee = e
+$ g = fs[0]
+io.print("kept {ee} {g(1)}")
+; the same list as two arguments, and within one
+$ both = (p, q) {
+  ^ [p, q[0], q[1]]
+}
+~ ws = [1]
++ bb = both(ws, [ws, [2]])
+- got2 = bb
+~ zs = got2
+~ zs[0][] = 5
+io.print("both {zs} {ws}")
+; more than fit in the short table
+~ many = [[0]]
+* i: 1..40 {
+  ~ many[] = [i]
+  ~ many[] = many[many.len - 1]
+}
++ cc2 = {
+  ^ many
+}
+- cc = cc2
+~ ds = cc
+* i: 0..80 {
+  ~ ds[i][] = 7
+}
+~ total = 0
+* one: ds {
+  ~ total = total + one.len
+}
+io.print("many {ds.len} {total} {many[80]}")

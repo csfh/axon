@@ -215,6 +215,23 @@ xo_list_t *xo_list_new_region(xo_region_t *r, int64_t cap, uint64_t elem_size,
 xo_list_t *xo_list_new_rc(int64_t cap, uint64_t elem_size, uint64_t elem_align,
                           void (*drop_fn)(void *payload));
 void xo_list_reserve(xo_list_t *list, int64_t need, uint64_t elem_size, uint64_t elem_align);
+/*
+ * While a value is copied for a task (runtime/xo_copy.c). `from` and `to` are lists, maps or
+ * what a function captured, and `owner` has the count of `from`.
+ * - `xo_copy_is_shared` returns 1 if others may have what `owner` counts.
+ * - `xo_copy_find` returns the copy that there already is, with one more count, or null.
+ * - `xo_copy_note` keeps that `to` is the copy of `from`. It comes before what is within `from`
+ *   is copied.
+ * - `xo_copy_end` forgets all.
+ */
+uint8_t xo_copy_is_shared(const void *owner);
+void *xo_copy_find(const void *from, const void *owner);
+void xo_copy_note(const void *from, const void *owner, void *to);
+void xo_copy_end(void);
+
+/* A new list with the bytes of the elements of `from`, or null for null. */
+xo_list_t *xo_list_copy(const xo_list_t *from, uint64_t elem_size, uint64_t elem_align,
+                        void (*drop_fn)(void *payload));
 void xo_list_drop_plain(void *payload);
 void xo_list_free_data(void *data);
 /*
@@ -294,6 +311,9 @@ void xo_map_rehash(xo_map_t *m, int64_t new_bucket_cap, uint64_t entry_size);
 void xo_map_make_room(xo_map_t *m, uint64_t entry_size);
 void xo_map_grow_entries(xo_map_t *m, uint64_t entry_size, uint64_t entry_align);
 void xo_map_free_buffers(xo_map_t *m);
+/* A new map with the bytes of the entries of `from`, or null for null. */
+xo_map_t *xo_map_copy(const xo_map_t *from, uint64_t entry_size, uint64_t entry_align,
+                      void (*drop_fn)(void *payload));
 void xo_map_drop_plain(void *payload);
 int64_t xo_map_len(const xo_map_t *m);
 int64_t xo_map_bucket_index(const xo_map_t *m, uint64_t hash);

@@ -130,6 +130,12 @@ typedef enum : uint8_t {
     IR_MAP_KEYS,
     IR_MAP_VALUES,
     IR_MAP_ENTRIES,
+    /*
+     * The value `unop.operand` with new lists and maps in it that have the same contents, however
+     * deep they are. What is in two places of it is in the same places of the copy. Only made
+     * by ir/tasks/copy.c, so that a task keeps the old values.
+     */
+    IR_COPY,
     IR_BINOP,
     IR_UNOP,
     IR_CAST,
@@ -203,6 +209,7 @@ enum : uint8_t {
     IR_F_JOIN_DISCARD = 1u << 2, /* IR_JOIN_FRAME_EXIT: wait for children, discard child errors */
     IR_F_MOVED = 1u << 3,        /* IR_RELEASE_SLOT: a value took the count; only clear the slot */
     IR_F_BY_ADDRESS = 1u << 4,   /* IR_BINOP `==` on lists: the same list, not equal ones */
+    IR_F_COPY_MORE = 1u << 5,    /* IR_COPY: the next in the block is for the same task */
 };
 
 #endif

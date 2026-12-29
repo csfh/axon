@@ -845,24 +845,32 @@ LLVMValueRef lg_get_list_drop_fn(gen_t *g, type_id_t list_ty) {
     return dfn;
 }
 
-/* Builds the LLVM struct type holding a capturing closure's environment payload. */
+/*
+ * Builds the LLVM struct type holding a capturing closure's environment payload: what it captured,
+ * and before that the function that copies it if the module needs it (see lg_get_env_copy_fn).
+ */
 LLVMTypeRef lg_build_env_type(gen_t *g, const ir_fn_t *target) {
-    if (target->ncaptures == 0) {
-        return LLVMStructTypeInContext(g->ctx, nullptr, 0, /*Packed=*/0);
-    }
-    LLVMTypeRef *ftys = arena_alloc(g->arena, target->ncaptures * sizeof *ftys);
+    uint32_t base = g->ir->copies_captures ? 1 : 0;
+    LLVMTypeRef *ftys = arena_alloc(g->arena, (base + target->ncaptures + 1) * sizeof *ftys);
     if (ftys == nullptr) {
         g->oom = true;
         return nullptr;
     }
+    ftys[0] = LLVMPointerTypeInContext(g->ctx, 0);
     for (uint32_t c = 0; c < target->ncaptures; c++) {
         type_id_t cty = target->slots.items[target->captures[c]].type;
-        ftys[c] = lg_llvm_type_of(g, cty);
-        if (ftys[c] == nullptr) {
+        ftys[base + c] = lg_llvm_type_of(g, cty);
+        if (ftys[base + c] == nullptr) {
             return nullptr;
         }
     }
-    return LLVMStructTypeInContext(g->ctx, ftys, target->ncaptures, /*Packed=*/0);
+    return LLVMStructTypeInContext(g->ctx, ftys, base + target->ncaptures, /*Packed=*/0);
+}
+
+/* Where the captured value `c` is in an environment of the type `env_ty`. */
+LLVMValueRef lg_env_field(gen_t *g, LLVMBuilderRef b, LLVMTypeRef env_ty, LLVMValueRef env,
+                          uint32_t c, const char *name) {
+    return LLVMBuildStructGEP2(b, env_ty, env, c + (g->ir->copies_captures ? 1 : 0), name);
 }
 
 /*
@@ -909,7 +917,7 @@ LLVMValueRef lg_get_env_drop_fn(gen_t *g, uint32_t target_id) {
             continue;
         }
         LLVMTypeRef fty = lg_llvm_type_of(g, cty);
-        LLVMValueRef fp = LLVMBuildStructGEP2(b, env_ty, env_ptr, c, "ecp");
+        LLVMValueRef fp = lg_env_field(g, b, env_ty, env_ptr, c, "ecp");
         LLVMValueRef fv = LLVMBuildLoad2(b, fty, fp, "ecv");
         lg_emit_rc_op_raw(g->ctx, g->mod, b, g->ir->types, g->ir->shapes,
                           g->ir->shape_field_types, cty, fv, false);
@@ -1597,9 +1605,10 @@ static void emit_runner_complete_ok(gen_t *g, LLVMValueRef runner, LLVMBuilderRe
  * Emits (once) `internal void @xo.task.run.<sym>(ptr %task, ptr %env)` which:
  *   1. enters the task's own child-ownership join frame,
  *   2. invokes `target_id` (directly or via `@xo.slot.<id>` in hot-swap mode),
- *   3. waits for unjoined child tasks (converting child failure into
+ *   3. copies what others have of the result, if the target `owns_result`,
+ *   4. waits for unjoined child tasks (converting child failure into
  *      `"task failed: ..."` when the body itself succeeded), and
- *   4. stores the completed ok or err outcome on `%task`.
+ *   5. stores the completed ok or err outcome on `%task`.
  */
 LLVMValueRef lg_get_task_runner(gen_t *g, uint32_t target_id) {
     const ir_fn_t *target = &g->ir->fns.items[target_id];
@@ -1670,6 +1679,10 @@ LLVMValueRef lg_get_task_runner(gen_t *g, uint32_t target_id) {
             return nullptr;
         }
         call_val = LLVMBuildCall2(b, callee_ty, g->fn_vals[target_id], cargs, callee_nargs, cname);
+    }
+
+    if (target->owns_result) {
+        call_val = lg_emit_own(g, b, target->return_type, call_val);
     }
 
     type_id_t ok_ty = target->task_ok_type;

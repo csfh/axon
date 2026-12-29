@@ -109,6 +109,12 @@ typedef struct ir_fn_t {
     /* True for synthetic task wrapper functions generated for `+ f(args)` / `+ obj.m(args)`. */
     bool is_task_call_wrapper;
 
+    /*
+     * For `is_task`: it may return lists or maps that others have too. The code around it
+     * copies those of the result, so that they are only its own (ir/tasks/copy.c).
+     */
+    bool owns_result;
+
     /* True when a task body may fail with `str` because an unjoined child task failed. */
     bool has_unjoined_err_children;
 
@@ -191,6 +197,12 @@ typedef struct ir_module_t {
 
     /* What each function may do to its caller's lists, or NULL if not known (ir/effects.h). */
     const ir_call_effects_t *call_effects;
+
+    /*
+     * True when IR_COPY may have to copy what kept functions captured. The captured values then
+     * have the function that copies them before them.
+     */
+    bool copies_captures;
 
     /* True when lowering succeeded without allocation failure. */
     bool ok;

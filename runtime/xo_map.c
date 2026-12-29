@@ -292,6 +292,29 @@ xo_map_t *xo_map_new_rc(uint64_t entry_size, uint64_t entry_align,
     return m;
 }
 
+xo_map_t *xo_map_copy(const xo_map_t *from, uint64_t entry_size, uint64_t entry_align,
+                      void (*drop_fn)(void *payload)) {
+    if (from == nullptr) {
+        return nullptr;
+    }
+    xo_map_t *m = xo_rc_alloc(sizeof(xo_map_t), alignof(xo_map_t),
+                              drop_fn != nullptr ? drop_fn : xo_map_drop_plain);
+    *m = *from;
+    m->owner = m;
+    m->region = nullptr;
+    if (from->entries != nullptr) {
+        m->entries = map_buf_alloc(xo_mul_size((size_t)from->entry_cap, (size_t)entry_size),
+                                   entry_align);
+        memcpy(m->entries, from->entries, (size_t)from->used * (size_t)entry_size);
+    }
+    if (from->buckets != nullptr) {
+        size_t bytes = xo_mul_size((size_t)from->bucket_cap, sizeof(int32_t));
+        m->buckets = map_buf_alloc(bytes, alignof(int32_t));
+        memcpy(m->buckets, from->buckets, bytes);
+    }
+    return m;
+}
+
 void xo_map_rehash(xo_map_t *m, int64_t new_bucket_cap, uint64_t entry_size) {
     if (m == nullptr || new_bucket_cap <= 0) {
         return;

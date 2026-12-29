@@ -274,20 +274,12 @@ static bool report_fn(report_t *r, arena_t *scratch, uint32_t fn_id) {
     return true;
 }
 
-static bool starts_tasks(const ir_module_t *mod) {
-    for (size_t f = 0; f < mod->fns.len; f++) {
-        const ir_fn_t *fn = &mod->fns.items[f];
-        for (size_t i = 0; i < fn->insts.len; i++) {
-            if (fn->insts.items[i].op == IR_SPAWN) {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-bool ir_check_tasks(arena_t *arena, const ir_module_t *mod, check_t *check, diag_array_t *diags) {
-    if (!starts_tasks(mod)) {
+bool ir_check_tasks(arena_t *arena, ir_module_t *mod, check_t *check, task_copies_t copies,
+                    diag_array_t *diags) {
+    /* Other code can come in with what functions captured before that. */
+    mod->copies_captures = copies == TASK_COPIES_ALWAYS;
+    size_t errors = diags->len;
+    if (!tasks_any(mod)) {
         return true;
     }
     report_t r = {.arena = arena, .mod = mod, .check = check, .diags = diags};
@@ -299,6 +291,9 @@ bool ir_check_tasks(arena_t *arena, const ir_module_t *mod, check_t *check, diag
     }
     if (scratch != nullptr) {
         arena_destroy(scratch);
+    }
+    if (ok && diags->len == errors && copies != TASK_COPIES_NONE) {
+        ok = tasks_copy(&r.tasks, mod, copies);
     }
     return ok;
 }

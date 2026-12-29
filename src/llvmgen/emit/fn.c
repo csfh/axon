@@ -45,7 +45,7 @@ static bool use_given_places(gen_t *g, const ir_fn_t *fn) {
         ir_slot_id_t s = fn->captures[c];
         if (!written[s] && !g->slot_is_ptr[s] && lg_passes_address(g, fn->slots.items[s].type)) {
             g->slots[s] =
-                LLVMBuildStructGEP2(g->builder, env_ty, LLVMGetParam(g->cur_fn, 0), c, "capp");
+                lg_env_field(g, g->builder, env_ty, LLVMGetParam(g->cur_fn, 0), c, "capp");
         }
     }
     for (uint32_t p = 0; p < fn->nparams; p++) {
@@ -275,7 +275,7 @@ void lg_emit_fn(gen_t *g, const ir_fn_t *fn) {
                 continue;
             }
             LLVMTypeRef cty = lg_llvm_type_of(g, fn->slots.items[sl].type);
-            LLVMValueRef cp = LLVMBuildStructGEP2(g->builder, env_ty, env_ptr, c, "capp");
+            LLVMValueRef cp = lg_env_field(g, g->builder, env_ty, env_ptr, c, "capp");
             LLVMValueRef cv = LLVMBuildLoad2(g->builder, cty, cp, "capv");
             LLVMBuildStore(g->builder, cv, g->slots[sl]);
         }

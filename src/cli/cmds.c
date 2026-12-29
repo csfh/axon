@@ -205,7 +205,7 @@ int xo_cli_cmd_check(int argc, char **argv) {
     if (diags.len == 0 && !check.has_errors && status == 0) {
         /* What tasks change is only known once it is lowered. */
         ir_module_t ir = ir_lower(arena, &check);
-        if (ir.oom || (ir.ok && !ir_check_tasks(arena, &ir, &check, &diags))) {
+        if (ir.oom || (ir.ok && !ir_check_tasks(arena, &ir, &check, TASK_COPIES_NONE, &diags))) {
             fprintf(stderr, "xo check: out of memory\n");
             arena_destroy(arena);
             return 1;

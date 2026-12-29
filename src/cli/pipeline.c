@@ -103,7 +103,7 @@ static int lower_program(arena_t *arena, const char *command, const char *path,
         }
         return 1;
     }
-    if (!ir_check_tasks(arena, out_ir, checked, &diags) ||
+    if (!ir_check_tasks(arena, out_ir, checked, TASK_COPIES_NEEDED, &diags) ||
         !xo_cli_print_diags_mods(arena, path, &mods, &diags, &checked->notes)) {
         fprintf(stderr, "xo %s: out of memory\n", command);
         return 1;

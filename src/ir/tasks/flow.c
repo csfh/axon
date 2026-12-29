@@ -117,8 +117,7 @@ static bool put_inner(flow_t *f, objset_t *dst, const objset_t *src, type_id_t t
     return any;
 }
 
-/* Sets `f->reached` to all that is within the objects of `src`, however deep. */
-static void reach(flow_t *f, const objset_t *src) {
+void flow_reach(flow_t *f, const objset_t *src) {
     objset_t *all = &f->reached;
     /* This one is in the order of discovery, so `seen` says what is in it. */
     all->len = 0;
@@ -188,7 +187,7 @@ const objset_t *flow_given(flow_t *f, const ir_inst_t *in, uint32_t callee, uint
     if (obj % 2 == 0) {
         return &f->given;
     }
-    reach(f, &f->given);
+    flow_reach(f, &f->given);
     return &f->reached;
 }
 
@@ -619,7 +618,7 @@ static void go_to(flow_t *f, ir_block_id_t block) {
 /* Sets the bits of the inputs that are within `obj`, which this function made. */
 static bool sum_up_within(flow_t *f, uint64_t *bits, uint32_t obj) {
     bool any = false;
-    reach(f, &(objset_t){.items = &obj, .len = 1});
+    flow_reach(f, &(objset_t){.items = &obj, .len = 1});
     for (uint32_t i = 0; i < f->reached.len; i++) {
         any |= f->reached.items[i] < 2 * f->ninputs && bitset_set(bits, f->reached.items[i]);
     }
@@ -693,7 +692,7 @@ bool flow_run(flow_t *f, tasks_t *t, arena_t *arena, uint32_t fn_id) {
     for (uint32_t o = 0; o < 2 * f->ninputs; o++) {
         (void)put(f, &f->named, o);
     }
-    reach(f, &f->named);
+    flow_reach(f, &f->named);
     for (uint32_t i = 0; i < f->named.len + f->reached.len; i++) {
         (void)bitset_set(f->shared, i < f->named.len ? f->named.items[i]
                                                      : f->reached.items[i - f->named.len]);
@@ -754,4 +753,70 @@ bool tasks_summarize(tasks_t *t) {
         arena_destroy(scratch);
     }
     return ok;
+}
+
+static bool add_changed(flow_t *f, uint32_t obj, uint32_t box, changed_array_t *out) {
+    if (!flow_may_be(f, obj, box)) {
+        return true;
+    }
+    return array_push(f->arena, out, ((changed_t){.obj = obj, .box = box}));
+}
+
+static bool add_changes(flow_t *f, const ir_inst_t *in, uint32_t callee, changed_array_t *out) {
+    const change_array_t *changes = &f->t->fns[callee].changes;
+    for (size_t i = 0; i < changes->len; i++) {
+        const change_t *change = &changes->items[i];
+        const objset_t *given = flow_given(f, in, callee, change->obj);
+        for (uint32_t k = 0; k < given->len; k++) {
+            if (!add_changed(f, given->items[k], change->box, out)) {
+                return false;
+            }
+        }
+    }
+    return !f->oom;
+}
+
+bool flow_changes(flow_t *f, uint32_t inst, changed_array_t *out) {
+    const ir_inst_t *in = &f->fn->insts.items[inst];
+    ir_val_t boxes = IR_VAL_NONE;
+    switch (in->op) {
+    case IR_LIST_SET:
+        boxes = in->list_set.list;
+        break;
+    case IR_LIST_PUSH:
+    case IR_LIST_SORT:
+    case IR_LIST_RESERVE:
+        boxes = in->binop.lhs;
+        break;
+    case IR_MAP_PUT:
+    case IR_MAP_SEED:
+    case IR_MAP_REMOVE:
+        boxes = in->map_op.map;
+        break;
+    case IR_CALL:
+        return in->call.target >= f->t->mod->fns.len ||
+               add_changes(f, in, in->call.target, out);
+    case IR_CALL_INDIRECT:
+        for (size_t i = 0; i < f->t->kept.len; i++) {
+            const kept_t *one = &f->t->kept.items[i];
+            if (one->type == f->types[in->call_indirect.callee] &&
+                !add_changes(f, in, one->fn, out)) {
+                return false;
+            }
+        }
+        return true;
+    default:
+        /* A task only changes its own. */
+        return true;
+    }
+    if (boxes >= f->fn->nvalues) {
+        return true;
+    }
+    const objset_t *changed = val_set(f, boxes);
+    for (uint32_t i = 0; i < changed->len; i++) {
+        if (!add_changed(f, changed->items[i], f->t->box_of[f->types[boxes]], out)) {
+            return false;
+        }
+    }
+    return true;
 }

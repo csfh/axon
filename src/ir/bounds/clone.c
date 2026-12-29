@@ -457,6 +457,7 @@ bool bounds_clone_loop_unchecked(arena_t *arena, ir_fn_t *fn,
                 in.str_build.part_start = start;
                 break;
             }
+            case IR_COPY:
             case IR_STR_LEN:
             case IR_STR_PARSE_INT:
             case IR_STR_PARSE_FLOAT:

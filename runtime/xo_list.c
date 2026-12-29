@@ -173,6 +173,19 @@ void xo_list_reserve(xo_list_t *list, int64_t need, uint64_t elem_size, uint64_t
     list->cap = new_cap;
 }
 
+xo_list_t *xo_list_copy(const xo_list_t *from, uint64_t elem_size, uint64_t elem_align,
+                        void (*drop_fn)(void *payload)) {
+    if (from == nullptr) {
+        return nullptr;
+    }
+    xo_list_t *list = xo_list_new_rc(from->len, elem_size, elem_align, drop_fn);
+    if (list->data != nullptr) {
+        memcpy(list->data, from->data, (size_t)from->len * (size_t)elem_size);
+    }
+    list->len = from->len;
+    return list;
+}
+
 void xo_list_drop_plain(void *payload) {
     if (payload == nullptr) {
         return;

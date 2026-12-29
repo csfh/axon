@@ -325,9 +325,11 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
     }
     hash_type(h, mod, fn->return_type, 0);
     /* Task metadata affects runner thunk codegen and error wrapping. */
+    xo_blake3_u8(h, mod->copies_captures ? 1u : 0u);
     xo_blake3_u8(h, fn->is_task ? 1u : 0u);
     if (fn->is_task) {
         xo_blake3_u8(h, fn->is_task_call_wrapper ? 1u : 0u);
+        xo_blake3_u8(h, fn->owns_result ? 1u : 0u);
         xo_blake3_u8(h, fn->has_unjoined_err_children ? 1u : 0u);
         hash_type(h, mod, fn->task_ok_type, 0);
         hash_type(h, mod, fn->task_err_type, 0);
@@ -551,6 +553,7 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
                     }
                 }
                 break;
+            case IR_COPY:
             case IR_STR_LEN:
             case IR_STR_PARSE_INT:
             case IR_STR_PARSE_FLOAT:

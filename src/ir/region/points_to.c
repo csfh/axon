@@ -509,6 +509,20 @@ bool region_solve_points_to(fn_ctx_t *ctx, const call_summary_t *summaries, regi
                         changed = true;
                     }
                     break;
+                case IR_COPY:
+                    /* The copy is on the RC heap, and has the texts of what it is made of. */
+                    if (in->unop.operand < fn->nvalues) {
+                        for (uint32_t a = 0; a < nalloc; a++) {
+                            if (bitset_test(&pts_val[in->unop.operand * nw], a)) {
+                                changed |= region_promote_alloc_to_rc(a, place_kind, place_ls);
+                            }
+                        }
+                    }
+                    if (in->result < fn->nvalues && !is_rc_val[in->result]) {
+                        is_rc_val[in->result] = true;
+                        changed = true;
+                    }
+                    break;
                 case IR_SPAWN:
                     /* Every capture / call-body arg escapes across threads onto the RC heap. */
                     for (uint32_t k = 0; k < in->spawn.arg_count; k++) {

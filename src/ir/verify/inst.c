@@ -86,6 +86,7 @@ bool ir_verify_inst(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
     case IR_MAP_VALUES:
     case IR_MAP_ENTRIES:
     case IR_STR_BUILD:
+    case IR_COPY:
     case IR_STR_LEN:
     case IR_STR_GET:
     case IR_STR_SLICE:

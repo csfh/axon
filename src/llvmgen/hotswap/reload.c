@@ -87,7 +87,7 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
         arena_destroy(arena);
         return false;
     }
-    if (!ir_check_tasks(arena, &ir, &check, &diags)) {
+    if (!ir_check_tasks(arena, &ir, &check, TASK_COPIES_ALWAYS, &diags)) {
         hs_set_err_buf(err_buf, err_cap, "out of memory checking tasks");
         arena_destroy(arena);
         return false;
