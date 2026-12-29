@@ -1,0 +1,73 @@
+shape things_point
+  ~ field x: f32
+  ~ field y: f32
+shape things_event
+  ~ field : things_event
+shape things_key_event
+  ~ field type: ui32
+  ~ field code: ui16
+  ~ field down: bool
+shape things_move_event
+  ~ field type: ui32
+  ~ field to: things_point
+  ~ field who: i8 *
+instance 0 <main>() -> unit
+  #12 bind_item: things_point $ sym 21 point slot 11:12
+  #20 number: f32
+  #21 named_struct: things_point
+  #23 bind_item: things_event ~ sym 22 event slot 11:13
+  #26 bind_item: bool $ sym 23 more slot 11:14
+  #29 field: (bool, things_event)
+  #31 call: bool
+  #32 ident: things_event sym 22 event
+  #33 unary: things_event *
+  #35 bind_item: fn#37 $ sym 19 double slot 11:10
+  #37 function: fn#37
+  #48 bind_item: fn#50 $ sym 20 kind slot 11:11
+  #50 function: fn#50
+  #56 spawn: task(f32, never) $ sym 26 a slot 11:15
+  #58 ident: fn#37 sym 19 double
+  #59 call: f32 -> instance 1
+  #60 spawn: task(ui32, never) $ sym 27 b slot 11:16
+  #62 ident: fn#50 sym 20 kind
+  #63 call: ui32 -> instance 2
+  #64 join: f32 $ sym 28 x slot 11:17
+  #66 ident: task(f32, never) sym 26 a
+  #67 join: ui32 $ sym 29 y slot 11:18
+  #69 ident: task(ui32, never) sym 27 b
+  #72 field: fn#83
+  #74 call: unit -> instance 3
+  #75 string: str
+  #81 bind_item: fn#83 $ sym 1 print slot 0:0
+  #83 function: fn#83
+  #93 bind_item: fn#95 $ sym 2 write slot 0:1
+  #95 function: fn#95
+  #110 bind_item: fn#112 $ sym 3 write_range slot 0:2
+  #112 function: fn#112
+  #127 bind_item: fn#129 $ sym 4 hold slot 0:3
+  #129 function: fn#129
+  #137 bind_item: fn#139 $ sym 5 held slot 0:4
+  #139 function: fn#139
+  #147 bind_item: fn#149 $ sym 6 eprint slot 0:5
+  #149 function: fn#149
+  #168 bind_item: fn#170 $ sym 7 read slot 0:6
+  #170 function: fn#170
+  #178 bind_item: fn#180 $ sym 8 read_lines slot 0:7
+  #180 function: fn#180
+  #188 bind_item: fn#190 $ sym 9 is_stdin_tty slot 0:8
+  #190 function: fn#190
+  #201 bind_item: fn#203 $ sym 10 is_stdout_tty slot 0:9
+  #203 function: fn#203
+instance 1 double() -> f32
+  #40 ident: things_point sym 24 point
+  #41 field: f32
+  #43 ident: things_point sym 24 point
+  #44 field: f32
+  #46 binary: f32
+instance 2 kind() -> ui32
+  #53 ident: things_event sym 25 event
+  #54 field: ui32
+instance 3 print(str) -> unit
+  #84 ident: str param sym 11 x slot 1:0
+  #90 call: unit
+  #91 ident: str sym 11 x

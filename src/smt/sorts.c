@@ -139,6 +139,7 @@ static const char *mangle(smt_enc_t *e, type_id_t type, uint32_t depth) {
         return smt_fmt(e->arena, "task%" PRIu32, type);
     case TYPE_KIND_SYNC:
         return smt_fmt(e->arena, "Y<%s>", mangle(e, t->elem_type, depth + 1));
+    case TYPE_KIND_C_BYTES:
     case TYPE_KIND_C_PTR:
         return smt_fmt(e->arena, "ptr%" PRIu32, type);
     case TYPE_KIND_NEVER:

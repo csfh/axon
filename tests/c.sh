@@ -55,6 +55,35 @@ wait_for() {
     [ "$waited" -lt 200 ]
 }
 
+# The examples, if their libraries are here. The game is only checked, since it takes a player.
+root=$(pwd)
+case $BIN in
+/*) xo=$BIN ;;
+*) xo=$root/$BIN ;;
+esac
+if pkg-config --exists sqlite3 2>/dev/null; then
+    notes=$root/examples/c/notes.xo
+    if (cd "$tmp_dir" && "$xo" run "$notes" -- add "buy milk" && "$xo" run "$notes" -- add tea &&
+        "$xo" run "$notes" -- done 2 && "$xo" run "$notes") >"$tmp_out" 2>"$tmp_err" &&
+        [ "$(cat "$tmp_out")" = "[ ] 1 buy milk
+[x] 2 tea" ]; then
+        pass example_notes
+    else
+        fail example_notes
+    fi
+else
+    printf '  skip example_notes: no sqlite3\n'
+fi
+if pkg-config --exists sdl3 2>/dev/null; then
+    if "$BIN" check examples/c/game.xo >"$tmp_out" 2>"$tmp_err"; then
+        pass example_game
+    else
+        fail example_game
+    fi
+else
+    printf '  skip example_game: no sdl3\n'
+fi
+
 lib="$tmp_dir/lib"
 mkdir "$lib"
 export PKG_CONFIG_PATH="$lib"

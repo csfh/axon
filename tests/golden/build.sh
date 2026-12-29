@@ -132,6 +132,8 @@ for name in \
     c_text \
     c_pointers \
     c_tasks \
+    c_structs \
+    c_unions \
     str_match \
     str_shapes \
     str_return \

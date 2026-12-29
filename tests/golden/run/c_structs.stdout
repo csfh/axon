@@ -1,0 +1,11 @@
+things_point{ x: 3, y: 4.5 } 13.5 things_point{ x: 6, y: 4.5 } 27 _ |
+things_point{ x: 0, y: 0 } things_point{ x: -1, y: 0.5 } 4 -4 7 |
+things_point{ x: 11, y: 2.5 } 3 2 | 0
+things_point{ x: 3, y: 4.5 } _
+things_point{ x: 1.5, y: -2.5 } -3 0.25 | 9 |
+[things_point{ x: 3, y: 4.5 }, things_point{ x: 1, y: 2 }, things_point{ x: 6, y: 4.5 }] 120
+ball{ at: things_point{ x: 5, y: 6 }, hits: 0 }
+20 7 8
+[0, 1] 1055
+things_point{ x: 1.5, y: -2.5 }
+[{"x":3,"y":4.5},{"x":1,"y":2},{"x":6,"y":4.5}]

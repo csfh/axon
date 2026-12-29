@@ -199,6 +199,13 @@ typedef enum : uint8_t {
      * value for each ref with `is_out`: unit for none, the value itself for one, else a tuple.
      */
     IR_CCALL,
+    /*
+     * Reads a value at an address that a C library gave: `c_load`. NULL stops the program. C may
+     * change what is there in any call.
+     */
+    IR_C_LOAD,
+    /* A member of the C union `unop.operand`: its first bytes, as a value of the type `type`. */
+    IR_C_MEMBER,
 } ir_op_t;
 
 /* What a contract clause, and each IR_CHECK of it, states. */

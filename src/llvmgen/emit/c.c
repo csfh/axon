@@ -1,5 +1,6 @@
 /*
- * llvmgen/emit/c.c - Code for IR_CCALL: calls straight to a function in a C library.
+ * llvmgen/emit/c.c - Code for calls straight to a function in a C library (IR_CCALL), and for
+ * reading what is at a pointer that one gave (IR_C_LOAD) or in a union (IR_C_MEMBER).
  *
  * What goes over to C
  * -------------------
@@ -241,4 +242,65 @@ LLVMValueRef lg_emit_ccall(gen_t *g, const ir_inst_t *in) {
         }
     }
     return out;
+}
+
+/* Stops the program if the pointer `at`, of the type `type`, is NULL. */
+static void check_null(gen_t *g, LLVMValueRef at, type_id_t type) {
+    LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
+    LLVMBasicBlockRef null_bb = LLVMAppendBasicBlockInContext(g->ctx, g->cur_fn, "c.null");
+    LLVMBasicBlockRef next_bb = LLVMAppendBasicBlockInContext(g->ctx, g->cur_fn, "c.there");
+    LLVMValueRef is_null = LLVMBuildIsNull(g->builder, at, "c.isnull");
+    LLVMBuildCondBr(g->builder, is_null, null_bb, next_bb);
+    LLVMPositionBuilderAtEnd(g->builder, null_bb);
+    const char *name = g->ir->c->types.items[type_get(g->ir->types, type)->c_type].name;
+    LLVMValueRef text = add_constant(
+        g, LLVMConstStringInContext2(g->ctx, name, strlen(name), /*DontNullTerminate=*/0),
+        "c.type");
+    LLVMTypeRef fn_ty = nullptr;
+    LLVMValueRef fn = lg_get_rt_helper(g->mod, g->ctx, "xo_c_null", &ptr_ty, 1, &fn_ty);
+    LLVMBuildCall2(g->builder, fn_ty, fn, &text, 1, "");
+    LLVMBuildUnreachable(g->builder);
+    LLVMPositionBuilderAtEnd(g->builder, next_bb);
+}
+
+LLVMValueRef lg_emit_c_load(gen_t *g, const ir_inst_t *in) {
+    LLVMTypeRef i8_ty = LLVMInt8TypeInContext(g->ctx);
+    LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
+    LLVMTypeRef type = lg_llvm_type_of(g, in->type);
+    LLVMValueRef at = g->vals[in->c_load.ptr];
+    if (type == nullptr) {
+        return nullptr;
+    }
+    check_null(g, at, in->aux_type);
+    if (in->c_load.index != IR_VAL_NONE) {
+        LLVMValueRef index = g->vals[in->c_load.index];
+        index = type_is_signed_int(in->c_load.index_type)
+                    ? LLVMBuildSExtOrBitCast(g->builder, index, i64_ty, "c.i")
+                    : LLVMBuildZExtOrBitCast(g->builder, index, i64_ty, "c.i");
+        LLVMValueRef bytes = LLVMBuildMul(g->builder, index,
+                                          LLVMConstInt(i64_ty, in->c_load.stride, 0), "c.bytes");
+        at = LLVMBuildGEP2(g->builder, i8_ty, at, &bytes, 1, "c.elem");
+    }
+    if (in->c_load.offset > 0) {
+        LLVMValueRef offset = LLVMConstInt(i64_ty, in->c_load.offset, 0);
+        at = LLVMBuildGEP2(g->builder, i8_ty, at, &offset, 1, "c.field");
+    }
+    uint32_t align = in->c_load.align;
+    while (in->c_load.offset % align != 0) {
+        align /= 2;
+    }
+    LLVMValueRef load = LLVMBuildLoad2(g->builder, type, at, "c.value");
+    LLVMSetAlignment(load, align);
+    return load;
+}
+
+LLVMValueRef lg_emit_c_member(gen_t *g, const ir_inst_t *in) {
+    LLVMValueRef v = g->vals[in->unop.operand];
+    LLVMTypeRef type = lg_llvm_type_of(g, in->type);
+    if (type == nullptr) {
+        return nullptr;
+    }
+    LLVMValueRef at = lg_entry_alloca(g, LLVMTypeOf(v), "c.union");
+    LLVMBuildStore(g->builder, v, at);
+    return LLVMBuildLoad2(g->builder, type, at, "c.member");
 }

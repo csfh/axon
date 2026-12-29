@@ -607,6 +607,17 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                         fprintf(out, "%s%%%" PRIu32, k > 0 ? ", " : " ", in->rtcall.args[k]);
                     }
                     break;
+                case IR_C_LOAD:
+                    fprintf(out, "%%%" PRIu32 " = c.load %%%" PRIu32, in->result, in->c_load.ptr);
+                    if (in->c_load.index != IR_VAL_NONE) {
+                        fprintf(out, "[%%%" PRIu32 "]", in->c_load.index);
+                    }
+                    fprintf(out, " + %" PRIu32, in->c_load.offset);
+                    break;
+                case IR_C_MEMBER:
+                    fprintf(out, "%%%" PRIu32 " = c.member %%%" PRIu32, in->result,
+                            in->unop.operand);
+                    break;
                 case IR_CCALL: {
                     if (in->result != IR_VAL_NONE) {
                         fprintf(out, "%%%" PRIu32 " = ", in->result);

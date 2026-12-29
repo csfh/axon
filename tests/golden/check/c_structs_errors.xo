@@ -1,0 +1,63 @@
+; Mistakes with structs and unions of C, and with what is behind its pointers.
+/ std/io
+/ std/json
+/ c/things
+
+$ n = 3
+$ a = things.point{ z: 1 }
+$ b = things.point{ x: 1, x: 2 }
+$ c = things.point{ x: n }
+$ d = things.rect{ kind: 300, at: things.key_event{} }
+$ e = things.move_event{ who: 'me', type: 1 }
+$ f = things.move_event{ who: 3 }
+$ g = things.event{ type: 3 }
+$ h = things.picture{ w: 1 }
+$ i = things.tight{ a: 1 }
+$ j = things.box{ x: 1 }
+$ k = things.nope{ x: n }
+$ l = things.add{ x: n }
+$ m = things.labeled{ label: 0 }
+io.print("{a} {b} {c} {d.kind} {e.type} {f.type} {g.type} {h} {i} {j} {k} {l} {m.id}")
+
+~ point = things.point{ x: 1 }
+~ point.z = 3
+~ point.x = 'a'
+~ point.x = n
+things.move(&point, 1, 1)
+$ area = things.area(point)
+$ length = things.length_of(point)
+io.print("{point.z} {area} {length}")
+
+~ tight
+things.tighten(&tight)
+
+~ event
+$ more = things.next_event(&event)
+~ event.type = 3
+~ event.key.code = 3
+io.print("{more} {event.space} {event}")
+io.print(event)
+io.print(event == event)
+$ moved = event.move
+io.print(moved)
+io.print("{moved.who} {things.labeled{}}")
+
+~ shape = things.shape{ kind: 1, radius: 2, green: 3 }
+~ shape.w = 1
+~ shape.red = 1
+io.print("{shape.kind} {shape.blue}")
+
+~ picture = things.picture_of(1)
+~ picture.w = 3
+~ picture.pixels[0] = 3
+io.print("{picture.sizes} {picture.odd} {picture.nope} {picture[1].w} {picture['a']}")
+
+~ box
+$ status = things.open('a', 1, &box)
+io.print("{status} {box.value} {box[0]}")
+io.print("{things.any(box)[0]}")
+
+io.print(json.write(box))
+io.print(json.write(things.rect{ kind: 1 }))
+io.print(json.write(event))
+io.print(json.write(point))

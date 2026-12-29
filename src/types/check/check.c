@@ -37,6 +37,13 @@ static bool init_shape_fields(checker_t *k) {
             ck_set_oom(k);
             return false;
         }
+        if (shape->is_c) {
+            if (!ck_set_c_field_types(k, shape, c->shape_field_types[s])) {
+                ck_set_oom(k);
+                return false;
+            }
+            continue;
+        }
         for (uint32_t f = 0; f < shape->nfields; f++) {
             /* An open field only has a type here when it has a default. */
             bool open = shape->open != nullptr && shape->open[f];
@@ -298,6 +305,7 @@ static check_t check_once(arena_t *arena, const ast_t *ast, const struct module_
         c.oom = true;
         return c;
     }
+    c.types.c_shapes = c.names.c_shapes;
     if (c.names.shapes.len > 0) {
         type_table_set_shape_names(&c.types, c.names.shape_names, (uint32_t)c.names.shapes.len);
     }

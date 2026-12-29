@@ -1,0 +1,51 @@
+; Fields of C structs are followed. Nothing is known about unions, and about what C can change.
+/ c/things
+
+$ kept = (n) [
+  ^ . == n
+] {
+  ~ e = things.key_event{ type: n, code: 3 }
+  ~ e.code = 4
+  ^ e.type
+}
+
+$ zero = () [
+  ^ . == 0
+] {
+  $ e = things.key_event{}
+  ^ e.type
+}
+
+$ written = () [
+  ^ . == 0
+] {
+  ~ rect = things.rect{ kind: 0 }
+  things.move(&rect, 1, 1)
+  ^ rect.kind
+}
+
+$ in_union = () [
+  ^ . == 0
+] {
+  $ e = things.event{}
+  ^ e.type
+}
+
+$ behind = () [
+  ^ . == 3
+] {
+  ^ things.picture_of(1).w
+}
+
+$ same = (picture) [
+  ^ . == 0
+] {
+  ^ picture.w - picture.w
+}
+
+kept(<ui32> 5)
+zero()
+written()
+in_union()
+behind()
+same(things.picture_of(1))

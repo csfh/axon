@@ -99,7 +99,9 @@ bool ir_verify_check_val_use(const ir_module_t *mod, const ir_fn_t *fn, ir_block
                   fn->id, bb, ctx_name, v);
         return false;
     }
-    if (want_ty != TYPE_NONE && val_ty[v] != want_ty) {
+    /* A `void *` of C fits any other pointer, and they are all the same to the code. */
+    bool pointers = type_is_c_ptr(mod->types, want_ty) && type_is_c_ptr(mod->types, val_ty[v]);
+    if (want_ty != TYPE_NONE && val_ty[v] != want_ty && !pointers) {
         char a[32];
         char b[32];
         ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32 " block %" PRIu32

@@ -1,0 +1,47 @@
+; Unions of C, and what is behind pointers that C gives.
+/ std/io
+/ c/things
+
+$ code = (event) {
+  ? event.type == 1 {
+    ^ <i64> event.key.code
+  }
+  ^ 0 - 1
+}
+
+~ event
+* things.next_event(&event) {
+  ? event.type == 2 {
+    io.print("moved to {event.move.to} {event.move.to.y} {event.move.who == 0}")
+  }
+  : {
+    io.print("key {event.key.code} {event.key.down} {code(event)}")
+  }
+}
+$ none = things.event{}
+~ events = [none]
+things.next_event(&event)
+~ events[] = event
+io.print("{events[0].type} {events[1].type} {code(events[1])} {code(none)}")
+
+; What is in a part without a name is read as if it were a field.
+~ shape
+things.make_shape(&shape, 4)
+~ shape.kind = shape.kind + <i32> 1
+io.print("{shape.kind} {shape.radius} {shape.w} {shape.h} {shape.red} {shape.green}")
+
+$ picture = things.picture_of(3)
+$ second = picture.next
+$ i = <ui8> 2
+io.print("{picture.w} {picture.h} {picture.pixels[0]} {picture.pixels[i]} {picture.pixels[i + 3]}")
+io.print("{picture.center} {picture.center.x} {second.w} {second.pixels[0]} {second.next == 0}")
+
+~ len
+$ keys = things.keys(&len)
+~ down = 0
+* k: 0..<i64> len - 1 {
+  ? keys[k] {
+    ~ down = down + k
+  }
+}
+io.print("{len} {down} {keys[3]} {keys[<ui8> 4]}")

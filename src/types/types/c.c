@@ -10,6 +10,11 @@ bool type_is_c_ptr(const type_table_t *table, type_id_t id) {
     return type != nullptr && type->kind == TYPE_KIND_C_PTR;
 }
 
+bool type_is_c_bytes(const type_table_t *table, type_id_t id) {
+    const type_t *type = type_get(table, id);
+    return type != nullptr && type->kind == TYPE_KIND_C_BYTES;
+}
+
 type_id_t type_of_c(type_table_t *table, uint32_t c_type) {
     if (table->c == nullptr || c_type >= table->c->types.len) {
         return TYPE_NONE;
@@ -22,12 +27,19 @@ type_id_t type_of_c(type_table_t *table, uint32_t c_type) {
         return type->num;
     case C_PTR:
         return type_intern(table, (type_t){.kind = TYPE_KIND_C_PTR, .c_type = c_type});
-    case C_RECORD:
+    case C_RECORD: {
+        uint32_t shape = table->c_shapes != nullptr ? table->c_shapes[type->of] : UINT32_MAX;
+        return shape != UINT32_MAX ? type_shape(table, shape) : TYPE_NONE;
+    }
     case C_FN:
     case C_OTHER:
         break;
     }
     return TYPE_NONE;
+}
+
+type_id_t type_c_bytes(type_table_t *table, uint32_t c_type) {
+    return type_intern(table, (type_t){.kind = TYPE_KIND_C_BYTES, .c_type = c_type});
 }
 
 type_id_t type_find_c(const type_table_t *table, uint32_t c_type) {
@@ -37,6 +49,10 @@ type_id_t type_find_c(const type_table_t *table, uint32_t c_type) {
         if (one->kind == TYPE_KIND_C_PTR && one->c_type == c_type) {
             return (type_id_t)i;
         }
+    }
+    if (type->kind == C_RECORD && table->c_shapes != nullptr &&
+        table->c_shapes[type->of] != UINT32_MAX) {
+        return type_find_shape(table, table->c_shapes[type->of]);
     }
     return type->kind == C_VOID ? TYPE_UNIT : type->kind == C_NUM ? type->num : TYPE_NONE;
 }

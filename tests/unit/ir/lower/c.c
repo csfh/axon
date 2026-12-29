@@ -22,9 +22,15 @@ static const char SOURCE[] = "/ c/things\n"
                              "things.size(&w, 0)\n"
                              "^ w\n";
 
-/* The module for SOURCE. Its `ok` is false if anything goes wrong. */
-static ir_module_t lower(arena_t *arena) {
-    str_t src = {.ptr = SOURCE, .len = strlen(SOURCE)};
+static const char READS[] = "/ c/things\n"
+                            "~ event\n"
+                            "things.next_event(&event)\n"
+                            "$ picture = things.picture_of(1)\n"
+                            "^ <i64> event.type + <i64> picture.pixels[2] + <i64> picture.h\n";
+
+/* The module for `source`. Its `ok` is false if anything goes wrong. */
+static ir_module_t lower_text(arena_t *arena, const char *source) {
+    str_t src = {.ptr = source, .len = strlen(source)};
     module_graph_t mods = loader_load(arena, "test.xo", src, "test");
     diag_array_t diags = {0};
     check_t check = check_modules(arena, &mods, &diags);
@@ -40,15 +46,23 @@ static ir_module_t lower(arena_t *arena) {
     return ir_lower(arena, kept);
 }
 
-/* The `nth` call of a C function in `<main>`, or NULL. */
-static ir_inst_t *find_call(ir_module_t *ir, int nth) {
+static ir_module_t lower(arena_t *arena) {
+    return lower_text(arena, SOURCE);
+}
+
+/* The `nth` instruction `op` in `<main>`, or NULL. */
+static ir_inst_t *find_op(ir_module_t *ir, ir_op_t op, int nth) {
     ir_fn_t *fn = &ir->fns.items[0];
     for (size_t i = 0; i < fn->insts.len; i++) {
-        if (fn->insts.items[i].op == IR_CCALL && nth-- == 0) {
+        if (fn->insts.items[i].op == op && nth-- == 0) {
             return &fn->insts.items[i];
         }
     }
     return nullptr;
+}
+
+static ir_inst_t *find_call(ir_module_t *ir, int nth) {
+    return find_op(ir, IR_CCALL, nth);
 }
 
 static void test_calls(void) {
@@ -142,9 +156,42 @@ static void test_hash(void) {
     }
 }
 
+enum { NO_ALIGN, FLOAT_INDEX, NOT_A_PTR, NOT_A_UNION, NREADS_WRONG };
+
+/* What is behind a pointer, and a member of a union. */
+static void test_reads(void) {
+    for (int wrong = -1; wrong < NREADS_WRONG; wrong++) {
+        arena_t *arena = arena_create(256 * 1024);
+        REQUIRE(arena != nullptr);
+        ir_module_t ir = lower_text(arena, READS);
+        REQUIRE(ir.ok);
+        ir_inst_t *member = find_op(&ir, IR_C_MEMBER, 0);
+        ir_inst_t *pixels = find_op(&ir, IR_C_LOAD, 0);
+        ir_inst_t *pixel = find_op(&ir, IR_C_LOAD, 1);
+        ir_inst_t *height = find_op(&ir, IR_C_LOAD, 2);
+        REQUIRE(member != nullptr && pixels != nullptr && pixel != nullptr && height != nullptr);
+        CHECK(member->type == TYPE_UI32);
+        CHECK(pixels->c_load.offset == 8 && pixels->c_load.index == IR_VAL_NONE);
+        CHECK(pixel->type == TYPE_UI8 && pixel->c_load.stride == 1);
+        CHECK(pixel->c_load.index != IR_VAL_NONE && pixel->c_load.index_type == TYPE_I64);
+        CHECK(height->type == TYPE_I32 && height->c_load.offset == 4);
+        switch (wrong) {
+        case NO_ALIGN: height->c_load.align = 0; break;
+        case FLOAT_INDEX: pixel->c_load.index_type = TYPE_F64; break;
+        case NOT_A_PTR: height->aux_type = TYPE_I64; break;
+        case NOT_A_UNION: member->aux_type = TYPE_UI32; break;
+        default: break;
+        }
+        diag_array_t diags = {0};
+        CHECK(ir_verify(&ir, &diags) == (wrong < 0));
+        arena_destroy(arena);
+    }
+}
+
 int main(void) {
     RUN(test_calls);
     RUN(test_verify);
     RUN(test_hash);
+    RUN(test_reads);
     return test_failures != 0;
 }

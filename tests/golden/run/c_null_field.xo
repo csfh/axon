@@ -1,0 +1,7 @@
+; Reading a field at a pointer that is NULL stops the program.
+/ std/io
+/ c/things
+
+$ picture = things.picture_of(0)
+io.print("{picture == 0}")
+io.print("{picture.w}")

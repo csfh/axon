@@ -206,6 +206,61 @@ static void test_places(void) {
     CHECK(function(package, "getenv") != nullptr);
 }
 
+static bool finds(const c_record_t *in, const char *name, bool sets, const char *says) {
+    c_path_t path;
+    const char *error = c_find_field(arena, table, (uint32_t)(in - table->records.items),
+                                     str_from_cstr(name), sets, &path);
+    bool found = says == nullptr ? error == nullptr
+                                 : error != nullptr && strstr(error, says) != nullptr;
+    if (!found) {
+        fprintf(stderr, "%s: %s\n", name, error == nullptr ? "found" : error);
+    }
+    return found;
+}
+
+static void test_fields(void) {
+    begin();
+    uint32_t h = READ("things", "shape", "picture", "event", "box", "rect");
+    REQUIRE(h != UINT32_MAX);
+    const c_record_t *shape = record(h, "shape");
+    const c_record_t *picture = record(h, "picture");
+    const c_record_t *event = record(h, "event");
+    const c_record_t *box = record(h, "box");
+    const c_record_t *rect = record(h, "rect");
+    REQUIRE(shape != nullptr && picture != nullptr && event != nullptr && box != nullptr &&
+            rect != nullptr);
+
+    /* Through a union and a struct in it, neither of which has a name. */
+    c_path_t path;
+    uint32_t index = (uint32_t)(shape - table->records.items);
+    CHECK(c_find_field(arena, table, index, STR("h"), false, &path) == nullptr);
+    CHECK(path.len == 3 && path.steps[0] == 1 && path.steps[1] == 1 && path.steps[2] == 1);
+    CHECK(path.offset == 8 && path.align == 4 && path.in_union);
+    /* The search in the union before it leaves nothing behind. */
+    CHECK(c_find_field(arena, table, index, STR("green"), false, &path) == nullptr);
+    CHECK(path.len == 2 && path.steps[0] == 2 && path.steps[1] == 1);
+    CHECK(path.offset == 13 && path.align == 1 && !path.in_union);
+
+    CHECK(finds(shape, "kind", true, nullptr));
+    CHECK(finds(shape, "w", true, "cannot write to a C union"));
+    CHECK(finds(shape, "red", true, "has no name"));
+    CHECK(finds(shape, "blue", false, "has no field 'blue'"));
+    CHECK(finds(event, "type", false, nullptr));
+    CHECK(finds(event, "type", true, "cannot write to a C union"));
+    CHECK(finds(event, "space", false, "unsigned char[64]"));
+    CHECK(finds(picture, "w", false, nullptr));
+    CHECK(finds(picture, "sizes", false, "int[4]"));
+    CHECK(finds(picture, "odd", false, "only some bits"));
+    CHECK(finds(box, "value", false, "does not say what is in 'things_box'"));
+
+    CHECK(c_has_pointer(table, rect->type) && c_has_pointer(table, event->type));
+    CHECK(!c_has_pointer(table, shape->type));
+    uint32_t size = 0;
+    uint32_t align = 0;
+    c_layout_of(table, rect->type, &size, &align);
+    CHECK(size == rect->size && align == 8);
+}
+
 static void test_one_type_for_all(void) {
     begin();
     uint32_t a = READ("stdio", "fopen");
@@ -222,6 +277,7 @@ int main(void) {
     RUN(test_records);
     RUN(test_reasons);
     RUN(test_places);
+    RUN(test_fields);
     RUN(test_one_type_for_all);
     arena_destroy(arena);
     return test_failures > 0 ? 1 : 0;

@@ -487,6 +487,9 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
         }
         type_id_t base_ty = lw_cur_type_of(l, node->a);
         type_id_t idx_ty = lw_cur_type_of(l, node->b);
+        if (type_is_c_ptr(&l->check->types, base_ty)) {
+            return lw_lower_c_index(l, base, base_ty, idx, idx_ty, ty);
+        }
         ir_inst_t in = {
             .op = (base_ty == TYPE_STR || base_ty == TYPE_BYTES) ? IR_STR_GET : IR_LIST_GET,
             .tok_op = TOK_EOF,
@@ -594,6 +597,9 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
             };
             return lw_emit_inst(l, in, true);
         }
+        if (lw_has_c_fields(l, base_ty)) {
+            return lw_lower_c_field(l, base, base_ty, fname, ty);
+        }
         shape_id_t sid = type_shape_id(&l->check->types, base_ty);
         const shape_member_t *mem = resolve_find_member(&l->check->names, sid, fname);
         if (mem == nullptr || mem->kind != MEMBER_FIELD) {
@@ -627,6 +633,9 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
                 .unop = {.operand = self},
             };
             return lw_emit_inst(l, in, true);
+        }
+        if (l->in_post && lw_has_c_fields(l, l->result_type)) {
+            return lw_lower_c_field(l, self, l->result_type, fname, ty);
         }
         const shape_member_t *mem = resolve_find_member(&l->check->names, sid, fname);
         if (mem == nullptr || mem->kind != MEMBER_FIELD) {

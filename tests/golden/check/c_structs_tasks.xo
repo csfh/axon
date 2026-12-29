@@ -1,0 +1,18 @@
+; A task gets structs of C, but not those with a pointer in them.
+/ std/io
+/ c/things
+
+$ point = things.point{ x: 3 }
+~ event
+$ more = things.next_event(&event)
+$ double = () {
+  ^ point.x + point.x
+}
+$ kind = () {
+  ^ event.type
+}
++ a = double()
++ b = kind()
+- x = a
+- y = b
+io.print("{more} {x} {y}")

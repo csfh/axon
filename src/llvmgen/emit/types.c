@@ -17,6 +17,7 @@
 #include <llvm-c/Transforms/PassBuilder.h>
 
 #include "base/blake3.h"
+#include "cheader/cheader.h"
 #include "llvmgen/inline_list.h"
 #include "llvmgen/inline_rc.h"
 #include "xo_rt.h"
@@ -357,6 +358,13 @@ LLVMTypeRef lg_llvm_type_of_raw(LLVMContextRef ctx, const type_table_t *types,
         }
         if (t != nullptr && t->kind == TYPE_KIND_NEVER) {
             return LLVMVoidTypeInContext(ctx);
+        }
+        if (t != nullptr && t->kind == TYPE_KIND_C_BYTES) {
+            /* Of integers that are as wide as it is aligned. */
+            uint32_t size = 0;
+            uint32_t align = 0;
+            c_layout_of(types->c, t->c_type, &size, &align);
+            return LLVMArrayType2(LLVMIntTypeInContext(ctx, align * 8), size / align);
         }
         if (t != nullptr && t->kind == TYPE_KIND_CLOSURE) {
             /* Erased closures use `{ ptr fn_ptr, ptr env }`. */
@@ -1162,6 +1170,15 @@ static void hash_type_struct_rec(xo_blake3_t *h, const ir_module_t *mod, type_id
         xo_blake3_u8(h, 'A');
         return;
     }
+    if (t != nullptr && t->kind == TYPE_KIND_C_BYTES) {
+        uint32_t size = 0;
+        uint32_t align = 0;
+        c_layout_of(mod->types->c, t->c_type, &size, &align);
+        xo_blake3_u8(h, 'B');
+        xo_blake3_u32(h, size);
+        xo_blake3_u32(h, align);
+        return;
+    }
     xo_blake3_u8(h, 'P');
     xo_blake3_u32(h, tid);
 }
@@ -1400,7 +1417,8 @@ static bool lg_is_printable_type(const ir_module_t *mod, type_id_t ty, uint32_t 
     const type_t *t = type_get(mod->types, ty);
     if (t == nullptr || t->kind == TYPE_KIND_FN || t->kind == TYPE_KIND_CLOSURE ||
         t->kind == TYPE_KIND_FN_PENDING || t->kind == TYPE_KIND_TASK ||
-        t->kind == TYPE_KIND_SYNC || t->kind == TYPE_KIND_NEVER || t->kind == TYPE_KIND_C_PTR) {
+        t->kind == TYPE_KIND_SYNC || t->kind == TYPE_KIND_NEVER || t->kind == TYPE_KIND_C_PTR ||
+        t->kind == TYPE_KIND_C_BYTES) {
         return false;
     }
     if (t->kind == TYPE_KIND_LIST) {

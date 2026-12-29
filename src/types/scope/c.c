@@ -136,6 +136,83 @@ void sc_resolve_c_call(resolver_t *r, node_id_t id, const xo_module_t *mod) {
     }
 }
 
+/* The field `index` of a shape for a struct of C. */
+static shape_member_t c_member(str_t name, uint32_t index) {
+    return (shape_member_t){
+        .name = name,
+        .decl = NODE_NONE,
+        .fn_node = NODE_NONE,
+        .default_expr = NODE_NONE,
+        .field_index = index,
+        .kind = MEMBER_FIELD,
+        .bind_kind = BIND_TILDE,
+    };
+}
+
+void sc_add_c_shapes(resolver_t *r) {
+    const c_table_t *table = r->mods->c;
+    if (table == nullptr || table->records.len == 0) {
+        return;
+    }
+    shape_id_t *shapes = sc_alloc_filled(r->arena, table->records.len, sizeof *shapes, 0xFF);
+    if (shapes == nullptr) {
+        sc_set_oom(r);
+        return;
+    }
+    r->out->c_shapes = shapes;
+    for (uint32_t i = 0; i < table->records.len; i++) {
+        const c_record_t *record = &table->records.items[i];
+        if (!record->is_read || record->why_not != nullptr) {
+            continue;
+        }
+        shape_info_t info = {.name = record->name, .decl = NODE_NONE, .decl_shape = SHAPE_NONE,
+                             .is_c = true, .c_record = i,
+                             .nfields = record->is_union ? 1 : record->nfields};
+        map_init(&info.member_map, r->arena);
+        bool ok = true;
+        for (uint32_t f = 0; f < info.nfields; f++) {
+            str_t name = record->is_union ? STR("") : record->fields[f].name;
+            ok = ok && array_push(r->arena, &info.members, c_member(name, f)) &&
+                 (name.len == 0 || map_put(&info.member_map, name, (void *)(uintptr_t)f));
+        }
+        shapes[i] = (shape_id_t)r->out->shapes.len;
+        if (!ok || !array_push(r->arena, &r->out->shapes, info)) {
+            sc_set_oom(r);
+            return;
+        }
+    }
+}
+
+shape_id_t sc_find_c_shape(resolver_t *r, node_id_t at, const xo_module_t *mod, str_t name) {
+    const c_name_t *is = find_name(r, mod, at, name);
+    if (is == nullptr) {
+        return SHAPE_NONE;
+    }
+    if (is->kind != C_NAME_RECORD) {
+        REPORT(r, at, "'%.*s' is a C %s, not a struct", STR_ARG(is->full),
+               is->kind == C_NAME_FN ? "function" : "constant");
+        return SHAPE_NONE;
+    }
+    const c_record_t *record = &r->mods->c->records.items[is->index];
+    shape_id_t shape = r->out->c_shapes[is->index];
+    if (!record->is_read) {
+        REPORT(r, at, "the C header does not say what is in '%.*s'", STR_ARG(record->name));
+    } else if (shape == SHAPE_NONE) {
+        REPORT(r, at, "'%.*s' cannot be a value, because %s", STR_ARG(record->name),
+               record->why_not);
+    }
+    return shape;
+}
+
+bool sc_check_c_field(resolver_t *r, node_id_t at, const shape_info_t *shape, str_t name) {
+    c_path_t path;
+    const char *error = c_find_field(r->arena, r->mods->c, shape->c_record, name, true, &path);
+    if (error != nullptr) {
+        REPORT(r, at, "%s", error);
+    }
+    return error == nullptr;
+}
+
 void sc_report_empty(resolver_t *r) {
     for (size_t i = 0; i < r->out->symbols.len && !r->out->oom; i++) {
         if (r->out->symbols.items[i].empty) {

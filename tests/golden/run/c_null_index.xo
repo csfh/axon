@@ -1,0 +1,8 @@
+; The same with an index.
+/ std/io
+/ c/things
+
+$ pixels = things.keys(0)
+$ last = things.picture_of(1).next.next
+io.print("{pixels[3]} {last == 0}")
+io.print("{last.next.pixels[1]}")

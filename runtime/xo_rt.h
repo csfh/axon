@@ -638,6 +638,8 @@ void xo_strbuf_json_value(xo_strbuf_t *sb, const char *text, int64_t len, const 
 static constexpr size_t XO_C_TEXT_ROOM = 256;
 const char *xo_c_give(const char *ptr, int64_t len, uint8_t whole, char *room);
 void xo_c_take(const char *copy);
+/* Stops the program: it reads at a pointer of the C type `type`, which is NULL. */
+[[noreturn]] void xo_c_null(const char *type);
 uint8_t xo_c_text(const void *text, xo_str_t *out);
 void xo_c_bytes(const void *at, int64_t len, xo_str_t *out);
 

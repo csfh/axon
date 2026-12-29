@@ -8,6 +8,8 @@
 #include <inttypes.h>
 #include <string.h>
 
+static const char READ_ONLY_C[] = "xo cannot write through a C pointer yet";
+
 /*
  * Checks a built-in method call on a `std/collections/map` value.
  *
@@ -392,6 +394,11 @@ void ck_check_field_assign(checker_t *k, const ast_node_t *node) {
                 (void)ck_check_expr(k, node->b);
                 return;
             }
+            if (type_is_c_ptr(&k->c->types, cur_ty)) {
+                REPORT(k, step_id, READ_ONLY_C);
+                (void)ck_check_expr(k, node->b);
+                return;
+            }
             if (!type_is_list(&k->c->types, cur_ty)) {
                 char a[32];
                 REPORT(k, step_id, "cannot index a value of type %s", ck_tname(k, cur_ty, a));
@@ -412,6 +419,11 @@ void ck_check_field_assign(checker_t *k, const ast_node_t *node) {
             (void)ck_check_expr(k, node->b);
             return;
         }
+        if (type_is_c_ptr(&k->c->types, cur_ty)) {
+            REPORT(k, step_id, READ_ONLY_C);
+            (void)ck_check_expr(k, node->b);
+            return;
+        }
         if (!type_is_shape(&k->c->types, cur_ty)) {
             char a[32];
             REPORT(k, step->b, "cannot access field '%.*s' on value of type %s",
@@ -421,6 +433,10 @@ void ck_check_field_assign(checker_t *k, const ast_node_t *node) {
         }
         shape_id_t sid = type_shape_id(&k->c->types, cur_ty);
         const shape_info_t *shape = &k->c->names.shapes.items[sid];
+        if (shape->is_c && !ck_can_set_c_field(k, step->b, shape->c_record, fname)) {
+            (void)ck_check_expr(k, node->b);
+            return;
+        }
         const shape_member_t *mem = resolve_find_member(&k->c->names, sid, fname);
         if (mem == nullptr) {
             REPORT(k, step->b, "shape '%.*s' has no field '%.*s'", STR_ARG(shape->name),

@@ -1,3 +1,6 @@
+shape things_point
+  ~ field x: f32
+  ~ field y: f32
 instance 0 <main>() -> unit
   #12 bind_item: i64 $ sym 19 n slot 11:10
   #14 number: i64

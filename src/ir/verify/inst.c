@@ -16,7 +16,8 @@ static bool is_c_value(const ir_module_t *mod, type_id_t type, c_type_id_t c_typ
         return type_is_c_ptr(mod->types, type) || type_is_list(mod->types, type) ||
                type == TYPE_STR || type == TYPE_BYTES;
     }
-    return want->kind == C_NUM && type == want->num;
+    return (want->kind == C_NUM && type == want->num) ||
+           (want->kind == C_RECORD && type != TYPE_NONE && type == type_find_c(mod->types, c_type));
 }
 
 /* Checks what an IR_CCALL gets and returns. */
@@ -79,7 +80,8 @@ bool ir_verify_inst(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
     switch (in->op) {
     case IR_CONST_INT:
         if (!type_is_int(in->type) && in->type != TYPE_DURATION &&
-            !type_is_c_ptr(mod->types, in->type)) {
+            !type_is_c_ptr(mod->types, in->type) &&
+            (!type_is_c_bytes(mod->types, in->type) || in->ival != 0)) {
             ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32
                       " const.int has non-integer type", fn->id);
             ok = false;
@@ -677,7 +679,8 @@ bool ir_verify_inst(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
         if (in->aux_type == TYPE_UNIT || pt == nullptr || pt->kind == TYPE_KIND_FN ||
             pt->kind == TYPE_KIND_CLOSURE || pt->kind == TYPE_KIND_TASK ||
             pt->kind == TYPE_KIND_SYNC || pt->kind == TYPE_KIND_NEVER ||
-            pt->kind == TYPE_KIND_C_PTR || type_is_sentinel(in->aux_type)) {
+            pt->kind == TYPE_KIND_C_PTR || pt->kind == TYPE_KIND_C_BYTES ||
+            type_is_sentinel(in->aux_type)) {
             ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32
                       " print has non-printable type", fn->id);
             ok = false;
@@ -737,6 +740,35 @@ bool ir_verify_inst(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
             ok = false;
         }
         break;
+    case IR_C_LOAD:
+        if (!type_is_c_ptr(mod->types, in->aux_type) || in->c_load.align == 0 ||
+            (in->c_load.index != IR_VAL_NONE && !type_is_int(in->c_load.index_type))) {
+            ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32 " c.load is invalid",
+                             fn->id);
+            ok = false;
+        }
+        if (!ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->c_load.ptr, in->aux_type,
+                                     diags, "c.load") ||
+            (in->c_load.index != IR_VAL_NONE &&
+             !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->c_load.index,
+                                      in->c_load.index_type, diags, "c.load index"))) {
+            ok = false;
+        }
+        break;
+    case IR_C_MEMBER: {
+        shape_id_t sid = type_shape_id(mod->types, in->aux_type);
+        if (sid == SHAPE_NONE || !mod->shapes->items[sid].is_c ||
+            !mod->c->records.items[mod->shapes->items[sid].c_record].is_union) {
+            ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32
+                             " c.member is not of a C union", fn->id);
+            ok = false;
+        }
+        if (!ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->unop.operand, in->aux_type,
+                                     diags, "c.member")) {
+            ok = false;
+        }
+        break;
+    }
     case IR_SCOPE_ENTER:
     case IR_SCOPE_EXIT:
     case IR_REGION_ENTER:

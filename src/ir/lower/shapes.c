@@ -57,6 +57,11 @@ ir_val_t lw_lower_named_struct(lower_t *l, node_id_t id, const ast_node_t *node,
         if (mem->kind != MEMBER_FIELD || set[mem->field_index]) {
             continue;
         }
+        if (shape->is_c) {
+            field_vals[mem->field_index] =
+                lw_emit_zero(l, check_field_type(l->check, sid, mem->field_index));
+            continue;
+        }
         if (mem->default_expr == NODE_NONE) {
             lw_fail(l, "missing required field '%.*s' in shape '%.*s'", STR_ARG(mem->name),
                  STR_ARG(shape->name));

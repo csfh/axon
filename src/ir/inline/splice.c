@@ -74,6 +74,12 @@ static bool emit_remapped(arena_t *arena, ir_fn_t *caller, ir_inst_t in,
         in.ccall.arg_start = start;
         break;
     }
+    case IR_C_LOAD:
+        in.c_load.ptr = RM(in.c_load.ptr);
+        if (in.c_load.index != IR_VAL_NONE) {
+            in.c_load.index = RM(in.c_load.index);
+        }
+        break;
     case IR_NOW_MS:
     case IR_MAP_NEW:
         break;
@@ -229,6 +235,7 @@ static bool emit_remapped(arena_t *arena, ir_fn_t *caller, ir_inst_t in,
         break;
     }
     case IR_COPY:
+    case IR_C_MEMBER:
     case IR_STR_LEN:
     case IR_STR_PARSE_INT:
     case IR_STR_PARSE_FLOAT:

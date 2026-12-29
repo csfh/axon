@@ -171,6 +171,9 @@ type_id_t ck_check_field_value(checker_t *k, shape_id_t sid, const shape_member_
     const shape_info_t *shape = &k->c->names.shapes.items[sid];
     uint32_t fi = mem->field_index;
     type_id_t ft = ck_field_type(k, sid, fi);
+    if (shape->is_c) {
+        return ck_check_c_field_value(k, shape, mem, ft, val_id, is_assign);
+    }
     if (ft != TYPE_NONE && !type_is_sentinel(ft) && ck_type_has_pending(&k->c->types, ft)) {
         type_id_t uft = ck_unwrap_pending(k, ft);
         if (uft != ft) {
@@ -635,6 +638,9 @@ type_id_t ck_check_field_or_receiver(checker_t *k, node_id_t id, const ast_node_
     if ((type_is_list(&k->c->types, base_ty) || type_is_str_like(base_ty)) &&
         str_eq_cstr(fname, "len")) {
         return TYPE_I64;
+    }
+    if (ck_c_record(k, base_ty) != UINT32_MAX) {
+        return ck_check_c_field(k, name_node, ck_c_record(k, base_ty), fname);
     }
     if (!type_is_shape(&k->c->types, base_ty)) {
         char a[32];

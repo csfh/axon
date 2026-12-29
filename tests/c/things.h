@@ -156,6 +156,22 @@ typedef struct things_tight {
     int b;
 } __attribute__((packed)) things_tight;
 
+/* With parts that have no name. */
+typedef struct things_shape {
+    int kind;
+    union {
+        float radius;
+        struct {
+            float w;
+            float h;
+        };
+    };
+    struct {
+        int8_t red;
+        int8_t green;
+    };
+} things_shape;
+
 float things_area(const things_point *size);
 void things_move(things_rect *rect, float dx, float dy);
 void things_describe(const things_rect *rect, char *to, size_t len);
@@ -166,6 +182,7 @@ float things_sum_points(const things_point *points, int len);
 const bool *things_keys(int *len);
 int things_label(things_labeled *what);
 void things_tighten(things_tight *t);
+void things_make_shape(things_shape *out, int kind);
 
 /* ---- What xo cannot call ---- */
 

@@ -124,6 +124,15 @@ static void hash_type(xo_blake3_t *h, const ir_module_t *mod, type_id_t tid, uin
         xo_blake3_u8(h, 'P'); /* they are all the same to the code */
         return;
     }
+    if (t != nullptr && t->kind == TYPE_KIND_C_BYTES) {
+        uint32_t size = 0;
+        uint32_t align = 0;
+        c_layout_of(mod->c, t->c_type, &size, &align);
+        xo_blake3_u8(h, 'B');
+        xo_blake3_u32(h, size);
+        xo_blake3_u32(h, align);
+        return;
+    }
     if (t != nullptr && t->kind == TYPE_KIND_SYNC) {
         xo_blake3_u8(h, 'Y');
         hash_type(h, mod, t->elem_type, depth + 1);
@@ -523,6 +532,16 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
                     xo_blake3_u32(h, canon_id(&vals, in->rtcall.args[k]));
                 }
                 break;
+            case IR_C_LOAD:
+                xo_blake3_u32(h, canon_id(&vals, in->c_load.ptr));
+                xo_blake3_u32(h, in->c_load.index == IR_VAL_NONE
+                                     ? UINT32_MAX
+                                     : canon_id(&vals, in->c_load.index));
+                hash_type(h, mod, in->c_load.index_type, 0);
+                xo_blake3_u32(h, in->c_load.stride);
+                xo_blake3_u32(h, in->c_load.offset);
+                xo_blake3_u32(h, in->c_load.align);
+                break;
             case IR_CCALL: {
                 const c_fn_t *cfn = &mod->c->fns.items[in->ccall.fn];
                 xo_blake3_bytes(h, cfn->symbol, strlen(cfn->symbol));
@@ -598,6 +617,7 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
                 break;
             case IR_COPY:
             case IR_STR_LEN:
+            case IR_C_MEMBER:
             case IR_STR_PARSE_INT:
             case IR_STR_PARSE_FLOAT:
                 xo_blake3_u32(h, canon_id(&vals, in->unop.operand));

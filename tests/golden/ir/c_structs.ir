@@ -1,0 +1,73 @@
+str 0 " "
+fn 0 <main>() -> unit
+  slot 0 scope 0 fn#68 $ print
+  slot 1 scope 0 fn#80 $ write
+  slot 2 scope 0 fn#97 $ write_range
+  slot 3 scope 0 fn#114 $ hold
+  slot 4 scope 0 fn#124 $ held
+  slot 5 scope 0 fn#134 $ eprint
+  slot 6 scope 0 fn#155 $ read
+  slot 7 scope 0 fn#165 $ read_lines
+  slot 8 scope 0 fn#175 $ is_stdin_tty
+  slot 9 scope 0 fn#188 $ is_stdout_tty
+  slot 10 scope 11 things_point $ point
+  slot 11 scope 11 things_event ~ event
+  slot 12 scope 11 things_picture * $ picture
+  slot 13 scope 11 bool * $ keys
+  block 0 (entry):
+    scope.enter 11
+    region.enter 11
+    %0 = const.float f32 2
+    %1 = const.float f32 0
+    %2 = struct.init things_point(%1, %0)
+    store slot 10, %2
+    %3 = const.int things_event 0
+    %4 = struct.init things_event(%3)
+    store slot 11, %4
+    %5 = load things_event slot 11
+    %6 = ccall things_next_event &%5
+    %7 = tuple.get %6.0
+    %8 = tuple.get %6.1
+    store slot 11, %8
+    cond_br %7, block 2, block 3
+  block 1 (if.end):
+    %14 = const.int i32 1
+    %15 = ccall things_picture_of %14
+    store slot 12, %15
+    %16 = const.int i32 * 0
+    %17 = ccall things_keys %16
+    store slot 13, %17
+    %18 = load things_point slot 10
+    %19 = field.get things_point.y %18
+    %20 = load things_picture * slot 12
+    %21 = c.load %20 + 44
+    %22 = field.get things_point.y %21
+    %23 = load bool * slot 13
+    %24 = const.int i64 3
+    %25 = c.load %23[%24] + 0
+    %26 = str.build(f32 %19, str 0, f32 %22, str 0, bool %25) region 11
+    %27 = call fn 1(%26)
+    region.exit 11
+    scope.exit 11
+    ret
+  block 2 (if.then):
+    scope.enter 12
+    region.enter 12
+    %9 = load things_event slot 11
+    %10 = c.member %9
+    %11 = field.get things_key_event.code %10
+    %12 = str.build(ui16 %11) region 12
+    %13 = call fn 1(%12)
+    region.exit 12
+    scope.exit 12
+    br block 1
+  block 3 (if.next):
+    br block 1
+fn 1 print(str) -> unit
+  slot 0 scope 1 str param x
+  block 0 (entry):
+    scope.enter 1
+    %0 = load str slot 0
+    print str %0
+    scope.exit 1
+    ret

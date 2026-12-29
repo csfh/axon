@@ -135,6 +135,7 @@ static void carry_operands(lower_t *l, ir_inst_t *in) {
     case IR_LIST_LEN:
     case IR_COPY:
     case IR_STR_LEN:
+    case IR_C_MEMBER:
     case IR_STR_PARSE_INT:
     case IR_STR_PARSE_FLOAT:
     case IR_RETAIN:
@@ -160,6 +161,12 @@ static void carry_operands(lower_t *l, ir_inst_t *in) {
     case IR_RTCALL:
         for (uint32_t i = 0; i < in->rtcall.nargs; i++) {
             lw_carry_operand(l, &in->rtcall.args[i]);
+        }
+        break;
+    case IR_C_LOAD:
+        lw_carry_operand(l, &in->c_load.ptr);
+        if (in->c_load.index != IR_VAL_NONE) {
+            lw_carry_operand(l, &in->c_load.index);
         }
         break;
     case IR_CCALL:

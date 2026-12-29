@@ -224,6 +224,8 @@ LLVMValueRef lg_emit_sync(gen_t *g, const ir_inst_t *in);
 
 /* Emits an IR_CCALL (emit/c.c). Returns its result, a call without a value for unit. */
 LLVMValueRef lg_emit_ccall(gen_t *g, const ir_inst_t *in);
+LLVMValueRef lg_emit_c_load(gen_t *g, const ir_inst_t *in);
+LLVMValueRef lg_emit_c_member(gen_t *g, const ir_inst_t *in);
 LLVMValueRef lg_get_val_drop_fn(gen_t *g, type_id_t ty);
 LLVMValueRef lg_get_val_retain_fn(gen_t *g, type_id_t ty);
 LLVMValueRef lg_get_map_drop_fn(gen_t *g, type_id_t map_ty);

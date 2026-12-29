@@ -287,7 +287,7 @@ static void append_type_sig(str_builder_t *sb, const ir_module_t *ir, type_id_t 
         hs_sb_cstr(sb, "]");
         return;
     }
-    if (t != nullptr && t->kind == TYPE_KIND_C_PTR) {
+    if (t != nullptr && (t->kind == TYPE_KIND_C_PTR || t->kind == TYPE_KIND_C_BYTES)) {
         char name[256];
         hs_sb_cstr(sb, type_name(ir->types, tid, name, sizeof name));
         return;

@@ -65,6 +65,7 @@ typedef struct c_field_t {
 
 typedef struct c_record_t {
     str_t name;
+    c_type_id_t type;    /* the one that is this record */
     uint32_t size;
     uint32_t align;
     bool is_union;
@@ -140,6 +141,31 @@ uint32_t c_read_header(c_table_t *table, const char *path, const map_t *used);
 
 /* What `name` is in the header, or NULL if the program was not seen to use it. */
 const c_name_t *c_find_name(const c_table_t *table, uint32_t header, str_t name);
+
+/* The size and alignment of values of `type` in bytes, both 0 if it has none. */
+void c_layout_of(const c_table_t *table, c_type_id_t type, uint32_t *size, uint32_t *align);
+
+constexpr uint32_t C_MAX_PATH = 8;
+
+/* How to get from a struct or union to a field, which can be in a part of it without a name. */
+typedef struct c_path_t {
+    uint32_t steps[C_MAX_PATH]; /* the index of a field in each record on the way */
+    uint32_t len;
+    uint32_t offset;            /* from the start, in bytes */
+    uint32_t align;             /* what the records on the way are aligned to */
+    bool in_union;              /* one of them is a union */
+    const c_field_t *field;
+} c_path_t;
+
+/*
+ * Finds the field `name` of the record, to read it or, with `sets`, to write to it. Returns NULL,
+ * or a message in `arena` that says why xo cannot do that.
+ */
+const char *c_find_field(arena_t *arena, const c_table_t *table, uint32_t record, str_t name,
+                         bool sets, c_path_t *out);
+
+/* Whether a value of `type` may have a pointer in it. */
+bool c_has_pointer(const c_table_t *table, c_type_id_t type);
 
 /* The type of pointers to `of`. */
 c_type_id_t c_pointer_to(c_table_t *table, c_type_id_t of);

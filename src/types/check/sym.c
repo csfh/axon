@@ -366,6 +366,7 @@ bool ck_is_printable_type(const type_table_t *types, type_id_t ty) {
     if (t == nullptr || t->kind == TYPE_KIND_FN || t->kind == TYPE_KIND_CLOSURE ||
         t->kind == TYPE_KIND_FN_PENDING || t->kind == TYPE_KIND_TASK ||
         t->kind == TYPE_KIND_SYNC || t->kind == TYPE_KIND_NEVER || t->kind == TYPE_KIND_C_PTR ||
+        t->kind == TYPE_KIND_C_BYTES ||
         ck_is_sync_value(types, ty)) {
         return false;
     }

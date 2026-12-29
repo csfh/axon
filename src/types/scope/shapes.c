@@ -16,6 +16,21 @@ shape_id_t sc_find_shape_in_mod(const resolver_t *r, str_t name) {
     return resolve_find_shape(r->out, name);
 }
 
+/* Resolves only the values in the literal `{ .. }` at `at`, whose shape is not known. */
+static void resolve_field_values(resolver_t *r, node_id_t at) {
+    const ast_node_t *obj = ast_get(r->ast, at);
+    if (obj == nullptr || obj->kind != AST_OBJECT) {
+        return;
+    }
+    node_list_t fields = ast_kids(r->ast, at);
+    for (uint32_t i = 0; i < fields.len; i++) {
+        const ast_node_t *f = ast_get(r->ast, fields.items[i]);
+        if (f != nullptr && f->kind == AST_OBJ_FIELD) {
+            sc_resolve_expr(r, f->b);
+        }
+    }
+}
+
 void sc_resolve_named_struct(resolver_t *r, node_id_t id, const ast_node_t *node) {
     node_list_t segments = ast_kids(r->ast, node->a);
     shape_id_t sid = SHAPE_NONE;
@@ -31,7 +46,13 @@ void sc_resolve_named_struct(resolver_t *r, node_id_t id, const ast_node_t *node
             r->out->symbols.items[msym].used = true;
             uint32_t tmod = r->out->symbols.items[msym].mod_id;
             void *raw = nullptr;
-            if (tmod < r->mods->modules.len &&
+            if (tmod < r->mods->modules.len && r->mods->modules.items[tmod].is_c) {
+                sid = sc_find_c_shape(r, err_node, &r->mods->modules.items[tmod], sname);
+                if (sid == SHAPE_NONE) {
+                    resolve_field_values(r, node->b);
+                    return;
+                }
+            } else if (tmod < r->mods->modules.len &&
                 map_lookup(&r->mod_exports[tmod], sname, &raw) && raw != nullptr) {
                 const mod_export_t *exp = raw;
                 if (exp->is_shape) {
@@ -59,16 +80,7 @@ void sc_resolve_named_struct(resolver_t *r, node_id_t id, const ast_node_t *node
     }
     if (sid == SHAPE_NONE) {
         REPORT(r, err_node, "unknown shape '%.*s'", STR_ARG(sname));
-        const ast_node_t *obj = ast_get(r->ast, node->b);
-        if (obj != nullptr && obj->kind == AST_OBJECT) {
-            node_list_t fields = ast_kids(r->ast, node->b);
-            for (uint32_t i = 0; i < fields.len; i++) {
-                const ast_node_t *f = ast_get(r->ast, fields.items[i]);
-                if (f != nullptr && f->kind == AST_OBJ_FIELD) {
-                    sc_resolve_expr(r, f->b);
-                }
-            }
-        }
+        resolve_field_values(r, node->b);
         return;
     }
     r->out->shape_of[id] = sid;
@@ -92,6 +104,9 @@ void sc_resolve_named_struct(resolver_t *r, node_id_t id, const ast_node_t *node
                 continue;
             }
             const shape_member_t *mem = resolve_find_member(r->out, sid, key);
+            if (shape->is_c && !sc_check_c_field(r, f->a, shape, key)) {
+                continue;
+            }
             if (mem == nullptr) {
                 REPORT(r, f->a, "shape '%.*s' has no field '%.*s'", STR_ARG(shape->name),
                        STR_ARG(key));
@@ -108,7 +123,7 @@ void sc_resolve_named_struct(resolver_t *r, node_id_t id, const ast_node_t *node
     }
     for (size_t i = 0; i < shape->members.len; i++) {
         const shape_member_t *mem = &shape->members.items[i];
-        if (mem->kind == MEMBER_FIELD && mem->default_expr == NODE_NONE &&
+        if (mem->kind == MEMBER_FIELD && mem->default_expr == NODE_NONE && !shape->is_c &&
             !seen[mem->field_index]) {
             REPORT(r, id, "missing required field '%.*s' in '%.*s' literal",
                    STR_ARG(mem->name), STR_ARG(shape->name));

@@ -184,6 +184,21 @@ ir_val_t lw_lower_c_const(lower_t *l, const struct c_const_t *value, type_id_t t
 ir_val_t lw_lower_c_call(lower_t *l, node_id_t id);
 /* The value of a variable that a C function still has to set. */
 ir_val_t lw_emit_zero(lower_t *l, type_id_t type);
+/* True if `type` is a struct or union of C, or a pointer to one. */
+bool lw_has_c_fields(const lower_t *l, type_id_t type);
+/* The type of the field `name` of such a `base_type`. */
+type_id_t lw_c_field_type(const lower_t *l, type_id_t base_type, str_t name);
+/* Reads the field `name`, which has the type `type`, of `base`. */
+ir_val_t lw_lower_c_field(lower_t *l, ir_val_t base, type_id_t base_type, str_t name,
+                          type_id_t type);
+/* Reads the element `index` at the C pointer `base`. */
+ir_val_t lw_lower_c_index(lower_t *l, ir_val_t base, type_id_t base_type, ir_val_t index,
+                          type_id_t index_type, type_id_t type);
+/*
+ * Lowers the constant `id` for a field of a C struct that has the type `want`, which a written
+ * number takes. Puts its type in `type`.
+ */
+ir_val_t lw_lower_c_field_const(lower_t *l, node_id_t id, type_id_t want, type_id_t *type);
 ir_val_t lw_emit_const_fn(lower_t *l, type_id_t fn_ty, instance_id_t target);
 ir_val_t lw_emit_binop(lower_t *l, token_kind_t op, type_id_t op_ty, type_id_t res_ty,
                        ir_val_t lhs, ir_val_t rhs);

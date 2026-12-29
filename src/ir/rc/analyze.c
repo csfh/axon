@@ -100,6 +100,7 @@ bool rc_inst_uses(arena_t *arena, const ir_module_t *mod, const ir_fn_t *fn, con
     case IR_LIST_LEN:
     case IR_COPY:
     case IR_STR_LEN:
+    case IR_C_MEMBER:
     case IR_STR_PARSE_INT:
     case IR_STR_PARSE_FLOAT:
     case IR_PRINT:
@@ -159,6 +160,12 @@ bool rc_inst_uses(arena_t *arena, const ir_module_t *mod, const ir_fn_t *fn, con
         break;
     case IR_CCALL:
         USE_ARGS(ccall, false)
+        break;
+    case IR_C_LOAD:
+        USE(in->c_load.ptr, false);
+        if (in->c_load.index != IR_VAL_NONE) {
+            USE(in->c_load.index, false);
+        }
         break;
     case IR_FIELD_GET:
     case IR_TUPLE_GET:

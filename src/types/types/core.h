@@ -86,6 +86,7 @@ typedef enum : uint8_t {
     TYPE_KIND_TASK,       /* concurrent task handle `task(Ok, Err)`; see `task_id` */
     TYPE_KIND_SYNC,       /* what std/sync keeps for tasks, `sync(T)`; see `elem_type` */
     TYPE_KIND_C_PTR,      /* a pointer that a C library gave; see `c_type` */
+    TYPE_KIND_C_BYTES,    /* a part of a C struct that is only its bytes; see `c_type` */
 } type_kind_t;
 
 /*
@@ -119,7 +120,7 @@ typedef struct type_t {
         uint32_t result_id;
         uint32_t union_id;
         uint32_t task_id;
-        uint32_t c_type; /* the pointer type in `type_table_t.c` */
+        uint32_t c_type; /* the type in `type_table_t.c` */
     };
 } type_t;
 
@@ -244,6 +245,9 @@ typedef struct type_table_t {
 
     /* What the program uses of C, or NULL if that is nothing. Not owned. */
     const struct c_table_t *c;
+
+    /* The shape of each struct and union there, or UINT32_MAX. */
+    const uint32_t *c_shapes;
 } type_table_t;
 
 /*
@@ -439,7 +443,16 @@ bool type_is_c_ptr(const type_table_t *table, type_id_t id);
  */
 [[nodiscard]] type_id_t type_of_c(type_table_t *table, uint32_t c_type);
 
-/* The same without making a new type: TYPE_NONE for a pointer that no value has. */
+/* True when `id` is a part of a C struct that is only its bytes. */
+bool type_is_c_bytes(const type_table_t *table, type_id_t id);
+
+/*
+ * The type for the bytes of the type `c_type` of `table->c`: an array in a struct, or a whole
+ * union. No name of a program has it. TYPE_NONE when an allocation fails.
+ */
+[[nodiscard]] type_id_t type_c_bytes(type_table_t *table, uint32_t c_type);
+
+/* The same as type_of_c() without making a new type: TYPE_NONE for one that no value has. */
 type_id_t type_find_c(const type_table_t *table, uint32_t c_type);
 
 /* The type for two constants of C next to each other: the wider integer type, or of two that are

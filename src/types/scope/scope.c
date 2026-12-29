@@ -365,6 +365,7 @@ resolve_t resolve_modules(arena_t *arena, const struct module_graph_t *mods,
         .reach = reach,
     };
 
+    sc_add_c_shapes(&r);
     for (uint32_t ti = 0; ti < mods->ntopo && !out.oom; ti++) {
         module_id_t mi = mods->topo_order[ti];
         const xo_module_t *mod = &mods->modules.items[mi];

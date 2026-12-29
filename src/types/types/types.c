@@ -52,7 +52,8 @@ static type_t canonical_type(type_t type) {
         type.kind != TYPE_KIND_MAP_PENDING &&
         type.kind != TYPE_KIND_RESULT &&
         type.kind != TYPE_KIND_UNION && type.kind != TYPE_KIND_TASK &&
-        type.kind != TYPE_KIND_SYNC && type.kind != TYPE_KIND_C_PTR) {
+        type.kind != TYPE_KIND_SYNC && type.kind != TYPE_KIND_C_PTR &&
+        type.kind != TYPE_KIND_C_BYTES) {
         type.fn_node = NODE_NONE;
     }
     return type;
@@ -912,7 +913,7 @@ const char *type_name(const type_table_t *table, type_id_t id, char *buf, size_t
                 snprintf(buf + pos, size - pos, ")");
             }
         }
-    } else if (type->kind == TYPE_KIND_C_PTR) {
+    } else if (type->kind == TYPE_KIND_C_PTR || type->kind == TYPE_KIND_C_BYTES) {
         snprintf(buf, size, "%s", table->c->types.items[type->c_type].name);
     } else if (type->kind == TYPE_KIND_SYNC) {
         /* It is only ever within the shape `sync` of std/sync, which has the name. */

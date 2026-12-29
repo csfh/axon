@@ -561,6 +561,10 @@ static type_id_t check_json_text(checker_t *k, node_list_t args) {
     } else if (bad == TYPE_BYTES) {
         what = "bytes";
         why = ": JSON is text";
+    } else if (type_is_c_ptr(types, bad)) {
+        what = "a C pointer";
+    } else if (type_is_c_bytes(types, bad)) {
+        what = "a C array or union";
     }
     REPORT(k, args.items[0],
            bad == ty ? "cannot write %s as JSON%s"
@@ -601,7 +605,7 @@ static type_id_t check_sync(checker_t *k, node_id_t id, const ast_node_t *node) 
         REPORT(k, args.items[0], "expected a sync value, found %s", ck_tname(k, types[0], a));
         return TYPE_ERROR;
     }
-    if (op == SYNC_END && ck_has_c_ptr(k, types[1], 0)) {
+    if (op == SYNC_END && ck_has_c_ptr(k, types[1])) {
         REPORT(k, id, "a C pointer cannot leave a sync value, because tasks could then use it at "
                       "the same time; use it inside 'use'");
         return TYPE_ERROR;
@@ -635,6 +639,12 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
                 } else if (!ck_is_printable_type(&k->c->types, aty)) {
                     char buf[64];
                     REPORT(k, args.items[i], "cannot print a value of type %s",
+                           type_name(&k->c->types, aty, buf, sizeof buf));
+                } else if (ck_has_c_bytes(k, aty)) {
+                    char buf[64];
+                    REPORT(k, args.items[i],
+                           "cannot print a value of type %s: it has a C pointer, array or union in "
+                           "it",
                            type_name(&k->c->types, aty, buf, sizeof buf));
                 }
             }

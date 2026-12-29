@@ -53,9 +53,111 @@ ir_val_t lw_lower_c_const(lower_t *l, const c_const_t *value, type_id_t type) {
 }
 
 ir_val_t lw_emit_zero(lower_t *l, type_id_t type) {
-    return type == TYPE_BOOL     ? lw_emit_const_bool(l, false)
-           : type_is_float(type) ? lw_emit_const_float(l, type, 0)
-                                 : lw_emit_const_int(l, type, 0);
+    shape_id_t sid = type_shape_id(&l->check->types, type);
+    if (sid == SHAPE_NONE) {
+        return type == TYPE_BOOL     ? lw_emit_const_bool(l, false)
+               : type_is_float(type) ? lw_emit_const_float(l, type, 0)
+                                     : lw_emit_const_int(l, type, 0);
+    }
+    uint32_t nfields = l->check->names.shapes.items[sid].nfields;
+    ir_val_t *vals = arena_alloc(l->arena, (nfields + 1) * sizeof *vals);
+    if (vals == nullptr) {
+        l->oom = true;
+        return IR_VAL_NONE;
+    }
+    for (uint32_t i = 0; i < nfields; i++) {
+        vals[i] = lw_emit_zero(l, check_field_type(l->check, sid, i));
+    }
+    ir_inst_t in = {.op = IR_STRUCT_INIT, .tok_op = TOK_EOF, .type = type, .aux_type = TYPE_NONE,
+                    .struct_init = {.shape = sid, .arg_start = (uint32_t)l->fn->args.len,
+                                    .arg_count = nfields}};
+    for (uint32_t i = 0; i < nfields; i++) {
+        if (!array_push(l->arena, &l->fn->args, vals[i])) {
+            l->oom = true;
+            return IR_VAL_NONE;
+        }
+    }
+    return lw_emit_inst(l, in, true);
+}
+
+/* The struct or union of C that `type` points to, or UINT32_MAX. */
+static uint32_t record_behind(const lower_t *l, type_id_t type) {
+    const type_table_t *types = &l->check->types;
+    if (!type_is_c_ptr(types, type)) {
+        return UINT32_MAX;
+    }
+    const c_type_t *target =
+        &types->c->types.items[types->c->types.items[type_get(types, type)->c_type].of];
+    return target->kind == C_RECORD ? target->of : UINT32_MAX;
+}
+
+bool lw_has_c_fields(const lower_t *l, type_id_t type) {
+    shape_id_t sid = type_shape_id(&l->check->types, type);
+    return sid != SHAPE_NONE ? l->check->names.shapes.items[sid].is_c
+                             : record_behind(l, type) != UINT32_MAX;
+}
+
+/* The struct or union of C that `type` is, or points to. */
+static uint32_t record_of(const lower_t *l, type_id_t type) {
+    shape_id_t sid = type_shape_id(&l->check->types, type);
+    return sid != SHAPE_NONE ? l->check->names.shapes.items[sid].c_record : record_behind(l, type);
+}
+
+type_id_t lw_c_field_type(const lower_t *l, type_id_t base_type, str_t name) {
+    c_path_t path;
+    return c_find_field(l->arena, l->check->types.c, record_of(l, base_type), name, false,
+                        &path) == nullptr
+               ? type_find_c(&l->check->types, path.field->use.type)
+               : TYPE_NONE;
+}
+
+ir_val_t lw_lower_c_field(lower_t *l, ir_val_t base, type_id_t base_type, str_t name,
+                          type_id_t type) {
+    const c_table_t *table = l->check->types.c;
+    shape_id_t sid = type_shape_id(&l->check->types, base_type);
+    uint32_t record = record_of(l, base_type);
+    c_path_t path;
+    const char *error = c_find_field(l->arena, table, record, name, false, &path);
+    if (error != nullptr) {
+        lw_fail(l, "%s", error);
+        return IR_VAL_NONE;
+    }
+    if (sid == SHAPE_NONE) {
+        ir_inst_t in = {.op = IR_C_LOAD, .tok_op = TOK_EOF, .type = type, .aux_type = base_type,
+                        .c_load = {.ptr = base, .index = IR_VAL_NONE, .index_type = TYPE_NONE,
+                                   .offset = path.offset, .align = path.align}};
+        return lw_emit_inst(l, in, true);
+    }
+    /* Through the parts without a name, one after the other. */
+    for (uint32_t i = 0; i < path.len && !l->oom; i++) {
+        const c_record_t *in = &table->records.items[record];
+        const c_use_t *use = &in->fields[path.steps[i]].use;
+        type_id_t part = type_find_c(&l->check->types, use->type);
+        if (in->is_union) {
+            ir_inst_t get = {.op = IR_C_MEMBER, .tok_op = TOK_EOF, .type = part,
+                             .aux_type = base_type, .unop = {.operand = base}};
+            base = lw_emit_inst(l, get, true);
+        } else {
+            base = lw_emit_field_get(l, base, type_shape_id(&l->check->types, base_type),
+                                     path.steps[i], part);
+        }
+        base_type = part;
+        record = table->types.items[use->type].of;
+    }
+    return base;
+}
+
+ir_val_t lw_lower_c_index(lower_t *l, ir_val_t base, type_id_t base_type, ir_val_t index,
+                          type_id_t index_type, type_id_t type) {
+    const c_table_t *table = l->check->types.c;
+    uint32_t size = 0;
+    uint32_t align = 0;
+    c_layout_of(table, table->types.items[type_get(&l->check->types, base_type)->c_type].of, &size,
+                &align);
+    ir_inst_t in = {.op = IR_C_LOAD, .tok_op = TOK_EOF, .type = type, .aux_type = base_type,
+                    .c_load = {.ptr = base, .index = index, .index_type = index_type,
+                               .stride = size, .align = align}};
+    return lw_emit_inst(l, in, true);
 }
 
 /*
@@ -146,4 +248,58 @@ ir_val_t lw_lower_c_call(lower_t *l, node_id_t id) {
                       .aux_type = TYPE_NONE,
                       .rtcall = {.id = rtcall_find(STR("c_text")), .nargs = 1, .args = {value}}};
     return lw_emit_inst(l, text, true);
+}
+
+/* Whether the constant `id` is one that ck_is_written_int() of the checker holds for. */
+static bool is_written_int(const lower_t *l, node_id_t id) {
+    const ast_node_t *node = ast_get(l->check->ast, id);
+    node_id_t lit = NODE_NONE;
+    if (lw_c_const(l, id) != nullptr) {
+        return type_is_int(lw_c_const_type(l, lw_c_const(l, id)));
+    }
+    if (node->kind == AST_GROUP) {
+        return is_written_int(l, node->a);
+    }
+    if (node->kind == AST_BINARY) {
+        return is_written_int(l, node->a) && is_written_int(l, node->b);
+    }
+    return type_is_int_literal(l->check->ast, id) ||
+           (lw_is_negated_number(l->check->ast, id, &lit) &&
+            type_is_int_literal(l->check->ast, lit));
+}
+
+ir_val_t lw_lower_c_field_const(lower_t *l, node_id_t id, type_id_t want, type_id_t *type) {
+    const ast_t *ast = l->check->ast;
+    const ast_node_t *node = ast_get(ast, id);
+    if (node->kind == AST_GROUP) {
+        return lw_lower_c_field_const(l, node->a, want, type);
+    }
+    *type = want;
+    node_id_t lit = NODE_NONE;
+    bool is_minus = node->kind == AST_UNARY && node->op == TOK_MINUS;
+    if (type_is_c_ptr(&l->check->types, want) && node->kind == AST_NUMBER) {
+        return lw_emit_zero(l, want);
+    }
+    if (type_is_float(want)) {
+        if (lw_c_const(l, id) != nullptr) {
+            return lw_lower_c_const(l, lw_c_const(l, id), want);
+        }
+        if (node->kind == AST_NUMBER || lw_is_negated_number(ast, id, &lit)) {
+            return lw_lower_literal(l, lit != NODE_NONE ? lit : id, lit != NODE_NONE, want);
+        }
+        if (is_minus) {
+            ir_val_t v = lw_lower_c_field_const(l, node->a, want, type);
+            return l->oom || l->error != nullptr ? IR_VAL_NONE
+                                                 : lw_emit_unop(l, TOK_MINUS, *type, v);
+        }
+    }
+    if (type_is_int(want) && node->kind == AST_BINARY && is_written_int(l, id)) {
+        type_id_t part = TYPE_NONE;
+        ir_val_t left = lw_lower_c_field_const(l, node->a, want, &part);
+        ir_val_t right = lw_lower_c_field_const(l, node->b, want, &part);
+        return l->oom || l->error != nullptr
+                   ? IR_VAL_NONE
+                   : lw_emit_binop(l, (token_kind_t)node->op, want, want, left, right);
+    }
+    return lw_lower_const_expr(l, id, type_is_int(want) ? want : TYPE_NONE, type);
 }

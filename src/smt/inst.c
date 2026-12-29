@@ -1237,6 +1237,12 @@ void smt_exec(smt_frame_t *f, const ir_inst_t *in) {
             opaque(f, in, "depends on a runtime call");
         }
         break;
+    case IR_C_LOAD:
+        opaque(f, in, "depends on what is at a C pointer");
+        break;
+    case IR_C_MEMBER:
+        opaque(f, in, "depends on a C union");
+        break;
     case IR_CCALL:
         for (uint32_t i = 0; in->ccall.sets_lists && i < e->prog->nlists; i++) {
             smt_forget_list_data(f, i, nullptr, "depends on what a C function wrote to a list");

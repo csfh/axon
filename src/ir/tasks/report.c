@@ -276,6 +276,9 @@ static bool has_c_ptr(const report_t *r, type_id_t type, uint64_t *seen) {
     if (type_is_c_ptr(types, type)) {
         return true;
     }
+    if (type_is_c_bytes(types, type)) {
+        return c_has_pointer(types->c, type_get(types, type)->c_type);
+    }
     for (size_t i = 0; i < r->tasks.kept.len; i++) {
         const ir_fn_t *fn = &r->mod->fns.items[r->tasks.kept.items[i].fn];
         for (uint32_t c = 0; r->tasks.kept.items[i].type == type && c < fn->ncaptures; c++) {

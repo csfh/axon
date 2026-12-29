@@ -1,0 +1,12 @@
+; Structs, unions and pointers of C.
+/ std/io
+/ c/things
+
+$ point = things.point{ y: 2 }
+~ event
+? things.next_event(&event) {
+  io.print("{event.key.code}")
+}
+$ picture = things.picture_of(1)
+$ keys = things.keys(0)
+io.print("{point.y} {picture.center.y} {keys[3]}")

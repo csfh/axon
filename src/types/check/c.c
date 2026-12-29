@@ -175,8 +175,11 @@ static type_id_t report_arg(checker_t *k, node_id_t at, const c_arg_t *arg, type
 }
 
 /* Whether C can use a value of `type` as it is in memory. */
-static bool is_c_value(const type_table_t *types, type_id_t type) {
-    return type_is_numeric(type) || type == TYPE_BOOL || type_is_c_ptr(types, type);
+static bool is_c_value(const checker_t *k, type_id_t type) {
+    const type_table_t *types = &k->c->types;
+    return type_is_numeric(type) || type == TYPE_BOOL || type_is_c_ptr(types, type) ||
+           (type_is_shape(types, type) &&
+            k->c->names.shapes.items[type_shape_id(types, type)].is_c);
 }
 
 /* Checks `&name`, which has to be what the pointer type `arg->want` points to. */
@@ -204,6 +207,13 @@ static type_id_t check_ref(checker_t *k, node_id_t id, const c_arg_t *arg) {
                          : ck_symbol_type(k, symbol);
     if (sym->from_c && (type == TYPE_NONE || type == TYPE_ERROR)) {
         /* The first call that gets it decides its type. */
+        const c_record_t *record =
+            target->kind == C_RECORD ? &types->c->records.items[target->of] : nullptr;
+        if (held == TYPE_NONE && record != nullptr && record->why_not != nullptr) {
+            REPORT(k, id, "'%.*s' cannot be a value, because %s", STR_ARG(record->name),
+                   record->why_not);
+            return TYPE_ERROR;
+        }
         if (held == TYPE_NONE || held == TYPE_UNIT) {
             REPORT(k, id,
                    held == TYPE_UNIT
@@ -226,7 +236,7 @@ static type_id_t check_ref(checker_t *k, node_id_t id, const c_arg_t *arg) {
         return type == TYPE_NONE ? TYPE_ERROR : type;
     }
     bool to_any = target->kind == C_PTR && types->c->types.items[target->of].kind == C_VOID;
-    if (type == held || (held == TYPE_UNIT && is_c_value(types, type)) ||
+    if (type == held || (held == TYPE_UNIT && is_c_value(k, type)) ||
         (to_any && type_is_c_ptr(types, type))) {
         return arg->want;
     }
@@ -242,7 +252,7 @@ static bool elements_fit(checker_t *k, type_id_t type, const c_type_t *target, t
     const type_table_t *types = &k->c->types;
     if (type_is_list(types, type)) {
         type_id_t elem = type_list_elem(types, type);
-        return elem == held || (target->kind == C_VOID && is_c_value(types, elem));
+        return elem == held || (target->kind == C_VOID && is_c_value(k, elem));
     }
     return (type == TYPE_STR || type == TYPE_BYTES) &&
            (target->kind == C_VOID || held == TYPE_I8 || held == TYPE_UI8);
@@ -324,7 +334,7 @@ static type_id_t check_arg(checker_t *k, node_id_t id, const c_arg_t *arg) {
     }
     if (!elements_fit(k, type, target, held)) {
         return report_arg(k, id, arg, type,
-                          is_c_value(types, type) && (type == held || target->kind == C_VOID)
+                          is_c_value(k, type) && (type == held || target->kind == C_VOID)
                               ? ": put it in a variable 'x' and pass '&x'"
                               : "");
     }
@@ -408,7 +418,8 @@ type_id_t ck_check_c_call(checker_t *k, node_id_t id, const ast_node_t *node) {
     return type;
 }
 
-bool ck_has_c_ptr(const checker_t *k, type_id_t id, uint32_t depth) {
+/* Whether a value of the type `id` has a pointer of C in it, or with `bytes` also other bytes. */
+static bool has_c_part(const checker_t *k, type_id_t id, bool bytes, uint32_t depth) {
     const type_table_t *types = &k->c->types;
     const type_t *type = type_get(types, id);
     if (type == nullptr || depth > 16) {
@@ -416,23 +427,26 @@ bool ck_has_c_ptr(const checker_t *k, type_id_t id, uint32_t depth) {
     }
     uint32_t nparts = type_sum_variant_count(types, id);
     for (uint32_t i = 0; i < nparts; i++) {
-        if (ck_has_c_ptr(k, type_sum_variant_type(types, id, i), depth + 1)) {
+        if (has_c_part(k, type_sum_variant_type(types, id, i), bytes, depth + 1)) {
             return true;
         }
     }
     switch (type->kind) {
     case TYPE_KIND_C_PTR:
         return true;
+    case TYPE_KIND_C_BYTES:
+        return bytes || c_has_pointer(types->c, type->c_type);
     case TYPE_KIND_LIST:
-        return ck_has_c_ptr(k, type->elem_type, depth + 1);
+        return has_c_part(k, type->elem_type, bytes, depth + 1);
     case TYPE_KIND_MAP: {
         const map_sig_t *map = type_map_sig(types, id);
-        return ck_has_c_ptr(k, map->key, depth + 1) || ck_has_c_ptr(k, map->val, depth + 1);
+        return has_c_part(k, map->key, bytes, depth + 1) ||
+               has_c_part(k, map->val, bytes, depth + 1);
     }
     case TYPE_KIND_TUPLE: {
         const tuple_sig_t *tuple = type_tuple_sig(types, id);
         for (uint32_t i = 0; i < tuple->nelems; i++) {
-            if (ck_has_c_ptr(k, tuple->elems[i], depth + 1)) {
+            if (has_c_part(k, tuple->elems[i], bytes, depth + 1)) {
                 return true;
             }
         }
@@ -441,7 +455,7 @@ bool ck_has_c_ptr(const checker_t *k, type_id_t id, uint32_t depth) {
     case TYPE_KIND_FN: {
         fn_sig_t fn = type_fn_sig(types, id);
         for (uint32_t i = 0; i < fn.ncaps; i++) {
-            if (ck_has_c_ptr(k, fn.caps[i], depth + 1)) {
+            if (has_c_part(k, fn.caps[i], bytes, depth + 1)) {
                 return true;
             }
         }
@@ -449,7 +463,7 @@ bool ck_has_c_ptr(const checker_t *k, type_id_t id, uint32_t depth) {
     }
     case TYPE_KIND_SHAPE:
         for (uint32_t i = 0; i < k->c->names.shapes.items[type->shape_id].nfields; i++) {
-            if (ck_has_c_ptr(k, check_field_type(k->c, type->shape_id, i), depth + 1)) {
+            if (has_c_part(k, check_field_type(k->c, type->shape_id, i), bytes, depth + 1)) {
                 return true;
             }
         }
@@ -457,4 +471,128 @@ bool ck_has_c_ptr(const checker_t *k, type_id_t id, uint32_t depth) {
     default:
         return false;
     }
+}
+
+bool ck_has_c_ptr(const checker_t *k, type_id_t type) {
+    return c_table(k) != nullptr && has_c_part(k, type, false, 0);
+}
+
+bool ck_has_c_bytes(const checker_t *k, type_id_t type) {
+    return c_table(k) != nullptr && has_c_part(k, type, true, 0);
+}
+
+bool ck_set_c_field_types(checker_t *k, const shape_info_t *shape, type_id_t *out) {
+    type_table_t *types = &k->c->types;
+    const c_record_t *record = &types->c->records.items[shape->c_record];
+    for (uint32_t i = 0; i < shape->nfields; i++) {
+        c_type_id_t type = record->is_union ? record->type : record->fields[i].use.type;
+        bool is_bytes = record->is_union || types->c->types.items[type].kind == C_OTHER;
+        out[i] = is_bytes ? type_c_bytes(types, type) : type_of_c(types, type);
+        if (out[i] == TYPE_NONE) {
+            return false;
+        }
+    }
+    /* The parts of a union that have no name are on the way to their fields. */
+    for (uint32_t i = 0; record->is_union && i < record->nfields; i++) {
+        (void)type_of_c(types, record->fields[i].use.type);
+    }
+    return !k->c->oom;
+}
+
+uint32_t ck_c_record(const checker_t *k, type_id_t type) {
+    const type_table_t *types = &k->c->types;
+    if (type_is_shape(types, type)) {
+        const shape_info_t *shape = &k->c->names.shapes.items[type_shape_id(types, type)];
+        return shape->is_c ? shape->c_record : UINT32_MAX;
+    }
+    if (type_is_c_ptr(types, type)) {
+        const c_type_t *target =
+            &types->c->types.items[types->c->types.items[type_get(types, type)->c_type].of];
+        return target->kind == C_RECORD ? target->of : UINT32_MAX;
+    }
+    return UINT32_MAX;
+}
+
+type_id_t ck_check_c_field(checker_t *k, node_id_t at, uint32_t record, str_t name) {
+    c_path_t path;
+    const char *error = c_find_field(k->c->arena, c_table(k), record, name, false, &path);
+    if (error != nullptr) {
+        REPORT(k, at, "%s", error);
+        return TYPE_ERROR;
+    }
+    type_id_t type = type_of_c(&k->c->types, path.field->use.type);
+    if (type == TYPE_NONE) {
+        ck_set_oom(k);
+        return TYPE_ERROR;
+    }
+    return type;
+}
+
+bool ck_can_set_c_field(checker_t *k, node_id_t at, uint32_t record, str_t name) {
+    c_path_t path;
+    const char *error = c_find_field(k->c->arena, c_table(k), record, name, true, &path);
+    if (error != nullptr) {
+        REPORT(k, at, "%s", error);
+    }
+    return error == nullptr;
+}
+
+type_id_t ck_check_c_index(checker_t *k, node_id_t id, type_id_t base) {
+    type_id_t type = type_c_target(&k->c->types, base);
+    uint32_t record = ck_c_record(k, base);
+    if (type == TYPE_NONE && record != UINT32_MAX &&
+        c_table(k)->records.items[record].why_not != nullptr) {
+        REPORT(k, id, "'%.*s' cannot be a value, because %s",
+               STR_ARG(c_table(k)->records.items[record].name),
+               c_table(k)->records.items[record].why_not);
+        return TYPE_ERROR;
+    }
+    if (type == TYPE_NONE || type == TYPE_UNIT) {
+        char name[64];
+        REPORT(k, id, "cannot index a value of type %s: xo does not know what it points to",
+               type_name(&k->c->types, base, name, sizeof name));
+        return TYPE_ERROR;
+    }
+    return type;
+}
+
+type_id_t ck_check_c_field_value(checker_t *k, const shape_info_t *shape,
+                                 const shape_member_t *mem, type_id_t want, node_id_t value,
+                                 bool is_assign) {
+    const type_table_t *types = &k->c->types;
+    if (type_is_c_bytes(types, want)) {
+        /* The resolver said that no program can set it. */
+        (void)ck_check_expr(k, value);
+        return TYPE_ERROR;
+    }
+    if (type_is_c_ptr(types, want) && ck_int_literal(k, value) != NODE_NONE) {
+        return ck_check_null(k, value, want);
+    }
+    type_id_t type = check_written(k, value, want);
+    if (type == TYPE_NONE) {
+        type = is_assign ? ck_check_effect_rhs(k, value, want) : ck_check_expr_hint(k, value, want);
+    }
+    if (type == TYPE_UNKNOWN) {
+        ck_saw_unknown(k);
+    }
+    /* A `void *` fits all, as in a call. */
+    bool fits = type == want || (type_is_c_ptr(types, type) && type_is_c_ptr(types, want) &&
+                                 (type_c_target(&k->c->types, want) == TYPE_UNIT ||
+                                  type_c_target(&k->c->types, type) == TYPE_UNIT));
+    if (type_is_sentinel(type) || fits) {
+        return type_is_sentinel(type) ? type : want;
+    }
+    char got[64];
+    char wanted[64];
+    char name[32];
+    char hint[96] = "";
+    if (type_is_numeric(type) && type_is_numeric(want)) {
+        snprintf(hint, sizeof hint, ": cast it with <%s>", ck_tname(k, want, name));
+    } else if (type == TYPE_STR && type_is_c_ptr(types, want)) {
+        snprintf(hint, sizeof hint, ": it only holds a pointer, and C would not find the text");
+    }
+    REPORT(k, value, "field '%.*s' of the C struct '%.*s' has type %s, got %s%s",
+           STR_ARG(mem->name), STR_ARG(shape->name), type_name(types, want, wanted, sizeof wanted),
+           type_name(types, type, got, sizeof got), hint);
+    return TYPE_ERROR;
 }

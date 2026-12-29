@@ -203,6 +203,14 @@ typedef struct ir_inst_t {
             uint32_t ref_count;
             bool sets_lists;   /* C may replace elements of the lists that it gets */
         } ccall;               /* IR_CCALL */
+        struct {
+            ir_val_t ptr;      /* its type is `aux_type` */
+            ir_val_t index;    /* of the element, or IR_VAL_NONE for the first */
+            type_id_t index_type;
+            uint32_t stride;   /* from one element to the next, in bytes */
+            uint32_t offset;   /* in the element, in bytes */
+            uint32_t align;    /* of the elements */
+        } c_load;              /* IR_C_LOAD */
     };
 } ir_inst_t;
 

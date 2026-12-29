@@ -268,6 +268,9 @@ typedef struct resolve_t {
     /* Shape names indexed by shape_id (for type_table_set_shape_names()). */
     str_t *shape_names;
 
+    /* For each record in the table of C (cheader/cheader.h) its shape, or SHAPE_NONE. */
+    shape_id_t *c_shapes;
+
     /*
      * Per node. For an AST_IDENT use: the symbol it names. For an
      * AST_BIND_ITEM: the symbol it declares, or assigns when

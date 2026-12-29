@@ -284,7 +284,8 @@ static c_type_id_t record_type(reader_t *r, cx_type_t type) {
         record->is_union = r->cx->getTypeDeclaration(type).kind == CX_UNION;
     }
     c_type_t made = {.kind = C_RECORD, .of = index, .name = name.ptr};
-    return intern(table, c_fmt(table, "s%" PRIu32, index), made);
+    record->type = intern(table, c_fmt(table, "s%" PRIu32, index), made);
+    return record->type;
 }
 
 static c_type_id_t type_of(reader_t *r, cx_type_t type) {
@@ -381,34 +382,6 @@ static uint32_t round_up(uint32_t n, uint32_t align) {
     return align < 2 ? n : (n + align - 1) / align * align;
 }
 
-/* The size and alignment of `type`, both 0 if it has none. */
-static void layout_of(const c_table_t *table, c_type_id_t type, uint32_t *size, uint32_t *align) {
-    static const uint8_t SIZES[] = {
-        [TYPE_BOOL] = 1, [TYPE_I8] = 1,   [TYPE_I16] = 2,  [TYPE_I32] = 4, [TYPE_I64] = 8,
-        [TYPE_UI8] = 1,  [TYPE_UI16] = 2, [TYPE_UI32] = 4, [TYPE_UI64] = 8, [TYPE_F32] = 4,
-        [TYPE_F64] = 8,
-    };
-    *size = 0;
-    *align = 0;
-    if (type == C_TYPE_NONE) {
-        return;
-    }
-    const c_type_t *t = &table->types.items[type];
-    if (t->kind == C_NUM) {
-        *size = SIZES[t->num];
-        *align = *size;
-    } else if (t->kind == C_PTR) {
-        *size = sizeof(void *);
-        *align = alignof(void *);
-    } else if (t->kind == C_RECORD) {
-        *size = table->records.items[t->of].size;
-        *align = table->records.items[t->of].align;
-    } else {
-        *size = t->size;
-        *align = t->align;
-    }
-}
-
 /*
  * xo lays out a shape as C does a struct: each field at the next offset that fits it. Says why
  * the struct is not laid out so, or NULL.
@@ -421,7 +394,7 @@ static const char *check_layout(const c_table_t *table, const c_record_t *record
         const c_field_t *field = &record->fields[i];
         uint32_t size = 0;
         uint32_t align = 0;
-        layout_of(table, field->use.type, &size, &align);
+        c_layout_of(table, field->use.type, &size, &align);
         if (size == 0 || align == 0 || align > 8) {
             return UNUSUAL;
         }

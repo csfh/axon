@@ -244,6 +244,10 @@ int things_label(things_labeled *what) {
 
 void things_tighten(things_tight *t) { t->b = 1; }
 
+void things_make_shape(things_shape *out, int kind) {
+    *out = (things_shape){.kind = kind, .w = 2, .h = 3.5f, .red = -1, .green = 9};
+}
+
 int things_print(const char *format, ...) {
     va_list ap;
     va_start(ap, format);

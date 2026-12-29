@@ -7,6 +7,7 @@
 
 #include "xo_internal.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -28,6 +29,12 @@ const char *xo_c_give(const char *ptr, int64_t len, uint8_t whole, char *room) {
 
 void xo_c_take(const char *copy) {
     free((char *)copy);
+}
+
+void xo_c_null(const char *type) {
+    char text[256];
+    (void)snprintf(text, sizeof text, "cannot read at a C pointer that is NULL (%s)", type);
+    xo_rt_fatal(text);
 }
 
 uint8_t xo_c_text(const void *text, xo_str_t *out) {

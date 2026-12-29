@@ -95,6 +95,14 @@ typedef struct shape_info_t {
 
     /* True for anonymous structural `{ k: v }` object types (no declared name). */
     bool is_anon;
+
+    /*
+     * True for a struct or union of C, which no `%` declares: `c_record` in the table made of
+     * the headers. Its fields are those of the struct, in the same order and all bound with `~`.
+     * What a literal leaves out is zero. A union has one field without a name, its bytes.
+     */
+    bool is_c;
+    uint32_t c_record;
 } shape_info_t;
 
 typedef array_t(shape_info_t) shape_info_array_t;

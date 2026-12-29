@@ -121,6 +121,9 @@ static type_id_t const_expr_type(lower_t *l, node_id_t id, type_id_t int_hint) {
         if (!type_is_shape(&l->check->types, base_ty)) {
             return TYPE_NONE;
         }
+        if (lw_has_c_fields(l, base_ty)) {
+            return lw_c_field_type(l, base_ty, ast_node_text(ast, node->b));
+        }
         shape_id_t sid = type_shape_id(&l->check->types, base_ty);
         str_t fname = ast_node_text(ast, node->b);
         const shape_member_t *mem = resolve_find_member(&l->check->names, sid, fname);
@@ -417,7 +420,10 @@ ir_val_t lw_lower_const_expr(lower_t *l, node_id_t id, type_id_t int_hint, type_
                 }
                 type_id_t ft = check_field_type(l->check, sid, mem->field_index);
                 type_id_t ety = TYPE_NONE;
-                ir_val_t v = lw_lower_const_expr(l, f->b, type_is_int(ft) ? ft : TYPE_NONE, &ety);
+                ir_val_t v = shape->is_c
+                                 ? lw_lower_c_field_const(l, f->b, ft, &ety)
+                                 : lw_lower_const_expr(l, f->b, type_is_int(ft) ? ft : TYPE_NONE,
+                                                       &ety);
                 if (l->oom || l->error != nullptr) {
                     return IR_VAL_NONE;
                 }
@@ -429,6 +435,11 @@ ir_val_t lw_lower_const_expr(lower_t *l, node_id_t id, type_id_t int_hint, type_
         for (size_t i = 0; i < shape->members.len; i++) {
             const shape_member_t *mem = &shape->members.items[i];
             if (mem->kind != MEMBER_FIELD || set[mem->field_index]) {
+                continue;
+            }
+            if (shape->is_c) {
+                field_vals[mem->field_index] =
+                    lw_emit_zero(l, check_field_type(l->check, sid, mem->field_index));
                 continue;
             }
             if (mem->default_expr == NODE_NONE) {
@@ -485,6 +496,13 @@ ir_val_t lw_lower_const_expr(lower_t *l, node_id_t id, type_id_t int_hint, type_
         }
         shape_id_t sid = type_shape_id(&l->check->types, base_ty);
         str_t fname = ast_node_text(ast, node->b);
+        if (lw_has_c_fields(l, base_ty)) {
+            type_id_t type = lw_c_field_type(l, base_ty, fname);
+            if (ty_out != nullptr) {
+                *ty_out = type;
+            }
+            return lw_lower_c_field(l, base, base_ty, fname, type);
+        }
         const shape_member_t *mem = resolve_find_member(&l->check->names, sid, fname);
         if (mem == nullptr || mem->kind != MEMBER_FIELD) {
             lw_fail(l, "unknown field '%.*s' on constant shape at node #%" PRIu32,

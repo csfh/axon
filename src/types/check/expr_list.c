@@ -256,6 +256,9 @@ static type_id_t check_index(checker_t *k, node_id_t id, const ast_node_t *node)
     if (base == TYPE_STR || base == TYPE_BYTES) {
         return TYPE_UI8;
     }
+    if (type_is_c_ptr(&k->c->types, base)) {
+        return ck_check_c_index(k, id, base);
+    }
     if (!type_is_list(&k->c->types, base)) {
         char a[32];
         REPORT(k, id, "cannot index a value of type %s", ck_tname(k, base, a));

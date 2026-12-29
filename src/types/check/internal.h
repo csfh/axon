@@ -532,8 +532,24 @@ bool ck_is_written_int(const checker_t *k, node_id_t id);
 /* Checks `id` where C wants the number type `want`, which a written number takes. */
 type_id_t ck_check_c_number(checker_t *k, node_id_t id, type_id_t want);
 type_id_t ck_check_c_call(checker_t *k, node_id_t id, const ast_node_t *node);
+/* Puts the type of each field of `shape`, a struct or union of C, in `out`. */
+[[nodiscard]] bool ck_set_c_field_types(checker_t *k, const shape_info_t *shape, type_id_t *out);
+/* The struct or union of C that `type` is, or points to, or UINT32_MAX. */
+uint32_t ck_c_record(const checker_t *k, type_id_t type);
+/* The type of the field `name` of `record`, which `at` reads. */
+type_id_t ck_check_c_field(checker_t *k, node_id_t at, uint32_t record, str_t name);
+/* Whether a program can write to that field. If not, it says why. */
+bool ck_can_set_c_field(checker_t *k, node_id_t at, uint32_t record, str_t name);
+/* Checks `value` for the field `mem` of the C struct `shape`, which has the type `want`. */
+type_id_t ck_check_c_field_value(checker_t *k, const shape_info_t *shape,
+                                 const shape_member_t *mem, type_id_t want, node_id_t value,
+                                 bool is_assign);
+/* The type of what `id` reads with an index at the C pointer of the type `base`. */
+type_id_t ck_check_c_index(checker_t *k, node_id_t id, type_id_t base);
 /* True if a value of `type` has a pointer of C in it, outside of sync values. */
-bool ck_has_c_ptr(const checker_t *k, type_id_t type, uint32_t depth);
+bool ck_has_c_ptr(const checker_t *k, type_id_t type);
+/* The same, or an array or union of C: what cannot be printed. */
+bool ck_has_c_bytes(const checker_t *k, type_id_t type);
 
 bool ck_list_supports_eq(const type_table_t *types, type_id_t ty);
 bool ck_class_accepts(const type_table_t *types, op_class_t cls, type_id_t type);
