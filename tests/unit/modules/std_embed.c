@@ -41,6 +41,7 @@ static void test_embedded_std_modules_present(void) {
     CHECK(std_lookup_module(arena, STR("std/math"), &src, &path));
     CHECK(src.len > 0 && strstr(src.ptr, "sqrt") != nullptr);
 
+    CHECK(std_lookup_module(arena, STR("std/sync"), &src, &path));
     CHECK(std_lookup_module(arena, STR("std/json"), &src, &path));
     CHECK(src.len > 0 && strstr(src.ptr, "json_parse") != nullptr);
     CHECK(std_lookup_module(arena, STR("std/net"), &src, &path));

@@ -1,0 +1,31 @@
+; What a sync value cannot do, and functions that do not fit.
+/ std/collections/map
+/ std/io
+/ std/json
+/ std/sync
+
+$ a = sync.from(1)
+$ _ = a.change((x) {
+  ^ "{x}"
+})
+a.use(3)
+a.use(() {
+  ^ 1
+})
+$ _ = a.change((x) {
+  io.print("{x}")
+})
+io.print("{a}")
+io.print([a])
+io.print(json.write(a))
+? a == a {
+  io.print("same")
+}
+$ m = map.make()
+m.put(a, 1)
+$ read = (s) [
+  ? s.get() > 0
+] {
+  ^ s.get()
+}
+io.print("{read(a)}")

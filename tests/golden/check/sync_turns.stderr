@@ -1,0 +1,10 @@
+tests/golden/check/sync_turns.xo:14:9: error: a function that 'use' or 'change' runs cannot use a sync value, because tasks could then wait for each other forever
+tests/golden/check/sync_turns.xo:13:9: note: in sync.change, called here
+tests/golden/check/sync_turns.xo:17:9: error: a function that 'use' or 'change' runs cannot use a sync value, because tasks could then wait for each other forever
+tests/golden/check/sync_turns.xo:16:1: note: in sync.use, called here
+tests/golden/check/sync_turns.xo:24:3: error: a function that 'use' or 'change' runs cannot start a task, because tasks could then wait for each other forever
+tests/golden/check/sync_turns.xo:29:5: note: in start, called here
+tests/golden/check/sync_turns.xo:32:5: note: in further, called here
+tests/golden/check/sync_turns.xo:31:11: note: in sync.use, called here
+tests/golden/check/sync_turns.xo:35:3: error: a function that 'use' or 'change' runs cannot wait for a task, because tasks could then wait for each other forever
+tests/golden/check/sync_turns.xo:34:12: note: in sync.use, called here

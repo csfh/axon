@@ -1,0 +1,157 @@
+; Several tasks that change the same things, by way of std/sync.
+/ std/collections/map
+/ std/io
+/ std/sync
+
+$ TASKS = 8
+$ ROUNDS = 5000
+
+; A map, changed in place, and a number that is replaced.
+$ hits = sync.from(map.make())
+$ count = sync.from(0)
+$ hit = (path) {
+  hits.use((m) {
+    | m.get(path) {
+      $ n {
+        m.put(path, n + 1)
+      }
+      : {
+        m.put(path, 1)
+      }
+    }
+  })
+  $ _ = count.change((n) {
+    ^ n + 1
+  })
+}
+- {
+  * i: 1..TASKS {
+    + {
+      * k: 1..ROUNDS {
+        hit("/{k % 10}")
+        hit("/task/{i}")
+      }
+    }
+  }
+}
+$ all = hits.get()
+$ one = all.get("/3")
+$ own = all.get("/task/8")
+io.print("map {all.len()} {one} {own}")
+io.print("count {count.get()}")
+
+; New keys, and a list that grows, which would crash without.
+$ seen = sync.from(map.make())
+$ list = sync.from([0])
+- {
+  * i: 1..TASKS {
+    + {
+      * k: 1..ROUNDS {
+        seen.use((m) {
+          m.put(i * ROUNDS + k, k)
+        })
+        list.use((xs) {
+          ~ xs[] = k
+        })
+      }
+    }
+  }
+}
+$ keys = seen.use((m) {
+  ^ m.len()
+})
+~ sum = 0
+* x: list.get() {
+  ~ sum = sum + x
+}
+io.print("keys {keys}, list {list.get().len}, sum {sum}")
+
+; Text and shapes.
+% stats(sum, max) {
+  $ sum
+  $ max
+}
+$ line = sync.from("")
+$ total = sync.from(stats{ sum: 0, max: 0 })
+- {
+  * i: 1..TASKS {
+    + {
+      * k: 1..100 {
+        $ _ = line.change((text) {
+          ^ text + "x"
+        })
+        $ _ = total.change((old) {
+          ? old.max > i * k {
+            ^ stats{ sum: old.sum + k, max: old.max }
+          }
+          ^ stats{ sum: old.sum + k, max: i * k }
+        })
+      }
+    }
+  }
+}
+io.print("text {line.get().len}, shape {total.get()}")
+
+; Kept in shapes and lists, and given to tasks that nobody waits for.
+% shelf(name, books) {
+  $ name
+  $ books
+}
+$ shelves = [shelf{ name: "a", books: sync.from([1]) }, shelf{ name: "b", books: sync.from([2]) }]
+$ fill = (shelf) {
+  shelf.books.use((books) {
+    * n: 3..5 {
+      ~ books[] = n
+    }
+  })
+}
+- {
+  * s: shelves {
+    + fill(s)
+  }
+}
+* s: shelves {
+  io.print("shelf {s.name} {s.books.get()}")
+}
+
+; What `change` returns is different in each task.
+~ ids = [0]
+$ next = sync.from(0)
+$ take = () {
+  ^ next.change((n) {
+    ^ n + 1
+  })
+}
+* _: 1..20 {
+  + a = take()
+  + b = take()
+  - x = a
+  - y = b
+  ~ ids[] = x + y
+}
+~ sum_ids = 0
+* id: ids {
+  ~ sum_ids = sum_ids + id
+}
+io.print("ids {sum_ids}")
+
+; An error ends the turn too.
+$ check = (n) {
+  ^ count.use((c) {
+    ? c < n {
+      ! "only {c}"
+    }
+    ^ c - n
+  })
+}
+* n: [1, 1000000] {
+  | check(n) {
+    $ rest {
+      io.print("rest {rest}")
+    }
+    ! e {
+      io.print("error {e}")
+    }
+  }
+}
+io.print("still {count.get()}")

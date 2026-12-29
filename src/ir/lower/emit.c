@@ -153,6 +153,10 @@ static void carry_operands(lower_t *l, ir_inst_t *in) {
             lw_carry_operand(l, &in->math.b);
         }
         break;
+    case IR_SYNC:
+        lw_carry_operand(l, &in->sync.sync);
+        lw_carry_operand(l, &in->sync.val);
+        break;
     case IR_RTCALL:
         for (uint32_t i = 0; i < in->rtcall.nargs; i++) {
             lw_carry_operand(l, &in->rtcall.args[i]);
@@ -594,7 +598,7 @@ shape_id_t lw_cur_shape_of(const lower_t *l, node_id_t id) {
     return lw_receiver_shape(l, l->check->names.shape_of[id]);
 }
 
-uint16_t lw_cur_flags_of(const lower_t *l, node_id_t id) {
+uint32_t lw_cur_flags_of(const lower_t *l, node_id_t id) {
     if (l->hole_ast != nullptr) {
         return id < l->hole_count ? l->hole_flags[id] : 0;
     }

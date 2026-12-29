@@ -25,6 +25,11 @@ static thread_local copied_t *tls_many = nullptr; /* a hash table, if there are 
 static thread_local size_t tls_cap = 0;           /* of that, a power of two */
 static thread_local size_t tls_len = 0;
 
+/* What xo_copy_end() has to release. */
+static thread_local void **tls_done = nullptr;
+static thread_local size_t tls_done_cap = 0;
+static thread_local size_t tls_done_len = 0;
+
 uint8_t xo_copy_is_shared(const void *owner) {
     const xo_rc_header_t *hdr = (const xo_rc_header_t *)owner - 1;
     /* The one who gave up the last other count is done with it: acquire what was done. */
@@ -84,7 +89,27 @@ void xo_copy_note(const void *from, const void *owner, void *to) {
     tls_len++;
 }
 
+void xo_copy_release(void *owner) {
+    if (tls_done_len == tls_done_cap) {
+        size_t cap = tls_done_cap == 0 ? FEW : 2 * tls_done_cap;
+        void **done = realloc(tls_done, cap * sizeof *done);
+        if (done == nullptr) {
+            xo_rt_fatal("out of memory copying for a task");
+        }
+        tls_done = done;
+        tls_done_cap = cap;
+    }
+    tls_done[tls_done_len++] = owner;
+}
+
 void xo_copy_end(void) {
+    for (size_t i = 0; i < tls_done_len; i++) {
+        xo_rc_release(tls_done[i]);
+    }
+    free(tls_done);
+    tls_done = nullptr;
+    tls_done_cap = 0;
+    tls_done_len = 0;
     free(tls_many);
     tls_many = nullptr;
     tls_cap = 0;

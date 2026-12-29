@@ -301,7 +301,7 @@ typedef struct checker_t {
     uint32_t *main_member_of;
     uint32_t *main_scope_of;
     interp_info_t **main_interp_of;
-    uint16_t *main_flags;
+    uint32_t *main_flags;
     bool in_hole;
     /* The string node of `main_ast` that the hole is in, when `in_hole`. */
     node_id_t hole_at;
@@ -435,6 +435,7 @@ type_id_t ck_map_constrain_put(checker_t *k, node_id_t call_at, node_id_t key_no
 bool ck_map_constrain_lookup_key(checker_t *k, node_id_t key_node, type_id_t mty, type_id_t *io_kty);
 void ck_map_mark_needed(checker_t *k, type_id_t mty, node_id_t at, bool need_k, bool need_v);
 type_id_t ck_unify_map_types(checker_t *k, node_id_t at, type_id_t a, type_id_t b);
+bool ck_is_sync_value(const type_table_t *types, type_id_t ty);
 bool ck_is_printable_type(const type_table_t *types, type_id_t ty);
 bool ck_sum_supports_eq(const checker_t *k, type_id_t ty);
 type_id_t ck_unify_shape_types(checker_t *k, node_id_t at, type_id_t a, type_id_t b);
@@ -479,7 +480,7 @@ void ck_check_shape_methods(checker_t *k, node_id_t stmt_id);
 type_id_t ck_check_interp_string(checker_t *k, node_id_t id);
 
 /* stdlist.c */
-bool ck_check_std_list(checker_t *k, node_id_t at, node_id_t fn, const type_id_t *args,
+bool ck_check_std_call(checker_t *k, node_id_t at, node_id_t fn, const type_id_t *args,
                        uint32_t nargs);
 
 /* check_contracts.c */

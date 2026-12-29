@@ -1,0 +1,10 @@
+map 18 some(4000) some(5000)
+count 80000
+keys 40000, list 40001, sum 100020000
+text 800, shape stats{ sum: 40400, max: 800 }
+shelf a [1, 3, 4, 5]
+shelf b [2, 3, 4, 5]
+ids 820
+rest 79999
+error only 80000
+still 80000

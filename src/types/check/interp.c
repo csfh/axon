@@ -68,7 +68,7 @@ type_id_t ck_check_interp_string(checker_t *k, node_id_t id) {
         uint32_t *saved_mem = k->c->names.member_of;
         uint32_t *saved_scope = k->c->names.scope_of;
         interp_info_t **saved_interp = k->c->names.interp_of;
-        uint16_t *saved_flags = k->c->names.flags;
+        uint32_t *saved_flags = k->c->names.flags;
         node_id_t saved_lo = inst->lo;
         uint32_t saved_count = inst->count;
         type_id_t *saved_types = inst->types;
@@ -117,6 +117,9 @@ type_id_t ck_check_interp_string(checker_t *k, node_id_t id) {
                 REPORT(k, p->hole_expr, "cannot interpolate a function value");
             } else if (t != nullptr && t->kind == TYPE_KIND_TASK) {
                 REPORT(k, p->hole_expr, "cannot interpolate a task handle");
+            } else if (ck_is_sync_value(&k->c->types, hty)) {
+                REPORT(k, p->hole_expr,
+                       "cannot print a sync value: print what its 'get' returns");
             } else if (!ck_is_printable_type(&k->c->types, hty)) {
                 char buf[128];
                 REPORT(k, p->hole_expr, "cannot interpolate a value of type %s",

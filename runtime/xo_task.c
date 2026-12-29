@@ -535,6 +535,9 @@ void *xo_task_spawn(xo_task_runner_fn runner, void *env) {
     if (runner == nullptr) {
         xo_rt_fatal("xo_task_spawn called with NULL runner");
     }
+    if (xo_sync_in_turn()) {
+        xo_rt_fatal("a function that 'use' or 'change' runs cannot start a task");
+    }
     xo_task_t *t = calloc(1, sizeof *t);
     if (t == nullptr) {
         xo_rt_fatal("out of memory allocating task");
@@ -650,6 +653,9 @@ uint8_t xo_task_join(void *handle_payload, void *out_buf, size_t out_cap,
     xo_task_t *t = h->task;
     if (t == nullptr) {
         xo_rt_fatal("join called on empty task handle");
+    }
+    if (xo_sync_in_turn()) {
+        xo_rt_fatal("a function that 'use' or 'change' runs cannot wait for a task");
     }
 
     /* Hold a temporary ref in case another handle reference drops concurrently. */

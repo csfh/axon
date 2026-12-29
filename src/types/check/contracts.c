@@ -146,6 +146,7 @@ typedef enum : uint8_t {
     CALLS_VALUE,
     USES_EFFECT,
     USES_TASK,
+    USES_SYNC,
 } impurity_t;
 
 static const char *const impurity_reason[] = {
@@ -158,6 +159,7 @@ static const char *const impurity_reason[] = {
     [CALLS_VALUE] = "calls a function value",
     [USES_EFFECT] = "uses an effect block",
     [USES_TASK] = "spawns or joins a task",
+    [USES_SYNC] = "uses a sync value",
 };
 
 typedef struct call_edge_t {
@@ -168,7 +170,7 @@ typedef struct call_edge_t {
 /* One tree being walked: a function's own, or an interpolation hole's. */
 typedef struct tree_t {
     const ast_t *ast;
-    const uint16_t *flags;
+    const uint32_t *flags;
     interp_info_t *const *interp_of;
     const type_id_t *types;
     const instance_id_t *targets;
@@ -203,7 +205,7 @@ static void mark(purity_t *p, impurity_t why) {
 /* One call node: records what it says about the function, or reports it in a clause. */
 static void visit_call(purity_t *p, const tree_t *tree, node_id_t id, bool in_clause) {
     checker_t *k = p->k;
-    uint16_t flags = tree->flags[id];
+    uint32_t flags = tree->flags[id];
     /* What a function's own clauses call does not count against it. */
     if (in_clause && !p->report) {
         return;
@@ -214,6 +216,12 @@ static void visit_call(purity_t *p, const tree_t *tree, node_id_t id, bool in_cl
             mark(p, (flags & RESOLVE_F_BUILTIN_PRINT) != 0 ? PRINTS
                     : (flags & RESOLVE_F_SLEEP_MS) != 0    ? SLEEPS
                                                            : READS_CLOCK);
+        }
+        return;
+    }
+    if ((flags & RESOLVE_F_SYNC) != 0) {
+        if (!p->report) {
+            mark(p, USES_SYNC);
         }
         return;
     }

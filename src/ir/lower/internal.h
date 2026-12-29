@@ -104,7 +104,7 @@ typedef struct lower_t {
     const ast_t *hole_ast;
     const symbol_id_t *hole_symbols;
     const shape_id_t *hole_shapes;
-    const uint16_t *hole_flags;
+    const uint32_t *hole_flags;
     const type_id_t *hole_types;
     const instance_id_t *hole_targets;
     const fn_conv_array_t *hole_convs;
@@ -188,7 +188,7 @@ const ast_t *lw_cur_ast(const lower_t *l);
 type_id_t lw_cur_type_of(const lower_t *l, node_id_t id);
 symbol_id_t lw_cur_symbol_of(const lower_t *l, node_id_t id);
 shape_id_t lw_cur_shape_of(const lower_t *l, node_id_t id);
-uint16_t lw_cur_flags_of(const lower_t *l, node_id_t id);
+uint32_t lw_cur_flags_of(const lower_t *l, node_id_t id);
 instance_id_t lw_cur_call_target(const lower_t *l, node_id_t id);
 ir_val_t lw_lower_str_literal(lower_t *l, node_id_t id);
 ir_val_t lw_load_capture_arg(lower_t *l, node_id_t fn_node, uint32_t cap_idx,

@@ -1,0 +1,44 @@
+; In a turn with a sync value nothing may wait for another task, not even by way of calls.
+/ std/io
+/ std/sync
+
+$ a = sync.from(1)
+$ b = sync.from([1])
+$ twice = (n) {
+  ^ n * 2
+}
++ early = twice(2)
+
+; Another sync value, or the same one.
+$ sum = a.change((x) {
+  ^ x + b.get()[0]
+})
+a.use((x) {
+  $ _ = a.change((y) {
+    ^ x + y
+  })
+})
+
+; Tasks, further down.
+$ start = (xs) {
+  + t = twice(xs[0])
+  - n = t
+  ^ n
+}
+$ further = (xs) {
+  ^ start(xs) + 1
+}
+$ first = b.use((xs) {
+  ^ further(xs)
+})
+$ second = b.use((xs) {
+  - n = early
+  ^ n + xs.len
+})
+
+; Fine: a new one inside, and all of it outside.
+$ inner = b.use((xs) {
+  ^ sync.from(xs)
+})
+$ own = further([1])
+io.print("{sum} {first} {second} {inner.get()} {own}")

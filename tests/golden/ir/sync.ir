@@ -1,0 +1,122 @@
+fn 0 <main>() -> unit
+  slot 0 scope 0 fn#101 $ from
+  slot 1 scope 5 fn#30 $ put
+  slot 2 scope 5 [i64] $ outside rc
+  slot 3 scope 5 [[i64]] ~ taken rc
+  slot 4 scope 5 sync([[i64]]) $ s
+  block 0 (entry):
+    scope.enter 5
+    %0 = const.int i64 1
+    %1 = list.new [i64](%0) rc
+    release.slot [i64] slot 2
+    store slot 2, %1
+    %2 = const.int i64 0
+    %3 = list.new [i64](%2) rc
+    %4 = list.new [[i64]](%3) rc
+    release.slot [[i64]] slot 3
+    store slot 3, %4
+    %5 = const.int i64 2
+    %6 = list.new [i64](%5) rc
+    %7 = list.new [[i64]](%6) rc
+    %8 = call fn 1(%7)
+    release [[i64]] %7
+    release.slot sync([[i64]]) slot 4
+    store slot 4, %8
+    %9 = load sync([[i64]]) slot 4
+    %10 = load [i64] slot 2
+    retain [i64] %10
+    %11 = load [[i64]] slot 3
+    retain [[i64]] %11
+    %12 = closure.new fn 2(%10, %11) rc
+    %13 = call fn 4(%9, %12)
+    release fn#43 %12
+    %14 = load [[i64]] slot 3
+    %15 = load [i64] slot 2
+    retain [i64] %15
+    list.push [i64] %14, %15
+    %16 = load [[i64]] slot 3
+    %17 = load [i64] slot 2
+    %18 = call fn 3(%16, %17)
+    release.slot [i64] slot 2
+    release.slot [[i64]] slot 3
+    release.slot sync([[i64]]) slot 4
+    scope.exit 5
+    ret
+fn 1 from([[i64]]) -> sync([[i64]])
+  slot 0 scope 1 [[i64]] param value
+  block 0 (entry):
+    scope.enter 1
+    %0 = load [[i64]] slot 0
+    retain [[i64]] %0
+    %1 = sync.from [[i64]] with %0
+    %2 = struct.init sync(%1)
+    scope.exit 1
+    ret %2
+fn 2 <fn#2>([[i64]]) -> unit
+  cap 0 slot 2 [i64]
+  cap 1 slot 3 [[i64]]
+  slot 0 scope 7 [[i64]] param v
+  slot 1 scope 7 [i64] $ new rc
+  slot 2 scope 7 [i64] $ outside
+  slot 3 scope 7 [[i64]] $ taken
+  block 0 (entry):
+    scope.enter 7
+    %0 = const.int i64 3
+    %1 = list.new [i64](%0) rc
+    release.slot [i64] slot 1
+    store slot 1, %1
+    %2 = load [[i64]] slot 0
+    %3 = load [i64] slot 1
+    retain [i64] %3
+    list.push [i64] %2, %3
+    %4 = load [[i64]] slot 0
+    %5 = load [[i64]] slot 0
+    %6 = const.int i64 0
+    %7 = list.get [i64] %5, %6
+    retain [i64] %7
+    list.push [i64] %4, %7
+    %8 = load [[i64]] slot 0
+    %9 = load [i64] slot 1
+    %10 = call fn 3(%8, %9) one side
+    %11 = load [[i64]] slot 0
+    %12 = const.int i64 0
+    %13 = load [i64] slot 2
+    %19 = copy [i64] %13 in turn
+    list.set [i64] %11, %12, %19
+    %14 = load [[i64]] slot 3
+    %15 = load [[i64]] slot 0
+    %16 = const.int i64 0
+    %17 = list.get [i64] %15, %16
+    retain [i64] %17
+    %18 = call fn 3(%14, %17)
+    release [i64] %17
+    release.slot [i64] slot 1
+    scope.exit 7
+    ret
+fn 3 put([[i64]], [i64]) -> unit
+  slot 0 scope 6 [[i64]] param xs
+  slot 1 scope 6 [i64] param x
+  block 0 (entry):
+    scope.enter 6
+    %0 = load [[i64]] slot 0
+    %1 = load [i64] slot 1
+    %2 = copy [i64] %1 in turn
+    list.push [i64] %0, %2
+    scope.exit 6
+    ret
+fn 4 sync.use(sync([[i64]]), fn#43) -> unit
+  slot 0 scope 2 sync([[i64]]) recv .
+  slot 1 scope 2 fn#43 param f
+  block 0 (entry):
+    scope.enter 2
+    %0 = load sync([[i64]]) slot 0
+    %1 = field.get sync.inside %0
+    %2 = load fn#43 slot 1
+    %3 = load sync([[i64]]) slot 0
+    %4 = field.get sync.inside %3
+    %5 = sync.start [[i64]] %4
+    %6 = call fn 2(%5)
+    release [[i64]] %5
+    sync.end [[i64]] %1
+    scope.exit 2
+    ret

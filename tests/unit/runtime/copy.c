@@ -59,6 +59,30 @@ static void test_many(void) {
     }
 }
 
+static int dropped;
+
+static void drop(void *) {
+    dropped++;
+}
+
+/* What is in two places has to look like that until the end. */
+static void test_release(void) {
+    enum { N = 100 };
+    for (int i = 0; i < N; i++) {
+        void *twice = xo_rc_alloc(8, 8, drop);
+        xo_rc_retain(twice);
+        xo_copy_release(twice);
+        CHECK(xo_copy_is_shared(twice) == 1);
+        xo_copy_release(twice);
+    }
+    xo_copy_release(nullptr);
+    CHECK(dropped == 0);
+    xo_copy_end();
+    CHECK(dropped == N);
+    xo_copy_end();
+    CHECK(dropped == N);
+}
+
 static void test_list(void) {
     xo_list_t *list = xo_list_new_rc(3, sizeof(int64_t), alignof(int64_t), nullptr);
     int64_t *items = list->data;
@@ -79,6 +103,7 @@ static void test_list(void) {
 int main(void) {
     RUN(test_find);
     RUN(test_many);
+    RUN(test_release);
     RUN(test_list);
     return test_failures != 0;
 }

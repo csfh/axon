@@ -111,6 +111,11 @@ static void hash_type(xo_blake3_t *h, const ir_module_t *mod, type_id_t tid, uin
         }
         return;
     }
+    if (t != nullptr && t->kind == TYPE_KIND_SYNC) {
+        xo_blake3_u8(h, 'Y');
+        hash_type(h, mod, t->elem_type, depth + 1);
+        return;
+    }
     if (t != nullptr && t->kind == TYPE_KIND_OPTION) {
         xo_blake3_u8(h, 'O');
         hash_type(h, mod, t->elem_type, depth + 1);
@@ -437,6 +442,11 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
                 for (uint32_t k = 0; k < in->spawn.arg_count; k++) {
                     xo_blake3_u32(h, canon_id(&vals, fn->args.items[in->spawn.arg_start + k]));
                 }
+                break;
+            case IR_SYNC:
+                xo_blake3_u8(h, in->sync.op);
+                xo_blake3_u32(h, canon_id(&vals, in->sync.sync));
+                xo_blake3_u32(h, canon_id(&vals, in->sync.val));
                 break;
             case IR_JOIN:
                 xo_blake3_u32(h, canon_id(&vals, in->unop.operand));

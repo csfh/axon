@@ -123,6 +123,7 @@ static bool type_has_pending_rec(const type_table_t *types, type_id_t ty, uint32
     }
     case TYPE_KIND_LIST:
     case TYPE_KIND_OPTION:
+    case TYPE_KIND_SYNC:
         return type_has_pending_rec(types, t->elem_type, depth + 1);
     case TYPE_KIND_SHAPE: {
         const shape_sig_t *ss = type_shape_sig(types, ty);
@@ -403,6 +404,18 @@ static type_id_t unwrap_pending_rec(checker_t *k, type_id_t ty, bool finalizing,
             return tty;
         }
         return ty;
+    }
+    if (t->kind == TYPE_KIND_SYNC) {
+        type_id_t inner = unwrap_pending_rec(k, t->elem_type, finalizing, depth + 1);
+        if (inner == TYPE_ERROR || inner == type_sync_elem(&k->c->types, ty)) {
+            return inner == TYPE_ERROR ? TYPE_ERROR : ty;
+        }
+        type_id_t sync_ty = type_sync(&k->c->types, inner);
+        if (sync_ty == TYPE_NONE) {
+            ck_set_oom(k);
+            return TYPE_ERROR;
+        }
+        return sync_ty;
     }
     if (t->kind == TYPE_KIND_OPTION) {
         type_id_t inner = unwrap_pending_rec(k, t->elem_type, finalizing, depth + 1);

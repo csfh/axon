@@ -27,7 +27,7 @@ static bool rc_capable_rec(const ir_module_t *mod, type_id_t tid, uint32_t depth
     if (type_is_str_like(tid) || type_is_list(mod->types, tid) ||
         type_is_map(mod->types, tid) ||
         type_is_closure(mod->types, tid) || type_is_task(mod->types, tid) ||
-        type_fn_captures(mod->types, tid)) {
+        type_is_sync(mod->types, tid) || type_fn_captures(mod->types, tid)) {
         return true;
     }
     if (type_is_shape(mod->types, tid)) {

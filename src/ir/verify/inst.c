@@ -99,6 +99,28 @@ bool ir_verify_inst(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
     case IR_CLOSURE_AS:
         (void)ir_verify_inst_mem(mod, fn, b, in, def_bb, val_ty, diags, &produces_val, &ok);
         break;
+    case IR_SYNC: {
+        sync_op_t op = in->sync.op;
+        type_id_t inside = in->aux_type;
+        produces_val = in->type != TYPE_UNIT;
+        type_id_t sync_ty = in->sync.sync < fn->nvalues ? val_ty[in->sync.sync] : in->type;
+        type_id_t val_type = op == SYNC_END ? in->type : inside;
+        bool has_sync = op != SYNC_FROM;
+        bool has_val = op != SYNC_START && val_type != TYPE_UNIT;
+        if (type_sync_elem(mod->types, sync_ty) != inside ||
+            (op != SYNC_END && op != SYNC_FROM && in->type != inside) ||
+            has_sync != (in->sync.sync != IR_VAL_NONE) ||
+            has_val != (in->sync.val != IR_VAL_NONE) ||
+            (has_sync && !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->sync.sync,
+                                                  sync_ty, diags, "sync")) ||
+            (has_val && !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->sync.val,
+                                                 val_type, diags, "sync value"))) {
+            ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32 " sync is invalid",
+                             fn->id);
+            ok = false;
+        }
+        break;
+    }
     case IR_RETAIN:
     case IR_RELEASE:
         produces_val = false;
@@ -589,7 +611,8 @@ bool ir_verify_inst(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
         const type_t *pt = type_get(mod->types, in->aux_type);
         if (in->aux_type == TYPE_UNIT || pt == nullptr || pt->kind == TYPE_KIND_FN ||
             pt->kind == TYPE_KIND_CLOSURE || pt->kind == TYPE_KIND_TASK ||
-            pt->kind == TYPE_KIND_NEVER || type_is_sentinel(in->aux_type)) {
+            pt->kind == TYPE_KIND_SYNC || pt->kind == TYPE_KIND_NEVER ||
+            type_is_sentinel(in->aux_type)) {
             ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32
                       " print has non-printable type", fn->id);
             ok = false;

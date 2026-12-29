@@ -1155,7 +1155,19 @@ void smt_exec(smt_frame_t *f, const ir_inst_t *in) {
         opaque(f, in, "depends on a function value");
         break;
     case IR_COPY:
-        exec_copy(f, in);
+        if ((in->flags & IR_F_COPY_IN_TURN) != 0) {
+            opaque(f, in, "depends on a copy for a sync value");
+        } else {
+            exec_copy(f, in);
+        }
+        break;
+    case IR_SYNC:
+        if (in->sync.op == SYNC_END && in->result != IR_VAL_NONE &&
+            !smt_type_has_heap(e->prog->mod, in->type)) {
+            f->vals[in->result] = value(f, in->sync.val);
+        } else if (in->result != IR_VAL_NONE) {
+            opaque(f, in, "depends on a sync value, which others may change");
+        }
         break;
     case IR_ALLOC:
     case IR_PTR_LOAD:

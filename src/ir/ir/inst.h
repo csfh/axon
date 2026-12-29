@@ -16,6 +16,7 @@
 #include "types/check.h"
 #include "types/mathfn.h"
 #include "types/rtcall.h"
+#include "types/syncop.h"
 
 /*
  * The operator of an IR_BINOP that no token spells: whether `lhs` comes before
@@ -102,6 +103,11 @@ typedef struct ir_inst_t {
             ir_alloc_kind_t kind;
             uint32_t scope_id;
         } str_build;           /* IR_STR_BUILD */
+        struct {
+            ir_val_t sync; /* IR_VAL_NONE for SYNC_FROM */
+            ir_val_t val;  /* IR_VAL_NONE for SYNC_START, and for unit */
+            sync_op_t op;
+        } sync;                /* IR_SYNC */
         struct {
             ir_val_t str;
             ir_val_t start;

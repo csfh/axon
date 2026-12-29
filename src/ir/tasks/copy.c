@@ -31,6 +31,7 @@ typedef array_t(site_t) site_array_t;
 
 /* What is known of a function that can start tasks, directly or through calls. */
 typedef struct starter_t {
+    bool is_new; /* for find_same(): it has to look at the function again */
     flow_t flow;
     site_array_t sites;
     changed_array_t changed; /* all that anything in it changes, in order, each once */
@@ -48,6 +49,7 @@ typedef struct copies_t {
     task_copies_t which;
     tasks_t *tasks;
     starter_t **starters; /* for each function, or NULL */
+    uint64_t **same;      /* for each of these, which objects of inputs may be the same */
     uint64_t **returned;  /* for each function, the objects of inputs that it may return */
     uint64_t *copied;     /* the types of boxes that IR_COPY copies */
     uint64_t *handles;    /* those of handles that tasks get */
@@ -223,7 +225,7 @@ static uint32_t callee_of(const copies_t *c, const flow_t *f, const ir_inst_t *i
     return target < n ? target : UINT32_MAX;
 }
 
-/* Finds the functions that can start tasks, and where the lists and maps are in them. */
+/* Finds the functions that can start tasks. */
 static bool find_starters(copies_t *c) {
     size_t n = c->mod->fns.len;
     c->starters = arena_alloc_zeroed(c->arena, (n + 1) * sizeof(starter_t *));
@@ -246,12 +248,166 @@ static bool find_starters(copies_t *c) {
                 }
             }
             if (starts) {
-                starter_t *s = arena_alloc_zeroed(c->arena, sizeof *s);
-                if (s == nullptr || !flow_run(&s->flow, c->tasks, c->arena, id)) {
+                c->starters[id] = arena_alloc_zeroed(c->arena, sizeof *c->starters[id]);
+                if (c->starters[id] == nullptr) {
                     return false;
                 }
-                c->starters[id] = s;
                 more = true;
+            }
+        }
+    }
+    return true;
+}
+
+/* ---- Inputs that may be the same ---- */
+
+/* The types of boxes that `obj` of an input of the type `type` can stand for. */
+static const uint64_t *boxes_of(const copies_t *c, type_id_t type, uint32_t obj) {
+    return (obj & 1) == 0 ? direct_of(c->tasks, type) : within_of(c->tasks, type);
+}
+
+/*
+ * Fills in `set` with the objects here that `obj` of an input of `callee` stands for at `in`,
+ * which calls or starts it or makes a value of it.
+ */
+static void objects_at(flow_t *f, const ir_inst_t *in, uint32_t callee, uint32_t obj,
+                       uint64_t *set) {
+    const objset_t *given = nullptr;
+    uint32_t nparams = f->t->mod->fns.items[callee].nparams;
+    memset(set, 0, bitset_words((size_t)f->nobjs + 1) * sizeof *set);
+    if (in->op != IR_CLOSURE_NEW) {
+        given = flow_given(f, in, callee, obj);
+    } else if (obj / 2 >= nparams && obj / 2 - nparams < in->closure_new.arg_count) {
+        given = flow_val(f, f->fn->args.items[in->closure_new.arg_start + obj / 2 - nparams]);
+        if (obj % 2 == 1) {
+            flow_reach(f, given);
+            given = &f->reached;
+        }
+    }
+    for (uint32_t i = 0; given != nullptr && i < given->len; i++) {
+        (void)bitset_set(set, given->items[i]);
+    }
+}
+
+static bool shares_word(const uint64_t *a, const uint64_t *b, size_t words) {
+    for (size_t i = 0; i < words; i++) {
+        if ((a[i] & b[i]) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Finds the inputs of `callee` that may be the same at `in`. Sets `more` if one is new. */
+static bool look_at_inputs(copies_t *c, flow_t *f, const ir_inst_t *in, uint32_t callee,
+                           bool *more) {
+    const ir_fn_t *g = &c->mod->fns.items[callee];
+    uint32_t n = 2 * count_inputs(g);
+    size_t words = bitset_words((size_t)n + 1);
+    size_t here = bitset_words((size_t)f->nobjs + 1);
+    uint64_t *sets = bitset_alloc(c->arena, (size_t)n * here * 64 + 1);
+    if (sets == nullptr) {
+        return false;
+    }
+    for (uint32_t obj = 0; obj < n; obj++) {
+        objects_at(f, in, callee, obj, &sets[obj * here]);
+    }
+    /* Of what was captured the place where the function was made says more than a call. */
+    bool calls = in->op == IR_CALL || in->op == IR_CALL_INDIRECT;
+    for (uint32_t a = 0; a < n; a++) {
+        const uint64_t *boxes = boxes_of(c, g->slots.items[input_slot(g, a / 2)].type, a);
+        for (uint32_t b = 2 * (a / 2) + 2; b < n && !(calls && a / 2 >= g->nparams); b++) {
+            type_id_t type = g->slots.items[input_slot(g, b / 2)].type;
+            if (shares_word(boxes, boxes_of(c, type, b), c->tasks->box_words) &&
+                shares_word(&sets[a * here], &sets[b * here], here)) {
+                *more |= bitset_set(&c->same[callee][a * words], b);
+                (void)bitset_set(&c->same[callee][b * words], a);
+            }
+        }
+    }
+    return true;
+}
+
+/* Follows the lists and maps in the function `id`, and says what is new about what it calls. */
+static bool look_at_uses(copies_t *c, uint32_t id, flow_t *f) {
+    const ir_fn_t *fn = &c->mod->fns.items[id];
+    if (!flow_run_same(f, c->tasks, c->arena, id, c->same[id])) {
+        return false;
+    }
+    for (size_t k = 0; k < fn->insts.len; k++) {
+        const ir_inst_t *in = &fn->insts.items[k];
+        size_t at = 0;
+        bool makes = in->op == IR_CLOSURE_NEW;
+        uint32_t callee = makes ? ir_inst_target(in) : callee_of(c, f, in, &at);
+        while (callee < c->mod->fns.len) {
+            starter_t *s = c->starters[callee];
+            if (s != nullptr && !look_at_inputs(c, f, in, callee, &s->is_new)) {
+                return false;
+            }
+            callee = makes ? UINT32_MAX : callee_of(c, f, in, &at);
+        }
+    }
+    return true;
+}
+
+/* True if `fn` makes a value of a function that can start tasks. */
+static bool makes_starter(const copies_t *c, const ir_fn_t *fn) {
+    for (size_t k = 0; k < fn->insts.len; k++) {
+        const ir_inst_t *in = &fn->insts.items[k];
+        if (in->op == IR_CLOSURE_NEW && ir_inst_target(in) < c->mod->fns.len &&
+            c->starters[ir_inst_target(in)] != nullptr) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/*
+ * Finds which inputs may be the same, and where the lists and maps are. All that call a function
+ * that can start tasks are such functions too, so this goes from callers to what they call. Only
+ * a function that makes a value of one may not be. For its inputs this takes it that they are.
+ */
+static bool find_same(copies_t *c) {
+    c->same = arena_alloc_zeroed(c->arena, (c->mod->fns.len + 1) * sizeof *c->same);
+    if (c->same == nullptr) {
+        return false;
+    }
+    for (uint32_t i = 0; i < c->tasks->norder; i++) {
+        uint32_t id = c->tasks->order[i];
+        const ir_fn_t *fn = &c->mod->fns.items[id];
+        bool makes = c->starters[id] == nullptr && makes_starter(c, fn);
+        if (c->starters[id] == nullptr && !makes) {
+            continue;
+        }
+        size_t n = input_objs(fn);
+        c->same[id] = bitset_alloc(c->arena, (n + 1) * bitset_words(n + 1) * 64);
+        if (c->same[id] == nullptr) {
+            return false;
+        }
+        if (makes) {
+            memset(c->same[id], 0xFF, n * bitset_words(n + 1) * sizeof(uint64_t));
+        } else {
+            c->starters[id]->is_new = true;
+        }
+    }
+    for (uint32_t i = 0; i < c->tasks->norder; i++) {
+        uint32_t id = c->tasks->order[i];
+        flow_t f;
+        if (c->starters[id] == nullptr && c->same[id] != nullptr && !look_at_uses(c, id, &f)) {
+            return false;
+        }
+    }
+    for (bool more = true; more;) {
+        more = false;
+        for (uint32_t i = c->tasks->norder; i-- > 0;) {
+            uint32_t id = c->tasks->order[i];
+            starter_t *s = c->starters[id];
+            if (s != nullptr && s->is_new) {
+                s->is_new = false;
+                more = true;
+                if (!look_at_uses(c, id, &s->flow)) {
+                    return false;
+                }
             }
         }
     }
@@ -428,11 +584,6 @@ static bool add_left(copies_t *c, starter_t *s, const site_t *site) {
         }
     }
     return any;
-}
-
-/* The types of boxes that `obj` of an input of the type `type` can stand for. */
-static const uint64_t *boxes_of(const copies_t *c, type_id_t type, uint32_t obj) {
-    return (obj & 1) == 0 ? direct_of(c->tasks, type) : within_of(c->tasks, type);
 }
 
 /*
@@ -632,6 +783,9 @@ static bool find_types(copies_t *c) {
         for (size_t k = 0; k < fn->insts.len; k++) {
             const ir_inst_t *in = &fn->insts.items[k];
             uint32_t target = ir_inst_target(in);
+            if (in->op == IR_SYNC) {
+                add_handles(c, in->aux_type, seen);
+            }
             if ((in->op != IR_CLOSURE_NEW && in->op != IR_SPAWN) || target >= c->mod->fns.len) {
                 continue;
             }
@@ -655,27 +809,37 @@ static bool find_types(copies_t *c) {
 }
 
 /* True if IR_COPY has to copy what a function captured in a value of `type`. */
-static bool has_captures(const copies_t *c, type_id_t type, uint32_t depth) {
+static bool has_captures(const copies_t *c, type_id_t type, bool *seen) {
     const type_table_t *types = c->mod->types;
-    if (depth > 64) {
-        return true;
+    if (seen[type]) {
+        return false;
     }
+    seen[type] = true;
     if (type_is_closure(types, type) || type_fn_captures(types, type)) {
         return has_box_in(c, type, c->copied);
     }
     type_id_t part = TYPE_NONE;
     for (uint32_t i = 0; (part = tasks_part_of(c->mod, type, i)) != TYPE_NONE; i++) {
-        if (has_captures(c, part, depth + 1)) {
+        if (has_captures(c, part, seen)) {
             return true;
         }
     }
     return false;
 }
 
+/* Notes that a value of `type` is copied. */
+static bool note_copied(copies_t *c, type_id_t type) {
+    bool *seen = arena_alloc_zeroed(c->arena, c->mod->types->types.len + 1);
+    if (seen == nullptr) {
+        return false;
+    }
+    c->mod->copies_captures = c->mod->copies_captures || has_captures(c, type, seen);
+    return true;
+}
+
 /* Adds an IR_COPY of `operand` to `insts`, for what `in` is for. */
 static bool add_copy(copies_t *c, ir_inst_array_t *insts, const ir_inst_t *in, type_id_t type,
                      ir_val_t operand, ir_val_t result) {
-    c->mod->copies_captures |= has_captures(c, type, 0);
     ir_inst_t copy = {.op = IR_COPY,
                       .tok_op = TOK_EOF,
                       .type = type,
@@ -683,7 +847,7 @@ static bool add_copy(copies_t *c, ir_inst_array_t *insts, const ir_inst_t *in, t
                       .node = in->node,
                       .result = result,
                       .unop = {.operand = operand}};
-    return array_push(c->arena, insts, copy);
+    return note_copied(c, type) && array_push(c->arena, insts, copy);
 }
 
 /* An argument of an IR_SPAWN that needs a copy. */
@@ -738,7 +902,7 @@ static bool add_copies(copies_t *c, ir_fn_t *fn, const copy_arg_array_t *args,
 bool tasks_copy(tasks_t *t, ir_module_t *mod, task_copies_t which) {
     arena_t *arena = t->arena;
     copies_t c = {.arena = arena, .mod = mod, .which = which, .tasks = t};
-    if (!find_types(&c) || !find_starters(&c)) {
+    if (!find_types(&c) || !find_starters(&c) || !find_same(&c)) {
         return false;
     }
     c.returned = arena_alloc_zeroed(arena, (mod->fns.len + 1) * sizeof *c.returned);
@@ -766,7 +930,9 @@ bool tasks_copy(tasks_t *t, ir_module_t *mod, task_copies_t which) {
             if (in->op == IR_SPAWN && which == TASK_COPIES_NEEDED && returns_shared(&c, s, site)) {
                 ir_fn_t *task = &mod->fns.items[site->callee];
                 task->owns_result = true;
-                mod->copies_captures |= has_captures(&c, task->return_type, 0);
+                if (!note_copied(&c, task->return_type)) {
+                    return false;
+                }
             }
             for (uint32_t a = 0; in->op == IR_SPAWN && a < in->spawn.arg_count; a++) {
                 copy_arg_t one = {.inst = site->inst, .arg = a};

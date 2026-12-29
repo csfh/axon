@@ -14,6 +14,7 @@
 #include "syntax/parser.h"
 #include "types/mathfn.h"
 #include "types/rtcall.h"
+#include "types/syncop.h"
 #include "types/types.h"
 
 /*
@@ -474,6 +475,14 @@ void sc_resolve_expr(resolver_t *r, node_id_t id) {
                                                str_eq_cstr(mname, "str_join"))
                                                 ? 2u
                                                 : 1u;
+                            if (args.len != want) {
+                                REPORT(r, id, "'runtime.%.*s' takes %" PRIu32 " argument%s, but %" PRIu32 " %s given",
+                                       STR_ARG(mname), want, want == 1 ? "" : "s", args.len,
+                                       args.len == 1 ? "was" : "were");
+                            }
+                        } else if (sync_op_find(mname) != SYNC_OP_COUNT) {
+                            uint32_t want = sync_op_nargs(sync_op_find(mname));
+                            r->out->flags[id] |= RESOLVE_F_SYNC;
                             if (args.len != want) {
                                 REPORT(r, id, "'runtime.%.*s' takes %" PRIu32 " argument%s, but %" PRIu32 " %s given",
                                        STR_ARG(mname), want, want == 1 ? "" : "s", args.len,

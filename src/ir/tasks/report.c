@@ -1,5 +1,6 @@
 /*
- * ir/tasks/report.c - Errors for tasks that change lists and maps from outside.
+ * ir/tasks/report.c - Errors for tasks that change lists and maps from outside, and for turns with
+ * sync values that may never end.
  */
 
 #include "ir/tasks/internal.h"
@@ -170,13 +171,49 @@ static bool add_call_note(report_t *r, node_id_t node, uint32_t fn_id) {
     return add_note(r, node, text);
 }
 
-/* Reports the change at the end of `steps`, once for each place. */
-static bool report_steps(report_t *r, const step_array_t *steps) {
-    /* The place is the last one that is not in the standard library. */
+/* Adds notes to the last error, which is at `at` of `steps`, from there back to `first`. */
+static bool add_notes(report_t *r, const step_array_t *steps, size_t at, size_t first) {
+    uint32_t notes = 0;
+    for (size_t i = at; i-- > first;) {
+        const ir_inst_t *in = inst_of(r, steps->items[i]);
+        uint32_t next = steps->items[i + 1].fn;
+        /* What only passes on arguments is not in the source. */
+        if (r->mod->fns.items[steps->items[i].fn].is_task_call_wrapper ||
+            notes >= CHECK_MAX_NOTES) {
+            continue;
+        }
+        notes++;
+        if (!(in->op == IR_SPAWN ? add_note(r, in->node, "in a task, started here")
+                                 : add_call_note(r, in->node, next))) {
+            return false;
+        }
+    }
+    /* And if that is in the standard library, on to where the program calls it. */
+    const fn_instance_t *inst = check_instance(r->check, steps->items[0].fn);
+    node_id_t started = inst_of(r, steps->items[0])->node;
+    while (inst != nullptr && !is_own(r, started) && inst->caller != INSTANCE_NONE &&
+           notes < CHECK_MAX_NOTES) {
+        started = inst->called_at;
+        if (is_own(r, started)) {
+            return add_call_note(r, started, inst->id);
+        }
+        inst = check_instance(r->check, inst->caller);
+    }
+    return true;
+}
+
+/* The last of `steps` that is not in the standard library. */
+static size_t find_place(const report_t *r, const step_array_t *steps) {
     size_t at = steps->len - 1;
     while (at > 0 && !is_own(r, inst_of(r, steps->items[at])->node)) {
         at--;
     }
+    return at;
+}
+
+/* Reports the change at the end of `steps`, once for each place. */
+static bool report_steps(report_t *r, const step_array_t *steps) {
+    size_t at = find_place(r, steps);
     step_t step = steps->items[at];
     node_id_t node = inst_of(r, step)->node;
     char name[MAX_NAME + 8] = "'";
@@ -206,34 +243,7 @@ static bool report_steps(report_t *r, const step_array_t *steps) {
             return true;
         }
     }
-    /* From there to where the task is started. */
-    uint32_t notes = 0;
-    for (size_t i = at; i-- > 0;) {
-        const ir_inst_t *in = inst_of(r, steps->items[i]);
-        uint32_t next = steps->items[i + 1].fn;
-        /* What only passes on arguments is not in the source. */
-        if (r->mod->fns.items[steps->items[i].fn].is_task_call_wrapper ||
-            notes >= CHECK_MAX_NOTES) {
-            continue;
-        }
-        notes++;
-        if (!(in->op == IR_SPAWN ? add_note(r, in->node, "in a task, started here")
-                                 : add_call_note(r, in->node, next))) {
-            return false;
-        }
-    }
-    /* And if that is in the standard library, on to where the program calls it. */
-    const fn_instance_t *inst = check_instance(r->check, steps->items[0].fn);
-    node_id_t started = inst_of(r, steps->items[0])->node;
-    while (inst != nullptr && !is_own(r, started) && inst->caller != INSTANCE_NONE &&
-           notes < CHECK_MAX_NOTES) {
-        started = inst->called_at;
-        if (is_own(r, started)) {
-            return add_call_note(r, started, inst->id);
-        }
-        inst = check_instance(r->check, inst->caller);
-    }
-    return true;
+    return add_notes(r, steps, at, 0);
 }
 
 /* Reports what the tasks change that `fn_id` starts. */
@@ -274,6 +284,78 @@ static bool report_fn(report_t *r, arena_t *scratch, uint32_t fn_id) {
     return true;
 }
 
+/* What `in` does that may wait for another task, or null. */
+static const char *waits_by(const ir_inst_t *in) {
+    switch (in->op) {
+    case IR_SPAWN:
+        return "start a task";
+    case IR_JOIN:
+        return "wait for a task";
+    case IR_SYNC:
+        return in->sync.op == SYNC_START ? "use a sync value" : nullptr;
+    default:
+        return nullptr;
+    }
+}
+
+/* Finds the way from the last of `steps`, a call of `fn`, to something that may wait. */
+static bool find_wait(report_t *r, uint32_t fn_id, bool *seen, step_array_t *steps, bool *found) {
+    const ir_fn_t *fn = &r->mod->fns.items[fn_id];
+    if (seen[fn_id]) {
+        return true;
+    }
+    seen[fn_id] = true;
+    for (uint32_t i = 0; i < fn->insts.len && !*found; i++) {
+        const ir_inst_t *in = &fn->insts.items[i];
+        bool calls = in->op == IR_CALL && in->call.target < r->mod->fns.len;
+        if (waits_by(in) == nullptr && !calls) {
+            continue;
+        }
+        step_t step = {.fn = fn_id, .inst = i, .boxes = IR_VAL_NONE, .box = UINT32_MAX};
+        if (!array_push(r->arena, steps, step)) {
+            return false;
+        }
+        *found = waits_by(in) != nullptr;
+        if (!*found && !find_wait(r, in->call.target, seen, steps, found)) {
+            return false;
+        }
+        steps->len -= *found ? 0 : 1;
+    }
+    return true;
+}
+
+/* Reports what may wait in the functions that `fn_id` runs in a turn with a sync value. */
+static bool report_turns(report_t *r, uint32_t fn_id) {
+    const ir_fn_t *fn = &r->mod->fns.items[fn_id];
+    for (uint32_t i = 0; i < fn->insts.len; i++) {
+        const ir_inst_t *in = &fn->insts.items[i];
+        if (in->op != IR_CALL || in->call.target >= r->mod->fns.len || in->call.arg_count != 1 ||
+            !tasks_is_turn_start(fn, fn->args.items[in->call.arg_start])) {
+            continue;
+        }
+        bool *seen = arena_alloc_zeroed(r->arena, r->mod->fns.len + 1);
+        step_array_t steps = {0};
+        step_t first = {.fn = fn_id, .inst = i, .boxes = IR_VAL_NONE, .box = UINT32_MAX};
+        bool found = false;
+        if (seen == nullptr || !array_push(r->arena, &steps, first) ||
+            !find_wait(r, in->call.target, seen, &steps, &found)) {
+            return false;
+        }
+        if (!found) {
+            continue;
+        }
+        size_t at = find_place(r, &steps);
+        if (!types_report(r->arena, r->diags, r->check->ast, inst_of(r, steps.items[at])->node,
+                          "a function that 'use' or 'change' runs cannot %s, because tasks could "
+                          "then wait for each other forever",
+                          waits_by(inst_of(r, steps.items[steps.len - 1]))) ||
+            !add_notes(r, &steps, at, 1)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool ir_check_tasks(arena_t *arena, ir_module_t *mod, check_t *check, task_copies_t copies,
                     diag_array_t *diags) {
     /* Other code can come in with what functions captured before that. */
@@ -287,13 +369,13 @@ bool ir_check_tasks(arena_t *arena, ir_module_t *mod, check_t *check, task_copie
     bool ok = scratch != nullptr && tasks_begin(&r.tasks, arena, mod) &&
               tasks_summarize(&r.tasks);
     for (uint32_t i = 0; i < r.tasks.norder && ok; i++) {
-        ok = report_fn(&r, scratch, r.tasks.order[i]);
+        ok = report_fn(&r, scratch, r.tasks.order[i]) && report_turns(&r, r.tasks.order[i]);
     }
     if (scratch != nullptr) {
         arena_destroy(scratch);
     }
     if (ok && diags->len == errors && copies != TASK_COPIES_NONE) {
-        ok = tasks_copy(&r.tasks, mod, copies);
+        ok = tasks_copy_in_turns(&r.tasks, mod) && tasks_copy(&r.tasks, mod, copies);
     }
     return ok;
 }

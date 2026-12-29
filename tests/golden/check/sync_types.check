@@ -1,0 +1,216 @@
+shape value
+  $ field text: str (default)
+  $ field tape: open
+  $ field pos: i64 (default)
+  $ field problem: str (default)
+  $ method get
+  $ method at
+  $ method str
+  $ method int
+  $ method float
+  $ method bool
+  $ method items
+  $ method fields
+  $ method has
+  $ method len
+  $ method kind
+  $ method tag
+  $ method value_at
+  $ method without
+  $ method called
+  $ method is_not
+  $ method too_big
+  $ method shown
+shape sync
+  $ field inside: open
+  $ method use
+  $ method change
+  $ method get
+shape sync(i64)
+  $ field inside: i64
+  $ method use
+  $ method change
+  $ method get
+shape value([i64])
+  $ field text: str (default)
+  $ field tape: [i64]
+  $ field pos: i64 (default)
+  $ field problem: str (default)
+  $ method get
+  $ method at
+  $ method str
+  $ method int
+  $ method float
+  $ method bool
+  $ method items
+  $ method fields
+  $ method has
+  $ method len
+  $ method kind
+  $ method tag
+  $ method value_at
+  $ method without
+  $ method called
+  $ method is_not
+  $ method too_big
+  $ method shown
+instance 0 <main>() -> unit
+  #24 bind_item: sync(i64) $ sym 122 a slot 92:33
+  #27 field: fn#1397
+  #29 call: sync(i64) -> instance 1
+  #30 number: i64
+  #32 bind_item: <error>
+  #34 ident: sync(i64) sym 122 a
+  #35 field: fn#1439
+  #37 call: <error>
+  #38 function: fn#38
+  #44 ident: sync(i64) sym 122 a
+  #45 field: fn#1418
+  #47 call: <error>
+  #48 number: i64
+  #50 ident: sync(i64) sym 122 a
+  #51 field: fn#1418
+  #53 call: <error>
+  #54 function: fn#54
+  #59 bind_item: <error>
+  #61 ident: sync(i64) sym 122 a
+  #62 field: fn#1439
+  #64 call: <error>
+  #65 function: fn#65
+  #76 field: fn#205
+  #78 call: unit -> instance 4
+  #79 string: str
+  #82 field: fn#205
+  #84 call: unit -> instance 5
+  #85 list: [sync(i64)]
+  #86 ident: sync(i64) sym 122 a
+  #89 field: fn#205
+  #91 call: <error>
+  #93 field: fn#450
+  #95 call: <error> -> instance 6
+  #96 ident: sync(i64) sym 122 a
+  #98 ident: sync(i64) sym 122 a
+  #99 ident: sync(i64) sym 122 a
+  #100 binary: bool
+  #104 field: fn#205
+  #106 call: unit -> instance 4
+  #107 string: str
+  #109 bind_item: map(i64, i64) $ sym 125 m slot 92:34
+  #112 field: fn#154
+  #114 call: map(i64, i64)
+  #116 ident: map(i64, i64) sym 125 m
+  #119 call: <error>
+  #120 ident: sync(i64) sym 122 a
+  #121 number: i64
+  #123 bind_item: fn#125 $ sym 121 read slot 92:32
+  #125 function: fn#125
+  #143 field: fn#205
+  #145 call: unit -> instance 4
+  #146 string: str
+  #152 bind_item: fn#154 $ sym 1 make slot 0:0
+  #154 function: fn#154
+  #162 bind_item: fn#164 $ sym 2 from_indexed slot 0:1
+  #164 function: fn#164
+  #203 bind_item: fn#205 $ sym 8 print slot 4:2
+  #205 function: fn#205
+  #215 bind_item: fn#217 $ sym 9 write slot 4:3
+  #217 function: fn#217
+  #232 bind_item: fn#234 $ sym 10 write_range slot 4:4
+  #234 function: fn#234
+  #249 bind_item: fn#251 $ sym 11 hold slot 4:5
+  #251 function: fn#251
+  #259 bind_item: fn#261 $ sym 12 held slot 4:6
+  #261 function: fn#261
+  #269 bind_item: fn#271 $ sym 13 eprint slot 4:7
+  #271 function: fn#271
+  #290 bind_item: fn#292 $ sym 14 read slot 4:8
+  #292 function: fn#292
+  #300 bind_item: fn#302 $ sym 15 read_lines slot 4:9
+  #302 function: fn#302
+  #310 bind_item: fn#312 $ sym 16 is_stdin_tty slot 4:10
+  #312 function: fn#312
+  #323 bind_item: fn#325 $ sym 17 is_stdout_tty slot 4:11
+  #325 function: fn#325
+  #351 bind_item: i64 # sym 33 NULL slot 15:20
+  #353 number: i64
+  #355 bind_item: i64 # sym 34 BOOL slot 15:21
+  #357 number: i64
+  #359 bind_item: i64 # sym 35 INT slot 15:22
+  #361 number: i64
+  #363 bind_item: i64 # sym 36 NUMBER slot 15:23
+  #365 number: i64
+  #367 bind_item: i64 # sym 37 STR slot 15:24
+  #369 number: i64
+  #371 bind_item: i64 # sym 38 STR_ESCAPED slot 15:25
+  #373 number: i64
+  #375 bind_item: i64 # sym 39 LIST slot 15:26
+  #377 number: i64
+  #379 bind_item: i64 # sym 40 OBJECT slot 15:27
+  #381 number: i64
+  #383 bind_item: i64 # sym 41 NAME_ESCAPED slot 15:28
+  #385 number: i64
+  #387 bind_item: i64 # sym 42 NAME_DEAD slot 15:29
+  #389 number: i64
+  #391 bind_item: i64 # sym 43 MISSING slot 15:30
+  #393 number: i64
+  #414 bind_item: fn#416 $ sym 25 parse slot 15:12
+  #416 function: fn#416
+  #448 bind_item: fn#450 $ sym 26 write slot 15:13
+  #450 function: fn#450
+  #468 bind_item: fn#470 $ sym 27 pretty slot 15:14
+  #470 function: fn#470
+  #492 bind_item: fn#494 $ sym 28 text_of slot 15:15
+  #494 function: fn#494
+  #549 bind_item: fn#551 $ sym 29 or_empty slot 15:16
+  #551 function: fn#551
+  #567 bind_item: fn#569 $ sym 30 count slot 15:17
+  #569 function: fn#569
+  #601 bind_item: fn#603 $ sym 31 after slot 15:18
+  #603 function: fn#603
+  #640 bind_item: fn#642 $ sym 32 none_like slot 15:19
+  #642 function: fn#642
+  #1395 bind_item: fn#1397 $ sym 110 from slot 87:31
+  #1397 function: fn#1397
+instance 1 from(i64) -> sync(i64)
+  #1398 ident: i64 param sym 111 value slot 88:0
+  #1409 call: i64
+  #1410 ident: i64 sym 111 value
+  #1411 named_struct: sync(i64)
+instance 2 <fn#38>(i64) -> str
+  #39 ident: i64 param sym 123 x slot 93:0
+  #42 string: str
+instance 3 <fn#65>(i64) -> unit
+  #66 ident: i64 param sym 124 x slot 95:0
+  #70 field: fn#205
+  #72 call: unit -> instance 4
+  #73 string: str
+instance 4 print(str) -> unit
+  #206 ident: str param sym 18 x slot 5:0
+  #212 call: unit
+  #213 ident: str sym 18 x
+instance 5 print([sync(i64)]) -> unit
+  #206 ident: [sync(i64)] param sym 18 x slot 5:0
+  #212 call: unit
+  #213 ident: [sync(i64)] sym 18 x
+instance 6 write(sync(i64)) -> <error>
+  #451 ident: sync(i64) param sym 47 x slot 19:0
+  #457 call: <error>
+  #458 ident: sync(i64) sym 47 x
+  #464 list: [i64]
+  #465 number: i64
+  #466 named_struct: value([i64])
+instance 7 read(sync(i64)) -> i64
+  #126 ident: sync(i64) param sym 126 s slot 97:0
+  #129 ident: sync(i64) sym 126 s
+  #130 field: fn#1466
+  #132 call: i64 -> instance 8
+  #133 number: i64
+  #134 binary: bool
+  #137 ident: sync(i64) sym 126 s
+  #138 field: fn#1466
+  #140 call: i64 -> instance 8
+instance 8 sync.get(sync(i64)) -> i64
+  #1472 call: i64
+  #1473 receiver: i64
+  #1478 call: i64
+  #1479 receiver: i64

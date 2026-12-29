@@ -350,8 +350,9 @@ LLVMTypeRef lg_llvm_type_of_raw(LLVMContextRef ctx, const type_table_t *types,
             return lg_llvm_closure_type(ctx);
         }
         if (t != nullptr && (t->kind == TYPE_KIND_FN || t->kind == TYPE_KIND_LIST ||
-                             t->kind == TYPE_KIND_MAP || t->kind == TYPE_KIND_TASK)) {
-            /* Lists, maps, task handles, and non-capturing function placeholders use opaque ptr ABI. */
+                             t->kind == TYPE_KIND_MAP || t->kind == TYPE_KIND_TASK ||
+                             t->kind == TYPE_KIND_SYNC)) {
+            /* These, and non-capturing function placeholders, use the opaque ptr ABI. */
             return LLVMPointerTypeInContext(ctx, 0);
         }
         if (t != nullptr && t->kind == TYPE_KIND_NEVER) {
@@ -582,7 +583,7 @@ bool lg_type_is_rc_cap_raw(const type_table_t *types, const shape_info_array_t *
         return false;
     }
     if (type_is_str_like(tid) || type_is_list(types, tid) || type_is_map(types, tid) ||
-        type_is_closure(types, tid) || type_is_task(types, tid) ||
+        type_is_closure(types, tid) || type_is_task(types, tid) || type_is_sync(types, tid) ||
         type_fn_captures(types, tid)) {
         return true;
     }
@@ -700,8 +701,8 @@ void lg_emit_rc_op_raw(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef bui
         llvmgen_emit_rc_update(ctx, mod, builder, env, is_retain, fn, fn_ty);
         return;
     }
-    if (type_is_task(types, ty)) {
-        /* A task handle pointer is itself the RC payload pointer. */
+    if (type_is_task(types, ty) || type_is_sync(types, ty)) {
+        /* The pointer is itself the RC payload pointer. */
         LLVMTypeRef fn_ty = nullptr;
         LLVMValueRef fn = lg_get_rt_helper(mod, ctx, fn_name, &ptr_ty, 1, &fn_ty);
         llvmgen_emit_rc_update(ctx, mod, builder, val, is_retain, fn, fn_ty);
@@ -1078,6 +1079,11 @@ static void hash_type_struct_rec(xo_blake3_t *h, const ir_module_t *mod, type_id
         return;
     }
     const type_t *t = type_get(mod->types, tid);
+    if (t != nullptr && t->kind == TYPE_KIND_SYNC) {
+        xo_blake3_u8(h, 'Y');
+        hash_type_struct_rec(h, mod, t->elem_type, depth + 1);
+        return;
+    }
     if (t != nullptr && t->kind == TYPE_KIND_OPTION) {
         xo_blake3_u8(h, 'O');
         hash_type_struct_rec(h, mod, t->elem_type, depth + 1);
@@ -1390,7 +1396,7 @@ static bool lg_is_printable_type(const ir_module_t *mod, type_id_t ty, uint32_t 
     const type_t *t = type_get(mod->types, ty);
     if (t == nullptr || t->kind == TYPE_KIND_FN || t->kind == TYPE_KIND_CLOSURE ||
         t->kind == TYPE_KIND_FN_PENDING || t->kind == TYPE_KIND_TASK ||
-        t->kind == TYPE_KIND_NEVER) {
+        t->kind == TYPE_KIND_SYNC || t->kind == TYPE_KIND_NEVER) {
         return false;
     }
     if (t->kind == TYPE_KIND_LIST) {
@@ -1473,7 +1479,9 @@ static void emit_runner_complete_err_leaf(gen_t *g, LLVMBuilderRef b, LLVMValueR
                           g->nshape_descs, leaf_ty, leaf_val, /*quote_str=*/false,
                           /*json=*/TYPE_NONE, &g->error, &g->oom);
     } else {
-        const char *fb = type_is_task(g->ir->types, leaf_ty) ? "<task>" : "<fn>";
+        const char *fb = type_is_task(g->ir->types, leaf_ty)   ? "<task>"
+                         : type_is_sync(g->ir->types, leaf_ty) ? "<sync>"
+                                                               : "<fn>";
         LLVMTypeRef sp[2] = {ptr_ty, ptr_ty};
         LLVMTypeRef sf_ty = nullptr;
         LLVMValueRef sf = lg_get_rt_helper(g->mod, g->ctx, "xo_strbuf_str", sp, 2, &sf_ty);

@@ -136,6 +136,12 @@ typedef enum : uint8_t {
      * by ir/tasks/copy.c, so that a task keeps the old values.
      */
     IR_COPY,
+    /*
+     * An operation of types/syncop.h on the sync value `sync.sync`, with the value `sync.val`.
+     * `aux_type` is what the sync value has inside. The result is owned by who gets it, and so
+     * is `val`, except that SYNC_FROM copies it.
+     */
+    IR_SYNC,
     IR_BINOP,
     IR_UNOP,
     IR_CAST,
@@ -210,6 +216,8 @@ enum : uint8_t {
     IR_F_MOVED = 1u << 3,        /* IR_RELEASE_SLOT: a value took the count; only clear the slot */
     IR_F_BY_ADDRESS = 1u << 4,   /* IR_BINOP `==` on lists: the same list, not equal ones */
     IR_F_COPY_MORE = 1u << 5,    /* IR_COPY: the next in the block is for the same task */
+    IR_F_COPY_IN_TURN = 1u << 6, /* IR_COPY: only copy in a turn with a sync value */
+    IR_F_ONE_SIDE = 1u << 7,     /* IR_CALL, IR_CALL_INDIRECT: no such copies until it returns */
 };
 
 #endif

@@ -84,6 +84,7 @@ typedef enum : uint8_t {
     TYPE_KIND_OPTION,     /* tagged option sum `option(T)`; see `elem_type` */
     TYPE_KIND_UNION,      /* tagged shape union `union(S0, S1, ...)`; see `union_id` */
     TYPE_KIND_TASK,       /* concurrent task handle `task(Ok, Err)`; see `task_id` */
+    TYPE_KIND_SYNC,       /* what std/sync keeps for tasks, `sync(T)`; see `elem_type` */
 } type_kind_t;
 
 /*
@@ -381,6 +382,14 @@ type_id_t type_option_elem(const type_table_t *table, type_id_t id);
  * `TYPE_UNIT` is permitted for either. TYPE_NONE on OOM or invalid operands.
  */
 [[nodiscard]] type_id_t type_task(type_table_t *table, type_id_t ok, type_id_t err);
+
+/* `sync(elem)`, or TYPE_NONE when out of memory or if `elem` is no type of a value. */
+[[nodiscard]] type_id_t type_sync(type_table_t *table, type_id_t elem);
+
+/* What the `sync(T)` type `id` has inside, or TYPE_NONE for any other type. */
+type_id_t type_sync_elem(const type_table_t *table, type_id_t id);
+
+bool type_is_sync(const type_table_t *table, type_id_t id);
 
 /* True when `id` is a `TYPE_KIND_TASK`. */
 bool type_is_task(const type_table_t *table, type_id_t id);

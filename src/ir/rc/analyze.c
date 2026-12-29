@@ -148,6 +148,10 @@ bool rc_inst_uses(arena_t *arena, const ir_module_t *mod, const ir_fn_t *fn, con
         USE(in->map_op.map, false);
         USE(in->map_op.key, false);
         break;
+    case IR_SYNC:
+        USE(in->sync.sync, false);
+        USE(in->sync.val, true);
+        break;
     case IR_RTCALL:
         for (uint32_t k = 0; k < in->rtcall.nargs; k++) {
             USE(in->rtcall.args[k], false);
@@ -188,6 +192,7 @@ bool rc_inst_may_change_list(const ir_module_t *mod, const ir_inst_t *in) {
     case IR_JOIN_FRAME_ENTER:
     case IR_JOIN_FRAME_EXIT:
     case IR_SLEEP_MS:
+    case IR_SYNC:
         return true;
     default:
         return false;
@@ -439,6 +444,7 @@ bool rc_compute_may_be_rc(arena_t *arena, const ir_module_t *mod,
                         }
                         break;
                     }
+                    case IR_SYNC:
                     case IR_JOIN:
                     case IR_JOIN_FRAME_EXIT:
                         if (in->result < fn->nvalues && ir_type_is_rc_capable(mod, in->type) &&

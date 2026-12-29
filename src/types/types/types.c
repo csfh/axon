@@ -49,7 +49,8 @@ static type_t canonical_type(type_t type) {
         type.kind != TYPE_KIND_FN_PENDING &&
         type.kind != TYPE_KIND_MAP_PENDING &&
         type.kind != TYPE_KIND_RESULT &&
-        type.kind != TYPE_KIND_UNION && type.kind != TYPE_KIND_TASK) {
+        type.kind != TYPE_KIND_UNION && type.kind != TYPE_KIND_TASK &&
+        type.kind != TYPE_KIND_SYNC) {
         type.fn_node = NODE_NONE;
     }
     return type;
@@ -65,6 +66,7 @@ type_id_t type_intern(type_table_t *table, type_t type) {
         (type.kind == TYPE_KIND_MAP && type.map_id == UINT32_MAX) ||
         (type.kind == TYPE_KIND_TUPLE && type.tuple_id == UINT32_MAX) ||
         (type.kind == TYPE_KIND_OPTION && type.elem_type == TYPE_NONE) ||
+        (type.kind == TYPE_KIND_SYNC && type.elem_type == TYPE_NONE) ||
         (type.kind == TYPE_KIND_CLOSURE && type.closure_id == UINT32_MAX) ||
         (type.kind == TYPE_KIND_FN_PENDING && type.pending_id == UINT32_MAX) ||
         (type.kind == TYPE_KIND_MAP_PENDING && type.pending_id == UINT32_MAX) ||
@@ -470,6 +472,23 @@ type_id_t type_task(type_table_t *table, type_id_t ok, type_id_t err) {
         return TYPE_NONE;
     }
     return type_intern(table, (type_t){.kind = TYPE_KIND_TASK, .task_id = tid});
+}
+
+type_id_t type_sync(type_table_t *table, type_id_t elem) {
+    if (table == nullptr || table->arena == nullptr || elem == TYPE_NONE || elem == TYPE_UNIT ||
+        elem == TYPE_NEVER || type_is_sentinel(elem)) {
+        return TYPE_NONE;
+    }
+    return type_intern(table, (type_t){.kind = TYPE_KIND_SYNC, .elem_type = elem});
+}
+
+type_id_t type_sync_elem(const type_table_t *table, type_id_t id) {
+    return type_is_sync(table, id) ? type_get(table, id)->elem_type : TYPE_NONE;
+}
+
+bool type_is_sync(const type_table_t *table, type_id_t id) {
+    const type_t *type = type_get(table, id);
+    return type != nullptr && type->kind == TYPE_KIND_SYNC;
 }
 
 bool type_is_task(const type_table_t *table, type_id_t id) {
@@ -891,6 +910,9 @@ const char *type_name(const type_table_t *table, type_id_t id, char *buf, size_t
                 snprintf(buf + pos, size - pos, ")");
             }
         }
+    } else if (type->kind == TYPE_KIND_SYNC) {
+        /* It is only ever within the shape `sync` of std/sync, which has the name. */
+        type_name(table, type->elem_type, buf, size);
     } else if (type->kind == TYPE_KIND_OPTION) {
         char eb[64];
         type_name(table, type->elem_type, eb, sizeof eb);

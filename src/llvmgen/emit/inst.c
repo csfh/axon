@@ -152,6 +152,10 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
     const ir_fn_t *fn = g->fn;
     LLVMValueRef out = nullptr;
 
+    if ((in->op == IR_CALL || in->op == IR_CALL_INDIRECT) && (in->flags & IR_F_ONE_SIDE) != 0) {
+        lg_emit_one_side(g, in);
+        return;
+    }
     switch (in->op) {
     case IR_CONST_INT: {
         LLVMTypeRef ty = lg_llvm_type_of(g, in->type);
@@ -297,6 +301,9 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
     case IR_COPY:
         lg_emit_copies(g, in);
         return;
+    case IR_SYNC:
+        out = lg_emit_sync(g, in);
+        break;
     case IR_ALLOC:
     case IR_LIST_NEW:
     case IR_LIST_LEN:

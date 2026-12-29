@@ -200,6 +200,12 @@ static void append_type_sig(str_builder_t *sb, const ir_module_t *ir, type_id_t 
         hs_sb_cstr(sb, ")");
         return;
     }
+    if (t != nullptr && t->kind == TYPE_KIND_SYNC) {
+        hs_sb_cstr(sb, "sync(");
+        append_type_sig(sb, ir, t->elem_type, depth + 1);
+        hs_sb_cstr(sb, ")");
+        return;
+    }
     if (t != nullptr && t->kind == TYPE_KIND_OPTION) {
         hs_sb_cstr(sb, "option(");
         append_type_sig(sb, ir, t->elem_type, depth + 1);

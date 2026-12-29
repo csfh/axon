@@ -1,0 +1,10 @@
+; Which function `use` calls here only the running program knows.
+/ std/sync
+
+$ a = sync.from(1)
+$ fs = [() {
+  ^ a.get()
+}]
+$ _ = a.use((x) {
+  ^ x + fs[0]()
+})

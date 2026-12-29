@@ -12,6 +12,7 @@
 #include "modules/loader.h"
 #include "types/mathfn.h"
 #include "types/rtcall.h"
+#include "types/syncop.h"
 
 /*
  * Whether operator `op` of class `cls` takes an operand of type `type`, reported
@@ -526,6 +527,9 @@ static type_id_t check_json_text(checker_t *k, node_list_t args) {
         why = ": take the value out first";
     } else if (type_is_task(types, bad)) {
         what = "a task";
+    } else if (type_is_sync(types, bad)) {
+        what = "a sync value";
+        why = ": write what its 'get' returns";
     } else if (bad == TYPE_BYTES) {
         what = "bytes";
         why = ": JSON is text";
@@ -534,6 +538,42 @@ static type_id_t check_json_text(checker_t *k, node_list_t args) {
            bad == ty ? "cannot write %s as JSON%s"
                      : "cannot write this as JSON, because it holds %s%s", what, why);
     return TYPE_ERROR;
+}
+
+/* The calls of types/syncop.h. ck_check_std_call() let only functions get here that fit. */
+static type_id_t check_sync(checker_t *k, node_id_t id, const ast_node_t *node) {
+    node_list_t args = ast_kids(k->c->ast, id);
+    sync_op_t op =
+        sync_op_find(ast_node_text(k->c->ast, ast_get(k->c->ast, node->a)->b));
+    type_id_t types[2] = {TYPE_ERROR, TYPE_ERROR};
+    for (uint32_t i = 0; i < args.len; i++) {
+        types[i < 2 ? i : 1] = ck_check_expr(k, args.items[i]);
+    }
+    if (args.len != sync_op_nargs(op)) {
+        return TYPE_ERROR;
+    }
+    for (uint32_t i = 0; i < args.len; i++) {
+        if (types[i] == TYPE_UNKNOWN) {
+            ck_saw_unknown(k);
+        }
+        if (type_is_sentinel(types[i])) {
+            return types[i];
+        }
+    }
+    if (op == SYNC_FROM) {
+        type_id_t type = type_sync(&k->c->types, types[0]);
+        if (type == TYPE_NONE) {
+            REPORT(k, args.items[0], "a sync value needs something inside");
+            return TYPE_ERROR;
+        }
+        return type;
+    }
+    if (!type_is_sync(&k->c->types, types[0])) {
+        char a[64];
+        REPORT(k, args.items[0], "expected a sync value, found %s", ck_tname(k, types[0], a));
+        return TYPE_ERROR;
+    }
+    return op == SYNC_END ? types[1] : type_sync_elem(&k->c->types, types[0]);
 }
 
 static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *node, size_t base,
@@ -556,6 +596,9 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
                     REPORT(k, args.items[i], "cannot print a function value");
                 } else if (t != nullptr && t->kind == TYPE_KIND_TASK) {
                     REPORT(k, args.items[i], "cannot print a task handle");
+                } else if (ck_is_sync_value(&k->c->types, aty)) {
+                    REPORT(k, args.items[i],
+                           "cannot print a sync value: print what its 'get' returns");
                 } else if (!ck_is_printable_type(&k->c->types, aty)) {
                     char buf[64];
                     REPORT(k, args.items[i], "cannot print a value of type %s",
@@ -600,7 +643,7 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
         return ck_map_make_pending(k, id, hint);
     }
     if ((k->c->names.flags[id] & RESOLVE_F_BEFORE) != 0) {
-        /* ck_check_std_list() let only elements of one type with an order get here. */
+        /* ck_check_std_call() let only elements of one type with an order get here. */
         node_list_t args = ast_kids(k->c->ast, id);
         for (uint32_t i = 0; i < args.len; i++) {
             if (ck_check_expr(k, args.items[i]) == TYPE_UNKNOWN) {
@@ -625,6 +668,9 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
             return TYPE_ERROR;
         }
         return TYPE_BOOL;
+    }
+    if ((k->c->names.flags[id] & RESOLVE_F_SYNC) != 0) {
+        return check_sync(k, id, node);
     }
     if ((k->c->names.flags[id] & RESOLVE_F_MATH) != 0) {
         return check_math(k, id, node);

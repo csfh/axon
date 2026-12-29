@@ -249,7 +249,7 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                         fprintf(out, "%s%%%" PRIu32, k > 0 ? ", " : "",
                                 fn->args.items[in->call_indirect.arg_start + k]);
                     }
-                    fputc(')', out);
+                    fputs((in->flags & IR_F_ONE_SIDE) != 0 ? ") one side" : ")", out);
                     break;
                 case IR_SPAWN:
                     fprintf(out, "%%%" PRIu32 " = spawn fn %" PRIu32 "(", in->result,
@@ -260,6 +260,21 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                     }
                     fprintf(out, ") %s", type_name(mod->types, in->type, a, sizeof a));
                     break;
+                case IR_SYNC: {
+                    static const char *const names[] = {"from", "start", "set", "end"};
+                    if (in->result != IR_VAL_NONE) {
+                        fprintf(out, "%%%" PRIu32 " = ", in->result);
+                    }
+                    fprintf(out, "sync.%s %s", names[in->sync.op],
+                            type_name(mod->types, in->aux_type, a, sizeof a));
+                    if (in->sync.sync != IR_VAL_NONE) {
+                        fprintf(out, " %%%" PRIu32, in->sync.sync);
+                    }
+                    if (in->sync.val != IR_VAL_NONE) {
+                        fprintf(out, " with %%%" PRIu32, in->sync.val);
+                    }
+                    break;
+                }
                 case IR_JOIN:
                     if (in->result != IR_VAL_NONE) {
                         fprintf(out, "%%%" PRIu32 " = join %s %%%" PRIu32, in->result,
@@ -374,6 +389,9 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                             type_name(mod->types, in->type, a, sizeof a), in->unop.operand);
                     if ((in->flags & IR_F_COPY_MORE) != 0) {
                         fputs(" with next", out);
+                    }
+                    if ((in->flags & IR_F_COPY_IN_TURN) != 0) {
+                        fputs(" in turn", out);
                     }
                     break;
                 case IR_STR_LEN:
@@ -545,7 +563,7 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                         fprintf(out, "%s%%%" PRIu32, k > 0 ? ", " : "",
                                 fn->args.items[in->call.arg_start + k]);
                     }
-                    fputc(')', out);
+                    fputs((in->flags & IR_F_ONE_SIDE) != 0 ? ") one side" : ")", out);
                     break;
                 case IR_UNION_WRAP:
                     if (in->union_op.variant_idx == UINT32_MAX) {

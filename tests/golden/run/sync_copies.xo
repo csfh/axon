@@ -1,0 +1,159 @@
+; Nothing that is in a sync value can be changed from outside: what goes in or out is a copy.
+/ std/collections/map
+/ std/io
+/ std/sync
+% user(name, tags) {
+  $ name
+  ~ tags
+}
+$ push = (xs, x) {
+  ~ xs[] = x
+}
+
+; What goes in at the start is a copy, and so is what comes out.
+~ xs = [[1], [2]]
+$ s = sync.from(xs)
+push(xs[0], 9)
+~ got = s.get()
+push(got[1], 8)
+push(got, [7])
+io.print("from {s.get()} {xs} {got}")
+
+; What a function puts in, itself or by way of others.
+$ own = [5]
+s.use((v) {
+  ~ v[] = own
+  push(v, own)
+})
+push(own, 6)
+io.print("in {s.get()} {own}")
+
+; What a function takes out.
+~ out = [[0]]
+s.use((v) {
+  push(out, v[0])
+  push(out, own)
+  ; This is still the list outside.
+  push(own, 1)
+})
+push(out[1], 100)
+io.print("out {s.get()} {out} {own}")
+
+; What it returns, also within something new.
+$ (first, more, len) = s.use((v) {
+  ^ (v[0], [v[1]], v.len)
+})
+push(first, 50)
+push(more[0], 51)
+io.print("returned {first} {more} {len} {s.get()}")
+
+; A list made in there and put on both sides.
+s.use((v) {
+  $ new = [3]
+  push(v, new)
+  push(out, new)
+})
+push(out[out.len - 1], 4)
+io.print("both {s.get()} {out[out.len - 1]}")
+
+; A function that is also used without a turn shares, as ever.
+$ add_own = (v) {
+  ~ v[] = own
+}
+~ plain = [[0]]
+add_own(plain)
+s.use(add_own)
+push(own, 77)
+io.print("plain {plain} {s.get()}")
+
+; Kept functions, and what they captured.
+~ fns = [add_own]
+~ fns[] = (v) {
+  push(v, out[0])
+}
+* f: fns {
+  s.use(f)
+}
+push(own, 78)
+push(out[0], 79)
+io.print("kept {s.get()}")
+
+; Numbers, text and shapes.
+$ n = sync.from(1)
+$ five = n.change((x) {
+  ^ x * 5
+})
+$ name = sync.from("a")
+$ longer = name.change((t) {
+  ^ t + "b"
+})
+$ u = sync.from(user{ name: "ann", tags: ["x"] })
+$ tags = ["y"]
+$ bob = u.change((old) {
+  ^ user{ name: "{old.name}bob", tags: tags }
+})
+push(tags, "z")
+push(bob.tags, "w")
+io.print("change {five} {n.get()} {longer} {name.get()} {u.get()} {bob}")
+$ grown = s.change((v) {
+  push(v, [1000])
+  ^ v
+})
+push(grown[0], 1)
+io.print("grown {grown.len} {s.get()}")
+
+; A function in a sync value, with a list that it captured.
+$ total = [1]
+$ f = sync.from([() {
+  ^ total.len
+}])
+push(total, 2)
+$ fs = f.get()
+$ in_f = fs[0]()
+io.print("function {in_f} {total.len}")
+
+; A function that also changes what it puts somewhere. Outside, that has to be seen.
+$ add = (to, x) {
+  ~ to[] = x
+  push(x, 11)
+}
+$ word = [10]
+$ t = sync.from([[0]])
+t.use((v) {
+  add(v, word)
+  ~ here = [v[0]]
+  add(here, word)
+  $ there = [12]
+  add(v, there)
+  push(there, 13)
+  add(out, v[0])
+})
+io.print("changed {word} {t.get()} {out[out.len - 1]}")
+
+; The same list twice is still the same one after.
+$ twice = sync.from([word, word])
+$ _ = twice.change((v) {
+  ^ v
+})
+twice.use((v) {
+  push(v[0], 0)
+})
+io.print("twice {twice.get()}")
+
+; Into a new map that is itself put inside, and out of that again.
+$ shelf = sync.from(map.make())
+$ book = [20]
+shelf.use((v) {
+  $ row = map.make()
+  v.put("row", row)
+  row.put("book", book)
+  | row.get("book") {
+    $ found {
+      push(out, found)
+    }
+    : {
+    }
+  }
+})
+push(out[out.len - 1], 21)
+io.print("map {shelf.get()} {book} {out[out.len - 1]}")

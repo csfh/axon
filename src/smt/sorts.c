@@ -133,6 +133,8 @@ static const char *mangle(smt_enc_t *e, type_id_t type, uint32_t depth) {
         return "fn";
     case TYPE_KIND_TASK:
         return "task";
+    case TYPE_KIND_SYNC:
+        return smt_fmt(e->arena, "Y<%s>", mangle(e, t->elem_type, depth + 1));
     case TYPE_KIND_NEVER:
         return "never";
     default: {

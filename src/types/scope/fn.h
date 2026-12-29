@@ -119,7 +119,7 @@ typedef array_t(fn_info_t) fn_info_array_t;
     "default value for field '%.*s' of shape '%.*s' must be known at compile time"
 
 /* Bits in `resolve_t.flags`. */
-enum : uint16_t {
+enum : uint32_t {
     /*
      * bind_item: a `~` item that reassigns an existing binding.
      * ident: the target of an AST_ASSIGN that assigns its symbol.
@@ -197,6 +197,9 @@ enum : uint16_t {
 
     /* Call node: direct call to a `runtime.math_<name>` in the table of types/mathfn.h. */
     RESOLVE_F_MATH = 1u << 15,
+
+    /* Call node: direct call to a `runtime.sync_<name>` of types/syncop.h. */
+    RESOLVE_F_SYNC = 1u << 16,
 };
 
 /*
@@ -214,7 +217,7 @@ typedef struct interp_piece_t {
     shape_id_t *shape_of;
     uint32_t *member_of;
     uint32_t *scope_of;
-    uint16_t *flags;
+    uint32_t *flags;
 
     /* Source offset/line/col of the hole expression for diagnostic adjustment. */
     size_t offset;
@@ -280,7 +283,7 @@ typedef struct resolve_t {
     interp_info_t **interp_of;
 
     /* Per node. RESOLVE_F_* bits. */
-    uint16_t *flags;
+    uint32_t *flags;
 
     /* Number of lexical scopes created, the file scope included. */
     uint32_t nscopes;

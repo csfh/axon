@@ -44,10 +44,29 @@ cat >"$tmp_dir/port.xo" <<'EOF'
 EOF
 
 cat >"$tmp_dir/server.xo" <<'EOF'
+/ std/collections/map
 / std/fs
 / std/http
 / std/os
+/ std/sync
 / std/time
+
+; What all requests share.
+$ hits = sync.from(map.make())
+$ hit = (path) {
+  ^ hits.use((m) {
+    ~ n = 1
+    | m.get(path) {
+      $ before {
+        ~ n = before + 1
+      }
+      : {
+      }
+    }
+    m.put(path, n)
+    ^ n
+  })
+}
 
 $ part = (n) {
   time.sleep_ms(500)
@@ -74,6 +93,9 @@ $ answer = (req) {
   ? req.path == "/slow" {
     time.sleep_ms(200)
     ^ http.reply(200, "slow")
+  }
+  ? req.path == "/hit" {
+    ^ http.reply(200, "{hit(req.path)}")
   }
   ? req.path == "/json" {
     ^ http.json({ name: req.query("name"), tag: req.header("x-tag"), body: req.body })
@@ -178,6 +200,31 @@ is_new() {
 }
 until_true is_new
 check new_code "$("$BIN" run "$tmp_dir/ask.xo" -- "$address" x)" "GET /x: version 2"
+
+# Many requests at once count in one map.
+cat >"$tmp_dir/hits.xo" <<'EOF'
+/ std/http
+/ std/os
+
+$ url = "http://{os.args()[0]}/hit"
+- {
+  * _: 1..20 {
+    + {
+      * _: 1..100 {
+        | http.get(url) {
+          $ _ {
+          }
+          ! e {
+            ! e
+          }
+        }
+      }
+    }
+  }
+}
+EOF
+"$BIN" run "$tmp_dir/hits.xo" -- "$address" >"$tmp_dir/got" 2>&1
+check hits "$(cat "$tmp_dir/got")$("$BIN" run "$tmp_dir/ask.xo" -- "$address" hit)" 2001
 
 kill -INT "$pid"
 is_gone() {

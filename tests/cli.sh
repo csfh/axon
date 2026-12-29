@@ -129,6 +129,12 @@ esac
 ASAN_OPTIONS=detect_leaks=0 \
     check_case "task_cycle" 0 '^cycle 12 13$' '' run tests/fixtures/task_cycle.xo
 
+# What a turn with a sync value cannot have, where only the running program can tell.
+turn="^xo runtime: a function that 'use' or 'change' runs cannot"
+check_case "sync_use"   1 '' "$turn use a sync value$" run tests/fixtures/sync/use.xo
+check_case "sync_start" 1 '' "$turn start a task$" run tests/fixtures/sync/start.xo
+check_case "sync_join"  1 '' "$turn wait for a task$" run tests/fixtures/sync/join.xo
+
 # Profiling flags (-p / --profile / --json) and `xo bench`.
 check_case "run_profile_short"  0 '^55$' 'profile: examples/fib\.xo' run -p examples/fib.xo
 check_case "run_profile_exec"   0 '^55$' '^  exec ' run -p examples/fib.xo

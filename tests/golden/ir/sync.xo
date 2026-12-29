@@ -1,0 +1,26 @@
+; Where functions that run in a turn copy what they put in and take out.
+/ std/sync
+
+$ outside = [1]
+~ taken = [[0]]
+$ s = sync.from([[2]])
+
+; A copy when it is called for both sides, but not for one.
+$ put = (xs, x) {
+  ~ xs[] = x
+}
+
+s.use((v) {
+  $ new = [3]
+  ; No copies: all of it is inside.
+  ~ v[] = new
+  ~ v[] = v[0]
+  put(v, new)
+  ; A copy each.
+  ~ v[0] = outside
+  put(taken, v[0])
+})
+
+; No copies here.
+~ taken[] = outside
+put(taken, outside)

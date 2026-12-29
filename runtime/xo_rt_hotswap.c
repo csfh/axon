@@ -175,9 +175,17 @@ void xo_rt_set_stop_hook(void (*hook)(void)) {
     rt_stop_hook = hook;
 }
 
-void xo_rt_check_stop(void) {
-    if (xo_rt_stop_requested() && rt_stop_hook != nullptr) {
+/* Leaves the program if there is a hook for that. */
+static void run_stop_hook(void) {
+    if (rt_stop_hook != nullptr) {
+        xo_sync_stop();
         rt_stop_hook();
+    }
+}
+
+void xo_rt_check_stop(void) {
+    if (xo_rt_stop_requested()) {
+        run_stop_hook();
     }
 }
 
@@ -191,7 +199,7 @@ int64_t xo_now_ms(void) {
 
 void xo_sleep_ms(int64_t ms) {
     if (xo_rt_stop_requested()) {
-        if (rt_stop_hook != nullptr) rt_stop_hook();
+        run_stop_hook();
         return;
     }
     if (ms <= 0) {
@@ -200,7 +208,7 @@ void xo_sleep_ms(int64_t ms) {
     int64_t deadline = xo_now_ms() + ms;
     for (;;) {
         if (xo_rt_stop_requested()) {
-            if (rt_stop_hook != nullptr) rt_stop_hook();
+            run_stop_hook();
             return;
         }
         int64_t remaining = deadline - xo_now_ms();
@@ -216,7 +224,7 @@ void xo_sleep_ms(int64_t ms) {
         struct timespec rem = {0};
         while (nanosleep(&req, &rem) == -1 && errno == EINTR) {
             if (xo_rt_stop_requested()) {
-                if (rt_stop_hook != nullptr) rt_stop_hook();
+                run_stop_hook();
                 return;
             }
             req = rem;

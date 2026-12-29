@@ -753,6 +753,30 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
             }
             return lw_emit_const_bool(l, numbers);
         }
+        if ((lw_cur_flags_of(l, id) & RESOLVE_F_SYNC) != 0) {
+            node_list_t args = ast_kids(ast, id);
+            sync_op_t op = sync_op_find(ast_node_text(ast, ast_get(ast, node->a)->b));
+            ir_val_t first = lw_lower_expr(l, args.items[0]);
+            ir_val_t val = args.len > 1 ? lw_lower_expr(l, args.items[1]) : IR_VAL_NONE;
+            if (l->oom || l->error != nullptr) {
+                return IR_VAL_NONE;
+            }
+            type_id_t first_ty = lw_cur_type_of(l, args.items[0]);
+            bool is_from = op == SYNC_FROM;
+            if (ty == TYPE_UNIT) {
+                val = IR_VAL_NONE;
+            }
+            ir_inst_t in = {
+                .op = IR_SYNC,
+                .tok_op = TOK_EOF,
+                .type = ty,
+                .aux_type = is_from ? first_ty : type_sync_elem(l->mod->types, first_ty),
+                .sync = {.sync = is_from ? IR_VAL_NONE : first,
+                         .val = is_from ? first : val,
+                         .op = op},
+            };
+            return lw_emit_inst(l, in, ty != TYPE_UNIT);
+        }
         if ((lw_cur_flags_of(l, id) & RESOLVE_F_MATH) != 0) {
             node_list_t args = ast_kids(ast, id);
             ir_val_t a = lw_lower_expr(l, args.items[0]);

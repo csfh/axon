@@ -625,6 +625,50 @@ else
     fail "watch_refuses_task_changes: out=$(sort -u "$tmp_out") err=$(cat "$tmp_err")"
 fi
 
+# ---- An end in the middle of a turn with a sync value, while a task waits for one ----
+
+cat <<'EOF' >"$tmp_dir/turn.xo"
+/ std/io
+/ std/sync
+/ std/time
+
+$ s = sync.from(1)
+$ wait = () {
+  time.sleep_ms(100)
+  io.print("waits")
+  ^ s.get()
+}
++ t = wait()
+s.use((n) {
+  io.print("turn {n}")
+  time.sleep_ms(60000)
+})
+- n = t
+io.print("{n}")
+EOF
+# Nothing releases what the program has when it is left in the middle, so no leak check here.
+ASAN_OPTIONS=detect_leaks=0 \
+    XO_CACHE_DIR="$tmp_cache" "$BIN" run --watch "$tmp_dir/turn.xo" >"$tmp_out" 2>"$tmp_err" &
+tpid=$!
+waited=0
+while [ "$waited" -lt 100 ] && ! grep -q '^waits$' "$tmp_out" 2>/dev/null; do
+    sleep 0.05
+    waited=$((waited + 1))
+done
+kill -TERM "$tpid" 2>/dev/null
+waited=0
+while [ "$waited" -lt 100 ] && kill -0 "$tpid" 2>/dev/null; do
+    sleep 0.05
+    waited=$((waited + 1))
+done
+if [ "$waited" -lt 100 ] && grep -q '^turn 1$' "$tmp_out" && wait "$tpid" &&
+    ! grep -q 'Sanitizer' "$tmp_err"; then
+    pass watch_ends_in_a_turn
+else
+    kill -KILL "$tpid" 2>/dev/null
+    fail "watch_ends_in_a_turn: out=$(cat "$tmp_out") err=$(cat "$tmp_err")"
+fi
+
 if [ "$failures" -ne 0 ]; then
     printf '%d watch test(s) failed\n' "$failures" >&2
     exit 1

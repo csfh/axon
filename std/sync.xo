@@ -1,0 +1,51 @@
+; std/sync - Values that several tasks change.
+;
+; Public API:
+;   \ from
+;
+; A task keeps the lists and maps it gets as they were when it started, and cannot change
+; them. What tasks change together goes into a sync value:
+;
+;   $ hits = sync.from(map.make())
+;   hits.use((m) {
+;     m.put("/", 1)
+;   })
+;
+; Only one task at a time gets to what is inside, and the others wait for that. It cannot
+; start or wait for tasks meanwhile, or use another sync value: tasks could then wait for each
+; other forever. Lists and maps are copied on their way in and out, so nothing outside can
+; still change what is inside. Numbers and text cost nothing extra.
+
+/ runtime
+
+% sync(inside) {
+  $ inside
+}
+
+; A sync value with a copy of `value` inside.
+$ from = (value) {
+  ^ sync{ inside: runtime.sync_from(value) }
+}
+
+@ sync {
+  ; Runs `f` on what is inside, and returns what it returns. For lists and maps, which `f`
+  ; can change.
+  $ use = (f) {
+    ^ runtime.sync_end(.inside, f(runtime.sync_start(.inside)))
+  }
+
+  ; Puts what `f` returns inside, and returns it too. For numbers, text and shapes:
+  ;   count.change((n) {
+  ;     ^ n + 1
+  ;   })
+  $ change = (f) {
+    ^ runtime.sync_end(.inside, runtime.sync_set(.inside, f(runtime.sync_start(.inside))))
+  }
+
+  ; A copy of what is inside.
+  $ get = () {
+    ^ runtime.sync_end(.inside, runtime.sync_start(.inside))
+  }
+}
+
+\ from

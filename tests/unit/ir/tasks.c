@@ -212,6 +212,30 @@ static void copies_of_what_changes(void) {
                   1);
 }
 
+/* Two inputs of a function can be the same list, or one can be in the other. */
+static void copies_of_the_same(void) {
+#define TWO READ "$ f = (a, b) {\n  + t = read(a)\n  ~ b[0] = 1\n  - n = t\n  ^ n\n}\n" XS
+    expect_copies("given twice", TWO "$ n = f(xs, xs)\n^ n\n", 1);
+    expect_copies("given two", TWO "$ n = f(xs, [6])\n^ n\n", 0);
+    expect_copies("given twice further out",
+                  TWO "$ g = (a, b) {\n  ^ f(a, b)\n}\n$ n = g(xs, xs)\n^ n\n", 1);
+    expect_copies("within the other",
+                  "$ read = (l) {\n  ^ l[0][0]\n}\n"
+                  "$ f = (ls, b) {\n  + t = read(ls)\n  ~ b[0] = 1\n  - n = t\n  ^ n\n}\n" XS
+                  "$ n = f([xs], xs)\n^ n\n",
+                  1);
+    expect_copies("captured and given",
+                  READ XS "$ f = (b) {\n  + t = read(xs)\n  ~ b[0] = 1\n  - n = t\n  ^ n\n}\n"
+                          "$ n = f(xs)\n^ n\n",
+                  1);
+    expect_copies("a kept function captured it twice",
+                  READ XS "$ ys = xs\n$ set = (l) {\n  ~ l[0] = 1\n}\n$ run = () {\n"
+                          "  + t = read(xs)\n  set(ys)\n  - n = t\n  ^ n\n}\n"
+                          "$ fs = [run]\n$ f = fs[0]\n$ n = f()\n^ n\n",
+                  1);
+#undef TWO
+}
+
 static void copies_by_type(void) {
 #define BOTH                                                                                       \
     "% both(xs, ys) {\n  ~ xs\n  ~ ys\n}\n$ read = (l) {\n  ^ l[0]\n}\n@ both {\n  $ run = () {\n"
@@ -275,6 +299,7 @@ int main(void) {
     RUN(kept_functions);
     RUN(notes);
     RUN(copies_of_what_changes);
+    RUN(copies_of_the_same);
     RUN(copies_by_type);
     RUN(own_results);
     RUN(copies_for_those_left);

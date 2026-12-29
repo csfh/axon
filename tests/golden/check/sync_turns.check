@@ -1,0 +1,222 @@
+shape sync
+  $ field inside: open
+  $ method use
+  $ method change
+  $ method get
+shape sync(i64)
+  $ field inside: i64
+  $ method use
+  $ method change
+  $ method get
+shape sync([i64])
+  $ field inside: [i64]
+  $ method use
+  $ method change
+  $ method get
+instance 0 <main>() -> unit
+  #12 bind_item: sync(i64) $ sym 30 a slot 16:14
+  #15 field: fn#338
+  #17 call: sync(i64) -> instance 1
+  #18 number: i64
+  #20 bind_item: sync([i64]) $ sym 31 b slot 16:15
+  #23 field: fn#338
+  #25 call: sync([i64]) -> instance 2
+  #26 list: [i64]
+  #27 number: i64
+  #29 bind_item: fn#31 $ sym 27 twice slot 16:11
+  #31 function: fn#31
+  #38 spawn: task(i64, never) $ sym 33 early slot 16:16
+  #40 ident: fn#31 sym 27 twice
+  #41 call: i64 -> instance 3
+  #42 number: i64
+  #44 bind_item: i64 $ sym 36 sum slot 16:17
+  #46 ident: sync(i64) sym 30 a
+  #47 field: fn#380
+  #49 call: i64 -> instance 6
+  #50 function: fn#50
+  #63 ident: sync(i64) sym 30 a
+  #64 field: fn#359
+  #66 call: unit -> instance 10
+  #67 function: fn#67
+  #85 bind_item: fn#87 $ sym 28 start slot 16:12
+  #87 function: fn#87
+  #103 bind_item: fn#105 $ sym 29 further slot 16:13
+  #105 function: fn#105
+  #115 bind_item: i64 $ sym 46 first slot 16:18
+  #117 ident: sync([i64]) sym 31 b
+  #118 field: fn#359
+  #120 call: i64 -> instance 14
+  #121 function: fn#121
+  #129 bind_item: i64 $ sym 50 second slot 16:19
+  #131 ident: sync([i64]) sym 31 b
+  #132 field: fn#359
+  #134 call: i64 -> instance 16
+  #135 function: fn#135
+  #148 bind_item: sync([i64]) $ sym 52 inner slot 16:20
+  #150 ident: sync([i64]) sym 31 b
+  #151 field: fn#359
+  #153 call: sync([i64]) -> instance 18
+  #154 function: fn#154
+  #164 bind_item: i64 $ sym 53 own slot 16:21
+  #166 ident: fn#105 sym 29 further
+  #167 call: i64 -> instance 12
+  #168 list: [i64]
+  #169 number: i64
+  #172 field: fn#183
+  #174 call: unit -> instance 19
+  #175 string: str
+  #181 bind_item: fn#183 $ sym 1 print slot 0:0
+  #183 function: fn#183
+  #193 bind_item: fn#195 $ sym 2 write slot 0:1
+  #195 function: fn#195
+  #210 bind_item: fn#212 $ sym 3 write_range slot 0:2
+  #212 function: fn#212
+  #227 bind_item: fn#229 $ sym 4 hold slot 0:3
+  #229 function: fn#229
+  #237 bind_item: fn#239 $ sym 5 held slot 0:4
+  #239 function: fn#239
+  #247 bind_item: fn#249 $ sym 6 eprint slot 0:5
+  #249 function: fn#249
+  #268 bind_item: fn#270 $ sym 7 read slot 0:6
+  #270 function: fn#270
+  #278 bind_item: fn#280 $ sym 8 read_lines slot 0:7
+  #280 function: fn#280
+  #288 bind_item: fn#290 $ sym 9 is_stdin_tty slot 0:8
+  #290 function: fn#290
+  #301 bind_item: fn#303 $ sym 10 is_stdout_tty slot 0:9
+  #303 function: fn#303
+  #336 bind_item: fn#338 $ sym 18 from slot 11:10
+  #338 function: fn#338
+instance 1 from(i64) -> sync(i64)
+  #339 ident: i64 param sym 19 value slot 12:0
+  #350 call: i64
+  #351 ident: i64 sym 19 value
+  #352 named_struct: sync(i64)
+instance 2 from([i64]) -> sync([i64])
+  #339 ident: [i64] param sym 19 value slot 12:0
+  #350 call: [i64]
+  #351 ident: [i64] sym 19 value
+  #352 named_struct: sync([i64])
+instance 3 twice(i64) -> i64
+  #32 ident: i64 param sym 32 n slot 17:0
+  #35 ident: i64 sym 32 n
+  #36 number: i64
+  #37 binary: i64
+instance 4 <fn#50>(i64) -> i64
+  #51 ident: i64 param sym 34 x slot 18:0
+  #54 ident: i64 sym 34 x
+  #55 ident: sync([i64]) sym 35 b
+  #56 field: fn#407
+  #58 call: [i64] -> instance 5
+  #59 index: i64
+  #60 number: i64
+  #61 binary: i64
+instance 5 sync.get(sync([i64])) -> [i64]
+  #413 call: [i64]
+  #414 receiver: [i64]
+  #419 call: [i64]
+  #420 receiver: [i64]
+instance 6 sync.change(sync(i64), fn#50) -> i64
+  #381 ident: fn#50 param sym 23 f slot 14:1
+  #387 call: i64
+  #388 receiver: i64
+  #393 call: i64
+  #394 receiver: i64
+  #396 ident: fn#50 sym 23 f
+  #397 call: i64 -> instance 4
+  #401 call: i64
+  #402 receiver: i64
+instance 7 <fn#67>(i64) -> unit
+  #68 ident: i64 param sym 37 x slot 19:0
+  #71 bind_item: i64
+  #73 ident: sync(i64) sym 38 a
+  #74 field: fn#380
+  #76 call: i64 -> instance 9
+  #77 function: fn#77
+instance 8 <fn#77>(i64) -> i64
+  #78 ident: i64 param sym 39 y slot 20:0
+  #81 ident: i64 sym 40 x
+  #82 ident: i64 sym 39 y
+  #83 binary: i64
+instance 9 sync.change(sync(i64), fn#77) -> i64
+  #381 ident: fn#77 param sym 23 f slot 14:1
+  #387 call: i64
+  #388 receiver: i64
+  #393 call: i64
+  #394 receiver: i64
+  #396 ident: fn#77 sym 23 f
+  #397 call: i64 -> instance 8
+  #401 call: i64
+  #402 receiver: i64
+instance 10 sync.use(sync(i64), fn#67) -> unit
+  #360 ident: fn#67 param sym 21 f slot 13:1
+  #366 call: unit
+  #367 receiver: i64
+  #369 ident: fn#67 sym 21 f
+  #370 call: unit -> instance 7
+  #374 call: i64
+  #375 receiver: i64
+instance 11 <fn#121>([i64]) -> i64
+  #122 ident: [i64] param sym 45 xs slot 23:0
+  #125 ident: fn#105 sym 29 further
+  #126 call: i64 -> instance 12
+  #127 ident: [i64] sym 45 xs
+instance 12 further([i64]) -> i64
+  #106 ident: [i64] param sym 44 xs slot 22:0
+  #109 ident: fn#87 sym 28 start
+  #110 call: i64 -> instance 13
+  #111 ident: [i64] sym 44 xs
+  #112 number: i64
+  #113 binary: i64
+instance 13 start([i64]) -> i64
+  #88 ident: [i64] param sym 41 xs slot 21:0
+  #90 spawn: task(i64, never) $ sym 42 t slot 21:1
+  #92 ident: fn#31 sym 27 twice
+  #93 call: i64 -> instance 3
+  #94 ident: [i64] sym 41 xs
+  #95 index: i64
+  #96 number: i64
+  #97 join: i64 $ sym 43 n slot 21:2
+  #99 ident: task(i64, never) sym 42 t
+  #101 ident: i64 sym 43 n
+instance 14 sync.use(sync([i64]), fn#121) -> i64
+  #360 ident: fn#121 param sym 21 f slot 13:1
+  #366 call: i64
+  #367 receiver: [i64]
+  #369 ident: fn#121 sym 21 f
+  #370 call: i64 -> instance 11
+  #374 call: [i64]
+  #375 receiver: [i64]
+instance 15 <fn#135>([i64]) -> i64
+  #136 ident: [i64] param sym 47 xs slot 24:0
+  #138 join: i64 $ sym 49 n slot 24:2
+  #140 ident: task(i64, never) sym 48 early
+  #142 ident: i64 sym 49 n
+  #143 ident: [i64] sym 47 xs
+  #144 field: i64
+  #146 binary: i64
+instance 16 sync.use(sync([i64]), fn#135) -> i64
+  #360 ident: fn#135 param sym 21 f slot 13:1
+  #366 call: i64
+  #367 receiver: [i64]
+  #369 ident: fn#135 sym 21 f
+  #370 call: i64 -> instance 15
+  #374 call: [i64]
+  #375 receiver: [i64]
+instance 17 <fn#154>([i64]) -> sync([i64])
+  #155 ident: [i64] param sym 51 xs slot 25:0
+  #159 field: fn#338
+  #161 call: sync([i64]) -> instance 2
+  #162 ident: [i64] sym 51 xs
+instance 18 sync.use(sync([i64]), fn#154) -> sync([i64])
+  #360 ident: fn#154 param sym 21 f slot 13:1
+  #366 call: sync([i64])
+  #367 receiver: [i64]
+  #369 ident: fn#154 sym 21 f
+  #370 call: sync([i64]) -> instance 17
+  #374 call: [i64]
+  #375 receiver: [i64]
+instance 19 print(str) -> unit
+  #184 ident: str param sym 11 x slot 1:0
+  #190 call: unit
+  #191 ident: str sym 11 x

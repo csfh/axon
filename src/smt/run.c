@@ -1681,7 +1681,15 @@ static bool exec_fn(run_ctx_t *ctx, const ir_fn_t *fn, const run_val_t *args, ui
                 out.list = list;
                 break;
             }
+            case IR_SYNC:
+                stop_run(ctx, SMT_RUN_INCONCLUSIVE);
+                break;
             case IR_COPY:
+                if ((in->flags & IR_F_COPY_IN_TURN) != 0) {
+                    /* There are no turns here, see IR_SYNC. */
+                    out = vals[in->unop.operand];
+                    break;
+                }
                 if (!copy_val(ctx, mod, in->type, vals[in->unop.operand], 0, &out)) {
                     stop_run(ctx, SMT_RUN_INCONCLUSIVE);
                 }

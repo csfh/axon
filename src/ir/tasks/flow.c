@@ -132,10 +132,34 @@ void flow_reach(flow_t *f, const objset_t *src) {
     }
 }
 
+/* True if `a` and `b` are inputs from different sides of a turn, so that one only gets a copy of
+ * the other. */
+static bool are_apart(const flow_t *f, uint32_t a, uint32_t b) {
+    if (!f->is_turn || a >= 2 * f->ninputs || b >= 2 * f->ninputs) {
+        return false;
+    }
+    bool in = bitset_test(f->from_in, a / 2);
+    bool out = bitset_test(f->from_out, a / 2);
+    return in != out && bitset_test(f->from_in, b / 2) == out &&
+           bitset_test(f->from_out, b / 2) == in;
+}
+
 /* Puts the objects of `what` into those of `boxes`. */
 static void put_inside(flow_t *f, const objset_t *boxes, const objset_t *what) {
     for (uint32_t i = 0; i < boxes->len; i++) {
-        f->changed |= put_all(f, inside_set(f, boxes->items[i]), what);
+        uint32_t box = boxes->items[i];
+        for (uint32_t k = 0; k < what->len; k++) {
+            f->changed |= !are_apart(f, box, what->items[k]) &&
+                          put(f, inside_set(f, box), what->items[k]);
+        }
+    }
+}
+
+/* The object `made` is new, and has `what` within it. */
+static void build_with(flow_t *f, uint32_t made, const objset_t *what) {
+    f->changed |= put_all(f, inside_set(f, made), what);
+    if (f->built != nullptr) {
+        (void)put_all(f, &f->built[made], what);
     }
 }
 
@@ -202,6 +226,9 @@ static void set_kinds(flow_t *f, uint32_t obj, type_id_t type) {
 static bool note_change(flow_t *f, const objset_t *boxes, uint32_t box, uint32_t inst,
                         uint32_t callee, uint32_t next) {
     summary_t *s = &f->t->fns[f->fn->id];
+    if (f->same != nullptr) {
+        return true;
+    }
     for (uint32_t b = 0; b < boxes->len; b++) {
         uint32_t o = boxes->items[b];
         if (o >= 2 * f->ninputs) {
@@ -270,7 +297,7 @@ static bool walk_call(flow_t *f, uint32_t inst, uint32_t callee) {
                 put_fitting(f, val_set(f, in->result), flow_given(f, in, callee, src), in->type);
         }
         if (bitset_test(s->ret_in, src)) {
-            f->changed |= put_all(f, inside_set(f, made), flow_given(f, in, callee, src));
+            build_with(f, made, flow_given(f, in, callee, src));
         }
     }
     if (s->ret_new && has_result) {
@@ -330,6 +357,15 @@ static void add_args(flow_t *f, objset_t *dst, uint32_t start, uint32_t count) {
         ir_val_t v = f->fn->args.items[start + i];
         if (v < f->fn->nvalues) {
             f->changed |= put_all(f, dst, val_set(f, v));
+        }
+    }
+}
+
+static void build_with_args(flow_t *f, uint32_t made, uint32_t start, uint32_t count) {
+    for (uint32_t i = 0; i < count; i++) {
+        ir_val_t v = f->fn->args.items[start + i];
+        if (v < f->fn->nvalues) {
+            build_with(f, made, val_set(f, v));
         }
     }
 }
@@ -399,18 +435,21 @@ static bool walk_inst(flow_t *f, uint32_t inst) {
         add_args(f, result, in->struct_init.arg_start, in->struct_init.arg_count);
         break;
     case IR_LIST_NEW:
-        add_args(f, inside_set(f, made), in->list_new.arg_start, in->list_new.arg_count);
+        build_with_args(f, made, in->list_new.arg_start, in->list_new.arg_count);
         break;
     case IR_CLOSURE_NEW:
-        add_args(f, made != UINT32_MAX ? inside_set(f, made) : result, in->closure_new.arg_start,
-                 in->closure_new.arg_count);
+        if (made != UINT32_MAX) {
+            build_with_args(f, made, in->closure_new.arg_start, in->closure_new.arg_count);
+        } else {
+            add_args(f, result, in->closure_new.arg_start, in->closure_new.arg_count);
+        }
         break;
     case IR_CLOSURE_AS:
         if (made != UINT32_MAX) {
             const objset_t *as = val_set(f, in->closure_as.val);
-            f->changed |= put_all(f, inside_set(f, made), as);
+            build_with(f, made, as);
             for (uint32_t i = 0; i < as->len; i++) {
-                f->changed |= put_all(f, inside_set(f, made), inside_set(f, as->items[i]));
+                build_with(f, made, inside_set(f, as->items[i]));
             }
         }
         break;
@@ -433,12 +472,17 @@ static bool walk_inst(flow_t *f, uint32_t inst) {
     case IR_MAP_ENTRIES:
         for (uint32_t i = 0; i < val_set(f, in->map_op.map)->len; i++) {
             uint32_t map = val_set(f, in->map_op.map)->items[i];
-            f->changed |= put_all(f, inside_set(f, made), inside_set(f, map));
+            build_with(f, made, inside_set(f, map));
         }
+        break;
+    case IR_COPY:
+        /* Only made for a sync value here, and that is only sometimes a copy. */
+        f->changed |= put_fitting(f, result, val_set(f, in->unop.operand), in->type);
         break;
     case IR_MAP_NEW:
     case IR_CONST_FN:
     case IR_RTCALL:
+    case IR_SYNC: /* nothing else has what is in a sync value */
     case IR_ALLOC:
         break;
     default:
@@ -474,6 +518,7 @@ static bool makes_boxes(const flow_t *f, const ir_inst_t *in) {
     case IR_MAP_VALUES:
     case IR_MAP_ENTRIES:
     case IR_RTCALL:
+    case IR_SYNC:
     case IR_ALLOC:
         return has_boxes(f, in->type);
     case IR_CONST_FN:
@@ -514,6 +559,24 @@ static bool find_states(flow_t *f) {
     return true;
 }
 
+/* True if the object that `op` makes also stands for what is within it. */
+static bool has_itself(const flow_t *f, ir_op_t op) {
+    switch (op) {
+    case IR_CALL:
+    case IR_CALL_INDIRECT:
+    case IR_SPAWN:
+    case IR_RTCALL:
+    case IR_SYNC:
+        return true;
+    case IR_CONST_FN:
+    case IR_CLOSURE_NEW:
+    case IR_CLOSURE_AS:
+        return false;
+    default:
+        return f->is_turn;
+    }
+}
+
 /* Gives each object its number, and says what kinds of boxes it stands for. */
 static bool find_objects(flow_t *f) {
     const ir_fn_t *fn = f->fn;
@@ -546,7 +609,7 @@ static bool find_objects(flow_t *f) {
             for (uint32_t box = 0; box < f->t->nboxes; box++) {
                 (void)bitset_set(&f->kinds[obj * box_words], box);
             }
-        } else if (in->op == IR_RTCALL || in->op == IR_SPAWN) {
+        } else if (has_itself(f, in->op)) {
             set_kinds(f, obj, in->type);
         } else {
             (void)bitset_or(&f->kinds[obj * box_words], direct_of(f->t, in->type), box_words);
@@ -573,15 +636,16 @@ static objset_t *make_sets(flow_t *f, size_t n) {
 static bool make_all_sets(flow_t *f) {
     f->vals = make_sets(f, f->fn->nvalues);
     f->inside = make_sets(f, f->nobjs);
+    f->built = f->is_turn ? make_sets(f, f->nobjs) : nullptr;
     f->slots = make_sets(f, f->fn->slots.len);
     f->states = make_sets(f, f->fn->blocks.len * f->nstates);
     f->now = make_sets(f, f->nstates);
     f->seen = bitset_alloc(f->arena, (size_t)f->nobjs + 1);
     f->shared = bitset_alloc(f->arena, (size_t)f->nobjs + 1);
     f->reached.items = arena_alloc(f->arena, ((size_t)f->nobjs + 1) * sizeof *f->reached.items);
-    return f->vals != nullptr && f->inside != nullptr && f->slots != nullptr &&
-           f->states != nullptr && f->now != nullptr && f->seen != nullptr &&
-           f->shared != nullptr && f->reached.items != nullptr;
+    return f->vals != nullptr && f->inside != nullptr && (f->built != nullptr || !f->is_turn) &&
+           f->slots != nullptr && f->states != nullptr && f->now != nullptr &&
+           f->seen != nullptr && f->shared != nullptr && f->reached.items != nullptr;
 }
 
 /* What the inputs have at the start. */
@@ -596,14 +660,29 @@ static void set_inputs(flow_t *f) {
         (void)put(f, inside_set(f, 2 * i), 2 * i + 1);
         (void)put(f, inside_set(f, 2 * i + 1), 2 * i + 1);
     }
+    /* Where one is that may be the same as another, that is too. */
+    uint32_t inputs = 2 * f->ninputs;
+    for (uint32_t obj = 0; obj < inputs && f->same != nullptr; obj++) {
+        const uint64_t *same = &f->same[obj * bitset_words((size_t)inputs + 1)];
+        uint32_t state = f->state_of[input_slot(f->fn, obj / 2)];
+        for (uint32_t o = 0; o < inputs; o++) {
+            if (!bitset_test(same, o)) {
+                continue;
+            }
+            if (obj % 2 == 0) {
+                (void)put(f, state == UINT32_MAX ? &f->slots[input_slot(f->fn, obj / 2)]
+                                                 : &f->states[state], o);
+            } else {
+                (void)put(f, inside_set(f, obj - 1), o);
+                (void)put(f, inside_set(f, obj), o);
+            }
+        }
+    }
     /* What a call made may be within something else that it made. */
     for (size_t i = 0; i < f->fn->insts.len; i++) {
-        ir_op_t op = f->fn->insts.items[i].op;
-        if (op == IR_CALL || op == IR_CALL_INDIRECT || op == IR_SPAWN || op == IR_RTCALL) {
-            uint32_t obj = f->obj_of[i];
-            if (obj != UINT32_MAX) {
-                (void)put(f, inside_set(f, obj), obj);
-            }
+        uint32_t obj = f->obj_of[i];
+        if (obj != UINT32_MAX && has_itself(f, f->fn->insts.items[i].op)) {
+            (void)put(f, inside_set(f, obj), obj);
         }
     }
 }
@@ -660,9 +739,9 @@ static void sum_up(flow_t *f, bool *more) {
     }
 }
 
-bool flow_run(flow_t *f, tasks_t *t, arena_t *arena, uint32_t fn_id) {
-    const ir_fn_t *fn = &t->mod->fns.items[fn_id];
-    *f = (flow_t){.t = t, .arena = arena, .fn = fn, .ninputs = count_inputs(fn)};
+/* For flow_run() and flow_run_turn(), with what these have set. */
+static bool run(flow_t *f) {
+    const ir_fn_t *fn = f->fn;
     if (!find_types(f) || !find_states(f) || !find_objects(f) || !make_all_sets(f)) {
         return false;
     }
@@ -698,6 +777,31 @@ bool flow_run(flow_t *f, tasks_t *t, arena_t *arena, uint32_t fn_id) {
                                                      : f->reached.items[i - f->named.len]);
     }
     return !f->oom;
+}
+
+bool flow_run(flow_t *f, tasks_t *t, arena_t *arena, uint32_t fn_id) {
+    const ir_fn_t *fn = &t->mod->fns.items[fn_id];
+    *f = (flow_t){.t = t, .arena = arena, .fn = fn, .ninputs = count_inputs(fn)};
+    return run(f);
+}
+
+bool flow_run_same(flow_t *f, tasks_t *t, arena_t *arena, uint32_t fn_id, const uint64_t *same) {
+    const ir_fn_t *fn = &t->mod->fns.items[fn_id];
+    *f = (flow_t){.t = t, .arena = arena, .fn = fn, .ninputs = count_inputs(fn), .same = same};
+    return run(f);
+}
+
+bool flow_run_turn(flow_t *f, tasks_t *t, arena_t *arena, uint32_t fn_id, const uint64_t *in,
+                   const uint64_t *out) {
+    const ir_fn_t *fn = &t->mod->fns.items[fn_id];
+    *f = (flow_t){.t = t,
+                  .arena = arena,
+                  .fn = fn,
+                  .ninputs = count_inputs(fn),
+                  .is_turn = true,
+                  .from_in = in,
+                  .from_out = out};
+    return run(f);
 }
 
 /* True if a function that `fn` may call has another summary since `then`. */

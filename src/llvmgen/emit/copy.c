@@ -459,9 +459,56 @@ static const ir_inst_t *next_copy(const gen_t *g, const ir_inst_t *in) {
     return in < end ? in : nullptr;
 }
 
+/* A copy of `val` if xo_sync_copies() says so, and else that itself. */
+static LLVMValueRef copy_in_turn(gen_t *g, type_id_t type, LLVMValueRef val) {
+    LLVMBuilderRef b = g->builder;
+    LLVMTypeRef i8_ty = LLVMInt8TypeInContext(g->ctx);
+    LLVMTypeRef in_turn_ty = nullptr;
+    LLVMValueRef in_turn =
+        lg_get_rt_fn(g->mod, g->ctx, "xo_sync_copies", i8_ty, nullptr, 0, &in_turn_ty);
+    LLVMValueRef is_in = LLVMBuildCall2(b, in_turn_ty, in_turn, nullptr, 0, "turn");
+    /* With one more count it is its own copy, unless others have it. */
+    count(g, b, type, val, true);
+    LLVMBasicBlockRef from = LLVMGetInsertBlock(b);
+    LLVMValueRef fn = LLVMGetBasicBlockParent(from);
+    LLVMBasicBlockRef copy = LLVMAppendBasicBlockInContext(g->ctx, fn, "turn.copy");
+    LLVMBasicBlockRef next = LLVMAppendBasicBlockInContext(g->ctx, fn, "turn.next");
+    LLVMBuildCondBr(b, LLVMBuildIsNull(b, is_in, "out"), next, copy);
+    LLVMPositionBuilderAtEnd(b, copy);
+    LLVMValueRef own = lg_emit_own(g, b, type, val);
+    LLVMBasicBlockRef copied = LLVMGetInsertBlock(b);
+    LLVMBuildBr(b, next);
+    LLVMPositionBuilderAtEnd(b, next);
+    LLVMValueRef phi = LLVMBuildPhi(b, LLVMTypeOf(val), "put");
+    LLVMAddIncoming(phi, (LLVMValueRef[]){val, own}, (LLVMBasicBlockRef[]){from, copied}, 2);
+    return phi;
+}
+
+/* Says if copies in turns are paused. Returns what was said before. */
+static LLVMValueRef pause_copies(gen_t *g, LLVMValueRef paused) {
+    LLVMTypeRef i8_ty = LLVMInt8TypeInContext(g->ctx);
+    LLVMTypeRef fn_ty = nullptr;
+    LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, "xo_sync_pause", i8_ty, &i8_ty, 1, &fn_ty);
+    return LLVMBuildCall2(g->builder, fn_ty, fn, &paused, 1, "paused");
+}
+
+/* Emits the call `in`, which is IR_F_ONE_SIDE. */
+void lg_emit_one_side(gen_t *g, const ir_inst_t *in) {
+    ir_inst_t call = *in;
+    call.flags &= (uint8_t)~IR_F_ONE_SIDE;
+    LLVMValueRef yes = LLVMConstInt(LLVMInt8TypeInContext(g->ctx), 1, false);
+    LLVMValueRef before = pause_copies(g, yes);
+    lg_emit_ir_inst(g, &call);
+    (void)pause_copies(g, before);
+}
+
 /* Emits the IR_COPY `in`, and with it all after it that are for the same task. */
 void lg_emit_copies(gen_t *g, const ir_inst_t *in) {
     if (g->vals[in->result] != nullptr) {
+        return;
+    }
+    if ((in->flags & IR_F_COPY_IN_TURN) != 0) {
+        g->vals[in->result] = copy_in_turn(g, in->type, g->vals[in->unop.operand]);
         return;
     }
     /* With one more count each value itself is found too, if it is also within another. */
@@ -477,6 +524,14 @@ void lg_emit_copies(gen_t *g, const ir_inst_t *in) {
     LLVMTypeRef end_ty = nullptr;
     LLVMValueRef end = lg_get_rt_helper(g->mod, g->ctx, "xo_copy_end", nullptr, 0, &end_ty);
     LLVMBuildCall2(g->builder, end_ty, end, nullptr, 0, "");
+}
+
+/* Gives up a count of what others have too, once all is copied. */
+static void release_at_end(gen_t *g, LLVMBuilderRef b, LLVMValueRef owner) {
+    LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
+    LLVMTypeRef fn_ty = nullptr;
+    LLVMValueRef fn = lg_get_rt_helper(g->mod, g->ctx, "xo_copy_release", &ptr_ty, 1, &fn_ty);
+    LLVMBuildCall2(b, fn_ty, fn, &owner, 1, "");
 }
 
 /*
@@ -507,7 +562,7 @@ static LLVMValueRef own_box_fn(gen_t *g, type_id_t type) {
     LLVMBuildCondBr(b, LLVMBuildIsNull(b, shared, "own"), keep, copy);
     LLVMPositionBuilderAtEnd(b, copy);
     LLVMValueRef to = emit_copy(g, b, type, box);
-    count(g, b, type, box, false);
+    release_at_end(g, b, owner);
     LLVMBuildRet(b, to);
     LLVMPositionBuilderAtEnd(b, keep);
     if (type_is_list(g->ir->types, type)) {
@@ -525,7 +580,7 @@ static LLVMValueRef own_box_fn(gen_t *g, type_id_t type) {
     return fn;
 }
 
-/* The value `val` that the caller owns, with copies of the lists and maps that others have. */
+/* For lg_emit_own(), without the end of a copy. */
 static LLVMValueRef emit_own(gen_t *g, LLVMBuilderRef b, type_id_t type, LLVMValueRef val) {
     const type_table_t *types = g->ir->types;
     if (!has_new(g, type, 0)) {
@@ -536,14 +591,17 @@ static LLVMValueRef emit_own(gen_t *g, LLVMBuilderRef b, type_id_t type, LLVMVal
     }
     if (type_is_closure(types, type) || type_fn_captures(types, type)) {
         LLVMValueRef to = emit_copy(g, b, type, val);
-        count(g, b, type, val, false);
+        release_at_end(g, b, LLVMBuildExtractValue(b, val, 1, "env"));
         return to;
     }
     return with_parts(g, b, type, val, emit_own);
 }
 
-/* What the result `val` of a task is for the one who waits for it. */
+/* The value `val` that the caller owns, with copies of the lists and maps that others have. */
 LLVMValueRef lg_emit_own(gen_t *g, LLVMBuilderRef b, type_id_t type, LLVMValueRef val) {
+    if (!has_new(g, type, 0)) {
+        return val;
+    }
     LLVMValueRef own = emit_own(g, b, type, val);
     LLVMTypeRef end_ty = nullptr;
     LLVMValueRef end = lg_get_rt_helper(g->mod, g->ctx, "xo_copy_end", nullptr, 0, &end_ty);

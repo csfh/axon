@@ -1,6 +1,6 @@
 /*
- * types/check/stdlist.c - What `std/list` and `std/collection` need of their
- * arguments, checked where they are called.
+ * types/check/stdlist.c - What `std/list`, `std/collection` and `std/sync` need of
+ * their arguments, checked where they are called.
  *
  * Functions have no declared parameter types, so an argument of the wrong type
  * is normally reported in the body that uses it, with the calls that led there
@@ -33,6 +33,8 @@ typedef enum : uint8_t {
     ARG_KEEP,   /* fn(T) -> bool */
     ARG_MAP,    /* fn(T) -> any type that a list can hold */
     ARG_REDUCE, /* A, then fn(A, T) -> A */
+    ARG_USE,    /* fn(T) -> any type or nothing */
+    ARG_CHANGE, /* fn(T) -> T */
 } arg_need_t;
 
 typedef struct list_fn_t {
@@ -56,6 +58,12 @@ static const list_fn_t collection_fns[] = {
     {"collection.map", ELEM_ANY, ARG_MAP},     {"collection.filter", ELEM_ANY, ARG_KEEP},
     {"collection.sort", ELEM_ORDER, ARG_NONE}, {"collection.sort_by", ELEM_ANY, ARG_LESS},
     {"collection.reduce", ELEM_ANY, ARG_REDUCE},
+};
+
+/* The methods of the shape of std/sync.xo that need something. T is what is inside. */
+static const list_fn_t sync_fns[] = {
+    {"sync.use", ELEM_ANY, ARG_USE},
+    {"sync.change", ELEM_ANY, ARG_CHANGE},
 };
 
 /* The row of `fns` for function `name`, where rows write `skip` bytes before it; or nullptr. */
@@ -95,6 +103,9 @@ static const list_fn_t *find_list_fn(const checker_t *k, node_id_t fn) {
         /* The name of a method already has that of its shape, which is that of the module. */
         return find_row(collection_fns, sizeof collection_fns / sizeof collection_fns[0],
                         info->is_method ? 0 : strlen("collection."), info->name);
+    }
+    if (str_eq_cstr(key, "std/sync") && info->is_method) {
+        return find_row(sync_fns, sizeof sync_fns / sizeof sync_fns[0], 0, info->name);
     }
     return nullptr;
 }
@@ -142,8 +153,9 @@ static bool wrong_arg(checker_t *k, node_id_t at, const list_call_t *call, uint3
 
 /*
  * Whether argument `index`, of type `type`, can be called with `params` and
- * returns `want`, or for TYPE_NONE any type that a list can hold. A type that
- * is not known yet passes: the caller is checked again once it is.
+ * returns `want`, or for TYPE_NONE any type that a list can hold, or for
+ * TYPE_UNKNOWN anything. A type that is not known yet passes: the caller is
+ * checked again once it is.
  */
 static bool callback_fits(checker_t *k, node_id_t at, const list_call_t *call, uint32_t index,
                           type_id_t type, const type_id_t *params, uint32_t nparams,
@@ -158,9 +170,9 @@ static bool callback_fits(checker_t *k, node_id_t at, const list_call_t *call, u
             same = cs->params[i] == params[i];
         }
         ret = cs->ret;
-        if (!same || (want != TYPE_NONE && ret != want)) {
-            type_id_t expected =
-                type_closure(types, params, nparams, want != TYPE_NONE ? want : ret);
+        bool any = want == TYPE_NONE || want == TYPE_UNKNOWN;
+        if (!same || (!any && ret != want)) {
+            type_id_t expected = type_closure(types, params, nparams, any ? ret : want);
             if (expected == TYPE_NONE) {
                 ck_set_oom(k);
                 return false;
@@ -199,6 +211,9 @@ static bool callback_fits(checker_t *k, node_id_t at, const list_call_t *call, u
         ck_saw_unknown(k);
         return true;
     }
+    if (want == TYPE_UNKNOWN) {
+        return true;
+    }
     if (want == TYPE_NONE) {
         if (ret == TYPE_UNIT) {
             REPORT(k, at, "cannot store a value of type unit in a list");
@@ -216,7 +231,7 @@ static bool callback_fits(checker_t *k, node_id_t at, const list_call_t *call, u
     return true;
 }
 
-bool ck_check_std_list(checker_t *k, node_id_t at, node_id_t fn, const type_id_t *args,
+bool ck_check_std_call(checker_t *k, node_id_t at, node_id_t fn, const type_id_t *args,
                        uint32_t nargs) {
     const list_fn_t *lf = find_list_fn(k, fn);
     if (lf == nullptr || nargs == 0) {
@@ -246,6 +261,11 @@ bool ck_check_std_list(checker_t *k, node_id_t at, node_id_t fn, const type_id_t
     }
     type_id_t list = call.method ? ck_field_type(k, type_shape_id(types, args[0]), 0) : args[0];
     list = ck_unwrap_pending(k, list);
+    if (type_is_sync(types, list)) {
+        type_id_t inside = ck_unwrap_pending(k, type_sync_elem(types, list));
+        return callback_fits(k, nodes[1], &call, 1, args[1], &inside, 1,
+                             lf->arg == ARG_USE ? TYPE_UNKNOWN : inside);
+    }
     if (!type_is_list(types, list)) {
         char a[32];
         REPORT(k, nodes[0], "%s needs a list, found %s", lf->name, ck_tname(k, list, a));
@@ -275,6 +295,9 @@ bool ck_check_std_list(checker_t *k, node_id_t at, node_id_t fn, const type_id_t
     case ARG_REDUCE:
         return callback_fits(k, nodes[2], &call, 2, args[2], (type_id_t[]){args[1], elem}, 2,
                              args[1]);
+    case ARG_USE:
+    case ARG_CHANGE:
+        break;
     }
     return true;
 }

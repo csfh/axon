@@ -41,8 +41,10 @@ smt_origin_t smt_origin(const ir_fn_t *fn, const uint32_t *defs, const smt_origi
         return slots[in->slot_op.slot];
     case IR_LIST_NEW:
     case IR_MAP_NEW:
-    case IR_COPY:
         return (smt_origin_t){.kind = SMT_ORG_LOCAL};
+    case IR_COPY:
+        return (in->flags & IR_F_COPY_IN_TURN) != 0 ? any
+                                                    : (smt_origin_t){.kind = SMT_ORG_LOCAL};
     case IR_MAP_PUT:
         return smt_origin(fn, defs, slots, in->map_op.map);
     case IR_FIELD_GET:
@@ -794,6 +796,7 @@ bool smt_analyze_effects(smt_program_t *prog) {
                     fx->reads_heap = fx->reads_len || fx->reads_data;
                     fx->nondet = fx->nondet || in->op == IR_NOW_MS || in->op == IR_RTCALL ||
                                  in->op == IR_CALL_INDIRECT || in->op == IR_SPAWN ||
+                                 in->op == IR_SYNC ||
                                  in->op == IR_JOIN || in->op == IR_JOIN_FRAME_EXIT;
                     fx->indirect = fx->indirect || in->op == IR_CALL_INDIRECT;
                     if (in->op == IR_CALL && in->call.target < nfns) {

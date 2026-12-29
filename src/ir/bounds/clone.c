@@ -284,6 +284,10 @@ bool bounds_clone_loop_unchecked(arena_t *arena, ir_fn_t *fn,
                     in.math.b = RM(in.math.b);
                 }
                 break;
+            case IR_SYNC:
+                in.sync.sync = RM(in.sync.sync);
+                in.sync.val = RM(in.sync.val);
+                break;
             case IR_RTCALL:
                 for (uint32_t a = 0; a < in.rtcall.nargs; a++) {
                     in.rtcall.args[a] = RM(in.rtcall.args[a]);

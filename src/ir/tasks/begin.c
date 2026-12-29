@@ -180,7 +180,7 @@ bool tasks_any(const ir_module_t *mod) {
     for (size_t f = 0; f < mod->fns.len; f++) {
         const ir_fn_t *fn = &mod->fns.items[f];
         for (size_t i = 0; i < fn->insts.len; i++) {
-            if (fn->insts.items[i].op == IR_SPAWN) {
+            if (fn->insts.items[i].op == IR_SPAWN || fn->insts.items[i].op == IR_SYNC) {
                 return true;
             }
         }

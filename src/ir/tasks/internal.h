@@ -92,6 +92,10 @@ typedef struct flow_t {
     tasks_t *t;
     arena_t *arena; /* for this function only */
     const ir_fn_t *fn;
+    const uint64_t *same;     /* see flow_run_same() */
+    bool is_turn;             /* see flow_run_turn() */
+    const uint64_t *from_in;  /* for that: the inputs that may be from inside */
+    const uint64_t *from_out; /* and those that may be from outside */
     uint32_t ninputs;
     uint32_t nobjs;
     uint32_t *obj_of;   /* the object of an instruction, or UINT32_MAX */
@@ -99,6 +103,7 @@ typedef struct flow_t {
     type_id_t *types;   /* of each value */
     objset_t *vals;     /* for each value, the objects that it may have itself */
     objset_t *inside;   /* for each object, those that may be within it */
+    objset_t *built;    /* those that were within it from the start, or null (flow_run_turn) */
     objset_t named;     /* the objects that were in a variable */
     uint64_t *shared;   /* those that not only the call has which they are made in, as bits */
     uint32_t *state_of; /* where a slot is in `states`, or UINT32_MAX if it is set once */
@@ -117,7 +122,7 @@ typedef struct flow_t {
 /* The types that a value or box of `type` is made of, one after the other, or TYPE_NONE. */
 type_id_t tasks_part_of(const ir_module_t *mod, type_id_t type, uint32_t i);
 
-/* True if something in `mod` starts a task. */
+/* True if something in `mod` starts a task or uses a sync value. */
 bool tasks_any(const ir_module_t *mod);
 
 /* Finds the functions that can run and the types of boxes. Returns false when out of memory. */
@@ -128,6 +133,17 @@ bool tasks_any(const ir_module_t *mod);
 
 /* Follows the boxes in one function. Returns false when out of memory. */
 [[nodiscard]] bool flow_run(flow_t *f, tasks_t *t, arena_t *arena, uint32_t fn_id);
+
+/* The same where inputs may be the same list, as with f(xs, xs): `same` has a set of objects of
+ * inputs for each object of an input. This adds nothing to the summary of the function. */
+[[nodiscard]] bool flow_run_same(flow_t *f, tasks_t *t, arena_t *arena, uint32_t fn_id,
+                                 const uint64_t *same);
+
+/* The same for one that may run in a turn, with `built`. What is put into a new list or map may
+ * be a copy then, which the object of that list or map also stands for. `in` and `out` have a
+ * bit for each input that may be from that side of the sync value. */
+[[nodiscard]] bool flow_run_turn(flow_t *f, tasks_t *t, arena_t *arena, uint32_t fn_id,
+                                 const uint64_t *in, const uint64_t *out);
 
 /* Boxes that change: those of the type `box` that `obj` stands for. */
 typedef struct changed_t {
@@ -161,6 +177,13 @@ ir_val_t flow_input(const flow_t *f, const ir_inst_t *in, uint32_t callee, uint3
 static inline bool flow_may_be(const flow_t *f, uint32_t obj, uint32_t box) {
     return bitset_test(&f->kinds[obj * f->t->box_words], box);
 }
+
+/* True if `v` in `fn` is what a sync value has inside, given at the start of a turn. */
+bool tasks_is_turn_start(const ir_fn_t *fn, ir_val_t v);
+
+/* Has functions in `mod` that run in a turn with a sync value copy what they put in or take out
+ * (ir/tasks/sync.c). Comes before tasks_copy(). Returns false when out of memory. */
+[[nodiscard]] bool tasks_copy_in_turns(tasks_t *t, ir_module_t *mod);
 
 /* Makes the copies `which` in `mod`, that of `t`. Returns false when out of memory. */
 [[nodiscard]] bool tasks_copy(tasks_t *t, ir_module_t *mod, task_copies_t which);

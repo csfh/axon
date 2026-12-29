@@ -512,7 +512,7 @@ fn_instance_t *ck_new_instance(checker_t *k, node_id_t fn, const type_id_t *args
 fn_instance_t *ck_specialize_caps(checker_t *k, node_id_t at, node_id_t fn,
                                    const type_id_t *args, uint32_t nargs,
                                    const type_id_t *cap_types, uint32_t ncaps) {
-    bool fits = ck_check_std_list(k, at, fn, args, nargs);
+    bool fits = ck_check_std_call(k, at, fn, args, nargs);
     str_t key = {0};
     if (!ck_build_key(k, fn, args, nargs, cap_types, ncaps, &key)) {
         ck_set_oom(k);
@@ -561,7 +561,7 @@ fn_instance_t *ck_specialize_caps(checker_t *k, node_id_t at, node_id_t fn,
         uint32_t *saved_mem = k->c->names.member_of;
         uint32_t *saved_scope = k->c->names.scope_of;
         interp_info_t **saved_interp = k->c->names.interp_of;
-        uint16_t *saved_flags = k->c->names.flags;
+        uint32_t *saved_flags = k->c->names.flags;
         bool saved_in_hole = k->in_hole;
         if (saved_in_hole) {
             k->c->ast = k->main_ast;

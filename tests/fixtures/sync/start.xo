@@ -1,0 +1,14 @@
+/ std/sync
+
+$ a = sync.from(1)
+$ one = () {
+  ^ 1
+}
+$ fs = [() {
+  + t = one()
+  - n = t
+  ^ n
+}]
+$ _ = a.use((x) {
+  ^ x + fs[0]()
+})

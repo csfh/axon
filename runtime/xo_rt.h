@@ -222,12 +222,34 @@ void xo_list_reserve(xo_list_t *list, int64_t need, uint64_t elem_size, uint64_t
  * - `xo_copy_find` returns the copy that there already is, with one more count, or null.
  * - `xo_copy_note` keeps that `to` is the copy of `from`. It comes before what is within `from`
  *   is copied.
+ * - `xo_copy_release` gives up one count of `owner` at the end. If it was given up right away, the
+ *   next place in the value that has the same would look like the only one.
  * - `xo_copy_end` forgets all.
  */
 uint8_t xo_copy_is_shared(const void *owner);
 void *xo_copy_find(const void *from, const void *owner);
 void xo_copy_note(const void *from, const void *owner, void *to);
+void xo_copy_release(void *owner);
 void xo_copy_end(void);
+
+/*
+ * Sync values (runtime/xo_sync.c). What one has inside is at XO_SYNC_VALUE_AT.
+ * - `xo_sync_new` returns one with room for `size` bytes inside, as an RC payload.
+ * - `xo_sync_start` waits until no other thread has a turn with it, and `xo_sync_end` ends that
+ *   of this thread.
+ * - `xo_sync_in_turn` returns 1 if this thread has a turn with any.
+ * - `xo_sync_copies` returns 1 if functions have to copy what they put somewhere: in a turn, if
+ *   that is not paused. `xo_sync_pause` says if it is, and returns what was said before.
+ * - `xo_sync_stop` ends a turn that this thread has, when it leaves the program in the middle.
+ */
+#define XO_SYNC_VALUE_AT 48
+void *xo_sync_new(uint64_t size, uint64_t align, void (*drop_fn)(void *payload));
+void xo_sync_start(void *sync);
+void xo_sync_end(void *sync);
+uint8_t xo_sync_in_turn(void);
+uint8_t xo_sync_copies(void);
+uint8_t xo_sync_pause(uint8_t paused);
+void xo_sync_stop(void);
 
 /* A new list with the bytes of the elements of `from`, or null for null. */
 xo_list_t *xo_list_copy(const xo_list_t *from, uint64_t elem_size, uint64_t elem_align,

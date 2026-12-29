@@ -193,7 +193,7 @@ static bool is_printable_type(const type_table_t *types, type_id_t ty) {
     const type_t *t = type_get(types, ty);
     if (t == nullptr || t->kind == TYPE_KIND_FN || t->kind == TYPE_KIND_CLOSURE ||
         t->kind == TYPE_KIND_FN_PENDING || t->kind == TYPE_KIND_TASK ||
-        t->kind == TYPE_KIND_NEVER) {
+        t->kind == TYPE_KIND_SYNC || t->kind == TYPE_KIND_NEVER) {
         return false;
     }
     if (t->kind == TYPE_KIND_LIST) {
@@ -945,7 +945,7 @@ static ir_val_t lower_spawn_call(lower_t *l, node_id_t spawn_id, node_id_t call_
         return IR_VAL_NONE;
     }
 
-    uint16_t call_flags = lw_cur_flags_of(l, call_id);
+    uint32_t call_flags = lw_cur_flags_of(l, call_id);
     node_list_t arg_nodes = ast_kids(ast, call_id);
 
     enum {

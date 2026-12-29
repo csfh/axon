@@ -189,7 +189,7 @@ type_id_t ck_constant_type(checker_t *k, symbol_id_t symbol) {
     uint32_t *saved_mem = c->names.member_of;
     uint32_t *saved_scope = c->names.scope_of;
     interp_info_t **saved_interp = c->names.interp_of;
-    uint16_t *saved_flags = c->names.flags;
+    uint32_t *saved_flags = c->names.flags;
     bool saved_in_hole = k->in_hole;
     if (saved_in_hole) {
         c->ast = k->main_ast;
@@ -290,7 +290,7 @@ type_id_t ck_symbol_type(checker_t *k, symbol_id_t symbol) {
     if (sym->fn_value != NODE_NONE) {
         return ck_fn_type(k, sym->fn_value);
     }
-    const uint16_t *flags = k->in_hole ? k->main_flags : k->c->names.flags;
+    const uint32_t *flags = k->in_hole ? k->main_flags : k->c->names.flags;
     if (sym->kind == BIND_HASH && (flags[sym->decl] & RESOLVE_F_CONSTANT) != 0) {
         return ck_constant_type(k, symbol);
     }
@@ -347,7 +347,12 @@ op_class_t ck_binary_class(token_kind_t op) {
     }
 }
 
-/* True when operand type `type` is allowed for class `cls`. */
+/* True for the shape of std/sync, which has nothing but a `sync(T)`. */
+bool ck_is_sync_value(const type_table_t *types, type_id_t ty) {
+    const shape_sig_t *sig = type_is_shape(types, ty) ? type_shape_sig(types, ty) : nullptr;
+    return sig != nullptr && sig->nargs == 1 && type_is_sync(types, sig->args[0]);
+}
+
 /* True when a value of `ty` can be printed or interpolated into a string. */
 bool ck_is_printable_type(const type_table_t *types, type_id_t ty) {
     if (ty == TYPE_UNIT || ty == TYPE_NONE || type_is_sentinel(ty)) {
@@ -356,7 +361,7 @@ bool ck_is_printable_type(const type_table_t *types, type_id_t ty) {
     const type_t *t = type_get(types, ty);
     if (t == nullptr || t->kind == TYPE_KIND_FN || t->kind == TYPE_KIND_CLOSURE ||
         t->kind == TYPE_KIND_FN_PENDING || t->kind == TYPE_KIND_TASK ||
-        t->kind == TYPE_KIND_NEVER) {
+        t->kind == TYPE_KIND_SYNC || t->kind == TYPE_KIND_NEVER || ck_is_sync_value(types, ty)) {
         return false;
     }
     if (t->kind == TYPE_KIND_LIST) {

@@ -53,6 +53,10 @@ static bool emit_remapped(arena_t *arena, ir_fn_t *caller, ir_inst_t in,
             in.math.b = RM(in.math.b);
         }
         break;
+    case IR_SYNC:
+        in.sync.sync = RM(in.sync.sync);
+        in.sync.val = RM(in.sync.val);
+        break;
     case IR_RTCALL:
         for (uint32_t a = 0; a < in.rtcall.nargs; a++) {
             in.rtcall.args[a] = RM(in.rtcall.args[a]);

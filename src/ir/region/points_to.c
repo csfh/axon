@@ -541,6 +541,14 @@ bool region_solve_points_to(fn_ctx_t *ctx, const call_summary_t *summaries, regi
                         changed = true;
                     }
                     break;
+                case IR_SYNC:
+                    /* What goes into a sync value stays there, and what comes out is new. */
+                    for (uint32_t a = 0; a < nalloc && in->sync.val < fn->nvalues; a++) {
+                        if (bitset_test(&pts_val[in->sync.val * nw], a)) {
+                            changed |= region_promote_alloc_to_rc(a, place_kind, place_ls);
+                        }
+                    }
+                    [[fallthrough]];
                 case IR_JOIN:
                 case IR_JOIN_FRAME_EXIT:
                     /* Task outcomes and child task errors live on the RC heap. */
