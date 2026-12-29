@@ -59,7 +59,7 @@ typedef struct region_pts_t {
     bool *is_rc_slot;
 } region_pts_t;
 
-/* True if something that function `f` captured may escape it. */
+/* True if something allocated that function `f` captured may escape it. */
 bool region_captures_escape(const ir_module_t *mod, const call_summary_t *s, uint32_t f);
 
 bool region_compute_call_summaries(arena_t *arena, const ir_module_t *mod,

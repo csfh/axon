@@ -92,7 +92,8 @@ static bool mark_taint_escaping(const ir_fn_t *fn, const uint64_t *vt, size_t nw
 bool region_captures_escape(const ir_module_t *mod, const call_summary_t *s, uint32_t f) {
     const ir_fn_t *fn = &mod->fns.items[f];
     for (uint32_t c = 0; c < fn->ncaptures; c++) {
-        if (s->param_escapes[f][fn->nparams + c]) {
+        if (s->param_escapes[f][fn->nparams + c] &&
+            ir_type_is_rc_capable(mod, fn->slots.items[fn->captures[c]].type)) {
             return true;
         }
     }
