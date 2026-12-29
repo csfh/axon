@@ -1,8 +1,6 @@
 unknown main
   std_list.xo:66: a call of a function value: the preconditions of an unknown function cannot be checked
   std_list.xo:67: index is in bounds: cannot be proven; it depends on what a function value changed
-  std_list.xo:67: a call of 'collection.map': it calls a function that reads a list concurrently written by a task
-  std_list.xo:75: a call of 'collection.reduce': it calls a function that reads a list concurrently written by a task
 ok      average([i64]): 2 obligations
 ok      fn(i64, i64): 0 obligations
 ok      first([i64]): 3 obligations

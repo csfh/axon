@@ -65,11 +65,7 @@ typedef array_t(smt_write_t) smt_write_array_t;
 
 typedef struct smt_fx_t {
     smt_write_array_t writes;
-    smt_write_array_t spawn_writes; /* writes of tasks that may outlive this function */
     bool reads_heap;
-    bool reads_len;
-    bool reads_data;
-    bool returns_only_spawn; /* returns the handle of its sole escaping spawn */
     bool nondet;   /* two calls with equal arguments may differ */
     bool indirect; /* calls a function value: anything may change */
     bool recursive;
@@ -105,18 +101,9 @@ smt_origin_t smt_origin(const ir_fn_t *fn, const uint32_t *defs, const smt_origi
 smt_origin_t smt_origin_join(smt_origin_t a, smt_origin_t b);
 /* Value -> index of the instruction that defines it, or NULL on OOM. */
 uint32_t *smt_defs(arena_t *arena, const ir_fn_t *fn);
-/* Adds `w` unless present; false on OOM. */
-bool smt_add_write(arena_t *arena, smt_write_array_t *writes, smt_write_t w);
 /* Adds what instruction `in` of `fn` may change, seen through `slots`. */
 bool smt_inst_writes(smt_program_t *prog, const ir_fn_t *fn, const uint32_t *defs,
                      const smt_origin_t *slots, const ir_inst_t *in, smt_write_array_t *out);
-bool smt_map_writes_through_args(arena_t *arena, const ir_fn_t *fn, const uint32_t *defs,
-                                 const smt_origin_t *slots, uint32_t arg_start,
-                                 uint32_t arg_count, const smt_write_array_t *src,
-                                 smt_write_array_t *out);
-bool smt_spawn_escapes(arena_t *arena, const ir_fn_t *fn, const uint32_t *defs,
-                       const uint64_t *loop_body, uint32_t loop_header, uint32_t start_block,
-                       uint32_t start_inst);
 bool smt_analyze_effects(smt_program_t *prog);
 /*
  * True when the value that instruction `made` of `fn` produces has only been
@@ -167,21 +154,6 @@ typedef struct smt_taint_t {
     const struct smt_taint_t *next;
 } smt_taint_t;
 
-/*
- * A live concurrent task that may write `ref` (`NULL` = any list in this
- * heap partition) at any interleaving point until joined or its frame exits.
- */
-typedef struct smt_writer_t {
-    uint32_t task_idx;       /* index in e->tasks, or UINT32_MAX for an opaque/list-owned writer */
-    uint32_t frame_uid;      /* owning join frame uid, or UINT32_MAX if unowned */
-    uint32_t owner_list_idx; /* list partition index of `owner_list`, or UINT32_MAX */
-    const char *owner_list;  /* SMT list ref whose elements hold all tasks of this writer, or NULL */
-    const char *ref;
-    const char *active; /* Bool SMT term: writer is live when this holds ("true" if always) */
-    const char *why;
-    const struct smt_writer_t *next;
-} smt_writer_t;
-
 /* Per-path active join-block frame stack (mirrors runtime `tls_top_frame`). */
 typedef struct smt_jframe_t {
     uint32_t scope_id;
@@ -192,7 +164,6 @@ typedef struct smt_jframe_t {
 typedef struct smt_arr_t {
     const char *term;  /* NULL: as on entry */
     const smt_taint_t *taint;
-    const smt_writer_t *writers;
 } smt_arr_t;
 
 /* The frame slots and the list/map heap at a point. */
@@ -244,13 +215,9 @@ typedef struct smt_task_rec_t {
     const char *handle_term;     /* unique integer constant standing for this handle */
     uint32_t target_id;          /* `ir_fn_t` id of the task body or call wrapper */
     uint32_t frame_id;           /* owning join frame id, or UINT32_MAX */
-    smt_sym_t *caps;             /* captured values at spawn time */
-    uint32_t ncaps;
     smt_sym_t outcome;           /* symbolic outcome from walking the task body */
-    const char *invalidated_why; /* non-NULL if a concurrent write invalidated `outcome` */
     bool has_outcome;
     bool joined;
-    bool is_symbolic; /* true when `handle_term` is a symbolic Int (e.g. loop slot or helper) */
 } smt_task_rec_t;
 
 typedef array_t(smt_task_rec_t) smt_task_array_t;
@@ -368,25 +335,14 @@ const char *smt_mval_term(smt_enc_t *e, const smt_state_t *st, uint32_t map_idx)
 /* Why the content of list `ref` is in doubt, or NULL. */
 const char *smt_taint_of(const smt_enc_t *e, const smt_arr_t *arr, const char *ref);
 void smt_taint(smt_enc_t *e, smt_arr_t *arr, const char *ref, const char *why);
-/* Active concurrent writers on a heap array. */
-const char *smt_live_writer_cond(smt_enc_t *e, const smt_arr_t *arr, const char *ref,
-                                 const char **out_why);
-void smt_add_writer(smt_enc_t *e, smt_arr_t *arr, uint32_t task_idx, uint32_t frame_uid,
-                    const char *ref, const char *active, const char *why);
-void smt_add_writer_owned(smt_enc_t *e, smt_arr_t *arr, uint32_t task_idx, uint32_t frame_uid,
-                          uint32_t owner_list_idx, const char *owner_list, const char *ref,
-                          const char *active, const char *why);
-void smt_remove_task_writers(smt_enc_t *e, smt_state_t *st, uint32_t task_idx);
-void smt_remove_frame_writers(smt_enc_t *e, smt_state_t *st, uint32_t frame_uid);
-void smt_narrow_joined_writers(smt_frame_t *f, const char *hterm, uint32_t skip_task);
-void smt_detach_owner_list(smt_enc_t *e, smt_state_t *st, uint32_t list_idx, const char *ref);
-void smt_forget_arr_ref(smt_frame_t *f, uint32_t list, bool is_len, const char *ref,
-                        const char *why);
-void smt_forget_arr_ref_if(smt_frame_t *f, uint32_t list, bool is_len, const char *ref,
-                           const char *cond, const char *why);
-void smt_forget_map_ref(smt_frame_t *f, uint32_t map_idx, const char *ref, const char *why);
-void smt_forget_map_ref_if(smt_frame_t *f, uint32_t map_idx, const char *ref,
-                           const char *cond, const char *why);
+/*
+ * Forgets what list or map `ref` holds, or every one if it is NULL. `why` then puts it in
+ * doubt, unless it is NULL.
+ */
+void smt_forget_list_len(smt_frame_t *f, uint32_t list, const char *ref, const char *why);
+void smt_forget_list_data(smt_frame_t *f, uint32_t list, const char *ref, const char *why);
+void smt_forget_map(smt_frame_t *f, uint32_t map_idx, const char *ref, const char *len_why,
+                    const char *why);
 
 typedef struct smt_returned_t {
     smt_sym_t ret;     /* term NULL for unit */
@@ -428,9 +384,6 @@ void smt_spawn(smt_frame_t *f, const ir_inst_t *in);
 void smt_join(smt_frame_t *f, const ir_inst_t *in);
 void smt_join_frame_enter(smt_frame_t *f, const ir_inst_t *in);
 void smt_join_frame_exit(smt_frame_t *f, const ir_inst_t *in);
-void smt_invalidate_tasks(smt_frame_t *f, uint32_t list, const char *ref, const char *why);
-void smt_invalidate_map_tasks(smt_frame_t *f, uint32_t map_idx, const char *ref,
-                              const char *why);
 /*
  * The value of clause `id`'s predicate with its slots taken from `st`, its
  * params from `args` (NULL: from `st` too) and `.` from `result`.

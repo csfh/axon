@@ -8,7 +8,6 @@
  * other way means every list of that element type.
  */
 
-#include "ir/joins.h"
 #include "smt/internal.h"
 
 #include <string.h>
@@ -87,7 +86,7 @@ static bool same_write(const smt_write_t *a, const smt_write_t *b) {
            memcmp(a->path, b->path, a->path_len * sizeof a->path[0]) == 0;
 }
 
-bool smt_add_write(arena_t *arena, smt_write_array_t *writes, smt_write_t w) {
+static bool add_write(arena_t *arena, smt_write_array_t *writes, smt_write_t w) {
     for (size_t i = 0; i < writes->len; i++) {
         if (same_write(&writes->items[i], &w)) {
             return true;
@@ -97,8 +96,8 @@ bool smt_add_write(arena_t *arena, smt_write_array_t *writes, smt_write_t w) {
 }
 
 /* A change of the list or map at `o`; one allocated here concerns no one else. */
-static bool add_at_ex(arena_t *arena, smt_write_array_t *out, smt_origin_t o, type_id_t elem,
-                      bool is_map, bool len) {
+static bool add_at(arena_t *arena, smt_write_array_t *out, smt_origin_t o, type_id_t elem,
+                   bool is_map, bool len) {
     if (o.kind == SMT_ORG_LOCAL) {
         return true;
     }
@@ -108,12 +107,37 @@ static bool add_at_ex(arena_t *arena, smt_write_array_t *out, smt_origin_t o, ty
         w.path_len = o.path_len;
         memcpy(w.path, o.path, sizeof w.path);
     }
-    return smt_add_write(arena, out, w);
+    return add_write(arena, out, w);
 }
 
-static bool add_at(arena_t *arena, smt_write_array_t *out, smt_origin_t o, type_id_t elem,
-                   bool len) {
-    return add_at_ex(arena, out, o, elem, false, len);
+/* What function `target` changes of the arguments `fn->args[start..]` it is given. */
+static bool add_callee(smt_program_t *prog, const ir_fn_t *fn, const uint32_t *defs,
+                       const smt_origin_t *slots, uint32_t target, uint32_t start,
+                       uint32_t count, smt_write_array_t *out) {
+    if (target >= prog->mod->fns.len) {
+        return true;
+    }
+    const smt_write_array_t *writes = &prog->fx[target].writes;
+    /* A recursive callee's list is this one's: take its length first. */
+    size_t n = writes->len;
+    for (size_t i = 0; i < n; i++) {
+        smt_write_t w = writes->items[i];
+        smt_origin_t o = {.kind = SMT_ORG_ANY};
+        if (!w.any && w.param < count) {
+            o = smt_origin(fn, defs, slots, fn->args.items[start + w.param]);
+            for (uint32_t p = 0; p < w.path_len && o.kind == SMT_ORG_ROOT; p++) {
+                if (o.path_len >= SMT_MAX_PATH) {
+                    o.kind = SMT_ORG_ANY;
+                } else {
+                    o.path[o.path_len++] = w.path[p];
+                }
+            }
+        }
+        if (!add_at(prog->arena, out, o, w.elem, w.is_map, w.len)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 bool smt_inst_writes(smt_program_t *prog, const ir_fn_t *fn, const uint32_t *defs,
@@ -123,76 +147,31 @@ bool smt_inst_writes(smt_program_t *prog, const ir_fn_t *fn, const uint32_t *def
     case IR_LIST_PUSH:
     case IR_LIST_SORT:
         return add_at(arena, out, smt_origin(fn, defs, slots, in->binop.lhs), in->aux_type,
-                      true);
+                      false, true);
     case IR_LIST_SET:
         return add_at(arena, out, smt_origin(fn, defs, slots, in->list_set.list),
-                      in->aux_type, false);
+                      in->aux_type, false, false);
     case IR_MAP_PUT:
     case IR_MAP_REMOVE:
     case IR_MAP_SEED:
-        return add_at_ex(arena, out, smt_origin(fn, defs, slots, in->map_op.map), in->aux_type,
-                         true, true);
-    case IR_CALL: {
-        if (in->call.target >= prog->mod->fns.len) {
-            return true;
-        }
-        const smt_write_array_t *writes = &prog->fx[in->call.target].writes;
-        /* A recursive callee's list is this one's: take its length first. */
-        size_t n = writes->len;
-        for (size_t i = 0; i < n; i++) {
-            smt_write_t w = writes->items[i];
-            smt_origin_t o = {.kind = SMT_ORG_ANY};
-            if (!w.any && w.param < in->call.arg_count) {
-                o = smt_origin(fn, defs, slots, fn->args.items[in->call.arg_start + w.param]);
-                for (uint32_t p = 0; p < w.path_len && o.kind == SMT_ORG_ROOT; p++) {
-                    if (o.path_len >= SMT_MAX_PATH) {
-                        o.kind = SMT_ORG_ANY;
-                    } else {
-                        o.path[o.path_len++] = w.path[p];
-                    }
-                }
-            }
-            if (!add_at_ex(arena, out, o, w.elem, w.is_map, w.len)) {
-                return false;
-            }
-        }
-        return true;
-    }
-    case IR_SPAWN: {
-        if (in->spawn.target >= prog->mod->fns.len) {
-            return true;
-        }
-        const smt_write_array_t *writes = &prog->fx[in->spawn.target].writes;
-        size_t n = writes->len;
-        for (size_t i = 0; i < n; i++) {
-            smt_write_t w = writes->items[i];
-            smt_origin_t o = {.kind = SMT_ORG_ANY};
-            if (!w.any && w.param < in->spawn.arg_count) {
-                o = smt_origin(fn, defs, slots, fn->args.items[in->spawn.arg_start + w.param]);
-                for (uint32_t p = 0; p < w.path_len && o.kind == SMT_ORG_ROOT; p++) {
-                    if (o.path_len >= SMT_MAX_PATH) {
-                        o.kind = SMT_ORG_ANY;
-                    } else {
-                        o.path[o.path_len++] = w.path[p];
-                    }
-                }
-            }
-            if (!add_at_ex(arena, out, o, w.elem, w.is_map, w.len)) {
-                return false;
-            }
-        }
-        return true;
-    }
+        return add_at(arena, out, smt_origin(fn, defs, slots, in->map_op.map), in->aux_type,
+                      true, true);
+    case IR_CALL:
+        return add_callee(prog, fn, defs, slots, in->call.target, in->call.arg_start,
+                          in->call.arg_count, out);
+    case IR_SPAWN:
+        return add_callee(prog, fn, defs, slots, in->spawn.target, in->spawn.arg_start,
+                          in->spawn.arg_count, out);
     case IR_CALL_INDIRECT:
         for (uint32_t i = 0; i < prog->nlists; i++) {
             smt_write_t w = {.elem = prog->lists[i], .len = true, .any = true};
-            if (!smt_add_write(arena, out, w)) {
+            if (!add_write(arena, out, w)) {
                 return false;
             }
         }
         for (uint32_t i = 0; i < prog->nmaps; i++) {
             smt_write_t w = {.elem = prog->maps[i], .is_map = true, .len = true, .any = true};
-            if (!smt_add_write(arena, out, w)) {
+            if (!add_write(arena, out, w)) {
                 return false;
             }
         }
@@ -477,8 +456,7 @@ static smt_origin_t *summary_slots(smt_program_t *prog, const ir_fn_t *fn,
         slots[fn->params[i]] = (smt_origin_t){.kind = SMT_ORG_ROOT, .root = i};
     }
     for (uint32_t i = 0; i < fn->ncaptures; i++) {
-        /* For tasks (`nparams == 0`), track each capture as a root so spawners
-         * know precisely which captured lists the task may mutate concurrently. */
+        /* What a task gets are its captures, as parameters are what a call gets. */
         slots[fn->captures[i]] = fn->is_task
                                      ? (smt_origin_t){.kind = SMT_ORG_ROOT, .root = i}
                                      : (smt_origin_t){.kind = SMT_ORG_ANY};
@@ -510,22 +488,27 @@ static smt_origin_t *summary_slots(smt_program_t *prog, const ir_fn_t *fn,
     return slots;
 }
 
-/* True when `in` reads container length or elements, leaving calls aside. */
-static bool reads_list_len(const ir_inst_t *in) {
-    return in->op == IR_LIST_LEN || in->op == IR_MAP_LEN || in->op == IR_MAP_SEED ||
-           in->op == IR_MAP_PUT || in->op == IR_MAP_REMOVE || in->op == IR_MAP_KEYS ||
-           in->op == IR_MAP_VALUES || in->op == IR_MAP_ENTRIES || in->op == IR_STR_JOIN ||
-           in->op == IR_LIST_SORT || in->op == IR_COPY;
-}
-
-static bool reads_list_data(const ir_module_t *mod, const ir_inst_t *in) {
-    if (in->op == IR_LIST_GET || in->op == IR_MAP_GET || in->op == IR_MAP_HAS ||
-        in->op == IR_MAP_REMOVE || in->op == IR_MAP_PUT || in->op == IR_MAP_KEYS ||
-        in->op == IR_MAP_VALUES || in->op == IR_MAP_ENTRIES || in->op == IR_STR_JOIN ||
-        in->op == IR_LIST_SORT || in->op == IR_COPY) {
+/* True when `in` reads what a list or map holds, or how much, leaving calls aside. */
+static bool reads_heap(const ir_module_t *mod, const ir_inst_t *in) {
+    switch (in->op) {
+    case IR_LIST_LEN:
+    case IR_LIST_GET:
+    case IR_LIST_SORT:
+    case IR_MAP_LEN:
+    case IR_MAP_SEED:
+    case IR_MAP_PUT:
+    case IR_MAP_GET:
+    case IR_MAP_HAS:
+    case IR_MAP_REMOVE:
+    case IR_MAP_KEYS:
+    case IR_MAP_VALUES:
+    case IR_MAP_ENTRIES:
+    case IR_STR_JOIN:
+    case IR_COPY:
         return true;
+    default:
+        return in->op == IR_BINOP && smt_type_has_heap(mod, in->aux_type);
     }
-    return in->op == IR_BINOP && smt_type_has_heap(mod, in->aux_type);
 }
 
 /* Marks in `seen` every function `id` calls, directly or through calls. */
@@ -544,225 +527,20 @@ static void reach(const ir_module_t *mod, uint32_t id, bool *seen) {
     }
 }
 
-/* Maps writes from `src` through argument values `fn->args[arg_start..]` into `out`. */
-bool smt_map_writes_through_args(arena_t *arena, const ir_fn_t *fn, const uint32_t *defs,
-                                 const smt_origin_t *slots, uint32_t arg_start,
-                                 uint32_t arg_count, const smt_write_array_t *src,
-                                 smt_write_array_t *out) {
-    size_t n = src->len;
-    for (size_t i = 0; i < n; i++) {
-        smt_write_t w = src->items[i];
-        smt_origin_t o = {.kind = SMT_ORG_ANY};
-        if (!w.any && w.param < arg_count) {
-            o = smt_origin(fn, defs, slots, fn->args.items[arg_start + w.param]);
-            for (uint32_t p = 0; p < w.path_len && o.kind == SMT_ORG_ROOT; p++) {
-                if (o.path_len >= SMT_MAX_PATH) {
-                    o.kind = SMT_ORG_ANY;
-                } else {
-                    o.path[o.path_len++] = w.path[p];
-                }
-            }
-        }
-        if (!add_at_ex(arena, out, o, w.elem, w.is_map, w.len)) {
-            return false;
-        }
-    }
-    return true;
-}
-
-static bool block_in_set(const uint64_t *set, uint32_t b) {
-    return (set[b / 64] >> (b % 64) & 1) != 0;
-}
-
-/*
- * True when `IR_SPAWN` at `(start_block, start_inst)` can leave the function
- * (when `loop_body == NULL`) or leave the loop iteration via back-edge, exit,
- * or return (when `loop_body != NULL`) without first hitting an `IR_JOIN` on
- * its handle value or single-assignment handle slot.
- */
-bool smt_spawn_escapes(arena_t *arena, const ir_fn_t *fn, const uint32_t *defs,
-                       const uint64_t *loop_body, uint32_t loop_header, uint32_t start_block,
-                       uint32_t start_inst) {
-    uint32_t nb = (uint32_t)fn->blocks.len;
-    ir_val_t spawn_val = fn->insts.items[start_inst].result;
-    uint32_t h_slot = ir_handle_slot(fn, start_block, start_inst, spawn_val);
-    bool *vis = arena_alloc_zeroed(arena, (size_t)nb + 1);
-    uint32_t *work = arena_alloc(arena, ((size_t)nb + 1) * sizeof *work);
-    if (vis == nullptr || work == nullptr) {
-        return true;
-    }
-    uint32_t top = 0;
-    bool first = true;
-    uint32_t cur_b = start_block;
-    for (;;) {
-        const ir_block_t *blk = &fn->blocks.items[cur_b];
-        uint32_t from = first ? start_inst + 1 : blk->first_inst;
-        uint32_t end = blk->first_inst + blk->inst_count;
-        first = false;
-        bool joined = false;
-        for (uint32_t idx = from; idx < end; idx++) {
-            const ir_inst_t *in = &fn->insts.items[idx];
-            if (in->op == IR_JOIN &&
-                ir_is_handle(fn, defs, in->unop.operand, spawn_val, h_slot)) {
-                joined = true;
-                break;
-            }
-        }
-        if (!joined) {
-            const ir_term_t *t = &blk->term;
-            if (t->kind == IR_TERM_RET) {
-                return true;
-            }
-            uint32_t succs[2] = {
-                (t->kind == IR_TERM_BR || t->kind == IR_TERM_COND_BR) ? t->target : UINT32_MAX,
-                t->kind == IR_TERM_COND_BR ? t->else_bb : UINT32_MAX,
-            };
-            for (int si = 0; si < 2; si++) {
-                uint32_t s = succs[si];
-                if (s >= nb) {
-                    continue;
-                }
-                if (loop_body != nullptr && (s == loop_header || !block_in_set(loop_body, s))) {
-                    return true;
-                }
-                if (!vis[s]) {
-                    vis[s] = true;
-                    work[top++] = s;
-                }
-            }
-        }
-        if (top == 0) {
-            break;
-        }
-        cur_b = work[--top];
-    }
-    return false;
-}
-
-/*
- * True when `fn` returns a task handle that is its sole escaping background
- * spawn (no loops, no indirect calls, no other escaping spawns or calls that
- * leak spawns, and every return path passes through that sole producer and
- * returns its handle).
- */
-static bool fn_returns_only_spawn(const smt_program_t *prog, const ir_fn_t *fn,
-                                  const uint32_t *defs, const uint32_t *fdepths) {
-    const ir_module_t *mod = prog->mod;
-    const smt_fx_t *fx = &prog->fx[fn->id];
-    if (fn->is_task || fx->recursive || fx->indirect || fn->loops.len > 0 ||
-        !type_is_task(mod->types, fn->return_type)) {
-        return false;
-    }
-    size_t nfns = mod->fns.len;
-    uint32_t sole_block = UINT32_MAX;
-    uint32_t sole_inst = UINT32_MAX;
-    ir_val_t sole_val = IR_VAL_NONE;
-    for (uint32_t b = 0; b < fn->blocks.len; b++) {
-        const ir_block_t *blk = &fn->blocks.items[b];
-        uint32_t fdepth = fdepths[b];
-        for (uint32_t k = 0; k < blk->inst_count; k++) {
-            uint32_t idx = blk->first_inst + k;
-            const ir_inst_t *in = &fn->insts.items[idx];
-            if (in->op == IR_JOIN_FRAME_ENTER) {
-                fdepth++;
-            } else if (in->op == IR_JOIN_FRAME_EXIT && fdepth > 0) {
-                fdepth--;
-            }
-            if (fdepth != 0) {
-                continue;
-            }
-            if (in->op == IR_CALL_INDIRECT) {
-                return false;
-            }
-            if (in->op == IR_SPAWN && in->spawn.target < nfns) {
-                if (!smt_spawn_escapes(prog->arena, fn, defs, nullptr, UINT32_MAX, b, idx)) {
-                    continue;
-                }
-                if (sole_inst != UINT32_MAX) {
-                    return false;
-                }
-                sole_block = b;
-                sole_inst = idx;
-                sole_val = in->result;
-            } else if (in->op == IR_CALL && in->call.target < nfns) {
-                const smt_fx_t *callee = &prog->fx[in->call.target];
-                if (callee->spawn_writes.len == 0 && !callee->returns_only_spawn) {
-                    continue;
-                }
-                if (!callee->returns_only_spawn || sole_inst != UINT32_MAX) {
-                    return false;
-                }
-                sole_block = b;
-                sole_inst = idx;
-                sole_val = in->result;
-            }
-        }
-    }
-    if (sole_inst == UINT32_MAX || sole_val == IR_VAL_NONE) {
-        return false;
-    }
-    uint32_t h_slot = ir_handle_slot(fn, sole_block, sole_inst, sole_val);
-    uint32_t nb = (uint32_t)fn->blocks.len;
-    bool *vis = arena_alloc_zeroed(prog->arena, (size_t)nb + 1);
-    uint32_t *work = arena_alloc(prog->arena, ((size_t)nb + 1) * sizeof *work);
-    if (vis == nullptr || work == nullptr) {
-        return false;
-    }
-    /* Verify no return is reachable without executing `sole_block`. */
-    uint32_t top = 0;
-    if (nb > 0 && sole_block != 0) {
-        vis[0] = true;
-        work[top++] = 0;
-    }
-    while (top > 0) {
-        uint32_t b = work[--top];
-        const ir_term_t *t = &fn->blocks.items[b].term;
-        if (t->kind == IR_TERM_RET) {
-            return false;
-        }
-        uint32_t succs[2] = {
-            (t->kind == IR_TERM_BR || t->kind == IR_TERM_COND_BR) ? t->target : UINT32_MAX,
-            t->kind == IR_TERM_COND_BR ? t->else_bb : UINT32_MAX,
-        };
-        for (int si = 0; si < 2; si++) {
-            uint32_t s = succs[si];
-            if (s < nb && s != sole_block && !vis[s]) {
-                vis[s] = true;
-                work[top++] = s;
-            }
-        }
-    }
-    /* Verify every return in `fn` returns that exact handle. */
-    bool has_ret = false;
-    for (uint32_t b = 0; b < nb; b++) {
-        const ir_term_t *t = &fn->blocks.items[b].term;
-        if (t->kind != IR_TERM_RET) {
-            continue;
-        }
-        has_ret = true;
-        if (!ir_is_handle(fn, defs, t->ret_val, sole_val, h_slot)) {
-            return false;
-        }
-    }
-    return has_ret;
-}
-
 bool smt_analyze_effects(smt_program_t *prog) {
     const ir_module_t *mod = prog->mod;
     size_t nfns = mod->fns.len;
     bool *seen = arena_alloc(prog->arena, (nfns + 1) * sizeof *seen);
     uint32_t **defs = arena_alloc(prog->arena, (nfns + 1) * sizeof *defs);
     smt_origin_t **slots = arena_alloc(prog->arena, (nfns + 1) * sizeof *slots);
-    uint32_t **frame_depths = arena_alloc(prog->arena, (nfns + 1) * sizeof *frame_depths);
-    if (seen == nullptr || defs == nullptr || slots == nullptr || frame_depths == nullptr) {
+    if (seen == nullptr || defs == nullptr || slots == nullptr) {
         return false;
     }
     for (uint32_t i = 0; i < nfns; i++) {
         const ir_fn_t *fn = &mod->fns.items[i];
         defs[i] = smt_defs(prog->arena, fn);
         slots[i] = defs[i] != nullptr ? summary_slots(prog, fn, defs[i]) : nullptr;
-        frame_depths[i] = ir_frame_depths(prog->arena, fn);
-        if (slots[i] == nullptr || frame_depths[i] == nullptr) {
+        if (slots[i] == nullptr) {
             return false;
         }
         memset(seen, 0, nfns * sizeof *seen);
@@ -776,82 +554,29 @@ bool smt_analyze_effects(smt_program_t *prog) {
             smt_fx_t *fx = &prog->fx[i];
             smt_fx_t old = *fx;
             size_t old_writes = fx->writes.len;
-            size_t old_spawn_writes = fx->spawn_writes.len;
-            for (uint32_t b = 0; b < fn->blocks.len; b++) {
-                const ir_block_t *blk = &fn->blocks.items[b];
-                uint32_t fdepth = frame_depths[i][b];
-                for (uint32_t k = 0; k < blk->inst_count; k++) {
-                    uint32_t idx = blk->first_inst + k;
-                    const ir_inst_t *in = &fn->insts.items[idx];
-                    if (in->op == IR_JOIN_FRAME_ENTER) {
-                        fdepth++;
-                    } else if (in->op == IR_JOIN_FRAME_EXIT && fdepth > 0) {
-                        fdepth--;
-                    }
-                    if (!smt_inst_writes(prog, fn, defs[i], slots[i], in, &fx->writes)) {
-                        return false;
-                    }
-                    fx->reads_len = fx->reads_len || reads_list_len(in);
-                    fx->reads_data = fx->reads_data || reads_list_data(mod, in);
-                    fx->reads_heap = fx->reads_len || fx->reads_data;
-                    fx->nondet = fx->nondet || in->op == IR_NOW_MS || in->op == IR_RTCALL ||
-                                 in->op == IR_CALL_INDIRECT || in->op == IR_SPAWN ||
-                                 in->op == IR_SYNC ||
-                                 in->op == IR_JOIN || in->op == IR_JOIN_FRAME_EXIT;
-                    fx->indirect = fx->indirect || in->op == IR_CALL_INDIRECT;
-                    if (in->op == IR_CALL && in->call.target < nfns) {
-                        const smt_fx_t *callee = &prog->fx[in->call.target];
-                        fx->reads_len = fx->reads_len || callee->reads_len;
-                        fx->reads_data = fx->reads_data || callee->reads_data;
-                        fx->reads_heap = fx->reads_len || fx->reads_data;
-                        fx->nondet = fx->nondet || callee->nondet;
-                        fx->indirect = fx->indirect || callee->indirect;
-                        if (fdepth == 0 && !fn->is_task &&
-                            !smt_map_writes_through_args(prog->arena, fn, defs[i], slots[i],
-                                                         in->call.arg_start, in->call.arg_count,
-                                                         &callee->spawn_writes,
-                                                         &fx->spawn_writes)) {
-                            return false;
-                        }
-                    } else if (in->op == IR_SPAWN && in->spawn.target < nfns) {
-                        const smt_fx_t *callee = &prog->fx[in->spawn.target];
-                        fx->reads_len = fx->reads_len || callee->reads_len;
-                        fx->reads_data = fx->reads_data || callee->reads_data;
-                        fx->reads_heap = fx->reads_len || fx->reads_data;
-                        fx->nondet = true;
-                        fx->indirect = fx->indirect || callee->indirect;
-                        if (fdepth == 0 && !fn->is_task &&
-                            smt_spawn_escapes(prog->arena, fn, defs[i], nullptr, UINT32_MAX, b,
-                                              idx) &&
-                            !smt_map_writes_through_args(prog->arena, fn, defs[i], slots[i],
-                                                         in->spawn.arg_start, in->spawn.arg_count,
-                                                         &callee->writes, &fx->spawn_writes)) {
-                            return false;
-                        }
-                    } else if (in->op == IR_CALL_INDIRECT && fdepth == 0 && !fn->is_task) {
-                        for (uint32_t l = 0; l < prog->nlists; l++) {
-                            smt_write_t w = {.elem = prog->lists[l], .len = true, .any = true};
-                            if (!smt_add_write(prog->arena, &fx->spawn_writes, w)) {
-                                return false;
-                            }
-                        }
-                        for (uint32_t m = 0; m < prog->nmaps; m++) {
-                            smt_write_t w = {
-                                .elem = prog->maps[m], .is_map = true, .len = true, .any = true};
-                            if (!smt_add_write(prog->arena, &fx->spawn_writes, w)) {
-                                return false;
-                            }
-                        }
-                    }
+            for (size_t k = 0; k < fn->insts.len; k++) {
+                const ir_inst_t *in = &fn->insts.items[k];
+                if (!smt_inst_writes(prog, fn, defs[i], slots[i], in, &fx->writes)) {
+                    return false;
+                }
+                fx->reads_heap = fx->reads_heap || reads_heap(mod, in);
+                fx->nondet = fx->nondet || in->op == IR_NOW_MS || in->op == IR_RTCALL ||
+                             in->op == IR_CALL_INDIRECT || in->op == IR_SPAWN ||
+                             in->op == IR_SYNC || in->op == IR_JOIN ||
+                             in->op == IR_JOIN_FRAME_EXIT;
+                fx->indirect = fx->indirect || in->op == IR_CALL_INDIRECT;
+                uint32_t callee = in->op == IR_CALL    ? in->call.target
+                                  : in->op == IR_SPAWN ? in->spawn.target
+                                                       : UINT32_MAX;
+                if (callee < nfns) {
+                    fx->reads_heap = fx->reads_heap || prog->fx[callee].reads_heap;
+                    fx->nondet = fx->nondet || prog->fx[callee].nondet;
+                    fx->indirect = fx->indirect || prog->fx[callee].indirect;
                 }
             }
-            fx->returns_only_spawn = fn_returns_only_spawn(prog, fn, defs[i], frame_depths[i]);
             changed = changed || fx->writes.len != old_writes ||
-                      fx->spawn_writes.len != old_spawn_writes ||
-                      fx->reads_len != old.reads_len || fx->reads_data != old.reads_data ||
-                      fx->reads_heap != old.reads_heap ||
-                      fx->returns_only_spawn != old.returns_only_spawn ||
-                      fx->nondet != old.nondet || fx->indirect != old.indirect;
+                      fx->reads_heap != old.reads_heap || fx->nondet != old.nondet ||
+                      fx->indirect != old.indirect;
         }
     }
     return true;

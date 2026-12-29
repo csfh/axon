@@ -102,8 +102,8 @@ $ nested_child_fail = () [
   }
 }
 
-; Spawner mutating a list after spawning a task that reads it must report `unknown`.
-$ spawner_writes_before_join = () [
+; A task keeps the lists it got as they were when it started.
+$ keeps_old_value = () [
   ^ . == 1
 ] {
   ~ xs = [1, 2, 3]
@@ -115,8 +115,21 @@ $ spawner_writes_before_join = () [
   ^ r
 }
 
-; A task's own bounds check must report `unknown` if the spawner mutates the list concurrently.
-$ inner_bounds_race = () {
+; So the new value is wrong.
+$ sees_no_new_value = () [
+  ^ . == 99
+] {
+  ~ xs = [1, 2, 3]
+  + h = {
+    ^ xs[0]
+  }
+  ~ xs[0] = 99
+  - r = h
+  ^ r
+}
+
+; What the task reads with is what it was, too: 99 would be out of bounds.
+$ keeps_old_index = () {
   ~ xs = [1, 2, 3]
   + h = {
     ^ xs[xs[0]]
@@ -126,8 +139,25 @@ $ inner_bounds_race = () {
   ^ r
 }
 
-; Mutating the list AFTER joining the reader task is not concurrent and still verifies `ok`.
-$ write_after_join_ok = () [
+; Each task has the list as it was when that task started.
+$ two_starts = () [
+  ^ . == 15
+] {
+  ~ xs = [1, 2]
+  + a = {
+    ^ xs[0]
+  }
+  ~ xs[0] = 5
+  + b = {
+    ^ xs[0]
+  }
+  ~ xs[0] = 9
+  - y = b
+  - x = a
+  ^ x * 10 + y
+}
+
+$ write_after_join = () [
   ^ . == 1
 ] {
   ~ xs = [1, 2, 3]
@@ -137,6 +167,25 @@ $ write_after_join_ok = () [
   - r = h
   ~ xs[0] = 99
   ^ r
+}
+
+$ get_first = (xs) [
+  ? xs.len > 0,
+  ^ . == xs[0]
+] {
+  ^ xs[0]
+}
+
+; Tasks that still run change nothing here, however many there are.
+$ reads_while_tasks_run = (n) [
+  ? n > 0 && n < 100,
+  ^ . == 7
+] {
+  $ xs = [7, 8]
+  * _: 1..n {
+    + get_first(xs)
+  }
+  ^ get_first(xs)
 }
 
 ; A task may change a list that was made in the call that starts it.
@@ -156,12 +205,32 @@ $ handed_over = () [
   ^ r
 }
 
+; What a task did to a list that it was given and returns is not known here.
+$ put_first = (xs, v) [
+  ? xs.len > 0
+] {
+  ~ xs[0] = v
+  ^ xs
+}
+
+$ given_back = () [
+  ^ . == 1
+] {
+  + h = put_first([1, 2], 9)
+  - xs = h
+  ^ xs[0]
+}
+
 $ _ = positive_work(5)
 $ _ = call_task_post(5)
 $ _ = fallible_task(3)
 $ _ = join_block_ok(2)
 $ _ = nested_child_fail()
-$ _ = spawner_writes_before_join()
-$ _ = inner_bounds_race()
-$ _ = write_after_join_ok()
+$ _ = keeps_old_value()
+$ _ = keeps_old_index()
+$ _ = two_starts()
+$ _ = write_after_join()
+$ _ = reads_while_tasks_run(3)
 $ _ = handed_over()
+$ _ = sees_no_new_value()
+$ _ = given_back()

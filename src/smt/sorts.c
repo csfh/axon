@@ -129,10 +129,14 @@ static const char *mangle(smt_enc_t *e, type_id_t type, uint32_t depth) {
         return smt_fmt(e->arena, "%s>", name);
     }
     case TYPE_KIND_FN:
+    case TYPE_KIND_FN_PENDING:
     case TYPE_KIND_CLOSURE:
-        return "fn";
+        /* These have no short name of their own, and there may be many. */
+        return smt_fmt(e->arena, "fn%" PRIu32, type);
+    case TYPE_KIND_MAP_PENDING:
+        return smt_fmt(e->arena, "map%" PRIu32, type);
     case TYPE_KIND_TASK:
-        return "task";
+        return smt_fmt(e->arena, "task%" PRIu32, type);
     case TYPE_KIND_SYNC:
         return smt_fmt(e->arena, "Y<%s>", mangle(e, t->elem_type, depth + 1));
     case TYPE_KIND_NEVER:

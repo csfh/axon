@@ -3,7 +3,9 @@
 ; Run with:   xo run examples/tasks.xo
 ; Build with: xo build examples/tasks.xo
 
+/ std/collections/map
 / std/io
+/ std/sync
 
 % worker {
   ~ scale = 1
@@ -120,3 +122,42 @@ io.print("pipeline_err: {pipeline_err}")
 }
 io.print("batch_ok:  {batch_ok}")
 io.print("batch_err: {batch_err}")
+
+; 6. A task keeps the lists and maps it gets as they were when it started, just
+;    like numbers.
+~ prices = [3, 5]
++ h_sum = () {
+  ^ prices[0] + prices[1]
+}
+~ prices[0] = 100
+- old_sum = h_sum
+io.print("sum of the old prices: {old_sum}, first price now: {prices[0]}")
+
+; 7. A task cannot change them either. What tasks change together goes into a
+;    sync value, which lets one task at a time change what is inside.
+$ counts = sync.from(map.make())
+$ count = (colors) {
+  * color: colors {
+    counts.use((m) {
+      | m.get(color) {
+        $ n {
+          m.put(color, n + 1)
+        }
+        : {
+          m.put(color, 1)
+        }
+      }
+    })
+  }
+}
+- {
+  + count(["red", "blue", "red"])
+  + count(["blue", "red"])
+}
+$ counted = counts.get()
+| counted.get("red") {
+  $ n {
+    io.print("red was counted {n} times")
+  }
+  : {}
+}

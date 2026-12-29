@@ -70,14 +70,14 @@ $ card_spurious_unknown = (m) [
   ^ m.has('b')
 }
 
-$ spawner_seed_race_map_unknown = () [
+$ keeps_old_map = () [
   ^ . == 0
 ] {
   $ m = map.make()
   + h = {
     ^ m.len()
   }
-  $ _ = m.seed(11, 22)
+  m.put('a', 1)
   - n = h
   ^ n
 }
@@ -91,4 +91,4 @@ entry_map_fail(em)
 $ cm = map.make()
 cm.put('a', 1)
 card_spurious_unknown(cm)
-spawner_seed_race_map_unknown()
+keeps_old_map()

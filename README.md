@@ -390,7 +390,7 @@ The rules it enforces:
   `<path>.xo` or a directory module (sorted `*.xo` files with unioned exports).
   Private names stay module-local; only `\ name` / `\ a, b` exports are visible
   via `mod.name` (or `mod.shape{ ... }`). Standard library modules (`std/io`,
-  `std/str`, `std/list`, `std/collection`, `std/os`, `std/fs`, `std/time`, `std/math`, `std/json`, `std/net`, `std/http`, `std/regex`, `std/collections/map`) are versioned with the compiler
+  `std/str`, `std/list`, `std/collection`, `std/os`, `std/fs`, `std/time`, `std/math`, `std/json`, `std/net`, `std/http`, `std/sync`, `std/regex`, `std/collections/map`) are versioned with the compiler
   and embedded via C23 `#embed` (override with `XO_STD_DIR`). `std/str` exports
   `from`, `len`, `is_empty`, `cat`, `contains`, `starts_with`, `ends_with`,
   `get`, `slice`, `trim`, `to_lower`, `to_upper`, `split`, `replace`, `join`,
@@ -526,6 +526,31 @@ The rules it enforces:
   it. A body can have 10 MB and all headers 64 KB; connections are closed after 60 seconds
   without a request. `xo run --watch` swaps the code of a server while it runs. It speaks
   HTTP/1.1 without encryption, for which it needs a server such as Caddy in front.
+  `std/sync` holds what several tasks change, such as what a server counts. `sync.from(value)`
+  makes a sync value from a list, map, number, text, or shape. `use(f)` runs `f` on what is
+  inside while other tasks wait for their turn, and returns what `f` returns; `change(f)`
+  puts what `f` returns inside; and `get()` returns a copy:
+
+  ```
+  $ visits = sync.from(0)
+  $ paths = sync.from([""])
+  & {
+    http.serve("localhost:8080", (req) {
+      $ visit = visits.change((n) {
+        ^ n + 1
+      })
+      paths.use((xs) {
+        ~ xs[] = req.path
+      })
+      ^ http.reply(200, "visit {visit}, paths: {paths.get()}")
+    })
+  }
+  ```
+
+  Lists and maps are copied on their way in and out, so nothing outside can still change
+  what is inside (`src/ir/tasks/sync.c`). A turn cannot start a task, wait for one, or use a
+  sync value, because tasks could then wait for each other forever: that is a compile error,
+  or ends the program where the compiler cannot see it (`runtime/xo_sync.c`).
   `std/regex` has
   `compile`, `has`, `find`, `find_all`, `lines`, `replace`, and more on top of
   the engine in `runtime/regex/`, in the syntax of Perl. These are rows of one
@@ -586,6 +611,22 @@ The rules it enforces:
     follow closure by-value semantics; optional `[caps]` validates visible names
     without restricting automatic capture; all task captures and call arguments
     are placed on the RC heap. `^` and `!` inside a task body end that task.
+  - Lists and maps: a task cannot change those it gets from outside, directly or through
+    what it calls, because others may use them at the same time. That is a compile error;
+    `std/sync` holds what tasks change together. A task may change what it makes itself, and
+    what is made in the call that starts it (`+ f([1, 2])`). It keeps lists and maps as they
+    were when it started, as it does with numbers: where they may change while it can still
+    run, it gets a copy (`src/ir/tasks/`).
+
+    ```
+    $ add = (xs, x) {
+      ~ xs[] = x
+    }
+    ~ xs = [1, 2]
+    + h = first(xs)
+    ~ xs[0] = 5     ; the task still has the 1
+    + add(xs, 3)    ; error: a task cannot change 'xs', because others may use it ...
+    ```
   - Handle type: `task(Ok, Err)` (`task(T, never)` when the body cannot fail).
     Handles are first-class values (bind, pass, return, store in lists/shapes,
     capture), cannot be printed, interpolated, compared with `==`/`!=`, or used
@@ -714,11 +755,10 @@ FAIL    half(i64)
 It exits 0 only when everything is proven. `unknown` means it could not decide:
 floats, comparing lists by content, calls of function values, values a closure
 captured, the clock, recursion without a contract, what a loop changes and no
-invariant describes, what a call changes or returns and no contract states, a
-list concurrently written by a spawned task while another thread reads or writes
-it, or a solver timeout (`--timeout`, 2000 ms by default). A task body is proved
-under its spawn-site captures; joining a task or exiting a join block assumes
-its ok/err postconditions (interleavings are not proved). A contract that is never
+invariant describes, what a call changes or returns and no contract states, what
+is in a sync value, or a solver timeout (`--timeout`, 2000 ms by default). A task
+body is proved with what the task got when it started, and joining it gives what
+it returned: no other task can change that. A contract that is never
 reached is `unknown` too: that of a function nothing calls (functions are only
 type-checked when called), or the invariant of a shape nothing builds. Proofs
 are cached under `v<schema>/verify/`, so unchanged functions verify at once.
@@ -791,14 +831,14 @@ src/base/      arena allocator, string slices, growable arrays, hash map, BLAKE3
 src/cache/     per-function content-addressed on-disk `.o` cache, and proven verdicts (`cache`)
 src/smt/       SMT-LIB2 verifier behind `xo verify`: `sorts`, `effects`, `encode`, `inst`, `calls`, `run`, `solver`
 src/modules/   module loader (`loader/{io,resolve,loader}`), and C23 `#embed` stdlib (`std_embed`)
-std/           versioned xo standard library (`std/io.xo`, `std/str.xo`, `std/list.xo`, `std/collection.xo`, `std/os.xo`, `std/fs.xo`, `std/time.xo`, `std/math.xo`, `std/json.xo`, `std/net.xo`, `std/http.xo`, `std/http/as_json.xo`, `std/regex.xo`, `std/collections/map.xo`)
+std/           versioned xo standard library (`std/io.xo`, `std/str.xo`, `std/list.xo`, `std/collection.xo`, `std/os.xo`, `std/fs.xo`, `std/time.xo`, `std/math.xo`, `std/json.xo`, `std/net.xo`, `std/http.xo`, `std/http/as_json.xo`, `std/sync.xo`, `std/regex.xo`, `std/collections/map.xo`)
 examples/      small programs, `radix/`, a radix sort, and `ripgrep/`, a port of ripgrep in several modules
 src/syntax/    `spec`, `lexer/{lexer,scan}`, `parser/{parser,nodes,expr,stmt,contracts}`, `ast`, and `textmate`
 src/fmt/       `xo fmt`: `tokens` (spaces) and `fmt` (lines and comments)
 src/types/     `types/{types,literal,string}`, `rtcall`, `mathfn`, `scope/{table,expr,const,stmt,scope,interp,reach,shapes}`, `check/{sym,expr,expr_list,stmt,stdlist,specialize,diag,interp,print,shapes,methods,check}` (umbrella headers stay at `src/types/{types,scope,check}.h`)
-src/ir/        `ir/{types,inst,module}.h` (re-exported by `ir.h`), `lower/`, `region/`, `rc/`, `borrow`, `presize`, `inline/`, `bounds/`, `hash/`, `verify/`, and `print`
+src/ir/        `ir/{types,inst,module}.h` (re-exported by `ir.h`), `lower/`, `tasks/` (what tasks may change, and the copies they get), `joins`, `region/`, `rc/`, `borrow`, `presize`, `inline/`, `bounds/`, `hash/`, `verify/`, and `print`
 src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,map_table,fn,object}`, `ops`, `order`, `print/{fmt,compound}`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, and `aot`
-runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_rows`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_sys`, `xo_fs`, public `xo_rt.h`), `json/`: `read` and `write` (the calls of `std/json`), `net/`: `dial` (waiting, names, connecting) and `net` (the calls of `std/net`), `http/`: `url`, `message`, `tls`, `client`, and `server` (the calls of `std/http`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
+runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_rows`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_copy`, `xo_sync`, `xo_sys`, `xo_fs`, public `xo_rt.h`), `json/`: `read` and `write` (the calls of `std/json`), `net/`: `dial` (waiting, names, connecting) and `net` (the calls of `std/net`), `http/`: `url`, `message`, `tls`, `client`, and `server` (the calls of `std/http`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
 tests/unit/    unit tests mirroring every `.c` file under `src/` and `runtime/` (`tests/unit/<dir>/<name>.c`)
 tests/golden/  golden test suites and fixtures (`lex`, `parse`, `fmt`, `check`, `ir`, `emit`, `run`, `verify`, `*.sh`)
 tests/         shared harness (`test.h`, `run_suites.sh`) and CLI/cache/watch/mem_limit/verify integration tests (`{cli,cache,watch,mem_limit,verify,ripgrep}.sh`); the verify ones that need a solver are skipped without `z3`

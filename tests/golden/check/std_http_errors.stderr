@@ -1,9 +1,9 @@
 tests/golden/check/std_http_errors.xo:15:3: error: shape 'request_out' has no method 'get'
 tests/golden/check/std_http_errors.xo:17:10: error: cannot access field 'status' on value of type result(reply_in, str)
-std/http.xo:89:39: error: field 'url' of shape 'request_out' expects str, found i64
-std/http.xo:63:5: note: in request(str, i64), called here
+std/http.xo:102:39: error: field 'url' of shape 'request_out' expects str, found i64
+std/http.xo:76:5: note: in request(str, i64), called here
 tests/golden/check/std_http_errors.xo:5:5: note: in get(i64), called here
 tests/golden/check/std_http_errors.xo:12:1: note: in wrong_url(), called here
-std/http.xo:156:14: error: field 'limit' of shape 'request_out' expects duration, found i64
-std/http.xo:127:7: note: in request_out.with(request_out, str, str, str, i64, str), called here
+std/http.xo:169:14: error: field 'limit' of shape 'request_out' expects duration, found i64
+std/http.xo:140:7: note: in request_out.with(request_out, str, str, str, i64, str), called here
 tests/golden/check/std_http_errors.xo:16:1: note: in request_out.timeout(request_out, i64), called here

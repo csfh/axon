@@ -19,6 +19,19 @@
 ;     })
 ;   }
 ;
+; Each request runs in a task, so the function cannot change lists and maps from outside.
+; What requests change together goes into a sync value (see std/sync):
+;
+;   $ visits = sync.from(0)
+;   & {
+;     http.serve("localhost:8080", (req) {
+;       $ visit = visits.change((n) {
+;         ^ n + 1
+;       })
+;       ^ http.reply(200, "visit {visit}, this time to {req.path}")
+;     })
+;   }
+;
 ; A server that answers with an error, such as 404, has answered: that is a reply with this
 ; `status`. An err is when there was no reply.
 ;

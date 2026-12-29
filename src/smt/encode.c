@@ -12,7 +12,6 @@
  * post-dominators, so the code after the branch joins again is not).
  */
 
-#include "ir/joins.h"
 #include "smt/internal.h"
 
 #include <inttypes.h>
@@ -223,568 +222,67 @@ void smt_taint(smt_enc_t *e, smt_arr_t *arr, const char *ref, const char *why) {
     arr->taint = t;
 }
 
-const char *smt_live_writer_cond(smt_enc_t *e, const smt_arr_t *arr, const char *ref,
-                                 const char **out_why) {
-    const char *acc = nullptr;
-    for (const smt_writer_t *w = arr->writers; w != nullptr; w = w->next) {
-        if (w->ref != nullptr && ref != nullptr && !smt_may_alias(e, w->ref, ref)) {
-            continue;
-        }
-        const char *c = w->active != nullptr ? w->active : "true";
-        if (strcmp(c, "false") == 0) {
-            continue;
-        }
-        if (w->ref != nullptr && ref != nullptr && strcmp(w->ref, ref) != 0) {
-            c = smt_and(e, c, smt_fmt(e->arena, "(= %s %s)", w->ref, ref));
-        }
-        if (out_why != nullptr && *out_why == nullptr) {
-            *out_why = w->why;
-        }
-        if (strcmp(c, "true") == 0) {
-            return "true";
-        }
-        if (acc == nullptr) {
-            acc = c;
-        } else if (strcmp(acc, c) != 0) {
-            acc = smt_define(e, "Bool", smt_fmt(e->arena, "(or %s %s)", acc, c));
-        }
-    }
-    return acc;
-}
-
-void smt_add_writer_owned(smt_enc_t *e, smt_arr_t *arr, uint32_t task_idx, uint32_t frame_uid,
-                          uint32_t owner_list_idx, const char *owner_list, const char *ref,
-                          const char *active, const char *why) {
-    if (why == nullptr) {
-        return;
-    }
-    if (active == nullptr) {
-        active = "true";
-    }
-    if (strcmp(active, "false") == 0) {
-        return;
-    }
-    for (const smt_writer_t *w = arr->writers; w != nullptr; w = w->next) {
-        bool same_ref = (w->ref == nullptr && ref == nullptr) ||
-                        (w->ref != nullptr && ref != nullptr && strcmp(w->ref, ref) == 0);
-        bool same_owner =
-            w->owner_list_idx == owner_list_idx &&
-            ((w->owner_list == nullptr && owner_list == nullptr) ||
-             (w->owner_list != nullptr && owner_list != nullptr &&
-              strcmp(w->owner_list, owner_list) == 0));
-        if (w->task_idx == task_idx && w->frame_uid == frame_uid && same_ref && same_owner &&
-            (strcmp(w->active, "true") == 0 || strcmp(w->active, active) == 0)) {
-            return;
-        }
-    }
-    smt_writer_t *w = arena_new(e->arena, smt_writer_t);
-    if (w == nullptr) {
-        e->script->oom = true;
-        return;
-    }
-    *w = (smt_writer_t){
-        .task_idx = task_idx,
-        .frame_uid = frame_uid,
-        .owner_list_idx = owner_list_idx,
-        .owner_list = owner_list,
-        .ref = ref,
-        .active = active,
-        .why = why,
-        .next = arr->writers,
-    };
-    arr->writers = w;
-}
-
-void smt_add_writer(smt_enc_t *e, smt_arr_t *arr, uint32_t task_idx, uint32_t frame_uid,
-                    const char *ref, const char *active, const char *why) {
-    smt_add_writer_owned(e, arr, task_idx, frame_uid, UINT32_MAX, nullptr, ref, active, why);
-}
-
-static const smt_writer_t *filter_writers(smt_enc_t *e, const smt_writer_t *list,
-                                          uint32_t drop_task, uint32_t drop_frame) {
-    const smt_writer_t *head = nullptr;
-    for (const smt_writer_t *w = list; w != nullptr; w = w->next) {
-        if ((drop_task != UINT32_MAX && w->task_idx == drop_task) ||
-            (drop_frame != UINT32_MAX && w->frame_uid == drop_frame)) {
-            continue;
-        }
-        smt_writer_t *copy = arena_new(e->arena, smt_writer_t);
-        if (copy == nullptr) {
-            e->script->oom = true;
-            return head;
-        }
-        *copy = *w;
-        copy->next = head;
-        head = copy;
-    }
-    return head;
-}
-
-void smt_remove_task_writers(smt_enc_t *e, smt_state_t *st, uint32_t task_idx) {
-    for (uint32_t i = 0; i < e->prog->nlists; i++) {
-        if (st->len[i].writers != nullptr) {
-            st->len[i].writers = filter_writers(e, st->len[i].writers, task_idx, UINT32_MAX);
-        }
-        if (st->data[i].writers != nullptr) {
-            st->data[i].writers = filter_writers(e, st->data[i].writers, task_idx, UINT32_MAX);
-        }
-    }
-    for (uint32_t i = 0; i < e->prog->nmaps; i++) {
-        if (st->mlen[i].writers != nullptr) {
-            st->mlen[i].writers = filter_writers(e, st->mlen[i].writers, task_idx, UINT32_MAX);
-        }
-        if (st->mhas[i].writers != nullptr) {
-            st->mhas[i].writers = filter_writers(e, st->mhas[i].writers, task_idx, UINT32_MAX);
-        }
-        if (st->mval[i].writers != nullptr) {
-            st->mval[i].writers = filter_writers(e, st->mval[i].writers, task_idx, UINT32_MAX);
-        }
-    }
-}
-
-void smt_remove_frame_writers(smt_enc_t *e, smt_state_t *st, uint32_t frame_uid) {
-    for (uint32_t i = 0; i < e->prog->nlists; i++) {
-        if (st->len[i].writers != nullptr) {
-            st->len[i].writers = filter_writers(e, st->len[i].writers, UINT32_MAX, frame_uid);
-        }
-        if (st->data[i].writers != nullptr) {
-            st->data[i].writers = filter_writers(e, st->data[i].writers, UINT32_MAX, frame_uid);
-        }
-    }
-    for (uint32_t i = 0; i < e->prog->nmaps; i++) {
-        if (st->mlen[i].writers != nullptr) {
-            st->mlen[i].writers = filter_writers(e, st->mlen[i].writers, UINT32_MAX, frame_uid);
-        }
-        if (st->mhas[i].writers != nullptr) {
-            st->mhas[i].writers = filter_writers(e, st->mhas[i].writers, UINT32_MAX, frame_uid);
-        }
-        if (st->mval[i].writers != nullptr) {
-            st->mval[i].writers = filter_writers(e, st->mval[i].writers, UINT32_MAX, frame_uid);
-        }
-    }
-}
-
-static const smt_writer_t *narrow_writers(smt_enc_t *e, const smt_writer_t *list,
-                                          const char *hterm, uint32_t skip_task) {
-    const smt_writer_t *head = nullptr;
-    for (const smt_writer_t *w = list; w != nullptr; w = w->next) {
-        smt_writer_t *copy = arena_new(e->arena, smt_writer_t);
-        if (copy == nullptr) {
-            e->script->oom = true;
-            return head;
-        }
-        *copy = *w;
-        if (w->task_idx < e->tasks.len && w->task_idx != skip_task) {
-            const char *handle = e->tasks.items[w->task_idx].handle_term;
-            if (handle != nullptr) {
-                copy->active = smt_and(e, w->active,
-                                       smt_fmt(e->arena, "(distinct %s %s)", hterm, handle));
-            }
-        }
-        copy->next = head;
-        head = copy;
-    }
-    return head;
-}
-
-void smt_narrow_joined_writers(smt_frame_t *f, const char *hterm, uint32_t skip_task) {
-    smt_enc_t *e = f->e;
-    if (hterm == nullptr) {
-        return;
-    }
-    const char *why = "depends on a list written by a joined task";
-    for (uint32_t list = 0; list < e->prog->nlists; list++) {
-        if (f->st.len[list].writers != nullptr) {
-            for (const smt_writer_t *w = f->st.len[list].writers; w != nullptr; w = w->next) {
-                if (w->task_idx < e->tasks.len && w->task_idx != skip_task &&
-                    e->tasks.items[w->task_idx].handle_term != nullptr) {
-                    const char *matched = smt_and(
-                        e, w->active,
-                        smt_fmt(e->arena, "(= %s %s)", hterm,
-                                e->tasks.items[w->task_idx].handle_term));
-                    smt_forget_arr_ref_if(f, list, true, w->ref, matched, why);
-                }
-            }
-            f->st.len[list].writers = narrow_writers(e, f->st.len[list].writers, hterm, skip_task);
-        }
-        if (f->st.data[list].writers != nullptr) {
-            for (const smt_writer_t *w = f->st.data[list].writers; w != nullptr; w = w->next) {
-                if (w->task_idx < e->tasks.len && w->task_idx != skip_task &&
-                    e->tasks.items[w->task_idx].handle_term != nullptr) {
-                    const char *matched = smt_and(
-                        e, w->active,
-                        smt_fmt(e->arena, "(= %s %s)", hterm,
-                                e->tasks.items[w->task_idx].handle_term));
-                    smt_forget_arr_ref_if(f, list, false, w->ref, matched, why);
-                }
-            }
-            f->st.data[list].writers =
-                narrow_writers(e, f->st.data[list].writers, hterm, skip_task);
-        }
-    }
-    const char *mwhy = "depends on a map written by a joined task";
-    for (uint32_t mi = 0; mi < e->prog->nmaps; mi++) {
-        if (f->st.mlen[mi].writers != nullptr) {
-            for (const smt_writer_t *w = f->st.mlen[mi].writers; w != nullptr; w = w->next) {
-                if (w->task_idx < e->tasks.len && w->task_idx != skip_task &&
-                    e->tasks.items[w->task_idx].handle_term != nullptr) {
-                    const char *matched = smt_and(
-                        e, w->active,
-                        smt_fmt(e->arena, "(= %s %s)", hterm,
-                                e->tasks.items[w->task_idx].handle_term));
-                    smt_forget_map_ref_if(f, mi, w->ref, matched, mwhy);
-                }
-            }
-            f->st.mlen[mi].writers =
-                narrow_writers(e, f->st.mlen[mi].writers, hterm, skip_task);
-        }
-        if (f->st.mhas[mi].writers != nullptr) {
-            f->st.mhas[mi].writers =
-                narrow_writers(e, f->st.mhas[mi].writers, hterm, skip_task);
-        }
-        if (f->st.mval[mi].writers != nullptr) {
-            f->st.mval[mi].writers =
-                narrow_writers(e, f->st.mval[mi].writers, hterm, skip_task);
-        }
-    }
-}
-
-static const smt_writer_t *detach_owner_in(smt_enc_t *e, const smt_writer_t *list,
-                                           uint32_t list_idx, const char *ref) {
-    const smt_writer_t *head = nullptr;
-    for (const smt_writer_t *w = list; w != nullptr; w = w->next) {
-        smt_writer_t *copy = arena_new(e->arena, smt_writer_t);
-        if (copy == nullptr) {
-            e->script->oom = true;
-            return head;
-        }
-        *copy = *w;
-        if (w->owner_list != nullptr && w->owner_list_idx == list_idx &&
-            (ref == nullptr || smt_may_alias(e, w->owner_list, ref))) {
-            copy->owner_list = nullptr;
-            copy->owner_list_idx = UINT32_MAX;
-        }
-        copy->next = head;
-        head = copy;
-    }
-    return head;
-}
-
 /*
- * Detaches list-handle ownership from any live writer whose `owner_list` in
- * partition `list_idx` may alias `ref`, because overwriting elements of that
- * handle list can drop a live task handle before a subsequent join-all loop.
+ * `heap`, of sort (Array Int `part`), in which nothing is known of what `ref` holds, or of
+ * what any reference holds if it is NULL.
  */
-void smt_detach_owner_list(smt_enc_t *e, smt_state_t *st, uint32_t list_idx, const char *ref) {
-    for (uint32_t i = 0; i < e->prog->nlists; i++) {
-        if (st->len[i].writers != nullptr) {
-            st->len[i].writers = detach_owner_in(e, st->len[i].writers, list_idx, ref);
-        }
-        if (st->data[i].writers != nullptr) {
-            st->data[i].writers = detach_owner_in(e, st->data[i].writers, list_idx, ref);
-        }
+static const char *forget_part(smt_enc_t *e, const char *heap, const char *part,
+                               const char *ref) {
+    const char *sort = smt_fmt(e->arena, "(Array Int %s)", part);
+    const char *fresh = smt_fresh(e, "heap");
+    smt_sb_printf(&e->body, "(declare-const %s %s)\n", fresh, ref == nullptr ? sort : part);
+    if (ref == nullptr) {
+        return fresh;
     }
-    for (uint32_t i = 0; i < e->prog->nmaps; i++) {
-        if (st->mlen[i].writers != nullptr) {
-            st->mlen[i].writers = detach_owner_in(e, st->mlen[i].writers, list_idx, ref);
-        }
-        if (st->mhas[i].writers != nullptr) {
-            st->mhas[i].writers = detach_owner_in(e, st->mhas[i].writers, list_idx, ref);
-        }
-        if (st->mval[i].writers != nullptr) {
-            st->mval[i].writers = detach_owner_in(e, st->mval[i].writers, list_idx, ref);
-        }
-    }
+    return smt_define(e, sort, smt_fmt(e->arena, "(store %s %s %s)", heap, ref, fresh));
 }
 
-/*
- * Narrows existing known-task writers whose handle could equal `h_before`: if a
- * loop with a join-before-overwrite handle slot overwrote `h` (`overwritten`),
- * the previous handle in `h_before` was already joined inside the loop.
- */
-static const smt_writer_t *narrow_overwritten_in(smt_enc_t *e, const smt_writer_t *list,
-                                                 const char *h_before, const char *overwritten) {
-    const smt_writer_t *head = nullptr;
-    for (const smt_writer_t *w = list; w != nullptr; w = w->next) {
-        smt_writer_t *copy = arena_new(e->arena, smt_writer_t);
-        if (copy == nullptr) {
-            e->script->oom = true;
-            return head;
-        }
-        *copy = *w;
-        if (w->task_idx < e->tasks.len) {
-            const char *handle = e->tasks.items[w->task_idx].handle_term;
-            if (handle != nullptr) {
-                const char *cond =
-                    strcmp(h_before, handle) == 0
-                        ? smt_fmt(e->arena, "(not %s)", overwritten)
-                        : smt_fmt(e->arena, "(or (not %s) (distinct %s %s))", overwritten,
-                                  h_before, handle);
-                copy->active = smt_and(e, w->active, cond);
-            }
-        }
-        copy->next = head;
-        head = copy;
-    }
-    return head;
-}
-
-static void narrow_overwritten_writers(smt_enc_t *e, smt_state_t *st, const char *h_before,
-                                       const char *overwritten) {
-    if (h_before == nullptr) {
-        return;
-    }
-    for (uint32_t i = 0; i < e->prog->nlists; i++) {
-        if (st->len[i].writers != nullptr) {
-            st->len[i].writers = narrow_overwritten_in(e, st->len[i].writers, h_before, overwritten);
-        }
-        if (st->data[i].writers != nullptr) {
-            st->data[i].writers =
-                narrow_overwritten_in(e, st->data[i].writers, h_before, overwritten);
-        }
-    }
-    for (uint32_t i = 0; i < e->prog->nmaps; i++) {
-        if (st->mlen[i].writers != nullptr) {
-            st->mlen[i].writers =
-                narrow_overwritten_in(e, st->mlen[i].writers, h_before, overwritten);
-        }
-        if (st->mhas[i].writers != nullptr) {
-            st->mhas[i].writers =
-                narrow_overwritten_in(e, st->mhas[i].writers, h_before, overwritten);
-        }
-        if (st->mval[i].writers != nullptr) {
-            st->mval[i].writers =
-                narrow_overwritten_in(e, st->mval[i].writers, h_before, overwritten);
-        }
-    }
-}
-
-static const smt_writer_t *clear_list_owned_in(smt_enc_t *e, const smt_writer_t *list,
-                                               uint32_t list_idx, const char *list_ref) {
-    const smt_writer_t *head = nullptr;
-    for (const smt_writer_t *w = list; w != nullptr; w = w->next) {
-        if (w->owner_list != nullptr && w->owner_list_idx == list_idx &&
-            strcmp(w->owner_list, list_ref) == 0) {
-            continue;
-        }
-        smt_writer_t *copy = arena_new(e->arena, smt_writer_t);
-        if (copy == nullptr) {
-            e->script->oom = true;
-            return head;
-        }
-        *copy = *w;
-        if (w->owner_list != nullptr && w->owner_list_idx == list_idx &&
-            smt_may_alias(e, w->owner_list, list_ref)) {
-            copy->active = smt_and(e, w->active,
-                                   smt_fmt(e->arena, "(distinct %s %s)", w->owner_list, list_ref));
-        }
-        copy->next = head;
-        head = copy;
-    }
-    return head;
-}
-
-/*
- * Applies the completion of a join-all loop over `(list_idx, list_ref)` to `f->st`:
- * conditionally re-forgets every list or map written by writers owned by `list_ref`
- * and removes (or narrows) those writers.
- */
-static void clear_list_owned_writers(smt_frame_t *f, uint32_t list_idx, const char *list_ref) {
+/* The same for the lengths in `heap`, which are from 0 to `most`. */
+static const char *forget_len(smt_frame_t *f, const char *heap, const char *ref,
+                              const char *most) {
     smt_enc_t *e = f->e;
-    const char *why = "depends on a list written by a joined task";
-    for (uint32_t list = 0; list < e->prog->nlists; list++) {
-        if (f->st.len[list].writers != nullptr) {
-            for (const smt_writer_t *w = f->st.len[list].writers; w != nullptr; w = w->next) {
-                if (w->owner_list != nullptr && w->owner_list_idx == list_idx &&
-                    smt_may_alias(e, w->owner_list, list_ref)) {
-                    const char *same =
-                        strcmp(w->owner_list, list_ref) == 0
-                            ? "true"
-                            : smt_fmt(e->arena, "(= %s %s)", w->owner_list, list_ref);
-                    smt_forget_arr_ref_if(f, list, true, w->ref, smt_and(e, w->active, same), why);
-                }
-            }
-            f->st.len[list].writers =
-                clear_list_owned_in(e, f->st.len[list].writers, list_idx, list_ref);
-        }
-        if (f->st.data[list].writers != nullptr) {
-            for (const smt_writer_t *w = f->st.data[list].writers; w != nullptr; w = w->next) {
-                if (w->owner_list != nullptr && w->owner_list_idx == list_idx &&
-                    smt_may_alias(e, w->owner_list, list_ref)) {
-                    const char *same =
-                        strcmp(w->owner_list, list_ref) == 0
-                            ? "true"
-                            : smt_fmt(e->arena, "(= %s %s)", w->owner_list, list_ref);
-                    smt_forget_arr_ref_if(f, list, false, w->ref, smt_and(e, w->active, same), why);
-                }
-            }
-            f->st.data[list].writers =
-                clear_list_owned_in(e, f->st.data[list].writers, list_idx, list_ref);
-        }
+    if (ref == nullptr) {
+        return forget_part(e, heap, "Int", nullptr);
     }
-    const char *mwhy = "depends on a map written by a joined task";
-    for (uint32_t mi = 0; mi < e->prog->nmaps; mi++) {
-        if (f->st.mlen[mi].writers != nullptr) {
-            for (const smt_writer_t *w = f->st.mlen[mi].writers; w != nullptr; w = w->next) {
-                if (w->owner_list != nullptr && w->owner_list_idx == list_idx &&
-                    smt_may_alias(e, w->owner_list, list_ref)) {
-                    const char *same =
-                        strcmp(w->owner_list, list_ref) == 0
-                            ? "true"
-                            : smt_fmt(e->arena, "(= %s %s)", w->owner_list, list_ref);
-                    smt_forget_map_ref_if(f, mi, w->ref, smt_and(e, w->active, same), mwhy);
-                }
-            }
-            f->st.mlen[mi].writers =
-                clear_list_owned_in(e, f->st.mlen[mi].writers, list_idx, list_ref);
-        }
-        if (f->st.mhas[mi].writers != nullptr) {
-            f->st.mhas[mi].writers =
-                clear_list_owned_in(e, f->st.mhas[mi].writers, list_idx, list_ref);
-        }
-        if (f->st.mval[mi].writers != nullptr) {
-            f->st.mval[mi].writers =
-                clear_list_owned_in(e, f->st.mval[mi].writers, list_idx, list_ref);
-        }
-    }
+    const char *n = smt_declare(e, TYPE_I64);
+    smt_assume(e, f->pc, smt_fmt(e->arena, "(and (<= 0 %s) (<= %s %s))", n, n, most));
+    return smt_define(e, "(Array Int Int)",
+                      smt_fmt(e->arena, "(store %s %s %s)", heap, ref, n));
 }
 
-void smt_forget_arr_ref_if(smt_frame_t *f, uint32_t list, bool is_len, const char *ref,
-                           const char *cond, const char *why) {
+void smt_forget_list_len(smt_frame_t *f, uint32_t list, const char *ref, const char *why) {
+    smt_arr_t *len = &f->st.len[list];
+    len->term = forget_len(f, smt_len_term(f->e, &f->st, list), ref, "4611686018427387904");
+    smt_taint(f->e, len, ref, why);
+}
+
+void smt_forget_list_data(smt_frame_t *f, uint32_t list, const char *ref, const char *why) {
     smt_enc_t *e = f->e;
-    if (list >= e->prog->nlists || cond == nullptr || strcmp(cond, "false") == 0) {
-        return;
-    }
-    bool always = strcmp(cond, "true") == 0;
-    if (is_len) {
-        const char *old = always ? nullptr : smt_len_term(e, &f->st, list);
-        const char *updated = nullptr;
-        if (ref == nullptr) {
-            const char *fresh = smt_fresh(e, "heap");
-            smt_sb_printf(&e->body, "(declare-const %s (Array Int Int))\n", fresh);
-            updated = fresh;
-        } else {
-            const char *n = smt_declare(e, TYPE_I64);
-            smt_assume(e, f->pc,
-                       smt_fmt(e->arena, "(and (<= 0 %s) (<= %s 4611686018427387904))", n, n));
-            updated = smt_fmt(e->arena, "(store %s %s %s)", smt_len_term(e, &f->st, list), ref, n);
-        }
-        if (always) {
-            f->st.len[list].term =
-                ref == nullptr ? updated : smt_define(e, "(Array Int Int)", updated);
-        } else {
-            f->st.len[list].term = smt_define(
-                e, "(Array Int Int)", smt_fmt(e->arena, "(ite %s %s %s)", cond, updated, old));
-        }
-        smt_taint(e, &f->st.len[list], ref, why);
-    } else {
-        const char *sort = smt_sort(e, e->prog->lists[list]);
-        const char *arr_sort = smt_fmt(e->arena, "(Array Int (Array Int %s))", sort);
-        const char *old = always ? nullptr : smt_data_term(e, &f->st, list);
-        const char *fresh = smt_fresh(e, "heap");
-        const char *updated = nullptr;
-        if (ref == nullptr) {
-            smt_sb_printf(&e->body, "(declare-const %s %s)\n", fresh, arr_sort);
-            updated = fresh;
-        } else {
-            smt_sb_printf(&e->body, "(declare-const %s (Array Int %s))\n", fresh, sort);
-            updated = smt_fmt(e->arena, "(store %s %s %s)", smt_data_term(e, &f->st, list), ref,
-                              fresh);
-        }
-        if (always) {
-            f->st.data[list].term = ref == nullptr ? updated : smt_define(e, arr_sort, updated);
-        } else {
-            f->st.data[list].term =
-                smt_define(e, arr_sort, smt_fmt(e->arena, "(ite %s %s %s)", cond, updated, old));
-        }
-        smt_taint(e, &f->st.data[list], ref, why);
-    }
+    smt_arr_t *data = &f->st.data[list];
+    const char *part = smt_fmt(e->arena, "(Array Int %s)", smt_sort(e, e->prog->lists[list]));
+    data->term = forget_part(e, smt_data_term(e, &f->st, list), part, ref);
+    smt_taint(e, data, ref, why);
 }
 
-void smt_forget_arr_ref(smt_frame_t *f, uint32_t list, bool is_len, const char *ref,
-                        const char *why) {
-    smt_forget_arr_ref_if(f, list, is_len, ref, "true", why);
-}
-
-void smt_forget_map_ref_if(smt_frame_t *f, uint32_t map_idx, const char *ref,
-                           const char *cond, const char *why) {
+void smt_forget_map(smt_frame_t *f, uint32_t map_idx, const char *ref, const char *len_why,
+                    const char *why) {
     smt_enc_t *e = f->e;
-    if (map_idx >= e->prog->nmaps || cond == nullptr || strcmp(cond, "false") == 0) {
-        return;
-    }
     const map_sig_t *ms = type_map_sig(e->prog->mod->types, e->prog->maps[map_idx]);
     if (ms == nullptr) {
         return;
     }
-    bool always = strcmp(cond, "true") == 0;
-    const char *ksort = smt_sort(e, ms->key);
-    const char *vsort = smt_sort(e, ms->val);
-    const char *has_arr_sort = smt_fmt(e->arena, "(Array Int (Array %s Bool))", ksort);
-    const char *val_arr_sort = smt_fmt(e->arena, "(Array Int (Array %s %s))", ksort, vsort);
-
-    /* Forget map length. */
-    {
-        const char *old = always ? nullptr : smt_mlen_term(e, &f->st, map_idx);
-        const char *updated = nullptr;
-        if (ref == nullptr) {
-            const char *fresh = smt_fresh(e, "heap");
-            smt_sb_printf(&e->body, "(declare-const %s (Array Int Int))\n", fresh);
-            updated = fresh;
-        } else {
-            const char *n = smt_declare(e, TYPE_I64);
-            const char *max_b = ms->key == TYPE_BOOL ? "2" : "4611686018427387904";
-            smt_assume(e, f->pc, smt_fmt(e->arena, "(and (<= 0 %s) (<= %s %s))", n, n, max_b));
-            updated =
-                smt_fmt(e->arena, "(store %s %s %s)", smt_mlen_term(e, &f->st, map_idx), ref, n);
-        }
-        f->st.mlen[map_idx].term =
-            always ? (ref == nullptr ? updated : smt_define(e, "(Array Int Int)", updated))
-                   : smt_define(e, "(Array Int Int)",
-                                smt_fmt(e->arena, "(ite %s %s %s)", cond, updated, old));
-        smt_taint(e, &f->st.mlen[map_idx], ref, why);
-    }
-    /* Forget map membership. */
-    {
-        const char *old = always ? nullptr : smt_mhas_term(e, &f->st, map_idx);
-        const char *fresh = smt_fresh(e, "heap");
-        const char *updated = nullptr;
-        if (ref == nullptr) {
-            smt_sb_printf(&e->body, "(declare-const %s %s)\n", fresh, has_arr_sort);
-            updated = fresh;
-        } else {
-            smt_sb_printf(&e->body, "(declare-const %s (Array %s Bool))\n", fresh, ksort);
-            updated = smt_fmt(e->arena, "(store %s %s %s)", smt_mhas_term(e, &f->st, map_idx), ref,
-                              fresh);
-        }
-        f->st.mhas[map_idx].term =
-            always ? (ref == nullptr ? updated : smt_define(e, has_arr_sort, updated))
-                   : smt_define(e, has_arr_sort,
-                                smt_fmt(e->arena, "(ite %s %s %s)", cond, updated, old));
-        smt_taint(e, &f->st.mhas[map_idx], ref, why);
-    }
-    /* Forget map values. */
-    {
-        const char *old = always ? nullptr : smt_mval_term(e, &f->st, map_idx);
-        const char *fresh = smt_fresh(e, "heap");
-        const char *updated = nullptr;
-        if (ref == nullptr) {
-            smt_sb_printf(&e->body, "(declare-const %s %s)\n", fresh, val_arr_sort);
-            updated = fresh;
-        } else {
-            smt_sb_printf(&e->body, "(declare-const %s (Array %s %s))\n", fresh, ksort, vsort);
-            updated = smt_fmt(e->arena, "(store %s %s %s)", smt_mval_term(e, &f->st, map_idx), ref,
-                              fresh);
-        }
-        f->st.mval[map_idx].term =
-            always ? (ref == nullptr ? updated : smt_define(e, val_arr_sort, updated))
-                   : smt_define(e, val_arr_sort,
-                                smt_fmt(e->arena, "(ite %s %s %s)", cond, updated, old));
-        smt_taint(e, &f->st.mval[map_idx], ref, why);
-    }
-}
-
-void smt_forget_map_ref(smt_frame_t *f, uint32_t map_idx, const char *ref, const char *why) {
-    smt_forget_map_ref_if(f, map_idx, ref, "true", why);
+    smt_state_t *st = &f->st;
+    const char *key = smt_sort(e, ms->key);
+    const char *val = smt_sort(e, ms->val);
+    st->mlen[map_idx].term = forget_len(f, smt_mlen_term(e, st, map_idx), ref,
+                                        ms->key == TYPE_BOOL ? "2" : "4611686018427387904");
+    st->mhas[map_idx].term = forget_part(e, smt_mhas_term(e, st, map_idx),
+                                         smt_fmt(e->arena, "(Array %s Bool)", key), ref);
+    st->mval[map_idx].term = forget_part(e, smt_mval_term(e, st, map_idx),
+                                         smt_fmt(e->arena, "(Array %s %s)", key, val), ref);
+    smt_taint(e, &st->mlen[map_idx], ref, len_why);
+    smt_taint(e, &st->mhas[map_idx], ref, why);
+    smt_taint(e, &st->mval[map_idx], ref, why);
 }
 
 void smt_oblige_clause(smt_frame_t *f, smt_site_kind_t site_kind, uint32_t clause,
@@ -907,11 +405,6 @@ static bool merge_states(smt_enc_t *e, const ir_fn_t *fn, const edge_t *edges, u
             for (const smt_taint_t *t = arr->taint; t != nullptr; t = t->next) {
                 smt_taint(e, dst, t->ref, t->why);
             }
-            for (const smt_writer_t *w = arr->writers; w != nullptr; w = w->next) {
-                const char *active = smt_and(e, edges[i].cond, w->active);
-                smt_add_writer_owned(e, dst, w->task_idx, w->frame_uid, w->owner_list_idx,
-                                     w->owner_list, w->ref, active, w->why);
-            }
             terms[i] = nullptr;
             if (touched) {
                 terms[i] = is_len ? smt_len_term(e, edges[i].st, list)
@@ -950,11 +443,6 @@ static bool merge_states(smt_enc_t *e, const ir_fn_t *fn, const edge_t *edges, u
                                                : &edges[i].st->mval[mi];
             for (const smt_taint_t *t = arr->taint; t != nullptr; t = t->next) {
                 smt_taint(e, dst, t->ref, t->why);
-            }
-            for (const smt_writer_t *w = arr->writers; w != nullptr; w = w->next) {
-                const char *active = smt_and(e, edges[i].cond, w->active);
-                smt_add_writer_owned(e, dst, w->task_idx, w->frame_uid, w->owner_list_idx,
-                                     w->owner_list, w->ref, active, w->why);
             }
             terms[i] = nullptr;
             if (touched) {
@@ -1316,659 +804,6 @@ static bool is_read(const read_array_t *reads, const smt_write_t *w, bool elems)
     return false;
 }
 
-/*
- * Computes a necessary Bool SMT condition for the loop body to execute at least
- * once, evaluated in the pre-loop state `f` (before `enter_loop` havocs any
- * loop-written slots or lists). Returns "true" whenever the header is not a
- * pure single-block branch separating the loop body from its exit.
- */
-static const char *loop_entry_cond(smt_frame_t *f, const ir_loop_t *loop,
-                                   const uint64_t *body) {
-    smt_enc_t *e = f->e;
-    const ir_fn_t *fn = f->fn;
-    if (loop->header >= fn->blocks.len) {
-        return "true";
-    }
-    const ir_block_t *hdr = &fn->blocks.items[loop->header];
-    if (hdr->term.kind != IR_TERM_COND_BR || hdr->term.cond >= fn->nvalues) {
-        return "true";
-    }
-    bool t_in = in_set(body, hdr->term.target);
-    bool e_in = in_set(body, hdr->term.else_bb);
-    if (t_in == e_in) {
-        return "true";
-    }
-    bool any_len_writer = false;
-    bool any_data_writer = false;
-    bool any_map_writer = false;
-    for (uint32_t l = 0; l < e->prog->nlists; l++) {
-        any_len_writer = any_len_writer || f->st.len[l].writers != nullptr;
-        any_data_writer = any_data_writer || f->st.data[l].writers != nullptr;
-    }
-    for (uint32_t m = 0; m < e->prog->nmaps; m++) {
-        any_map_writer = any_map_writer || f->st.mlen[m].writers != nullptr ||
-                         f->st.mhas[m].writers != nullptr || f->st.mval[m].writers != nullptr;
-    }
-    for (uint32_t i = 0; i < hdr->inst_count; i++) {
-        const ir_inst_t *in = &fn->insts.items[hdr->first_inst + i];
-        switch (in->op) {
-        case IR_CONST_INT:
-        case IR_CONST_FLOAT:
-        case IR_CONST_BOOL:
-        case IR_CONST_STR:
-        case IR_CONST_UNIT:
-        case IR_CONST_FN:
-        case IR_LOAD_SLOT:
-        case IR_UNOP:
-        case IR_CAST:
-        case IR_MATH:
-        case IR_FIELD_GET:
-        case IR_TUPLE_GET:
-        case IR_TUPLE_INIT:
-        case IR_UNION_WRAP:
-        case IR_UNION_TAG:
-        case IR_UNION_UNWRAP:
-        case IR_STR_LEN:
-        case IR_STR_GET:
-        case IR_STR_SLICE:
-        case IR_STR_CASE:
-        case IR_STR_REPEAT:
-        case IR_STR_PARSE_INT:
-        case IR_STR_PARSE_FLOAT:
-        case IR_SCOPE_ENTER:
-        case IR_SCOPE_EXIT:
-        case IR_REGION_ENTER:
-        case IR_REGION_EXIT:
-        case IR_RETAIN:
-        case IR_RELEASE:
-        case IR_RELEASE_SLOT:
-            break;
-        case IR_BINOP:
-            if ((any_data_writer && smt_type_has_list(e->prog->mod, in->aux_type)) ||
-                (any_map_writer && smt_type_has_map(e->prog->mod, in->aux_type))) {
-                return "true";
-            }
-            break;
-        case IR_LIST_LEN:
-            if (any_len_writer) {
-                return "true";
-            }
-            break;
-        case IR_LIST_GET:
-            if (any_len_writer || any_data_writer) {
-                return "true";
-            }
-            break;
-        case IR_MAP_LEN:
-        case IR_MAP_HAS:
-        case IR_MAP_GET:
-            if (any_map_writer) {
-                return "true";
-            }
-            break;
-        default:
-            return "true";
-        }
-    }
-    smt_frame_t tmp = *f;
-    tmp.mode = SMT_WALK_PURE;
-    tmp.vals = arena_alloc(e->arena, ((size_t)fn->nvalues + 1) * sizeof *tmp.vals);
-    if (tmp.vals == nullptr || !smt_state_copy(e, &tmp.st, &f->st, (uint32_t)fn->slots.len)) {
-        e->script->oom = true;
-        return "true";
-    }
-    memcpy(tmp.vals, f->vals, ((size_t)fn->nvalues + 1) * sizeof *tmp.vals);
-    for (uint32_t i = 0; i < hdr->inst_count && !e->script->oom; i++) {
-        tmp.cur_inst = hdr->first_inst + i;
-        smt_exec(&tmp, &fn->insts.items[tmp.cur_inst]);
-    }
-    const char *cond = tmp.vals[hdr->term.cond].term;
-    if (cond == nullptr) {
-        return "true";
-    }
-    return t_in ? cond : smt_fmt(e->arena, "(not %s)", cond);
-}
-
-/* True when any instruction in `body` may overwrite elements of list type `elem`. */
-static bool loop_overwrites_list_elem(const smt_program_t *prog, const ir_fn_t *fn,
-                                      const uint64_t *body, type_id_t elem) {
-    size_t nfns = prog->mod->fns.len;
-    for (uint32_t b = 0; b < fn->blocks.len; b++) {
-        if (!in_set(body, b)) {
-            continue;
-        }
-        const ir_block_t *blk = &fn->blocks.items[b];
-        for (uint32_t i = 0; i < blk->inst_count; i++) {
-            const ir_inst_t *in = &fn->insts.items[blk->first_inst + i];
-            if ((in->op == IR_LIST_SET || in->op == IR_LIST_SORT) && in->aux_type == elem) {
-                return true;
-            }
-            if (in->op == IR_CALL_INDIRECT) {
-                return true;
-            }
-            if (in->op == IR_CALL && in->call.target < nfns) {
-                const smt_write_array_t *ws = &prog->fx[in->call.target].writes;
-                for (size_t k = 0; k < ws->len; k++) {
-                    if (!ws->items[k].is_map && ws->items[k].elem == elem) {
-                        return true;
-                    }
-                }
-            } else if (in->op == IR_SPAWN && in->spawn.target < nfns) {
-                const smt_write_array_t *ws = &prog->fx[in->spawn.target].writes;
-                for (size_t k = 0; k < ws->len; k++) {
-                    if (!ws->items[k].is_map && ws->items[k].elem == elem) {
-                        return true;
-                    }
-                }
-            }
-        }
-    }
-    return false;
-}
-
-/*
- * True when every store to handle slot `slot` inside `body` is strictly
- * preceded on all paths (from `loop_header` or any previous store to `slot`)
- * by an `IR_JOIN` on a load of `slot` with no intervening write to `slot`.
- *
- * This 2-state forward dataflow (DIRTY = slot holds an unjoined handle,
- * CLEAN = slot's handle has been joined) starts DIRTY at `loop_header` so
- * iteration k+1 must join iteration k's handle before overwriting `slot`.
- */
-static bool loop_slot_joins_before_overwrite(arena_t *arena, const ir_fn_t *fn,
-                                             const uint32_t *defs, const uint64_t *body,
-                                             uint32_t loop_header, uint32_t slot) {
-    uint32_t nb = (uint32_t)fn->blocks.len;
-    bool *in_dirty = arena_alloc_zeroed(arena, (size_t)nb + 1);
-    bool *seen = arena_alloc_zeroed(arena, (size_t)nb + 1);
-    if (in_dirty == nullptr || seen == nullptr || loop_header >= nb) {
-        return false;
-    }
-    in_dirty[loop_header] = true;
-    seen[loop_header] = true;
-    for (bool changed = true; changed;) {
-        changed = false;
-        for (uint32_t b = 0; b < nb; b++) {
-            if (!in_set(body, b) || !seen[b]) {
-                continue;
-            }
-            const ir_block_t *blk = &fn->blocks.items[b];
-            bool dirty = in_dirty[b];
-            uint32_t last_store = UINT32_MAX;
-            for (uint32_t i = 0; i < blk->inst_count; i++) {
-                uint32_t idx = blk->first_inst + i;
-                const ir_inst_t *in = &fn->insts.items[idx];
-                if (in->op == IR_FIELD_SET && in->field_set.slot == slot) {
-                    return false;
-                }
-                if (in->op == IR_STORE_SLOT && in->slot_op.slot == slot) {
-                    if (dirty) {
-                        return false;
-                    }
-                    dirty = true;
-                    last_store = idx;
-                } else if (in->op == IR_JOIN) {
-                    ir_val_t hv = in->unop.operand;
-                    if (hv < fn->nvalues && defs[hv] != UINT32_MAX) {
-                        uint32_t def_idx = defs[hv];
-                        const ir_inst_t *d = &fn->insts.items[def_idx];
-                        /* Require the load of `slot` to be in this block after any store. */
-                        if (d->op == IR_LOAD_SLOT && d->slot_op.slot == slot &&
-                            def_idx >= blk->first_inst && def_idx < idx &&
-                            (last_store == UINT32_MAX || def_idx > last_store)) {
-                            dirty = false;
-                        }
-                    }
-                }
-            }
-            const ir_term_t *t = &blk->term;
-            uint32_t succs[2] = {
-                (t->kind == IR_TERM_BR || t->kind == IR_TERM_COND_BR) ? t->target : UINT32_MAX,
-                t->kind == IR_TERM_COND_BR ? t->else_bb : UINT32_MAX,
-            };
-            for (int si = 0; si < 2; si++) {
-                uint32_t s = succs[si];
-                if (s >= nb || !in_set(body, s)) {
-                    continue;
-                }
-                if (!seen[s]) {
-                    seen[s] = true;
-                    in_dirty[s] = dirty;
-                    changed = true;
-                } else if (dirty && !in_dirty[s]) {
-                    in_dirty[s] = true;
-                    changed = true;
-                }
-            }
-        }
-    }
-    return true;
-}
-
-typedef enum : uint8_t {
-    LOOP_OWNER_NONE, /* unowned / anonymous (cleared only by join frame) */
-    LOOP_OWNER_SLOT, /* stored in a loop-carried slot with join-before-overwrite */
-    LOOP_OWNER_LIST, /* pushed onto an unmutated handle list */
-} loop_owner_kind_t;
-
-typedef struct loop_spawn_entry_t {
-    smt_write_array_t writes;
-    loop_owner_kind_t kind;
-    uint32_t slot;
-} loop_spawn_entry_t;
-
-typedef array_t(loop_spawn_entry_t) loop_spawn_array_t;
-
-/*
- * Determines whether every non-joined path from handle-producing instruction
- * `(start_block, start_inst)` inside `body` hands ownership of its handle to a
- * single loop-carried slot (with join-before-overwrite) or pushes it onto a
- * single unmutated handle list.
- */
-static loop_owner_kind_t loop_handle_owner(const smt_frame_t *f, const uint32_t *defs,
-                                           const bool *written, const uint64_t *body,
-                                           uint32_t loop_header, uint32_t start_block,
-                                           uint32_t start_inst, uint32_t *out_slot) {
-    smt_enc_t *e = f->e;
-    const ir_fn_t *fn = f->fn;
-    const ir_module_t *mod = e->prog->mod;
-    ir_val_t val = fn->insts.items[start_inst].result;
-    if (val == IR_VAL_NONE) {
-        return LOOP_OWNER_NONE;
-    }
-    uint32_t h_slot = ir_handle_slot(fn, start_block, start_inst, val);
-    uint32_t nb = (uint32_t)fn->blocks.len;
-    bool *vis = arena_alloc_zeroed(e->arena, (size_t)nb + 1);
-    uint32_t *work = arena_alloc(e->arena, ((size_t)nb + 1) * sizeof *work);
-    if (vis == nullptr || work == nullptr) {
-        return LOOP_OWNER_NONE;
-    }
-    loop_owner_kind_t found_kind = LOOP_OWNER_NONE;
-    uint32_t found_slot = UINT32_MAX;
-    uint32_t top = 0;
-    bool first = true;
-    uint32_t cur_b = start_block;
-    for (;;) {
-        const ir_block_t *blk = &fn->blocks.items[cur_b];
-        uint32_t from = first ? start_inst + 1 : blk->first_inst;
-        uint32_t end = blk->first_inst + blk->inst_count;
-        first = false;
-        bool handled = false;
-        for (uint32_t idx = from; idx < end; idx++) {
-            const ir_inst_t *in = &fn->insts.items[idx];
-            if (in->op == IR_JOIN && ir_is_handle(fn, defs, in->unop.operand, val, h_slot)) {
-                handled = true;
-                break;
-            }
-            if (in->op == IR_STORE_SLOT && in->slot_op.slot != h_slot &&
-                ir_is_handle(fn, defs, in->slot_op.val, val, h_slot)) {
-                if (found_kind != LOOP_OWNER_NONE &&
-                    (found_kind != LOOP_OWNER_SLOT || found_slot != in->slot_op.slot)) {
-                    return LOOP_OWNER_NONE;
-                }
-                found_kind = LOOP_OWNER_SLOT;
-                found_slot = in->slot_op.slot;
-                handled = true;
-                break;
-            }
-            if (in->op == IR_LIST_PUSH &&
-                ir_is_handle(fn, defs, in->binop.rhs, val, h_slot)) {
-                ir_val_t lv = in->binop.lhs;
-                if (lv >= fn->nvalues || defs[lv] == UINT32_MAX ||
-                    fn->insts.items[defs[lv]].op != IR_LOAD_SLOT) {
-                    return LOOP_OWNER_NONE;
-                }
-                uint32_t lslot = fn->insts.items[defs[lv]].slot_op.slot;
-                if (found_kind != LOOP_OWNER_NONE &&
-                    (found_kind != LOOP_OWNER_LIST || found_slot != lslot)) {
-                    return LOOP_OWNER_NONE;
-                }
-                found_kind = LOOP_OWNER_LIST;
-                found_slot = lslot;
-                handled = true;
-                break;
-            }
-        }
-        if (!handled) {
-            const ir_term_t *t = &blk->term;
-            if (t->kind == IR_TERM_RET) {
-                return LOOP_OWNER_NONE;
-            }
-            uint32_t succs[2] = {
-                (t->kind == IR_TERM_BR || t->kind == IR_TERM_COND_BR) ? t->target : UINT32_MAX,
-                t->kind == IR_TERM_COND_BR ? t->else_bb : UINT32_MAX,
-            };
-            for (int si = 0; si < 2; si++) {
-                uint32_t s = succs[si];
-                if (s >= nb) {
-                    continue;
-                }
-                if (s == loop_header || !in_set(body, s)) {
-                    return LOOP_OWNER_NONE;
-                }
-                if (!vis[s]) {
-                    vis[s] = true;
-                    work[top++] = s;
-                }
-            }
-        }
-        if (top == 0) {
-            break;
-        }
-        cur_b = work[--top];
-    }
-    if (found_kind == LOOP_OWNER_SLOT) {
-        if (found_slot >= fn->slots.len ||
-            !type_is_task(mod->types, fn->slots.items[found_slot].type) ||
-            !loop_slot_joins_before_overwrite(e->arena, fn, defs, body, loop_header, found_slot)) {
-            return LOOP_OWNER_NONE;
-        }
-        *out_slot = found_slot;
-        return LOOP_OWNER_SLOT;
-    }
-    if (found_kind == LOOP_OWNER_LIST) {
-        if (found_slot >= fn->slots.len || written[found_slot] ||
-            f->st.slots[found_slot].term == nullptr) {
-            return LOOP_OWNER_NONE;
-        }
-        type_id_t lty = fn->slots.items[found_slot].type;
-        if (!type_is_list(mod->types, lty)) {
-            return LOOP_OWNER_NONE;
-        }
-        type_id_t elem = type_list_elem(mod->types, lty);
-        uint32_t list_idx = smt_list_index(e->prog, elem);
-        if (!type_is_task(mod->types, elem) || list_idx == UINT32_MAX ||
-            f->st.len[list_idx].writers != nullptr || f->st.data[list_idx].writers != nullptr ||
-            loop_overwrites_list_elem(e->prog, fn, body, elem)) {
-            return LOOP_OWNER_NONE;
-        }
-        *out_slot = found_slot;
-        return LOOP_OWNER_LIST;
-    }
-    return LOOP_OWNER_NONE;
-}
-
-/*
- * True when loop `li` iterates every index `0 .. list.len - 1` of a task-handle
- * list `list_ref` (e.g. `* t: hs { - t }` or `~ k = 0; * k < hs.len { - hs[k]; ~ k = k + 1 }`),
- * joins `list[idx]` unconditionally on every iteration before incrementing `idx`
- * by 1, has no `break` exits, and does not mutate elements of `list`.
- *
- * Evaluated in the pre-loop state `f` before `enter_loop` havocs the counter.
- */
-static bool loop_joins_all_list(const smt_frame_t *f, const cfg_t *cfg, uint32_t li,
-                                uint32_t *out_list_idx, const char **out_list_ref,
-                                uint32_t *out_exit_bb) {
-    smt_enc_t *e = f->e;
-    const ir_fn_t *fn = f->fn;
-    const ir_module_t *mod = e->prog->mod;
-    const ir_loop_t *loop = &fn->loops.items[li];
-    const uint64_t *body = &cfg->bodies[(size_t)li * cfg->words];
-    uint32_t nb = (uint32_t)fn->blocks.len;
-    if (loop->header >= nb) {
-        return false;
-    }
-    const ir_block_t *hdr = &fn->blocks.items[loop->header];
-    if (hdr->term.kind != IR_TERM_COND_BR || hdr->term.cond >= fn->nvalues) {
-        return false;
-    }
-    bool t_in = in_set(body, hdr->term.target);
-    bool e_in = in_set(body, hdr->term.else_bb);
-    if (!t_in || e_in) {
-        return false;
-    }
-    uint32_t body_bb = hdr->term.target;
-    uint32_t exit_bb = hdr->term.else_bb;
-
-    /* No `break` edges may leave `body` from any block other than `loop->header`. */
-    for (uint32_t b = 0; b < nb; b++) {
-        if (!in_set(body, b) || b == loop->header) {
-            continue;
-        }
-        const ir_term_t *t = &fn->blocks.items[b].term;
-        if ((t->kind == IR_TERM_BR || t->kind == IR_TERM_COND_BR) && t->target < nb &&
-            !in_set(body, t->target)) {
-            return false;
-        }
-        if (t->kind == IR_TERM_COND_BR && t->else_bb < nb && !in_set(body, t->else_bb)) {
-            return false;
-        }
-    }
-
-    uint32_t *defs = smt_defs(e->arena, fn);
-    if (defs == nullptr) {
-        return false;
-    }
-    /* Header condition must be `idx < list.len` (or `list.len > idx`). */
-    uint32_t cond_def = defs[hdr->term.cond];
-    if (cond_def == UINT32_MAX || cond_def < hdr->first_inst ||
-        cond_def >= hdr->first_inst + hdr->inst_count) {
-        return false;
-    }
-    const ir_inst_t *cmp = &fn->insts.items[cond_def];
-    if (cmp->op != IR_BINOP) {
-        return false;
-    }
-    ir_val_t idx_v = IR_VAL_NONE;
-    ir_val_t len_v = IR_VAL_NONE;
-    if (cmp->tok_op == TOK_LT) {
-        idx_v = cmp->binop.lhs;
-        len_v = cmp->binop.rhs;
-    } else if (cmp->tok_op == TOK_GT) {
-        idx_v = cmp->binop.rhs;
-        len_v = cmp->binop.lhs;
-    } else {
-        return false;
-    }
-    if (idx_v >= fn->nvalues || len_v >= fn->nvalues || defs[idx_v] == UINT32_MAX ||
-        defs[len_v] == UINT32_MAX) {
-        return false;
-    }
-    const ir_inst_t *idx_ld = &fn->insts.items[defs[idx_v]];
-    const ir_inst_t *len_in = &fn->insts.items[defs[len_v]];
-    if (idx_ld->op != IR_LOAD_SLOT || len_in->op != IR_LIST_LEN) {
-        return false;
-    }
-    ir_val_t lref_v = len_in->unop.operand;
-    if (lref_v >= fn->nvalues || defs[lref_v] == UINT32_MAX ||
-        fn->insts.items[defs[lref_v]].op != IR_LOAD_SLOT) {
-        return false;
-    }
-    uint32_t idx_slot = idx_ld->slot_op.slot;
-    uint32_t list_slot = fn->insts.items[defs[lref_v]].slot_op.slot;
-    if (idx_slot >= fn->slots.len || list_slot >= fn->slots.len) {
-        return false;
-    }
-    /* Index must start at 0 on entry; list must be a known unmutated task-handle list. */
-    if (f->st.slots[idx_slot].term == nullptr || strcmp(f->st.slots[idx_slot].term, "0") != 0 ||
-        f->st.slots[list_slot].term == nullptr) {
-        return false;
-    }
-    type_id_t lty = fn->slots.items[list_slot].type;
-    if (!type_is_list(mod->types, lty)) {
-        return false;
-    }
-    type_id_t elem = type_list_elem(mod->types, lty);
-    uint32_t list_idx = smt_list_index(e->prog, elem);
-    if (!type_is_task(mod->types, elem) || list_idx == UINT32_MAX ||
-        f->st.len[list_idx].writers != nullptr || f->st.data[list_idx].writers != nullptr ||
-        loop_overwrites_list_elem(e->prog, fn, body, elem)) {
-        return false;
-    }
-
-    /* Check `list_slot` is never reassigned and `idx_slot` has one `+ 1` store in `body`. */
-    uint32_t inc_block = UINT32_MAX;
-    uint32_t inc_inst = UINT32_MAX;
-    for (uint32_t b = 0; b < nb; b++) {
-        if (!in_set(body, b)) {
-            continue;
-        }
-        const ir_block_t *blk = &fn->blocks.items[b];
-        for (uint32_t i = 0; i < blk->inst_count; i++) {
-            uint32_t idx = blk->first_inst + i;
-            const ir_inst_t *in = &fn->insts.items[idx];
-            if ((in->op == IR_STORE_SLOT && in->slot_op.slot == list_slot) ||
-                (in->op == IR_FIELD_SET && in->field_set.slot == list_slot) ||
-                (in->op == IR_FIELD_SET && in->field_set.slot == idx_slot)) {
-                return false;
-            }
-            if (in->op == IR_STORE_SLOT && in->slot_op.slot == idx_slot) {
-                if (inc_inst != UINT32_MAX) {
-                    return false;
-                }
-                ir_val_t nv = in->slot_op.val;
-                if (nv >= fn->nvalues || defs[nv] == UINT32_MAX) {
-                    return false;
-                }
-                const ir_inst_t *add = &fn->insts.items[defs[nv]];
-                if (add->op != IR_BINOP || add->tok_op != TOK_PLUS) {
-                    return false;
-                }
-                ir_val_t a = add->binop.lhs;
-                ir_val_t c = add->binop.rhs;
-                bool ok_add = false;
-                for (int swap = 0; swap < 2 && !ok_add; swap++) {
-                    ir_val_t lv = swap == 0 ? a : c;
-                    ir_val_t rv = swap == 0 ? c : a;
-                    if (lv < fn->nvalues && rv < fn->nvalues && defs[lv] != UINT32_MAX &&
-                        defs[rv] != UINT32_MAX) {
-                        const ir_inst_t *ld = &fn->insts.items[defs[lv]];
-                        const ir_inst_t *ci = &fn->insts.items[defs[rv]];
-                        if (ld->op == IR_LOAD_SLOT && ld->slot_op.slot == idx_slot &&
-                            ci->op == IR_CONST_INT && ci->ival == 1) {
-                            ok_add = true;
-                        }
-                    }
-                }
-                if (!ok_add) {
-                    return false;
-                }
-                inc_block = b;
-                inc_inst = idx;
-            }
-        }
-    }
-    if (inc_inst == UINT32_MAX) {
-        return false;
-    }
-    /* `inc_block` must not be able to repeat within a single iteration (no inner loop). */
-    bool *inc_vis = arena_alloc_zeroed(e->arena, (size_t)nb + 1);
-    uint32_t *work = arena_alloc(e->arena, ((size_t)nb + 1) * sizeof *work);
-    if (inc_vis == nullptr || work == nullptr) {
-        return false;
-    }
-    uint32_t top = 0;
-    {
-        const ir_term_t *t = &fn->blocks.items[inc_block].term;
-        uint32_t succs[2] = {
-            (t->kind == IR_TERM_BR || t->kind == IR_TERM_COND_BR) ? t->target : UINT32_MAX,
-            t->kind == IR_TERM_COND_BR ? t->else_bb : UINT32_MAX,
-        };
-        for (int si = 0; si < 2; si++) {
-            uint32_t s = succs[si];
-            if (s < nb && s != loop->header && in_set(body, s) && !inc_vis[s]) {
-                inc_vis[s] = true;
-                work[top++] = s;
-            }
-        }
-    }
-    while (top > 0) {
-        uint32_t b = work[--top];
-        if (b == inc_block) {
-            return false;
-        }
-        const ir_term_t *t = &fn->blocks.items[b].term;
-        uint32_t succs[2] = {
-            (t->kind == IR_TERM_BR || t->kind == IR_TERM_COND_BR) ? t->target : UINT32_MAX,
-            t->kind == IR_TERM_COND_BR ? t->else_bb : UINT32_MAX,
-        };
-        for (int si = 0; si < 2; si++) {
-            uint32_t s = succs[si];
-            if (s < nb && s != loop->header && in_set(body, s) && !inc_vis[s]) {
-                inc_vis[s] = true;
-                work[top++] = s;
-            }
-        }
-    }
-
-    /* Find `list.get(list_slot, idx_slot)` in `body_bb` before `inc_inst`. */
-    const ir_block_t *bb = &fn->blocks.items[body_bb];
-    uint32_t get_inst = UINT32_MAX;
-    ir_val_t get_val = IR_VAL_NONE;
-    for (uint32_t i = 0; i < bb->inst_count; i++) {
-        uint32_t idx = bb->first_inst + i;
-        if (idx == inc_inst) {
-            break;
-        }
-        const ir_inst_t *in = &fn->insts.items[idx];
-        if (in->op == IR_LIST_GET && in->binop.lhs < fn->nvalues && in->binop.rhs < fn->nvalues &&
-            defs[in->binop.lhs] != UINT32_MAX && defs[in->binop.rhs] != UINT32_MAX) {
-            const ir_inst_t *ld_l = &fn->insts.items[defs[in->binop.lhs]];
-            const ir_inst_t *ld_i = &fn->insts.items[defs[in->binop.rhs]];
-            if (ld_l->op == IR_LOAD_SLOT && ld_l->slot_op.slot == list_slot &&
-                ld_i->op == IR_LOAD_SLOT && ld_i->slot_op.slot == idx_slot) {
-                get_inst = idx;
-                get_val = in->result;
-                break;
-            }
-        }
-    }
-    if (get_inst == UINT32_MAX || get_val == IR_VAL_NONE) {
-        return false;
-    }
-    uint32_t elem_slot = ir_handle_slot(fn, body_bb, get_inst, get_val);
-
-    /* Every path from `get_inst` to `loop->header` must join `get_val` / `elem_slot`. */
-    memset(inc_vis, 0, (size_t)nb + 1);
-    top = 0;
-    bool first = true;
-    uint32_t cur_b = body_bb;
-    for (;;) {
-        const ir_block_t *blk = &fn->blocks.items[cur_b];
-        uint32_t from = first ? get_inst + 1 : blk->first_inst;
-        uint32_t end = blk->first_inst + blk->inst_count;
-        first = false;
-        bool joined = false;
-        for (uint32_t idx = from; idx < end; idx++) {
-            const ir_inst_t *in = &fn->insts.items[idx];
-            if (in->op == IR_JOIN &&
-                ir_is_handle(fn, defs, in->unop.operand, get_val, elem_slot)) {
-                joined = true;
-                break;
-            }
-        }
-        if (!joined) {
-            const ir_term_t *t = &blk->term;
-            uint32_t succs[2] = {
-                (t->kind == IR_TERM_BR || t->kind == IR_TERM_COND_BR) ? t->target : UINT32_MAX,
-                t->kind == IR_TERM_COND_BR ? t->else_bb : UINT32_MAX,
-            };
-            for (int si = 0; si < 2; si++) {
-                uint32_t s = succs[si];
-                if (s >= nb) {
-                    continue;
-                }
-                if (s == loop->header) {
-                    return false;
-                }
-                if (in_set(body, s) && !inc_vis[s]) {
-                    inc_vis[s] = true;
-                    work[top++] = s;
-                }
-            }
-        }
-        if (top == 0) {
-            break;
-        }
-        cur_b = work[--top];
-    }
-
-    *out_list_idx = list_idx;
-    *out_list_ref = f->st.slots[list_slot].term;
-    *out_exit_bb = exit_bb;
-    return true;
-}
-
 /* Forgets what loop `li` changes, then assumes its invariants. */
 static void enter_loop(smt_frame_t *f, const cfg_t *cfg, uint32_t li) {
     smt_enc_t *e = f->e;
@@ -2011,92 +846,22 @@ static void enter_loop(smt_frame_t *f, const cfg_t *cfg, uint32_t li) {
     }
 
     smt_origin_t *org = loop_origins(f, defs, body, written);
-    uint32_t *fdepths = ir_frame_depths(e->arena, fn);
     smt_write_array_t writes = {0};
-    loop_spawn_array_t spawn_entries = {0};
-    if (org == nullptr || fdepths == nullptr) {
+    if (org == nullptr) {
         e->script->oom = true;
         return;
     }
-    uint32_t header_fdepth = loop->header < fn->blocks.len ? fdepths[loop->header] : 0;
-    size_t nfns = mod->fns.len;
     for (uint32_t b = 0; b < fn->blocks.len; b++) {
-        if (!in_set(body, b)) {
-            continue;
-        }
         const ir_block_t *blk = &fn->blocks.items[b];
-        uint32_t fd = fdepths[b];
-        for (uint32_t i = 0; i < blk->inst_count; i++) {
-            uint32_t idx = blk->first_inst + i;
-            const ir_inst_t *in = &fn->insts.items[idx];
-            if (in->op == IR_JOIN_FRAME_ENTER) {
-                fd++;
-            } else if (in->op == IR_JOIN_FRAME_EXIT && fd > 0) {
-                fd--;
-            }
+        for (uint32_t i = 0; i < blk->inst_count && in_set(body, b); i++) {
+            const ir_inst_t *in = &fn->insts.items[blk->first_inst + i];
             if (!smt_inst_writes(e->prog, fn, defs, org, in, &writes)) {
                 e->script->oom = true;
                 return;
             }
-            if (fd <= header_fdepth) {
-                loop_spawn_entry_t ent = {.kind = LOOP_OWNER_NONE, .slot = UINT32_MAX};
-                if (in->op == IR_SPAWN && in->spawn.target < nfns &&
-                    smt_spawn_escapes(e->arena, fn, defs, body, loop->header, b, idx)) {
-                    if (!smt_map_writes_through_args(e->arena, fn, defs, org, in->spawn.arg_start,
-                                                     in->spawn.arg_count,
-                                                     &e->prog->fx[in->spawn.target].writes,
-                                                     &ent.writes)) {
-                        e->script->oom = true;
-                        return;
-                    }
-                    if (ent.writes.len > 0) {
-                        ent.kind = loop_handle_owner(f, defs, written, body, loop->header, b, idx,
-                                                     &ent.slot);
-                    }
-                } else if (in->op == IR_CALL && in->call.target < nfns) {
-                    if (!smt_map_writes_through_args(e->arena, fn, defs, org, in->call.arg_start,
-                                                     in->call.arg_count,
-                                                     &e->prog->fx[in->call.target].spawn_writes,
-                                                     &ent.writes)) {
-                        e->script->oom = true;
-                        return;
-                    }
-                    if (ent.writes.len > 0 && e->prog->fx[in->call.target].returns_only_spawn &&
-                        in->result != IR_VAL_NONE) {
-                        ent.kind = loop_handle_owner(f, defs, written, body, loop->header, b, idx,
-                                                     &ent.slot);
-                    }
-                } else if (in->op == IR_CALL_INDIRECT) {
-                    for (uint32_t l = 0; l < e->prog->nlists; l++) {
-                        smt_write_t w = {.elem = e->prog->lists[l], .len = true, .any = true};
-                        if (!smt_add_write(e->arena, &ent.writes, w)) {
-                            e->script->oom = true;
-                            return;
-                        }
-                    }
-                    for (uint32_t m = 0; m < e->prog->nmaps; m++) {
-                        smt_write_t w = {
-                            .elem = e->prog->maps[m], .is_map = true, .len = true, .any = true};
-                        if (!smt_add_write(e->arena, &ent.writes, w)) {
-                            e->script->oom = true;
-                            return;
-                        }
-                    }
-                }
-                if (ent.writes.len > 0 && !array_push(e->arena, &spawn_entries, ent)) {
-                    e->script->oom = true;
-                    return;
-                }
-            }
         }
     }
 
-    const char *entered = spawn_entries.len > 0 ? loop_entry_cond(f, loop, body) : "true";
-    for (uint32_t l = 0; l < e->prog->nlists; l++) {
-        if (loop_overwrites_list_elem(e->prog, fn, body, e->prog->lists[l])) {
-            smt_detach_owner_list(e, &f->st, l, nullptr);
-        }
-    }
     const char *why = "depends on a value a loop changes, which no invariant describes";
     for (size_t k = 0; k < writes.len; k++) {
         const smt_write_t *w = &writes.items[k];
@@ -2108,16 +873,7 @@ static void enter_loop(smt_frame_t *f, const cfg_t *cfg, uint32_t li) {
             const char *ref = w->any ? nullptr : ref_at(f, w);
             bool len_known = ref != nullptr && is_read(&reads, w, false);
             bool elems_known = ref != nullptr && is_read(&reads, w, true);
-            smt_forget_map_ref(f, mi, ref, nullptr);
-            if (!len_known) {
-                smt_taint(e, &f->st.mlen[mi], ref, why);
-            }
-            if (!elems_known) {
-                smt_taint(e, &f->st.mhas[mi], ref, why);
-                smt_taint(e, &f->st.mval[mi], ref, why);
-            }
-            smt_invalidate_map_tasks(f, mi, ref,
-                                     "depends on a map concurrently written while a task runs");
+            smt_forget_map(f, mi, ref, len_known ? nullptr : why, elems_known ? nullptr : why);
             continue;
         }
         uint32_t list = smt_list_index(e->prog, w->elem);
@@ -2128,48 +884,10 @@ static void enter_loop(smt_frame_t *f, const cfg_t *cfg, uint32_t li) {
         /* An invariant says of a list only what it reads of it. */
         bool len_known = ref != nullptr && is_read(&reads, w, false);
         bool elems_known = ref != nullptr && is_read(&reads, w, true);
-        const char *sort = smt_sort(e, w->elem);
         if (w->len) {
-            const char *old = smt_len_term(e, &f->st, list);
-            if (ref == nullptr) {
-                const char *fresh = smt_fresh(e, "heap");
-                smt_sb_printf(&e->body, "(declare-const %s (Array Int Int))\n", fresh);
-                f->st.len[list].term = fresh;
-            } else {
-                const char *n = smt_declare(e, TYPE_I64);
-                smt_assume(e, f->pc,
-                           smt_fmt(e->arena, "(and (<= 0 %s) (<= %s 4611686018427387904))",
-                                   n, n));
-                f->st.len[list].term = smt_define(
-                    e, "(Array Int Int)",
-                    smt_fmt(e->arena, "(store %s %s %s)", old, ref, n));
-            }
-            smt_taint(e, &f->st.len[list], ref, len_known ? nullptr : why);
+            smt_forget_list_len(f, list, ref, len_known ? nullptr : why);
         }
-        const char *old = smt_data_term(e, &f->st, list);
-        const char *fresh = smt_fresh(e, "heap");
-        if (ref == nullptr) {
-            smt_sb_printf(&e->body, "(declare-const %s (Array Int (Array Int %s)))\n", fresh,
-                          sort);
-            f->st.data[list].term = fresh;
-        } else {
-            smt_sb_printf(&e->body, "(declare-const %s (Array Int %s))\n", fresh, sort);
-            f->st.data[list].term = smt_define(
-                e, smt_fmt(e->arena, "(Array Int (Array Int %s))", sort),
-                smt_fmt(e->arena, "(store %s %s %s)", old, ref, fresh));
-        }
-        smt_taint(e, &f->st.data[list], ref, elems_known ? nullptr : why);
-        smt_invalidate_tasks(f, list, ref,
-                             "depends on a list concurrently written while a task runs");
-    }
-
-    const char **pre_slots = arena_alloc_zeroed(e->arena, (nslots + 1) * sizeof *pre_slots);
-    if (pre_slots == nullptr) {
-        e->script->oom = true;
-        return;
-    }
-    for (uint32_t s = 0; s < nslots; s++) {
-        pre_slots[s] = f->st.slots[s].term;
+        smt_forget_list_data(f, list, ref, elems_known ? nullptr : why);
     }
 
     smt_sym_t entry = {0};
@@ -2199,99 +917,6 @@ static void enter_loop(smt_frame_t *f, const cfg_t *cfg, uint32_t li) {
         };
     }
 
-    /*
-     * Tasks spawned inside the loop that outlive an iteration stay live writers
-     * after it. Slot-owned writers tie to the post-loop slot handle (guarded by
-     * `overwritten`), list-owned writers record their owning handle list ref,
-     * and unowned writers remain anonymous until the enclosing join frame exits.
-     */
-    uint32_t loop_frame_uid =
-        f->st.join_frames != nullptr ? f->st.join_frames->uid : UINT32_MAX;
-    const char *sw_active = smt_and(e, f->pc, entered);
-    const char *sw_why = "depends on a list concurrently written by a task";
-    uint32_t *slot_task_idx = arena_alloc(e->arena, (nslots + 1) * sizeof *slot_task_idx);
-    const char **slot_active = arena_alloc_zeroed(e->arena, (nslots + 1) * sizeof *slot_active);
-    if (slot_task_idx == nullptr || slot_active == nullptr) {
-        e->script->oom = true;
-        return;
-    }
-    for (uint32_t s = 0; s < nslots; s++) {
-        slot_task_idx[s] = UINT32_MAX;
-    }
-    for (size_t ei = 0; ei < spawn_entries.len; ei++) {
-        const loop_spawn_entry_t *ent = &spawn_entries.items[ei];
-        uint32_t task_idx = UINT32_MAX;
-        uint32_t owner_list_idx = UINT32_MAX;
-        const char *owner_list = nullptr;
-        const char *active = sw_active;
-        if (ent->kind == LOOP_OWNER_SLOT && ent->slot < nslots &&
-            f->st.slots[ent->slot].term != nullptr) {
-            uint32_t s = ent->slot;
-            if (slot_task_idx[s] == UINT32_MAX) {
-                const char *h_loop = f->st.slots[s].term;
-                const char *h_before = pre_slots[s];
-                const char *overwritten = smt_declare(e, TYPE_BOOL);
-                if (strcmp(entered, "true") != 0) {
-                    smt_assume(e, f->pc,
-                               smt_fmt(e->arena, "(=> (not %s) (not %s))", entered, overwritten));
-                }
-                if (h_before != nullptr) {
-                    smt_assume(e, f->pc,
-                               smt_fmt(e->arena, "(=> (not %s) (= %s %s))", overwritten, h_loop,
-                                       h_before));
-                    narrow_overwritten_writers(e, &f->st, h_before, overwritten);
-                }
-                uint32_t tidx = (uint32_t)e->tasks.len;
-                smt_task_rec_t rec = {
-                    .handle_term = h_loop,
-                    .target_id = UINT32_MAX,
-                    .frame_id = loop_frame_uid,
-                    .is_symbolic = true,
-                };
-                if (!array_push(e->arena, &e->tasks, rec)) {
-                    e->script->oom = true;
-                    return;
-                }
-                slot_task_idx[s] = tidx;
-                slot_active[s] = smt_and(e, f->pc, overwritten);
-            }
-            task_idx = slot_task_idx[s];
-            active = slot_active[s];
-        } else if (ent->kind == LOOP_OWNER_LIST && ent->slot < nslots &&
-                   f->st.slots[ent->slot].term != nullptr) {
-            type_id_t elem = type_list_elem(mod->types, fn->slots.items[ent->slot].type);
-            owner_list_idx = smt_list_index(e->prog, elem);
-            owner_list = f->st.slots[ent->slot].term;
-        }
-        for (size_t k = 0; k < ent->writes.len; k++) {
-            const smt_write_t *w = &ent->writes.items[k];
-            const char *ref = w->any ? nullptr : ref_at(f, w);
-            if (w->is_map) {
-                uint32_t mi = smt_map_index(e->prog, w->elem);
-                if (mi == UINT32_MAX) {
-                    continue;
-                }
-                const char *mwhy = "depends on a map concurrently written by a task";
-                smt_add_writer_owned(e, &f->st.mlen[mi], task_idx, loop_frame_uid, owner_list_idx,
-                                     owner_list, ref, active, mwhy);
-                smt_add_writer_owned(e, &f->st.mhas[mi], task_idx, loop_frame_uid, owner_list_idx,
-                                     owner_list, ref, active, mwhy);
-                smt_add_writer_owned(e, &f->st.mval[mi], task_idx, loop_frame_uid, owner_list_idx,
-                                     owner_list, ref, active, mwhy);
-                continue;
-            }
-            uint32_t list = smt_list_index(e->prog, w->elem);
-            if (list == UINT32_MAX) {
-                continue;
-            }
-            if (w->len) {
-                smt_add_writer_owned(e, &f->st.len[list], task_idx, loop_frame_uid, owner_list_idx,
-                                     owner_list, ref, active, sw_why);
-            }
-            smt_add_writer_owned(e, &f->st.data[list], task_idx, loop_frame_uid, owner_list_idx,
-                                 owner_list, ref, active, sw_why);
-        }
-    }
     /* A for-in counter only counts up, to the range's end. */
     if (loop->counter < nslots && entry.term != nullptr) {
         const char *c = f->st.slots[loop->counter].term;
@@ -2464,8 +1089,6 @@ bool smt_walk(smt_enc_t *e, const ir_fn_t *fn, smt_mode_t mode, const smt_state_
         .words = cfg.words,
     };
     smt_state_t *exits = arena_alloc_zeroed(e->arena, ((size_t)n + 1) * sizeof *exits);
-    smt_state_t *join_exits = arena_alloc_zeroed(e->arena, ((size_t)n + 1) * sizeof *join_exits);
-    uint32_t *join_exit_bb = arena_alloc(e->arena, ((size_t)n + 1) * sizeof *join_exit_bb);
     const char **pcs = arena_alloc_zeroed(e->arena, ((size_t)n + 1) * sizeof *pcs);
     const char **doubts = arena_alloc_zeroed(e->arena, ((size_t)n + 1) * sizeof *doubts);
     const char **conds = arena_alloc_zeroed(e->arena, ((size_t)n + 1) * sizeof *conds);
@@ -2474,14 +1097,11 @@ bool smt_walk(smt_enc_t *e, const ir_fn_t *fn, smt_mode_t mode, const smt_state_
     edge_t *edges = arena_alloc(e->arena, (2 * (size_t)n + 2) * sizeof *edges);
     edge_t *returns = arena_alloc(e->arena, ((size_t)n + 1) * sizeof *returns);
     const char **rets = arena_alloc(e->arena, ((size_t)n + 1) * sizeof *rets);
-    if (f.vals == nullptr || exits == nullptr || join_exits == nullptr ||
-        join_exit_bb == nullptr || pcs == nullptr || doubts == nullptr || conds == nullptr ||
-        cond_doubts == nullptr || edges == nullptr || returns == nullptr || rets == nullptr) {
+    if (f.vals == nullptr || exits == nullptr || pcs == nullptr || doubts == nullptr ||
+        conds == nullptr || cond_doubts == nullptr || edges == nullptr || returns == nullptr ||
+        rets == nullptr) {
         e->script->oom = true;
         return false;
-    }
-    for (uint32_t i = 0; i < n; i++) {
-        join_exit_bb[i] = UINT32_MAX;
     }
     uint32_t nreturns = 0;
     const char *ret_doubt = nullptr;
@@ -2509,8 +1129,7 @@ bool smt_walk(smt_enc_t *e, const ir_fn_t *fn, smt_mode_t mode, const smt_state_
                     cond = smt_define(e, "Bool", smt_and(e, pcs[p], taken));
                     why = why != nullptr ? why : cond_doubts[p];
                 }
-                const smt_state_t *edge_st = join_exit_bb[p] == b ? &join_exits[p] : &exits[p];
-                edges[nedges++] = (edge_t){.cond = cond, .doubt = why, .st = edge_st};
+                edges[nedges++] = (edge_t){.cond = cond, .doubt = why, .st = &exits[p]};
             }
         }
         if (b == 0) {
@@ -2539,14 +1158,8 @@ bool smt_walk(smt_enc_t *e, const ir_fn_t *fn, smt_mode_t mode, const smt_state_
             f.pc_doubt = why != nullptr ? why : pc_doubt;
         }
         f.block = b;
-        uint32_t jlist_idx = UINT32_MAX;
-        const char *jlist_ref = nullptr;
-        uint32_t jexit_bb = UINT32_MAX;
         for (uint32_t li = 0; li < fn->loops.len; li++) {
             if (fn->loops.items[li].header == b && cfg.repeats[li]) {
-                if (jlist_ref == nullptr) {
-                    loop_joins_all_list(&f, &cfg, li, &jlist_idx, &jlist_ref, &jexit_bb);
-                }
                 enter_loop(&f, &cfg, li);
             }
         }
@@ -2559,14 +1172,6 @@ bool smt_walk(smt_enc_t *e, const ir_fn_t *fn, smt_mode_t mode, const smt_state_
         pcs[b] = f.pc;
         doubts[b] = f.pc_doubt;
         exits[b] = f.st;
-        if (jlist_ref != nullptr && jexit_bb < n && !e->script->oom) {
-            smt_frame_t exit_f = f;
-            if (smt_state_copy(e, &exit_f.st, &f.st, nslots)) {
-                clear_list_owned_writers(&exit_f, jlist_idx, jlist_ref);
-                join_exits[b] = exit_f.st;
-                join_exit_bb[b] = jexit_bb;
-            }
-        }
         if (blk->term.kind == IR_TERM_COND_BR && blk->term.cond < fn->nvalues) {
             conds[b] = f.vals[blk->term.cond].term;
             cond_doubts[b] = f.vals[blk->term.cond].doubt;

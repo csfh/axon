@@ -409,32 +409,6 @@ static void entry_element(smt_frame_t *f, const ir_inst_t *in, uint32_t list,
     }
 }
 
-static const char *read_length_of(smt_frame_t *f, uint32_t list, const char *ref,
-                                  const char **out_doubt) {
-    smt_enc_t *e = f->e;
-    const char *lw_why = nullptr;
-    const char *lw_cond =
-        f->mode != SMT_WALK_PURE
-            ? smt_live_writer_cond(e, &f->st.len[list], ref, &lw_why)
-            : nullptr;
-    if (lw_cond != nullptr) {
-        const char *n = smt_declare(e, TYPE_I64);
-        smt_assume(e, f->pc, smt_fmt(e->arena, "(and (<= 0 %s) (<= %s %s))", n, n, MAX_LEN));
-        if (out_doubt != nullptr) {
-            *out_doubt = lw_why;
-        }
-        if (strcmp(lw_cond, "true") == 0) {
-            return n;
-        }
-        const char *base = length_of(f, list, ref);
-        return smt_define(e, "Int", smt_fmt(e->arena, "(ite %s %s %s)", lw_cond, n, base));
-    }
-    if (out_doubt != nullptr) {
-        *out_doubt = smt_taint_of(e, &f->st.len[list], ref);
-    }
-    return length_of(f, list, ref);
-}
-
 static void exec_list_get(smt_frame_t *f, const ir_inst_t *in) {
     smt_enc_t *e = f->e;
     smt_sym_t ref = value(f, in->binop.lhs);
@@ -444,37 +418,14 @@ static void exec_list_get(smt_frame_t *f, const ir_inst_t *in) {
         opaque(f, in, "depends on an unmodeled list");
         return;
     }
-    const char *len_taint = nullptr;
-    const char *len = read_length_of(f, list, ref.term, &len_taint);
+    const char *len_taint = smt_taint_of(e, &f->st.len[list], ref.term);
+    const char *len = length_of(f, list, ref.term);
     const char *inside = smt_fmt(e->arena, "(and (<= 0 %s) (< %s %s))", index.term, index.term,
                                  len);
     const char *len_doubt = either(len_taint, either(ref.doubt, index.doubt));
     safety(f, in, SMT_SITE_BOUNDS, "index is in bounds", "index out of bounds", inside,
            len_doubt);
     const char *guard = smt_and(e, f->pc, inside);
-    const char *dw_why = nullptr;
-    const char *dw_cond =
-        f->mode != SMT_WALK_PURE
-            ? smt_live_writer_cond(e, &f->st.data[list], ref.term, &dw_why)
-            : nullptr;
-    if (dw_cond != nullptr) {
-        const char *fresh = smt_declare(e, in->type);
-        const char *term =
-            strcmp(dw_cond, "true") == 0
-                ? fresh
-                : smt_define(e, smt_sort(e, in->type),
-                             smt_fmt(e->arena, "(ite %s %s (select (select %s %s) %s))",
-                                     dw_cond, fresh, smt_data_term(e, &f->st, list), ref.term,
-                                     index.term));
-        f->vals[in->result] = (smt_sym_t){
-            .term = term,
-            .doubt = either(dw_why, either(ref.doubt, index.doubt)),
-        };
-        const char *lossy =
-            smt_facts(e, &f->st, term, in->type, SMT_FACT_INVARIANTS, guard);
-        f->st.doubt = either(f->st.doubt, lossy);
-        return;
-    }
     define(f, in,
            smt_fmt(e->arena, "(select (select %s %s) %s)", smt_data_term(e, &f->st, list),
                    ref.term, index.term),
@@ -496,8 +447,8 @@ static void exec_list_set(smt_frame_t *f, const ir_inst_t *in) {
     if (list == UINT32_MAX) {
         return;
     }
-    const char *len_taint = nullptr;
-    const char *len = read_length_of(f, list, ref.term, &len_taint);
+    const char *len_taint = smt_taint_of(e, &f->st.len[list], ref.term);
+    const char *len = length_of(f, list, ref.term);
     const char *inside = smt_fmt(e->arena, "(and (<= 0 %s) (< %s %s))", index.term, index.term,
                                  len);
     safety(f, in, SMT_SITE_BOUNDS, "index is in bounds", "index out of bounds", inside,
@@ -510,17 +461,6 @@ static void exec_list_set(smt_frame_t *f, const ir_inst_t *in) {
                 ref.term, index.term, item.term));
     smt_taint(e, &f->st.data[list], ref.term,
               either(item.doubt, either(ref.doubt, index.doubt)));
-    const char *dw_why = nullptr;
-    const char *dw_cond =
-        f->mode != SMT_WALK_PURE
-            ? smt_live_writer_cond(e, &f->st.data[list], ref.term, &dw_why)
-            : nullptr;
-    if (dw_cond != nullptr) {
-        smt_forget_arr_ref_if(f, list, false, ref.term, dw_cond, dw_why);
-    }
-    smt_detach_owner_list(e, &f->st, list, ref.term);
-    smt_invalidate_tasks(f, list, ref.term,
-                         "depends on a list concurrently written while a task runs");
 }
 
 static void exec_list_push(smt_frame_t *f, const ir_inst_t *in) {
@@ -544,20 +484,6 @@ static void exec_list_push(smt_frame_t *f, const ir_inst_t *in) {
         smt_fmt(e->arena, "(store %s %s (+ %s 1))", smt_len_term(e, &f->st, list), ref.term,
                 len));
     smt_taint(e, &f->st.len[list], ref.term, ref.doubt);
-    if (f->mode != SMT_WALK_PURE) {
-        const char *dw_why = nullptr;
-        const char *dw_cond = smt_live_writer_cond(e, &f->st.data[list], ref.term, &dw_why);
-        if (dw_cond != nullptr) {
-            smt_forget_arr_ref_if(f, list, false, ref.term, dw_cond, dw_why);
-        }
-        const char *lw_why = nullptr;
-        const char *lw_cond = smt_live_writer_cond(e, &f->st.len[list], ref.term, &lw_why);
-        if (lw_cond != nullptr) {
-            smt_forget_arr_ref_if(f, list, true, ref.term, lw_cond, lw_why);
-        }
-    }
-    smt_invalidate_tasks(f, list, ref.term,
-                         "depends on a list concurrently written while a task runs");
 }
 
 /* What the runtime sorted into a list is not modelled: nothing is known of it. */
@@ -568,10 +494,8 @@ static void exec_list_sort(smt_frame_t *f, const ir_inst_t *in) {
         return;
     }
     const char *why = "depends on a list that was sorted";
-    smt_forget_arr_ref(f, list, true, to.term, why);
-    smt_forget_arr_ref(f, list, false, to.term, why);
-    smt_invalidate_tasks(f, list, to.term,
-                         "depends on a list concurrently written while a task runs");
+    smt_forget_list_len(f, list, to.term, why);
+    smt_forget_list_data(f, list, to.term, why);
 }
 
 /* ---- Map operations ---- */
@@ -590,38 +514,9 @@ static const char *map_length_of(smt_frame_t *f, uint32_t mi, const char *ref) {
     return len;
 }
 
-static const char *read_map_length_of(smt_frame_t *f, uint32_t mi, const char *ref,
-                                      const char **out_doubt) {
-    smt_enc_t *e = f->e;
-    const map_sig_t *ms = type_map_sig(e->prog->mod->types, e->prog->maps[mi]);
-    const char *max_b = (ms != nullptr && ms->key == TYPE_BOOL) ? "2" : MAX_LEN;
-    const char *lw_why = nullptr;
-    const char *lw_cond =
-        f->mode != SMT_WALK_PURE ? smt_live_writer_cond(e, &f->st.mlen[mi], ref, &lw_why) : nullptr;
-    if (lw_cond != nullptr) {
-        const char *n = smt_declare(e, TYPE_I64);
-        smt_assume(e, f->pc, smt_fmt(e->arena, "(and (<= 0 %s) (<= %s %s))", n, n, max_b));
-        if (out_doubt != nullptr) {
-            *out_doubt = lw_why;
-        }
-        if (strcmp(lw_cond, "true") == 0) {
-            return n;
-        }
-        const char *base = map_length_of(f, mi, ref);
-        return smt_define(e, "Int", smt_fmt(e->arena, "(ite %s %s %s)", lw_cond, n, base));
-    }
-    if (out_doubt != nullptr) {
-        *out_doubt = smt_taint_of(e, &f->st.mlen[mi], ref);
-    }
-    return map_length_of(f, mi, ref);
-}
-
 static const char *read_map_has_of(smt_frame_t *f, uint32_t mi, const char *ref, const char *key,
                                    const char **out_doubt) {
     smt_enc_t *e = f->e;
-    const char *hw_why = nullptr;
-    const char *hw_cond =
-        f->mode != SMT_WALK_PURE ? smt_live_writer_cond(e, &f->st.mhas[mi], ref, &hw_why) : nullptr;
     const char *len = map_length_of(f, mi, ref);
     const char *raw =
         smt_define(e, "Bool",
@@ -629,16 +524,6 @@ static const char *read_map_has_of(smt_frame_t *f, uint32_t mi, const char *ref,
                            ref, key));
     smt_assume(e, f->pc, smt_fmt(e->arena, "(=> (= %s 0) (not %s))", len, raw));
     smt_assume(e, f->pc, smt_fmt(e->arena, "(=> %s (> %s 0))", raw, len));
-    if (hw_cond != nullptr) {
-        const char *fresh = smt_declare(e, TYPE_BOOL);
-        if (out_doubt != nullptr) {
-            *out_doubt = hw_why;
-        }
-        if (strcmp(hw_cond, "true") == 0) {
-            return fresh;
-        }
-        return smt_define(e, "Bool", smt_fmt(e->arena, "(ite %s %s %s)", hw_cond, fresh, raw));
-    }
     if (out_doubt != nullptr) {
         *out_doubt = either(smt_taint_of(e, &f->st.mhas[mi], ref),
                             smt_taint_of(e, &f->st.mlen[mi], ref));
@@ -650,26 +535,8 @@ static const char *read_map_val_of(smt_frame_t *f, uint32_t mi, type_id_t val_ty
                                    const char *key, const char *has_guard,
                                    const char **out_doubt) {
     smt_enc_t *e = f->e;
-    const char *vw_why = nullptr;
-    const char *vw_cond =
-        f->mode != SMT_WALK_PURE ? smt_live_writer_cond(e, &f->st.mval[mi], ref, &vw_why) : nullptr;
     const char *vsort = smt_sort(e, val_ty);
     const char *guard = smt_and(e, f->pc, has_guard);
-    if (vw_cond != nullptr) {
-        const char *fresh = smt_declare(e, val_ty);
-        const char *term =
-            strcmp(vw_cond, "true") == 0
-                ? fresh
-                : smt_define(e, vsort,
-                             smt_fmt(e->arena, "(ite %s %s (select (select %s %s) %s))", vw_cond,
-                                     fresh, smt_mval_term(e, &f->st, mi), ref, key));
-        if (out_doubt != nullptr) {
-            *out_doubt = vw_why;
-        }
-        const char *lossy = smt_facts(e, &f->st, term, val_ty, SMT_FACT_INVARIANTS, guard);
-        f->st.doubt = either(f->st.doubt, lossy);
-        return term;
-    }
     const char *term =
         smt_define(e, vsort,
                    smt_fmt(e->arena, "(select (select %s %s) %s)", smt_mval_term(e, &f->st, mi),
@@ -708,11 +575,7 @@ static void exec_map_new(smt_frame_t *f, const ir_inst_t *in) {
 static void copy_ref(smt_frame_t *f, smt_arr_t *arr, const char *term, const char *sort,
                      const char *ref, smt_sym_t from) {
     smt_enc_t *e = f->e;
-    const char *writer = nullptr;
-    if (f->mode != SMT_WALK_PURE) {
-        (void)smt_live_writer_cond(e, arr, from.term, &writer);
-    }
-    const char *doubt = either(writer, either(smt_taint_of(e, arr, from.term), from.doubt));
+    const char *doubt = either(smt_taint_of(e, arr, from.term), from.doubt);
     arr->term = smt_define(e, sort,
                            smt_fmt(e->arena, "(store %s %s (select %s %s))", term, ref, term,
                                    from.term));
@@ -761,7 +624,7 @@ static void exec_copy(smt_frame_t *f, const ir_inst_t *in) {
         copy_ref(f, &f->st.len[list], smt_len_term(e, &f->st, list), "(Array Int Int)", ref,
                  from);
         if (smt_type_has_heap(mod, elem)) {
-            smt_forget_arr_ref(f, list, false, ref, WHY);
+            smt_forget_list_data(f, list, ref, WHY);
             return;
         }
         copy_ref(f, &f->st.data[list], smt_data_term(e, &f->st, list),
@@ -776,7 +639,7 @@ static void exec_copy(smt_frame_t *f, const ir_inst_t *in) {
     }
     const char *ref = copied_ref(f, in, from.term);
     if (smt_type_has_heap(mod, ms->val)) {
-        smt_forget_map_ref_if(f, mi, ref, "true", WHY);
+        smt_forget_map(f, mi, ref, WHY, WHY);
         return;
     }
     const char *ksort = smt_sort(e, ms->key);
@@ -804,8 +667,8 @@ static void exec_map_put(smt_frame_t *f, const ir_inst_t *in) {
     }
     const char *has_doubt = nullptr;
     const char *was_in = read_map_has_of(f, mi, ref.term, key.term, &has_doubt);
-    const char *len_doubt = nullptr;
-    const char *old_len = read_map_length_of(f, mi, ref.term, &len_doubt);
+    const char *len_doubt = smt_taint_of(e, &f->st.mlen[mi], ref.term);
+    const char *old_len = map_length_of(f, mi, ref.term);
     const char *ksort = smt_sort(e, ms->key);
     const char *vsort = smt_sort(e, ms->val);
     const char *mhas = smt_mhas_term(e, &f->st, mi);
@@ -829,16 +692,6 @@ static void exec_map_put(smt_frame_t *f, const ir_inst_t *in) {
     smt_taint(e, &f->st.mhas[mi], ref.term, rk_doubt);
     smt_taint(e, &f->st.mval[mi], ref.term, either(val.doubt, rk_doubt));
     smt_taint(e, &f->st.mlen[mi], ref.term, either(has_doubt, either(len_doubt, rk_doubt)));
-
-    if (f->mode != SMT_WALK_PURE) {
-        const char *lw_why = nullptr;
-        const char *lw_cond = smt_live_writer_cond(e, &f->st.mlen[mi], ref.term, &lw_why);
-        if (lw_cond != nullptr) {
-            smt_forget_map_ref_if(f, mi, ref.term, lw_cond, lw_why);
-        }
-    }
-    smt_invalidate_map_tasks(f, mi, ref.term,
-                             "depends on a map concurrently written while a task runs");
 }
 
 static void exec_map_get(smt_frame_t *f, const ir_inst_t *in, bool do_remove) {
@@ -869,8 +722,8 @@ static void exec_map_get(smt_frame_t *f, const ir_inst_t *in, bool do_remove) {
     if (!do_remove) {
         return;
     }
-    const char *len_doubt = nullptr;
-    const char *old_len = read_map_length_of(f, mi, ref.term, &len_doubt);
+    const char *len_doubt = smt_taint_of(e, &f->st.mlen[mi], ref.term);
+    const char *old_len = map_length_of(f, mi, ref.term);
     const char *ksort = smt_sort(e, ms->key);
     const char *mhas = smt_mhas_term(e, &f->st, mi);
     const char *mlen = smt_mlen_term(e, &f->st, mi);
@@ -884,16 +737,6 @@ static void exec_map_get(smt_frame_t *f, const ir_inst_t *in, bool do_remove) {
                 old_len));
     smt_taint(e, &f->st.mhas[mi], ref.term, rk_doubt);
     smt_taint(e, &f->st.mlen[mi], ref.term, either(has_doubt, either(len_doubt, rk_doubt)));
-
-    if (f->mode != SMT_WALK_PURE) {
-        const char *lw_why = nullptr;
-        const char *lw_cond = smt_live_writer_cond(e, &f->st.mlen[mi], ref.term, &lw_why);
-        if (lw_cond != nullptr) {
-            smt_forget_map_ref_if(f, mi, ref.term, lw_cond, lw_why);
-        }
-    }
-    smt_invalidate_map_tasks(f, mi, ref.term,
-                             "depends on a map concurrently written while a task runs");
 }
 
 static void exec_map_seed(smt_frame_t *f, const ir_inst_t *in) {
@@ -906,25 +749,15 @@ static void exec_map_seed(smt_frame_t *f, const ir_inst_t *in) {
         opaque(f, in, "depends on an unmodeled map");
         return;
     }
-    const char *len_doubt = nullptr;
-    const char *len = read_map_length_of(f, mi, ref.term, &len_doubt);
+    const char *len_doubt = smt_taint_of(e, &f->st.mlen[mi], ref.term);
+    const char *len = map_length_of(f, mi, ref.term);
     const char *ok_cons = smt_variant_cons(e, in->type, 0);
     const char *err_cons = smt_variant_cons(e, in->type, 1);
     const char *err_msg = smt_str_literal(e, "cannot reseed non-empty map", 27);
     define(f, in,
            smt_fmt(e->arena, "(ite (= %s 0) (%s %s) (%s %s))", len, ok_cons, ref.term, err_cons,
                    err_msg),
-           either(len_doubt, either(ref.doubt, either(k0.doubt, k1.doubt))));
-    if (f->mode != SMT_WALK_PURE) {
-        const char *lw_why = nullptr;
-        const char *lw_cond = smt_live_writer_cond(e, &f->st.mlen[mi], ref.term, &lw_why);
-        if (lw_cond != nullptr) {
-            smt_forget_map_ref_if(f, mi, ref.term, lw_cond, lw_why);
-        }
-    }
-    smt_invalidate_map_tasks(f, mi, ref.term,
-                             "depends on a map concurrently written while a task runs");
-}
+           either(len_doubt, either(ref.doubt, either(k0.doubt, k1.doubt))));}
 
 static void exec_map_snapshot(smt_frame_t *f, const ir_inst_t *in) {
     smt_enc_t *e = f->e;
@@ -948,8 +781,8 @@ static void exec_map_snapshot(smt_frame_t *f, const ir_inst_t *in) {
     if (list == UINT32_MAX || mi == UINT32_MAX) {
         return;
     }
-    const char *len_doubt = nullptr;
-    const char *mlen = read_map_length_of(f, mi, mref.term, &len_doubt);
+    const char *len_doubt = smt_taint_of(e, &f->st.mlen[mi], mref.term);
+    const char *mlen = map_length_of(f, mi, mref.term);
     f->st.len[list].term = smt_define(
         e, "(Array Int Int)",
         smt_fmt(e->arena, "(store %s %s %s)", smt_len_term(e, &f->st, list), lref, mlen));
@@ -1129,8 +962,8 @@ void smt_exec(smt_frame_t *f, const ir_inst_t *in) {
             opaque(f, in, "depends on an unmodeled map");
             break;
         }
-        const char *len_doubt = nullptr;
-        const char *len = read_map_length_of(f, mi, ref.term, &len_doubt);
+        const char *len_doubt = smt_taint_of(e, &f->st.mlen[mi], ref.term);
+        const char *len = map_length_of(f, mi, ref.term);
         f->vals[in->result] = (smt_sym_t){
             .term = len,
             .doubt = either(len_doubt, ref.doubt),
@@ -1316,10 +1149,9 @@ void smt_exec(smt_frame_t *f, const ir_inst_t *in) {
             opaque(f, in, "depends on an unmodeled list");
             break;
         }
-        const char *len_doubt = nullptr;
-        const char *len = read_length_of(f, list, ref.term, &len_doubt);
+        const char *len_doubt = smt_taint_of(e, &f->st.len[list], ref.term);
         f->vals[in->result] = (smt_sym_t){
-            .term = len,
+            .term = length_of(f, list, ref.term),
             .doubt = either(len_doubt, ref.doubt),
         };
         break;
@@ -1385,33 +1217,13 @@ void smt_exec(smt_frame_t *f, const ir_inst_t *in) {
             smt_oblige(f, SMT_SITE_NONE, UINT32_MAX, call, call, nullptr, "false", nullptr,
                        "the preconditions of an unknown function cannot be checked");
         }
-        uint32_t frame_uid = f->st.join_frames != nullptr ? f->st.join_frames->uid : UINT32_MAX;
+        const char *why = "depends on what a function value changed";
         for (uint32_t i = 0; i < e->prog->nlists; i++) {
-            const char *why = "depends on what a function value changed";
-            const char *len = smt_fresh(e, "heap");
-            const char *data = smt_fresh(e, "heap");
-            smt_sb_printf(&e->body,
-                          "(declare-const %s (Array Int Int))\n"
-                          "(declare-const %s (Array Int (Array Int %s)))\n",
-                          len, data, smt_sort(e, e->prog->lists[i]));
-            f->st.len[i].term = len;
-            f->st.data[i].term = data;
-            smt_taint(e, &f->st.len[i], nullptr, why);
-            smt_taint(e, &f->st.data[i], nullptr, why);
-            smt_add_writer(e, &f->st.len[i], UINT32_MAX, frame_uid, nullptr, f->pc, why);
-            smt_add_writer(e, &f->st.data[i], UINT32_MAX, frame_uid, nullptr, f->pc, why);
-            smt_detach_owner_list(e, &f->st, i, nullptr);
-            smt_invalidate_tasks(f, i, nullptr,
-                                 "depends on a list concurrently written while a task runs");
+            smt_forget_list_len(f, i, nullptr, why);
+            smt_forget_list_data(f, i, nullptr, why);
         }
         for (uint32_t m = 0; m < e->prog->nmaps; m++) {
-            const char *why = "depends on what a function value changed";
-            smt_forget_map_ref(f, m, nullptr, why);
-            smt_add_writer(e, &f->st.mlen[m], UINT32_MAX, frame_uid, nullptr, f->pc, why);
-            smt_add_writer(e, &f->st.mhas[m], UINT32_MAX, frame_uid, nullptr, f->pc, why);
-            smt_add_writer(e, &f->st.mval[m], UINT32_MAX, frame_uid, nullptr, f->pc, why);
-            smt_invalidate_map_tasks(f, m, nullptr,
-                                     "depends on a map concurrently written while a task runs");
+            smt_forget_map(f, m, nullptr, why, why);
         }
         if (in->result != IR_VAL_NONE) {
             opaque(f, in, "depends on the result of a function value");
