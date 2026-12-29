@@ -13,9 +13,9 @@
 # STYLES = 'nobold, bold, nointense, intense, nounderline, underline, noitalic, italic'
 
 % style {
-  ~ fg = ''        ; '1' for red, '5;16', or '2;1;2;3'
+  ~ fg = '' ; '1' for red, '5;16', or '2;1;2;3'
   ~ bg = ''
-  ~ marks = ''     ; the styles that are on
+  ~ marks = '' ; the styles that are on
 }
 
 @ style {

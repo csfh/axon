@@ -181,6 +181,7 @@ test: $(TEST_BINS) $(BUILD)/debug/xo $(BUILD)/xo $(RT_OBJ)
 		'./tests/ripgrep.sh $(BUILD)/debug/xo' \
 		'./tests/golden/lex.sh $(BUILD)/debug/xo' \
 		'./tests/golden/parse.sh $(BUILD)/debug/xo' \
+		'./tests/golden/fmt.sh $(BUILD)/debug/xo' \
 		'./tests/golden/check.sh $(BUILD)/debug/xo' \
 		'./tests/golden/ir.sh $(BUILD)/debug/xo' \
 		'./tests/golden/run.sh $(BUILD)/debug/xo' \

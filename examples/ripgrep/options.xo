@@ -190,8 +190,8 @@ $ meanings = () {
 
 % options {
   ~ values ; setting -> its last value
-  ~ given  ; (flag, argument) for all that have one, in order
-  ~ rest   ; what is not a flag
+  ~ given ; (flag, argument) for all that have one, in order
+  ~ rest ; what is not a flag
 }
 
 @ options {

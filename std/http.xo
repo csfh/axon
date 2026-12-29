@@ -71,10 +71,10 @@ $ post = (url, body) {
 ; What a client asks.
 % request_in {
   $ method = '' ; "GET"
-  $ path = ''   ; "/a b" for "/a%20b?c=d", always without "." and ".." in it
+  $ path = '' ; "/a b" for "/a%20b?c=d", always without "." and ".." in it
   $ body = ''
   $ headers = '' ; one on each line, as "Name: value"
-  $ asked = ''   ; its query, with "?" in front
+  $ asked = '' ; its query, with "?" in front
 }
 
 ; An answer that is being made. If it cannot be sent, `status` is WRONG, and `body` says why.

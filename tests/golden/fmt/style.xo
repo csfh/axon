@@ -1,0 +1,111 @@
+
+
+; Everything that has a rule of its own.
+/   std/io
+/ std / list ; written with spaces
+
+
+/ . /util/ ..  /names
+# LIMIT=10,OTHER   =  0xff
+% pair (a ,b) [? .a>0 ,? .b != . a]{
+$ a
+      $ b
+  ~ sum=0      ; a long
+               ; comment
+
+  }
+@ pair{
+
+  $ get=(n)[? n>= 0,^ . >0]{
+    ^ .a+ n
+  }
+
+}
+; Signs belong to what follows them.
+$ signs = [ -1,- 1 , - -1, !(|), ~ 2, <i32>-7, < i32 > (1+2), 3- -1 ]
+$ tuple = ( 1,( 2 , 3 ) )
+$ (a,(_ ,b))=tuple
+~ grid=[[1,2],[3,4]]
+~ grid [0] [1]=5
+~ grid[ 0 ] [ ]=tuple . 1 . 0
+~ grid[]=[]
+* i : 0 .. grid.len-1 {
+? i==0&&grid[i].len>2||i>LIMIT{
+<
+}
+: i==1 {
+>
+}
+: {
+  io . print ( "row {i+1} of {grid . len}: {list.len( grid [i] )}, \{i+1}, {{ x:1 }}" , 'raw {i+1}' )
+}
+}
+* _:[1]   [ ? a>0 ] {
+}
+* a>100[? a > 0]
+{
+  a
+}
+| a {
+  1,2{
+}
+  $ ok {
+      }
+  ! _{
+  }
+  % pair {
+  }
+|  {
+  }
+  _{
+  }
+  -1{
+  }
+  :   {
+}
+}
++ task=(  ) [a,b]{
+  ^ a+b
+}
++ work( a )
+- _=task
+& done = {
+  ! 'no'
+}
+$ p = pair{a:1,b : 2}
+$ empty = pair{ }
+$ more = {  }
+$ long = a+
+b *
+      2 +
+ f(a,
+b,  ; the second
+ (x){
+      ^ x
+},
+        [
+1,
+2
+        ])
+$ group = (
+a &&
+b
+)
+$ x = 1,
+y = 2
+$ f = (x,
+y)
+[
+? x > 0,
+        ; and
+? y > 0
+]
+{ ; a lone bracket
+  ; keeps its own comment
+  ^ x ; and this
+}
+\ f ,p
+
+
+
+; last

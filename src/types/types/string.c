@@ -182,9 +182,9 @@ interp_status_t type_scan_interp(arena_t *arena, const ast_t *ast, node_id_t id,
                 if (hc == '\'') {
                     in_pure = true;
                 } else if (hc == '"') {
-                    if (err_offset != nullptr) *err_offset = tok->offset + 1 + j;
+                    if (err_offset != nullptr) *err_offset = tok->offset + prefix + 1 + j;
                     if (err_line != nullptr) *err_line = tok->line;
-                    if (err_col != nullptr) *err_col = tok->col + (uint32_t)(1 + j);
+                    if (err_col != nullptr) *err_col = tok->col + (uint32_t)(prefix + 1 + j);
                     return INTERP_DOUBLE_QUOTE;
                 } else if (hc == '{') {
                     depth++;
@@ -196,9 +196,9 @@ interp_status_t type_scan_interp(arena_t *arena, const ast_t *ast, node_id_t id,
                 }
             }
             if (depth != 0) {
-                if (err_offset != nullptr) *err_offset = tok->offset + 1 + hole_open;
+                if (err_offset != nullptr) *err_offset = tok->offset + prefix + 1 + hole_open;
                 if (err_line != nullptr) *err_line = tok->line;
-                if (err_col != nullptr) *err_col = tok->col + (uint32_t)(1 + hole_open);
+                if (err_col != nullptr) *err_col = tok->col + (uint32_t)(prefix + 1 + hole_open);
                 return INTERP_UNTERMINATED;
             }
             size_t raw_len = j - hole_start;
@@ -213,16 +213,16 @@ interp_status_t type_scan_interp(arena_t *arena, const ast_t *ast, node_id_t id,
                 trim_r--;
             }
             if (trim_r == trim_l) {
-                if (err_offset != nullptr) *err_offset = tok->offset + 1 + hole_open;
+                if (err_offset != nullptr) *err_offset = tok->offset + prefix + 1 + hole_open;
                 if (err_line != nullptr) *err_line = tok->line;
-                if (err_col != nullptr) *err_col = tok->col + (uint32_t)(1 + hole_open);
+                if (err_col != nullptr) *err_col = tok->col + (uint32_t)(prefix + 1 + hole_open);
                 return INTERP_EMPTY;
             }
             str_interp_piece_t h = {
                 .text = {.ptr = body + hole_start + trim_l, .len = trim_r - trim_l},
-                .offset = tok->offset + 1 + hole_start + trim_l,
+                .offset = tok->offset + prefix + 1 + hole_start + trim_l,
                 .line = tok->line,
-                .col = tok->col + (uint32_t)(1 + hole_start + trim_l),
+                .col = tok->col + (uint32_t)(prefix + 1 + hole_start + trim_l),
                 .is_hole = true,
             };
             if (!array_push(arena, out, h)) {

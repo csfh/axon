@@ -11,12 +11,12 @@
 # LINE = '-------------------------------------------------------------------------------'
 
 % source {
-  $ pre       ; a command that prints what to search, or ''
+  $ pre ; a command that prints what to search, or ''
   ~ pre_globs ; the files it is for, all when empty
   $ zip
-  $ encoding  ; as given, auto, or none
+  $ encoding ; as given, auto, or none
   $ max_bytes ; or -1
-  $ maps      ; map files into memory
+  $ maps ; map files into memory
 }
 
 ; What unpacks a file with some ending, given its path as one more argument.

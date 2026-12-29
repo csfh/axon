@@ -20,47 +20,47 @@
 
 ; What the ignore files of a directory say.
 % scope {
-  $ below   ; where the part of a path below this directory starts
-  $ lists   ; by source
+  $ below ; where the part of a path below this directory starts
+  $ lists ; by source
   $ is_repo ; holds .git
 }
 
 ; A directory to read.
 % place {
-  $ path    ; as shown
-  $ real    ; without symlinks
-  $ scopes  ; those of the directories above, outermost first
+  $ path ; as shown
+  $ real ; without symlinks
+  $ scopes ; those of the directories above, outermost first
   $ depth
-  $ trail   ; the directories it was reached through, to stop symlink loops
+  $ trail ; the directories it was reached through, to stop symlink loops
 }
 
 ; What is under one.
 % listing {
-  ~ runs    ; of files, each with whether the user named it
-  ~ dirs    ; those that were read
-  ~ places  ; and those that were not
+  ~ runs ; of files, each with whether the user named it
+  ~ dirs ; those that were read
+  ~ places ; and those that were not
   ~ errors
-  ~ notes   ; errors that do not count
+  ~ notes ; errors that do not count
 }
 
 % walker {
-  $ hidden      ; visit hidden files too
-  $ uses        ; the sources that count, by index
+  $ hidden ; visit hidden files too
+  $ uses ; the sources that count, by index
   $ use_parents
-  $ need_repo   ; git's sources count only inside a repository
+  $ need_repo ; git's sources count only inside a repository
   $ follow
-  $ one_device  ; stay on the file system of the root
-  $ fold        ; ignore files ignore case
-  $ says_globs  ; what is wrong with those in ignore files
-  $ max_depth   ; or -1
-  $ max_size    ; of files, or -1
+  $ one_device ; stay on the file system of the root
+  $ fold ; ignore files ignore case
+  $ says_globs ; what is wrong with those in ignore files
+  $ max_depth ; or -1
+  $ max_size ; of files, or -1
   $ cwd
-  ~ choices     ; from -g: globs to keep, or to ignore
-  ~ types       ; from -t and -T, the same way
-  ~ extra       ; the user's git ignore file, then those of --ignore-file
-  $ by          ; what to sort files by, or 'none'
+  ~ choices ; from -g: globs to keep, or to ignore
+  ~ types ; from -t and -T, the same way
+  ~ extra ; the user's git ignore file, then those of --ignore-file
+  $ by ; what to sort files by, or 'none'
   $ reverse
-  ~ notes       ; what is wrong with those files
+  ~ notes ; what is wrong with those files
 }
 
 $ join = (dir, name) {

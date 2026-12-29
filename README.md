@@ -52,6 +52,7 @@ xo ir <file>                                                 # lower, verify, an
 xo lex <file>                                                # print tokens for a source file
 xo parse <file>                                              # print the syntax tree of a source file
 xo check <file>                                              # resolve names, infer types, and print each function instance
+xo fmt [--check] [<file or folder>...]                       # format source files, by default all in this folder and below
 xo syntax [-o <file>]                                        # emit a TextMate grammar (.tmLanguage.json)
 xo version                                                   # print the xo and LLVM versions
 ```
@@ -107,6 +108,15 @@ function (`<main>` for fn 0). `xo run -p` / `xo build -p` report
 `"cache_hits"`, `"cache_misses"`, and `"cache_hit"` (true when every needed
 object was a hit). Use the release binary (`build/xo`, `-O2`) rather than the
 sanitized debug binary (`build/debug/xo`) for realistic timings.
+
+`xo fmt` lays out `.xo` files the one way there is (`src/fmt/fmt.h` has the
+rules), and prints the names of those it changed. There are no settings. It
+keeps your line breaks: it never splits a long line and never joins short ones.
+Without arguments it formats every `.xo` file in the current folder and below,
+except in folders whose names start with `.` and behind links. `--check` changes
+nothing, prints the files that are not formatted, and exits 1 if there are any.
+A file with a syntax error is left alone, and so is one where the result would
+not be the same program, which `xo fmt` checks before it writes.
 
 `xo syntax [-o <file>]` prints a TextMate JSON grammar (`source.xo`,
 `.tmLanguage.json`) generated directly from the compiler's lexical tables
@@ -765,7 +775,7 @@ just run version   # build, then run build/xo with the given arguments
 
 ```
 src/main.c     thin CLI entry point and command dispatch
-src/cli/       subcommand implementations (`io`, `cmds`, `pipeline`, `run`, `build`, `watch`, `verify`, `syntax`)
+src/cli/       subcommand implementations (`io`, `cmds`, `pipeline`, `run`, `build`, `watch`, `verify`, `syntax`, `fmt`)
 src/report.c   human-readable and JSON printers for profiling and `xo bench`
 src/base/      arena allocator, string slices, growable arrays, hash map, BLAKE3 (`blake3`), monotonic timer (`time.h`)
 src/cache/     per-function content-addressed on-disk `.o` cache, and proven verdicts (`cache`)
@@ -774,12 +784,13 @@ src/modules/   module loader (`loader/{io,resolve,loader}`), and C23 `#embed` st
 std/           versioned xo standard library (`std/io.xo`, `std/str.xo`, `std/list.xo`, `std/collection.xo`, `std/os.xo`, `std/fs.xo`, `std/time.xo`, `std/math.xo`, `std/json.xo`, `std/net.xo`, `std/http.xo`, `std/http/as_json.xo`, `std/regex.xo`, `std/collections/map.xo`)
 examples/      small programs, `radix/`, a radix sort, and `ripgrep/`, a port of ripgrep in several modules
 src/syntax/    `spec`, `lexer/{lexer,scan}`, `parser/{parser,nodes,expr,stmt,contracts}`, `ast`, and `textmate`
+src/fmt/       `xo fmt`: `tokens` (spaces) and `fmt` (lines and comments)
 src/types/     `types/{types,literal,string}`, `rtcall`, `mathfn`, `scope/{table,expr,const,stmt,scope,interp,reach,shapes}`, `check/{sym,expr,expr_list,stmt,stdlist,specialize,diag,interp,print,shapes,methods,check}` (umbrella headers stay at `src/types/{types,scope,check}.h`)
 src/ir/        `ir/{types,inst,module}.h` (re-exported by `ir.h`), `lower/`, `region/`, `rc/`, `borrow`, `presize`, `inline/`, `bounds/`, `hash/`, `verify/`, and `print`
 src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,map_table,fn,object}`, `ops`, `order`, `print/{fmt,compound}`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, and `aot`
 runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_rows`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_sys`, `xo_fs`, public `xo_rt.h`), `json/`: `read` and `write` (the calls of `std/json`), `net/`: `dial` (waiting, names, connecting) and `net` (the calls of `std/net`), `http/`: `url`, `message`, `tls`, `client`, and `server` (the calls of `std/http`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
 tests/unit/    unit tests mirroring every `.c` file under `src/` and `runtime/` (`tests/unit/<dir>/<name>.c`)
-tests/golden/  golden test suites and fixtures (`lex`, `parse`, `check`, `ir`, `emit`, `run`, `verify`, `*.sh`)
+tests/golden/  golden test suites and fixtures (`lex`, `parse`, `fmt`, `check`, `ir`, `emit`, `run`, `verify`, `*.sh`)
 tests/         shared harness (`test.h`, `run_suites.sh`) and CLI/cache/watch/mem_limit/verify integration tests (`{cli,cache,watch,mem_limit,verify,ripgrep}.sh`); the verify ones that need a solver are skipped without `z3`
 benchmarks/    scaled cross-language benchmarks modeled on `examples/` and the `run.py` comparison harness
 NORTHSTAR.md   design direction and language grammar

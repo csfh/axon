@@ -81,12 +81,12 @@ $ list = (path) {
 }
 
 % info {
-  $ kind = ''     ; as from kind()
+  $ kind = '' ; as from kind()
   $ size = 0
-  $ device = 0    ; the file system it is on
-  $ modified = 0  ; in nanoseconds since 1970, like the next two
+  $ device = 0 ; the file system it is on
+  $ modified = 0 ; in nanoseconds since 1970, like the next two
   $ accessed = 0
-  $ created = 0   ; 0 when not known
+  $ created = 0 ; 0 when not known
 }
 
 ; About a file, symlinks followed, or none when nothing is there.

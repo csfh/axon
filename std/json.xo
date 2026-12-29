@@ -33,8 +33,8 @@
 ; without one a program that reads no JSON could not tell its type.
 % value(tape) {
   $ text = ''
-  $ tape         ; what all values in the text are, and where
-  $ pos = 0      ; where this one is on the tape
+  $ tape ; what all values in the text are, and where
+  $ pos = 0 ; where this one is on the tape
   $ problem = '' ; why there is no value, when there is none
 }
 

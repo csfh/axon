@@ -78,5 +78,6 @@ int xo_cli_cmd_llvm(const char *command, bool run, int argc, char **argv);
 int xo_cli_cmd_bench(int argc, char **argv);
 int xo_cli_cmd_build(int argc, char **argv);
 int xo_cli_cmd_syntax(int argc, char **argv);
+int xo_cli_cmd_fmt(int argc, char **argv);
 
 #endif

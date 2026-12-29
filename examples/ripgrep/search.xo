@@ -11,45 +11,45 @@
 # PROBE = 65536
 
 % job {
-  $ mode        ; what to print: lines for '', or as the flags are named
+  $ mode ; what to print: lines for '', or as the flags are named
   $ quiet
-  $ loud        ; say which files cannot be read
-  $ enough      ; one match is
-  $ zero        ; print counts of 0 too
-  $ measured    ; someone wants to know how much was found
-  $ exact       ; files without a match count too
-  $ alone       ; there is one file
-  $ in_parts    ; what a line gives does not depend on others
-  ~ source      ; how to read files
+  $ loud ; say which files cannot be read
+  $ enough ; one match is
+  $ zero ; print counts of 0 too
+  $ measured ; someone wants to know how much was found
+  $ exact ; files without a match count too
+  $ alone ; there is one file
+  $ in_parts ; what a line gives does not depend on others
+  ~ source ; how to read files
   $ re
-  $ groups      ; to record for each match, or 0 for no matches
+  $ groups ; to record for each match, or 0 for no matches
   $ invert
-  $ end_byte    ; of a line
-  ~ max_count   ; or -1
-  $ after       ; lines of context
-  $ stop        ; after the first line that does not match
-  ~ as_text     ; binary files are no different
-  $ binary      ; search binary files the user did not name too
-  $ multiline   ; matches may span lines
-  $ splits      ; a NUL ends a line in a binary file
+  $ end_byte ; of a line
+  ~ max_count ; or -1
+  $ after ; lines of context
+  $ stop ; after the first line that does not match
+  ~ as_text ; binary files are no different
+  $ binary ; search binary files the user did not name too
+  $ multiline ; matches may span lines
+  $ splits ; a NUL ends a line in a binary file
 }
 
 % found {
   $ path
   ~ text = ''
-  ~ offset = 0      ; of the text in the file
-  ~ start = 0       ; of the part of it to search
-  ~ line = 0        ; how many lines come before that
-  ~ is_part = _     ; of a file without a NUL
-  ~ hits            ; start and end of the lines that match, without a newline
-  ~ matches         ; start and end of each match and its groups in them
-  ~ count = 0       ; hits, without those that are only context past the limit
-  ~ end = 0         ; of the part, or of what to look at for context
-  ~ nul = -1        ; offset of the first NUL in a binary file
-  ~ quits = _       ; whether a NUL ends the search
-  ~ quit = _        ; and did
-  ~ searched = 0    ; bytes
-  ~ spent = 0       ; nanoseconds
+  ~ offset = 0 ; of the text in the file
+  ~ start = 0 ; of the part of it to search
+  ~ line = 0 ; how many lines come before that
+  ~ is_part = _ ; of a file without a NUL
+  ~ hits ; start and end of the lines that match, without a newline
+  ~ matches ; start and end of each match and its groups in them
+  ~ count = 0 ; hits, without those that are only context past the limit
+  ~ end = 0 ; of the part, or of what to look at for context
+  ~ nul = -1 ; offset of the first NUL in a binary file
+  ~ quits = _ ; whether a NUL ends the search
+  ~ quit = _ ; and did
+  ~ searched = 0 ; bytes
+  ~ spent = 0 ; nanoseconds
   ~ err = ''
 }
 

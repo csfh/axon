@@ -12,6 +12,8 @@
  *   xo lex <file>              print the tokens of a source file
  *   xo parse <file>            print the syntax tree of a source file
  *   xo check <file>            resolve names and infer types, and print the instances
+ *   xo fmt [--check] [<file or folder>...]
+ *                              lay out source files the one way there is
  *   xo syntax [-o <file>]      emit a TextMate grammar (.tmLanguage.json)
  *   xo version                 print the xo and LLVM versions
  */
@@ -68,6 +70,9 @@ int main(int argc, char **argv) {
     }
     if (strcmp(command, "check") == 0) {
         return xo_cli_cmd_check(rest_argc, rest_argv);
+    }
+    if (strcmp(command, "fmt") == 0) {
+        return xo_cli_cmd_fmt(rest_argc, rest_argv);
     }
     if (strcmp(command, "syntax") == 0) {
         return xo_cli_cmd_syntax(rest_argc, rest_argv);

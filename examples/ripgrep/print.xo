@@ -18,41 +18,41 @@
 ; otherwise, and counting its references for each line takes time.
 % printer {
   $ color
-  $ path_color    ; what turns on the color of file names; so with the next ones
+  $ path_color ; what turns on the color of file names; so with the next ones
   $ line_color
   $ column_color
   $ match_color
-  $ rest_color    ; of a line that matches
-  $ escapes       ; regex for all of those
-  $ link          ; the format of links to files, or ''
+  $ rest_color ; of a line that matches
+  $ escapes ; regex for all of those
+  $ link ; the format of links to files, or ''
   $ json
   $ heading
-  $ names         ; print file names
+  $ names ; print file names
   $ numbers
   $ column
   $ offset
-  $ only          ; print only what matched
-  $ per_match     ; a line for each match
-  $ passthru      ; print all lines
-  $ before        ; lines of context
+  $ only ; print only what matched
+  $ per_match ; a line for each match
+  $ passthru ; print all lines
+  $ before ; lines of context
   $ after
-  $ separator     ; written between lines that do not touch
-  $ between       ; written between files
-  $ match_mark    ; after file names and numbers
-  $ context_mark  ; the same in lines of context
+  $ separator ; written between lines that do not touch
+  $ between ; written between files
+  $ match_mark ; after file names and numbers
+  $ context_mark ; the same in lines of context
   $ line_end
   $ end_byte
   $ multiline
-  $ nul           ; end file names with NUL
-  $ slash         ; written in place of / in paths
+  $ nul ; end file names with NUL
+  $ slash ; written in place of / in paths
   $ trim
-  $ max_columns   ; or 0
-  $ preview       ; show the start of longer lines
-  $ groups        ; recorded for each match
-  $ replace       ; write `template` in place of matches
-  $ simple        ; nothing but a name and a number comes before a line
-  $ plain         ; and nothing but the lines that match is printed
-  $ number_on     ; what comes before and after a number then
+  $ max_columns ; or 0
+  $ preview ; show the start of longer lines
+  $ groups ; recorded for each match
+  $ replace ; write `template` in place of matches
+  $ simple ; nothing but a name and a number comes before a line
+  $ plain ; and nothing but the lines that match is printed
+  $ number_on ; what comes before and after a number then
   $ number_off
   ~ template
 }
@@ -462,9 +462,9 @@ $ backward = (t, end_byte, from, n, start) {
     $ t = f.text
     $ end = f.end
     $ step = util.max(.groups, 1) * 2
-    ~ shown = f.start     ; where the text that is not written yet starts
+    ~ shown = f.start ; where the text that is not written yet starts
     ~ number = f.line + 1 ; of the line there
-    ~ at = 0              ; in f.matches
+    ~ at = 0 ; in f.matches
     * i: 0..f.hits.len / 2 {
       ~ start = end
       ~ stop = end

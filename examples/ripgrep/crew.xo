@@ -9,19 +9,19 @@
 / ./util
 
 # PART = 4194304 ; bytes in a part of a file
-# TASKS = 1024   ; at a time, most of which wait for a thread
+# TASKS = 1024 ; at a time, most of which wait for a thread
 
 ; Files in numbers.
 % tally {
-  ~ matched = _    ; whether that counts as a match for the exit status
-  ~ shown = _      ; whether lines of a file were written
+  ~ matched = _ ; whether that counts as a match for the exit status
+  ~ shown = _ ; whether lines of a file were written
   ~ files = 0
   ~ with_match = 0
   ~ lines = 0
   ~ matches = 0
-  ~ searched = 0   ; bytes
-  ~ printed = 0    ; bytes
-  ~ spent = 0      ; nanoseconds
+  ~ searched = 0 ; bytes
+  ~ printed = 0 ; bytes
+  ~ spent = 0 ; nanoseconds
 }
 
 @ tally {
@@ -183,9 +183,9 @@ $ search_files = (job, p, files, first) {
 % crew {
   $ job
   $ printer
-  $ gathers      ; what tasks give, instead of writing it
+  $ gathers ; what tasks give, instead of writing it
   ~ running
-  ~ joined = 0   ; how many of them are done
+  ~ joined = 0 ; how many of them are done
   ~ out
   ~ failed = _
 }
