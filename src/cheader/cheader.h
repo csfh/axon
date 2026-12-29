@@ -1,0 +1,146 @@
+/*
+ * cheader/cheader.h - What xo knows about the C libraries that a program uses.
+ *
+ * `/ c/sqlite3` stands for the header `sqlite3.h`. libclang reads it, and this table keeps what
+ * the program uses of it: functions with their types, constants with their values, and the
+ * layout of structs. Nothing here is code: a call goes straight to the function in the library.
+ *
+ * Names
+ * -----
+ * A program may leave out the name of the library in front of a C name: `sqlite3.close` is
+ * `sqlite3_close`, `sqlite3.OK` is `SQLITE_OK`, `SDL.CreateWindow` is `SDL_CreateWindow`. What is
+ * left out is the name of the header, in any case and with or without its last digits. The full
+ * name always works, and a C name that is exactly the one written wins.
+ *
+ * Types
+ * -----
+ * Each C type is in the table once, also when several headers have it, so a pointer that one
+ * library made can be passed to another. A struct has its fields only if the program can reach
+ * them.
+ */
+
+#ifndef XO_CHEADER_CHEADER_H
+#define XO_CHEADER_CHEADER_H
+
+#include "base/arena.h"
+#include "base/array.h"
+#include "base/map.h"
+#include "base/str.h"
+
+/* Index in `c_table_t.types`. */
+typedef uint32_t c_type_id_t;
+constexpr c_type_id_t C_TYPE_NONE = UINT32_MAX;
+
+typedef enum : uint8_t {
+    C_VOID,
+    C_NUM,    /* a number or a bool; see `num` */
+    C_PTR,    /* a pointer to `of` */
+    C_RECORD, /* the struct or union `of` in `c_table_t.records` */
+    C_FN,     /* a function, which only pointers point to */
+    C_OTHER,  /* what xo has no type for, such as an array in a struct */
+} c_kind_t;
+
+typedef struct c_type_t {
+    c_kind_t kind;
+    uint8_t num;      /* C_NUM: the TYPE_* of types/types.h that is the same */
+    uint32_t of;      /* C_PTR: a type; C_RECORD: a record */
+    uint32_t size;    /* C_OTHER: in bytes, or 0 if that is not known */
+    uint32_t align;   /* C_OTHER */
+    const char *name; /* as in C, for messages */
+} c_type_t;
+
+/* The type of a parameter, a result or a field. */
+typedef struct c_use_t {
+    c_type_id_t type;
+    bool to_const; /* a pointer to something that the function does not change */
+    bool is_text;  /* a `const char *`, whose text ends in a NUL */
+} c_use_t;
+
+typedef struct c_field_t {
+    str_t name; /* empty for one without */
+    c_use_t use;
+    uint32_t offset;     /* in bytes */
+    const char *why_not; /* xo cannot read it, or NULL */
+} c_field_t;
+
+typedef struct c_record_t {
+    str_t name;
+    uint32_t size;
+    uint32_t align;
+    bool is_union;
+    bool is_defined;     /* the headers say what is in it */
+    bool is_read;        /* `fields` are here */
+    const char *why_not; /* there can be no value of it in xo, or NULL */
+    c_field_t *fields;
+    uint32_t nfields;
+} c_record_t;
+
+typedef struct c_fn_t {
+    const char *symbol; /* its name in the library */
+    uint32_t header;    /* the one that has it, in `c_table_t.headers` */
+    c_use_t ret;
+    c_use_t *params;
+    uint32_t nparams;
+} c_fn_t;
+
+typedef enum : uint8_t { C_CONST_INT, C_CONST_FLOAT, C_CONST_TEXT } c_const_kind_t;
+
+typedef struct c_const_t {
+    c_const_kind_t kind;
+    c_type_id_t type; /* not for C_CONST_TEXT */
+    uint64_t bits;    /* C_CONST_INT, also for pointers: with the sign extended */
+    double number;    /* C_CONST_FLOAT */
+    str_t text;       /* C_CONST_TEXT */
+} c_const_t;
+
+typedef enum : uint8_t { C_NAME_FN, C_NAME_CONST, C_NAME_RECORD, C_NAME_BAD } c_name_kind_t;
+
+/* What a name of a program is in C. */
+typedef struct c_name_t {
+    c_name_kind_t kind;
+    uint32_t index;      /* in the list of its kind */
+    str_t full;          /* the name in C */
+    const char *why_not; /* C_NAME_BAD: the message about it */
+} c_name_t;
+
+/* A header that a program imports. */
+typedef struct c_header_t {
+    const char *path;  /* without `c/` and `.h`, as in `SDL3/SDL` */
+    map_t names;       /* what the program wrote -> index in `c_table_t.names` plus 1 */
+    const char *error; /* the header cannot be read, or NULL */
+    /* What finds the library: options for the linker, as in `-lsqlite3`. */
+    const char **libs;
+    uint32_t nlibs;
+} c_header_t;
+
+typedef struct c_table_t {
+    arena_t *arena;
+    array_t(c_type_t) types;
+    array_t(c_record_t) records;
+    array_t(c_fn_t) fns;
+    array_t(c_const_t) consts;
+    array_t(c_name_t) names;
+    array_t(c_header_t) headers;
+    map_t type_ids;   /* key of a type -> its id plus 1 */
+    map_t record_ids; /* name of a struct -> its index plus 1 */
+    /* Every name that the program has after a `.`: only such fields are of use. */
+    map_t fields;
+    bool oom;
+} c_table_t;
+
+c_table_t *c_table_new(arena_t *arena);
+
+/*
+ * Reads the header `path` for the names in `used`, whose values are not looked at. The new entry
+ * of `c_table_t.headers` says in `error` if that does not work. Returns its index, or UINT32_MAX
+ * when out of memory.
+ */
+uint32_t c_read_header(c_table_t *table, const char *path, const map_t *used);
+
+/* What `name` is in the header, or NULL if the program was not seen to use it. */
+const c_name_t *c_find_name(const c_table_t *table, uint32_t header, str_t name);
+
+/* The type of pointers to `of`. */
+c_type_id_t c_pointer_to(c_table_t *table, c_type_id_t of);
+
+#endif

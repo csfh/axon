@@ -28,6 +28,7 @@
 #include "base/array.h"
 #include "base/map.h"
 #include "base/str.h"
+#include "cheader/cheader.h"
 #include "syntax/ast.h"
 #include "syntax/lexer.h"
 
@@ -77,6 +78,8 @@ typedef struct xo_module_t {
     bool is_virtual_runtime;  /* true only for the virtual `runtime` module */
     bool is_entry;            /* true for module 0 (the user entry file) */
     bool loading;             /* cycle detection flag during DFS */
+    bool is_c;                /* true for a C header, as in `/ c/sqlite3` */
+    uint32_t c_header;        /* for `is_c`: its index in `module_graph_t.c->headers` */
 
     /* Parsed source files (sorted by filename for directory modules). */
     mod_file_array_t files;
@@ -89,6 +92,11 @@ typedef struct xo_module_t {
 } xo_module_t;
 
 typedef array_t(xo_module_t) xo_module_array_t;
+
+/* False for the `runtime` and for C headers, whose names the compiler knows itself. */
+static inline bool module_has_source(const xo_module_t *mod) {
+    return !mod->is_virtual_runtime && !mod->is_c;
+}
 
 /*
  * Loaded module graph plus the merged `ast_t` passed to `check_modules()`.
@@ -107,6 +115,9 @@ typedef struct module_graph_t {
 
     /* Per-file source spans inside merged `ast` (for diagnostic paths). */
     mod_src_span_array_t file_spans;
+
+    /* What the program uses of C, or NULL if it imports no C header. */
+    c_table_t *c;
 
     /* Merged AST covering all loaded modules (entry file's AST_FILE at node 0). */
     ast_t ast;

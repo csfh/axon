@@ -35,7 +35,7 @@ bool mod_merge_modules_ast(module_graph_t *g) {
 
     for (size_t mi = 0; mi < g->modules.len; mi++) {
         const xo_module_t *m = &g->modules.items[mi];
-        if (m->is_virtual_runtime) continue;
+        if (!module_has_source(m)) continue;
         size_t dir_stmts = 0;
         for (size_t fi = 0; fi < m->files.len; fi++) {
             const mod_file_t *mf = &m->files.items[fi];
@@ -76,7 +76,7 @@ bool mod_merge_modules_ast(module_graph_t *g) {
     /* Map import_node in each module by shifting with its owning file's node_base. */
     for (size_t mi = 0; mi < g->modules.len; mi++) {
         xo_module_t *m = &g->modules.items[mi];
-        if (m->is_virtual_runtime) continue;
+        if (!module_has_source(m)) continue;
 
         /* Track import node base offset per file (matching source order). */
         uint32_t imp_idx = 0;
@@ -289,6 +289,9 @@ module_graph_t loader_load(arena_t *arena, const char *entry_path, str_t entry_s
 
     module_id_array_t topo_buf = {0};
     (void)mod_load_module_recursive(&g, 0, &topo_buf);
+    if (g.c != nullptr && g.ok) {
+        mod_read_c_headers(&g);
+    }
     if (g.oom) {
         return g;
     }

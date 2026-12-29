@@ -84,6 +84,9 @@ TEST_LIB_OBJS  := $(patsubst src/%.c,$(BUILD)/debug/test_obj/%.o,$(filter-out sr
 TEST_OBJS      := $(patsubst tests/unit/%.c,$(BUILD)/debug/tests/unit/%.o,$(TEST_SRCS))
 TEST_BINS      := $(TEST_OBJS:.o=)
 
+# The C library that tests call from xo (tests/c), where pkg-config finds it.
+TEST_C := $(BUILD)/tests/c/things.pc
+
 RELEASE_FLAGS_STAMP := $(BUILD)/.flags
 DEBUG_FLAGS_STAMP   := $(BUILD)/debug/.flags
 TEST_FLAGS_STAMP    := $(BUILD)/debug/test_obj/.flags
@@ -164,12 +167,18 @@ $(TEST_BINS): $(BUILD)/debug/tests/unit/%: $(BUILD)/debug/tests/unit/%.o $(TEST_
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(filter-out Makefile %/.flags,$^) $(LDLIBS)
 
+$(TEST_C): tests/c/things.c tests/c/things.h tests/c/things.pc.in Makefile $(RELEASE_FLAGS_STAMP)
+	@mkdir -p $(@D)/include
+	$(CC) $(CFLAGS) -shared -fPIC -o $(@D)/libthings.so tests/c/things.c
+	cp tests/c/things.h $(@D)/include/
+	sed 's|@DIR@|$(abspath $(@D))|' tests/c/things.pc.in > $@
+
 # Runs every unit-test binary, the CLI/cache/watch tests, and the golden
 # test suites (tests/golden/*.sh), all at once (tests/run_suites.sh),
 # then prints each suite's output in this order. Golden tests use the
 # sanitized binary; `xo verify` is tested on the release one too.
-test: $(TEST_BINS) $(BUILD)/debug/xo $(BUILD)/xo $(RT_OBJ)
-	@./tests/run_suites.sh $(TEST_BINS) \
+test: $(TEST_BINS) $(BUILD)/debug/xo $(BUILD)/xo $(RT_OBJ) $(TEST_C)
+	@PKG_CONFIG_PATH=$(abspath $(BUILD)/tests/c) ./tests/run_suites.sh $(TEST_BINS) \
 		'./tests/cli.sh $(BUILD)/debug/xo' \
 		'./tests/cache.sh $(BUILD)/debug/xo' \
 		'./tests/watch.sh $(BUILD)/debug/xo' \

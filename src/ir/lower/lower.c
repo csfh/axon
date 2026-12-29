@@ -354,7 +354,7 @@ static void lower_fn(lower_t *l, const fn_instance_t *inst, ir_fn_t *fn) {
         for (uint32_t ti = 0; ti < mods->ntopo && !l->oom && l->error == nullptr; ti++) {
             module_id_t mi = mods->topo_order[ti];
             const xo_module_t *mod = &mods->modules.items[mi];
-            if (mod->is_entry || mod->is_virtual_runtime) {
+            if (mod->is_entry || !module_has_source(mod)) {
                 continue;
             }
             lw_lower_stmts(l, mod->file_node);

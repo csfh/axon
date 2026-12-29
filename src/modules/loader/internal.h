@@ -28,5 +28,10 @@ module_id_t mod_find_or_create_module(module_graph_t *g, const char *key,
 bool mod_load_module_recursive(module_graph_t *g, module_id_t mod_id,
                                module_id_array_t *topo_buf);
 bool mod_merge_modules_ast(module_graph_t *g);
+/* The module for the C header that `path`, which starts with `c/`, names; see loader/c.c. */
+module_id_t mod_import_c(module_graph_t *g, const xo_module_t *importer, const mod_file_t *file,
+                         node_id_t node, str_t path);
+/* Reads the C headers, once all files are loaded and it is known what they use. */
+void mod_read_c_headers(module_graph_t *g);
 
 #endif

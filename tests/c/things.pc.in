@@ -1,0 +1,5 @@
+Name: things
+Description: What the tests of xo call
+Version: 1
+Cflags: -I@DIR@/include
+Libs: -L@DIR@ -lthings

@@ -439,7 +439,7 @@ static void walk_instance(purity_t *p, const fn_instance_t *inst) {
         if (k->c->names.mods != nullptr) {
             const module_graph_t *mods = k->c->names.mods;
             for (uint32_t i = 0; i < mods->modules.len; i++) {
-                if (mods->modules.items[i].is_virtual_runtime || mods->modules.items[i].is_entry) {
+                if (!module_has_source(&mods->modules.items[i]) || mods->modules.items[i].is_entry) {
                     continue;
                 }
                 walk(p, &tree, mods->modules.items[i].file_node, false);

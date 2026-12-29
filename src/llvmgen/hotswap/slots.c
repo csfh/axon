@@ -462,7 +462,7 @@ void hs_collect_watch_paths(xo_hotswap_t *hs, const module_graph_t *mods) {
     size_t cap = 0;
     for (size_t mi = 0; mi < mods->modules.len; mi++) {
         const xo_module_t *m = &mods->modules.items[mi];
-        if (m->is_std || m->is_virtual_runtime) {
+        if (m->is_std || !module_has_source(m)) {
             continue;
         }
         for (size_t fi = 0; fi < m->files.len; fi++) {

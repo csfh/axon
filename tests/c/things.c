@@ -1,0 +1,265 @@
+/*
+ * tests/c/things.c - See things.h.
+ */
+
+#include "things.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+struct things_box {
+    char *name;
+    int value;
+};
+
+int things_counter = 1;
+static int calls = 0;
+static int open_boxes = 0;
+
+int things_add(int a, int b) { return a + b; }
+int8_t things_i8(int8_t v) { return v; }
+int16_t things_i16(int16_t v) { return v; }
+int32_t things_i32(int32_t v) { return v; }
+int64_t things_i64(int64_t v) { return v; }
+uint8_t things_ui8(uint8_t v) { return v; }
+uint16_t things_ui16(uint16_t v) { return v; }
+uint32_t things_ui32(uint32_t v) { return v; }
+uint64_t things_ui64(uint64_t v) { return v; }
+float things_f32(float v) { return v; }
+double things_f64(double v) { return v; }
+bool things_not(bool v) { return !v; }
+char things_char(char v) { return v; }
+long things_long(long v) { return v; }
+
+things_color_t things_next_color(things_color_t color) {
+    return color == THINGS_CYAN ? THINGS_PINK : THINGS_CYAN;
+}
+
+double things_mix(int8_t a, double b, uint16_t c, float d, int64_t e, bool f, uint8_t g, float h,
+                  int32_t i, double j, int16_t k, uint64_t l) {
+    return a + 2 * b + 3 * c + 4 * d + 5 * (double)e + 6 * f + 7 * g + 8 * h + 9 * i + 10 * j +
+           11 * k + 12 * (double)l;
+}
+
+void things_nothing(void) { calls++; }
+int things_calls(void) { return calls; }
+
+size_t things_length(const char *text) { return text == NULL ? 999 : strlen(text); }
+
+const char *things_name(int which) {
+    static const char *const NAMES[] = {"zero", "", "größe"};
+    return which < 0 || which > 2 ? NULL : NAMES[which];
+}
+
+const unsigned char *things_uname(int which) {
+    return (const unsigned char *)things_name(which);
+}
+
+const uint8_t *things_data(int *len) {
+    static const uint8_t DATA[] = {1, 0, 255, 7};
+    *len = 4;
+    return DATA;
+}
+
+char *things_make_text(const char *text, int times) {
+    size_t len = strlen(text);
+    char *made = malloc(len * (size_t)times + 1);
+    for (int i = 0; i < times; i++) {
+        memcpy(made + len * (size_t)i, text, len);
+    }
+    made[len * (size_t)times] = '\0';
+    return made;
+}
+
+void things_free(void *p) { free(p); }
+int things_same_text(const char *a, const char *b) { return strcmp(a, b) == 0; }
+
+int things_sum_bytes(const void *data, size_t len) {
+    return things_sum_uchars(data, len);
+}
+
+int things_sum_uchars(const unsigned char *data, size_t len) {
+    int sum = 0;
+    for (size_t i = 0; i < len; i++) {
+        sum += data[i];
+    }
+    return sum;
+}
+
+int things_open(const char *name, int value, things_box **out) {
+    if (name[0] == '\0') {
+        *out = NULL;
+        return 1;
+    }
+    things_box *box = malloc(sizeof *box);
+    box->name = things_make_text(name, 1);
+    box->value = value;
+    *out = box;
+    open_boxes++;
+    return THINGS_OK;
+}
+
+int things_value(const things_box *box) { return box == NULL ? -1 : box->value; }
+void things_set(things_box *box, int value) { box->value = value; }
+const char *things_box_name(things_box *box) { return box == NULL ? NULL : box->name; }
+
+int things_close(things_box *box) {
+    if (box != NULL) {
+        free(box->name);
+        free(box);
+        open_boxes--;
+    }
+    return THINGS_OK;
+}
+
+int things_open_boxes(void) { return open_boxes; }
+things_lid *things_find_lid(things_box *box) { return (things_lid *)box; }
+void *things_any(things_box *box) { return box; }
+
+int things_done(things_box *box, things_done_fn done) {
+    (void)box;
+    return done == THINGS_KEEP ? 0 : done == THINGS_COPY ? -1 : 1;
+}
+
+bool things_size(int *w, int *h) {
+    if (w != NULL) {
+        *w = 640;
+    }
+    if (h != NULL) {
+        *h = 480;
+    }
+    return true;
+}
+
+void things_all(int8_t *a, uint16_t *b, int64_t *c, float *d, double *e, bool *f, uint64_t *g) {
+    *a = -8;
+    *b = 65535;
+    *c = INT64_MIN;
+    *d = 1.5f;
+    *e = 0.1;
+    *f = true;
+    *g = UINT64_MAX;
+}
+
+void things_double(int *v) { *v *= 2; }
+void things_tail(const char *text, const char **tail) { *tail = strchr(text, ' '); }
+
+void things_fill(int32_t *list, size_t len) {
+    for (size_t i = 0; i < len; i++) {
+        list[i] = (int32_t)(i * i);
+    }
+}
+
+int64_t things_total(const int32_t *list, size_t len) {
+    int64_t sum = 0;
+    for (size_t i = 0; i < len; i++) {
+        sum += list[i];
+    }
+    return sum;
+}
+
+double things_average(const double *list, int len) {
+    double sum = 0;
+    for (int i = 0; i < len; i++) {
+        sum += list[i];
+    }
+    return len == 0 ? 0 : sum / len;
+}
+
+int things_same_place(int *place) {
+    static int *first = NULL;
+    first = *place == 0 ? place : first;
+    *place += place == first ? 1 : 100;
+    return *place;
+}
+
+float things_area(const things_point *size) { return size == NULL ? -1 : size->x * size->y; }
+
+void things_move(things_rect *rect, float dx, float dy) {
+    rect->at.x += dx;
+    rect->at.y += dy;
+}
+
+void things_describe(const things_rect *rect, char *to, size_t len) {
+    snprintf(to, len, "%g %g %d %g %d %d %d", (double)rect->at.x, (double)rect->at.y, rect->kind,
+             rect->weight, rect->on, rect->box != NULL, (int)rect->color);
+}
+
+void things_make_rect(things_rect *out) {
+    *out = (things_rect){
+        .at = {1.5f, -2.5f}, .kind = -3, .weight = 0.25, .on = true, .color = THINGS_PINK};
+}
+
+bool things_next_event(things_event *event) {
+    static int turn = 0;
+    memset(event, 0, sizeof *event);
+    switch (turn++ % 3) {
+    case 0:
+        event->key = (things_key_event){.type = 1, .code = 513, .down = true};
+        return true;
+    case 1:
+        event->move = (things_move_event){.type = 2, .to = {3, 4}, .who = "mouse"};
+        return true;
+    default:
+        return false;
+    }
+}
+
+const things_picture *things_picture_of(int size) {
+    static const uint8_t PIXELS[] = {10, 20, 30, 40, 50, 60};
+    static things_picture second = {.w = 1, .h = 1, .pixels = PIXELS + 5};
+    static things_picture first = {.w = 3,
+                                   .h = 2,
+                                   .pixels = PIXELS,
+                                   .next = &second,
+                                   .sizes = {4, 5, 6, 7},
+                                   .odd = 5,
+                                   .center = {1.5f, 1}};
+    return size == 0 ? NULL : &first;
+}
+
+float things_sum_points(const things_point *points, int len) {
+    float sum = 0;
+    for (int i = 0; i < len; i++) {
+        sum += points[i].x + 10 * points[i].y;
+    }
+    return sum;
+}
+
+const bool *things_keys(int *len) {
+    static const bool KEYS[THINGS_MANY] = {[3] = true, [99] = true};
+    if (len != NULL) {
+        *len = THINGS_MANY;
+    }
+    return KEYS;
+}
+
+int things_label(things_labeled *what) {
+    strcpy(what->label, "abc");
+    what->after = what->id + 1;
+    return (int)sizeof *what;
+}
+
+void things_tighten(things_tight *t) { t->b = 1; }
+
+int things_print(const char *format, ...) {
+    va_list ap;
+    va_start(ap, format);
+    int n = vprintf(format, ap);
+    va_end(ap);
+    return n;
+}
+
+things_point things_origin(void) { return (things_point){0, 0}; }
+float things_length_of(things_point p) { return p.x + p.y; }
+long double things_long_double(long double v) { return v; }
+
+int things_each(int (*call)(int), int times) {
+    int sum = 0;
+    for (int i = 0; i < times; i++) {
+        sum += call(i);
+    }
+    return sum;
+}

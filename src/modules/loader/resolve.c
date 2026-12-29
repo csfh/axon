@@ -160,10 +160,15 @@ static module_id_t resolve_and_load_import(module_graph_t *g, const xo_module_t 
         return sid;
     }
 
-    /* 3. Relative file or directory module (`./...` or `../...`). */
+    /* 3. C headers (`c/...`). */
+    if (!is_rel && imp_path.len > 2 && strncmp(imp_path.ptr, "c/", 2) == 0) {
+        return mod_import_c(g, importer, imp_file, imp_node, imp_path);
+    }
+
+    /* 4. Relative file or directory module (`./...` or `../...`). */
     if (!is_rel) {
         mod_report_at_node(g, imp_file->path, &imp_file->ast, imp_node,
-                       "cannot resolve import '%.*s' (use './', '../', or 'std/')",
+                       "cannot resolve import '%.*s' (use './', '../', 'std/', or 'c/')",
                        STR_ARG(imp_path));
         return MODULE_NONE;
     }

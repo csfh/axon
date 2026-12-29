@@ -2019,7 +2019,7 @@ void ck_check_stmts(checker_t *k, node_id_t block) {
         for (uint32_t ti = 0; ti < mods->ntopo && !k->c->oom; ti++) {
             module_id_t mi = mods->topo_order[ti];
             const xo_module_t *mod = &mods->modules.items[mi];
-            if (mod->is_entry || mod->is_virtual_runtime) {
+            if (mod->is_entry || !module_has_source(mod)) {
                 continue;
             }
             node_list_t mstmts = ast_kids(k->c->ast, mod->file_node);
