@@ -1,0 +1,71 @@
+; Functions that wrap the function they were given and call themselves with it.
+/ std/io
+$ base = 10
+$ start = (x) {
+  ^ x + base
+}
+$ nest = (f, n) {
+  ? n == 0 {
+    ^ f(0)
+  }
+  ^ nest((x) {
+    ^ f(x) + 1
+  }, n - 1)
+}
+io.print(nest(start, 3))
+
+; The function is called after the recursion.
+$ late = (f, n) {
+  ? n > 0 {
+    ^ late((x) {
+      ^ f(x) + n
+    }, n - 1)
+  }
+  ^ f(0)
+}
+io.print(late(start, 3))
+
+; Two functions that call each other.
+$ ping = (f, n) {
+  ? n == 0 {
+    ^ f(0)
+  }
+  ^ pong((x) {
+    ^ f(x) + n
+  }, n - 1)
+}
+$ pong = (f, n) {
+  ? n == 0 {
+    ^ f(0)
+  }
+  ^ ping((x) {
+    ^ f(x) * 2
+  }, n - 1)
+}
+io.print(ping(start, 4))
+
+; What to do next is a function: for two types, and called only from inside others.
+$ fold = (xs, i, k) {
+  ? i == xs.len {
+    ^ k(xs[0])
+  }
+  ^ fold(xs, i + 1, (r) {
+    ^ k(r + xs[i])
+  })
+}
+$ half = 0.5
+io.print(fold([1, 2, 3], 0, start))
+io.print(fold([1.0, 2.0], 0, (r) {
+  ^ r + half
+}))
+$ fib = (n, k) {
+  ? n < 2 {
+    ^ k(n)
+  }
+  ^ fib(n - 1, (l) {
+    ^ fib(n - 2, (r) {
+      ^ k(l + r)
+    })
+  })
+}
+io.print(fib(12, start))

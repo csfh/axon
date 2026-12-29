@@ -32,6 +32,8 @@ typedef struct fn_group_t {
     bool has_args;
     bool has_error;
     bool arity_mismatch;
+    /* Members whose return type is not known do not count: they wait for this group. */
+    bool settle;
     type_id_t *args;
     type_id_t resolved_closure;
     uint32_t merged_into;
@@ -161,6 +163,9 @@ typedef struct checker_t {
     /* Per-`closure_id` spawned-error summary for indirect calls through erased closures. */
     closure_spawn_array_t closure_spawns;
 
+    /* Set once nothing else is left to find out: see ck_settle_closures(). */
+    bool spawns_settled;
+
     /* Per-symbol callable/union type hint (for `~` promotion across re-checks). */
     /* Structural canonicalization map for anonymous `{ k: v }` objects -> shape_id_t. */
     map_t anon_shapes;
@@ -282,7 +287,8 @@ node_id_t ck_non_constant(const checker_t *k, node_id_t id);
 void ck_check_constant(checker_t *k, node_id_t item);
 type_id_t ck_symbol_type(checker_t *k, symbol_id_t symbol);
 void ck_check_stmts(checker_t *k, node_id_t block);
-fn_instance_t *ck_specialize(checker_t *k, node_id_t at, node_id_t fn, const type_id_t *args,
+/* The instance of the function with the type `fn_type` for `args`; see specialize.c. */
+fn_instance_t *ck_specialize(checker_t *k, node_id_t at, type_id_t fn_type, const type_id_t *args,
                              uint32_t nargs);
 fn_instance_t *ck_specialize_caps(checker_t *k, node_id_t at, node_id_t fn,
                                   const type_id_t *args, uint32_t nargs,
@@ -290,9 +296,8 @@ fn_instance_t *ck_specialize_caps(checker_t *k, node_id_t at, node_id_t fn,
 bool ck_is_callable_type(const type_table_t *types, type_id_t ty);
 type_id_t ck_collect_cap_types(checker_t *k, node_id_t fn_node,
                                const type_id_t **out_caps, uint32_t *out_ncaps);
-bool ck_lookup_fn_caps(checker_t *k, node_id_t fn_node,
-                       const type_id_t **out_caps, uint32_t *out_ncaps,
-                       bool *out_unknown);
+/* The type of the function `fn_node` as `k->inst` sees it, or TYPE_UNKNOWN or TYPE_ERROR. */
+type_id_t ck_fn_type(checker_t *k, node_id_t fn_node);
 bool ck_fn_has_captures(const checker_t *k, node_id_t fn_node);
 bool ck_type_has_pending(const type_table_t *types, type_id_t ty);
 type_id_t ck_unwrap_pending(checker_t *k, type_id_t ty);
@@ -303,6 +308,13 @@ type_id_t ck_coerce_expr_to_closure(checker_t *k, node_id_t expr, type_id_t expr
 type_id_t ck_unify_callable(checker_t *k, node_id_t at, type_id_t a, type_id_t b);
 type_id_t ck_wrap_escaping_closure(checker_t *k, node_id_t expr, type_id_t ty,
                                    type_id_t hint);
+/*
+ * Checks `arg` of a call. A function that captured an earlier version of
+ * itself, as when a recursive function wraps the one it was given, is passed
+ * as a closure: else each turn of the recursion would have a type of its own.
+ */
+type_id_t ck_check_arg(checker_t *k, node_id_t arg);
+
 type_id_t ck_call_pending_group(checker_t *k, node_id_t at, type_id_t callee,
                                 const type_id_t *args, uint32_t nargs);
 void ck_record_coerced_target(checker_t *k, node_id_t expr, type_id_t fn_ty,
@@ -311,6 +323,12 @@ void ck_register_closure_member(checker_t *k, type_id_t closure_ty, instance_id_
 void ck_sync_closure_spawns(checker_t *k);
 void ck_propagate_closure_spawns(checker_t *k, type_id_t closure_ty);
 void ck_closure_spawn_status(checker_t *k, type_id_t closure_ty, bool *out_err, bool *out_unk);
+/*
+ * For when no check finds out more. A function can wait for itself, as when a
+ * closure in a list calls another from the same list: what it starts and
+ * returns is then what is known without it. True if that settled something.
+ */
+bool ck_settle_closures(checker_t *k);
 void ck_finalize_fn_groups(checker_t *k);
 bool ck_is_map_like(const type_table_t *types, type_id_t ty);
 bool ck_is_valid_map_key(const type_table_t *types, type_id_t ty, uint32_t depth);

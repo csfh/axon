@@ -1,0 +1,36 @@
+instance 0 <main>() -> unit
+  #2 bind_item: i64 $ sym 1 n slot 0:1
+  #4 number: i64
+  #6 bind_item: <error> $ sym 4 fs slot 0:2
+  #8 list: <error>
+  #9 function: fn#9
+  #17 bind_item: <error> $ sym 5 f slot 0:3
+  #19 ident: <error> sym 4 fs
+  #20 index: <error>
+  #21 number: i64
+  #23 bind_item: <error> $ sym 0 h slot 0:0
+  #25 function: <error>
+  #37 bind_item: <error> $ sym 9 gs slot 0:4
+  #39 list: <error>
+  #40 ident: <error> sym 0 h
+  #41 ident: <error> sym 5 f
+  #43 bind_item: <error> $ sym 10 g slot 0:5
+  #45 ident: <error> sym 9 gs
+  #46 index: <error>
+  #47 number: i64
+  #49 bind_item: <error>
+  #51 ident: <error> sym 10 g
+  #52 call: <error>
+  #53 number: i64
+instance 1 <fn#9>(i64) -> i64
+  #10 ident: i64 param sym 2 x slot 1:0
+  #13 ident: i64 sym 2 x
+  #14 ident: i64 sym 3 n
+  #15 binary: i64
+instance 2 h(i64) -> str
+  #26 ident: i64 param sym 6 x slot 2:0
+  #29 bind_item: <error> $ sym 8 r slot 2:2
+  #31 ident: <error> sym 7 f
+  #32 call: <error>
+  #33 ident: i64 sym 6 x
+  #35 string: str

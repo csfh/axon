@@ -201,9 +201,9 @@ void ck_record_spawned_task(checker_t *k, symbol_id_t sym, type_id_t err_ty) {
     effect_ctx_t *jb = find_join_block(k);
     if (err_ty == TYPE_UNKNOWN) {
         if (jb != nullptr) {
-            jb->saw_spawn_unknown = true;
+            jb->saw_spawn_unknown = !k->spawns_settled;
         } else {
-            k->fn_spawn_unknown = true;
+            k->fn_spawn_unknown = !k->spawns_settled;
         }
         ck_saw_unknown(k);
         return;
@@ -1404,7 +1404,7 @@ static void check_spawn(checker_t *k, node_id_t id, const ast_node_t *node) {
         }
         if (call_ret == TYPE_ERROR) {
             task_ty = TYPE_ERROR;
-        } else if (call_ret == TYPE_UNKNOWN || child_unk) {
+        } else if (call_ret == TYPE_UNKNOWN || (child_unk && !k->spawns_settled)) {
             task_ty = TYPE_UNKNOWN;
             ck_saw_unknown(k);
         } else {

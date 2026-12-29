@@ -1,0 +1,166 @@
+; Functions that captured other functions are kept, returned and passed on.
+/ std/io
+% button {
+  $ label
+  $ on_click
+}
+$ text = (name) {
+  $ full = "{name}!"
+  ^ (x) {
+    ^ "{full} {x}"
+  }
+}
+$ quoted = (f) {
+  ^ (x) {
+    $ s = f(x)
+    ^ "<{s}>"
+  }
+}
+
+; Around one that was itself returned, and around the result again.
+$ once = quoted(text("ann"))
+$ twice = quoted(once)
+io.print(once(1))
+io.print(twice(2))
+
+; In a list, a field and a tuple, inside a function that got it as an argument.
+$ keep = (f) {
+  $ fs = [f]
+  ^ fs[0]
+}
+$ wrap = (g) {
+  ^ keep((x) {
+    ^ g(x) + 1
+  })
+}
+$ make = (label, f) {
+  ^ button{ label: label, on_click: (n) {
+    ^ f(n) + 1
+  } }
+}
+$ compose = (f, g) {
+  ^ (x) {
+    ^ g(f(x))
+  }
+}
+$ n = 3
+$ triple = (x) {
+  ^ x * n
+}
+$ kept = wrap(triple)
+$ b = make("ok", kept)
+$ both = compose(triple, b.on_click)
+$ four = compose(both, both)
+io.print("{kept(4)} {b.label} {b.on_click(4)} {both(1)} {four(1)}")
+
+; One of two, picked by a branch, and a name that gets another function.
+$ pick = (double, f) {
+  ~ out = (x) {
+    ^ f(x) + 100
+  }
+  ? double {
+    ~ out = (x) {
+      ^ f(x) * 2
+    }
+  }
+  ^ out
+}
+$ p = pick(|, triple)
+$ q = pick(_, triple)
+io.print("{p(5)} {q(5)}")
+
+; A closure that calls another of the same type, on its own, in a list and in a task.
+~ m = triple
+~ m = (x) {
+  ^ kept(x) + triple(x)
+}
+$ row = [m, kept]
+~ sum = 0
+* f: row {
+  ~ sum = sum + f(2)
+}
++ t = m(2)
++ u = kept(2)
+- mt = t
+- ut = u
+io.print("{sum} {mt} {ut}")
+
+; Functions with names, in tuples: with captures, without, and some more than once.
+$ inc = (x) {
+  ^ x + 1
+}
+$ dbl = (x) {
+  ^ x * 2
+}
+$ table = [("inc", inc), ("inc", inc), ("dbl", dbl)]
+* (name, f): table {
+  io.print("{name} {f(5)}")
+}
+~ ops = [("triple", (x) {
+  ^ triple(x)
+})]
+~ ops[] = ("kept", (x) {
+  ^ kept(x)
+})
+* (name, f): ops {
+  io.print("{name} {f(5)}")
+}
+$ named = (first) {
+  ? first {
+    ^ ("first", (x) {
+      ^ x + n
+    })
+  }
+  ^ ("other", (x) {
+    ^ x - n
+  })
+}
+$ (n1, f1) = named(|)
+$ (n2, f2) = named(_)
+io.print("{n1} {f1(5)} {n2} {f2(5)}")
+
+; A function in one that is itself captured: what they share is released once.
+$ call = (f) {
+  ^ f(1)
+}
+$ add = (f) {
+  $ h = (x) {
+    $ g = (y) {
+      ^ f(y) + 1
+    }
+    ^ g(x)
+  }
+  $ s = call(h)
+  ^ (y) {
+    ^ f(y) + s
+  }
+}
+$ deep = add(add(add(triple)))
+io.print("{deep(9)} {deep(9)}")
+~ last = text("none")
+* i: 0..100 {
+  $ w = quoted(text("n{i}"))
+  $ ws = [w, (x) {
+    $ s = w(x)
+    ^ "[{s}]"
+  }]
+  ~ last = ws[1]
+}
+io.print(last(7))
+
+; Under another name it is a value, which outlives the function that made it.
+$ handed = (k) {
+  $ a = (x) {
+    ^ x + k
+  }
+  $ c = a
+  $ b = () {
+    ^ [c]
+  }
+  ^ b()
+}
+$ h5 = handed(5)
+$ h70 = handed(70)
+$ g5 = h5[0]
+$ g70 = h70[0]
+io.print("{g5(1)} {g70(1)}")

@@ -8,15 +8,6 @@
 #include <inttypes.h>
 #include <string.h>
 
-static bool same_types(const type_id_t *a, const type_id_t *b, uint32_t n) {
-    for (uint32_t i = 0; i < n; i++) {
-        if (a[i] != b[i]) {
-            return false;
-        }
-    }
-    return true;
-}
-
 static uint32_t fn_nparams(const checker_t *k, node_id_t fn_node) {
     uint32_t fi = k->c->names.fn_index[fn_node];
     if (fi == UINT32_MAX) {
@@ -176,6 +167,15 @@ static bool type_has_pending_rec(const type_table_t *types, type_id_t ty, uint32
         }
         return false;
     }
+    case TYPE_KIND_FN: {
+        fn_sig_t sig = type_fn_sig(types, ty);
+        for (uint32_t i = 0; i < sig.ncaps; i++) {
+            if (type_has_pending_rec(types, sig.caps[i], depth + 1)) {
+                return true;
+            }
+        }
+        return false;
+    }
     case TYPE_KIND_CLOSURE: {
         const closure_sig_t *cs = type_closure_sig(types, ty);
         if (cs == nullptr) {
@@ -310,6 +310,29 @@ static type_id_t unwrap_pending_rec(checker_t *k, type_id_t ty, bool finalizing,
             return mty;
         }
         return ty;
+    }
+    if (t->kind == TYPE_KIND_FN) {
+        fn_sig_t sig = type_fn_sig(&k->c->types, ty);
+        if (!type_has_pending_rec(&k->c->types, ty, depth)) {
+            return ty;
+        }
+        type_id_t *caps = ck_alloc_u32(k->c->arena, sig.ncaps);
+        if (caps == nullptr) {
+            ck_set_oom(k);
+            return TYPE_ERROR;
+        }
+        for (uint32_t i = 0; i < sig.ncaps; i++) {
+            caps[i] = unwrap_pending_rec(k, sig.caps[i], finalizing, depth + 1);
+            if (caps[i] == TYPE_ERROR) {
+                return TYPE_ERROR;
+            }
+        }
+        type_id_t fn = type_fn(&k->c->types, sig.node, caps, sig.ncaps);
+        if (fn == TYPE_NONE) {
+            ck_set_oom(k);
+            return TYPE_ERROR;
+        }
+        return fn;
     }
     if (t->kind == TYPE_KIND_LIST) {
         type_id_t inner = unwrap_pending_rec(k, t->elem_type, finalizing, depth + 1);
@@ -561,12 +584,7 @@ type_id_t ck_collect_cap_types(checker_t *k, node_id_t fn_node,
             saw_err = true;
         } else {
             ct = ck_unwrap_pending(k, ct);
-            if (type_is_fn_pending(&k->c->types, ct)) {
-                saw_unk = true;
-                ck_saw_unknown(k);
-            } else if (ct == TYPE_ERROR) {
-                saw_err = true;
-            }
+            saw_err = saw_err || ct == TYPE_ERROR;
         }
         caps[i] = ct;
     }
@@ -583,90 +601,79 @@ type_id_t ck_collect_cap_types(checker_t *k, node_id_t fn_node,
 }
 
 /*
- * Finds capture types for a `TYPE_KIND_FN(fn_node)` used in `k->inst`:
- * either directly owned by `k->inst`, or passed as a parameter from an
- * enclosing caller along `k->inst->caller`.
+ * Finds the types of what `fn_node` captures where `k->inst` names it: they
+ * are bindings of `k->inst`, or it captures them too. TYPE_NONE on success,
+ * TYPE_UNKNOWN when one is not known yet, else TYPE_ERROR.
  */
-bool ck_lookup_fn_caps(checker_t *k, node_id_t fn_node,
-                       const type_id_t **out_caps, uint32_t *out_ncaps,
-                       bool *out_unknown) {
-    *out_caps = nullptr;
-    *out_ncaps = 0;
-    *out_unknown = false;
-    if (!ck_fn_has_captures(k, fn_node)) {
-        return true;
-    }
-    uint32_t fi = k->c->names.fn_index[fn_node];
-    const fn_info_t *info = &k->c->names.fns.items[fi];
-    /* First check if the current instance is the closure's lexical parent. */
+static type_id_t visible_cap_types(checker_t *k, node_id_t fn_node, const type_id_t **out_caps,
+                                   uint32_t *out_ncaps) {
+    const fn_info_t *info = &k->c->names.fns.items[k->c->names.fn_index[fn_node]];
     if (k->inst->key.fn.node == info->parent_fn) {
-        type_id_t st = ck_collect_cap_types(k, fn_node, out_caps, out_ncaps);
-        if (st == TYPE_UNKNOWN) {
-            *out_unknown = true;
-            return false;
-        }
-        return st == TYPE_NONE;
+        return ck_collect_cap_types(k, fn_node, out_caps, out_ncaps);
     }
-    /* Next check if the current instance is a sibling/nested fn capturing the same root_syms. */
-    node_id_t cur_node = k->inst->key.fn.node;
-    const ast_t *main_ast = k->in_hole ? k->main_ast : k->c->ast;
-    uint32_t cur_fi = main_ast != nullptr && cur_node < main_ast->nodes.len
-                          ? k->c->names.fn_index[cur_node]
-                          : UINT32_MAX;
-    if (cur_fi != UINT32_MAX && k->c->names.fns.items[cur_fi].captures.len > 0) {
-        const fn_info_t *cur_info = &k->c->names.fns.items[cur_fi];
-        uint32_t ncaps = (uint32_t)info->captures.len;
-        type_id_t *caps = arena_alloc(k->c->arena, ncaps * sizeof(type_id_t));
-        if (caps == nullptr) {
-            ck_set_oom(k);
-            return false;
-        }
-        bool matched_all = true;
-        bool saw_unk = false;
-        for (uint32_t i = 0; i < ncaps; i++) {
-            symbol_id_t want_root = info->captures.items[i].root_sym;
-            bool found = false;
-            for (size_t j = 0; j < cur_info->captures.len; j++) {
-                if (cur_info->captures.items[j].root_sym == want_root) {
-                    type_id_t ct = k->inst->slot_types[cur_info->captures.items[j].slot_index];
-                    if (ct == TYPE_UNKNOWN) {
-                        saw_unk = true;
-                    } else if (ct == TYPE_NONE || ct == TYPE_ERROR) {
-                        matched_all = false;
-                    }
-                    caps[i] = ct;
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) {
-                matched_all = false;
-                break;
+    const fn_info_t *own = ck_inst_info(k, k->inst);
+    uint32_t ncaps = (uint32_t)info->captures.len;
+    type_id_t *caps = ck_alloc_u32(k->c->arena, ncaps);
+    if (caps == nullptr) {
+        ck_set_oom(k);
+        return TYPE_ERROR;
+    }
+    type_id_t status = TYPE_NONE;
+    for (uint32_t i = 0; i < ncaps; i++) {
+        caps[i] = TYPE_NONE;
+        for (size_t j = 0; j < own->captures.len && caps[i] == TYPE_NONE; j++) {
+            if (own->captures.items[j].root_sym == info->captures.items[i].root_sym) {
+                caps[i] = ck_unwrap_pending(
+                    k, k->inst->slot_types[own->captures.items[j].slot_index]);
             }
         }
-        if (matched_all) {
-            if (saw_unk) {
-                *out_unknown = true;
-                ck_saw_unknown(k);
-                return false;
-            }
-            *out_caps = caps;
-            *out_ncaps = ncaps;
+        if (caps[i] == TYPE_NONE || caps[i] == TYPE_ERROR) {
+            return TYPE_ERROR;
+        }
+        if (caps[i] == TYPE_UNKNOWN) {
+            status = TYPE_UNKNOWN;
+        }
+    }
+    *out_caps = caps;
+    *out_ncaps = ncaps;
+    return status;
+}
+
+type_id_t ck_fn_type(checker_t *k, node_id_t fn_node) {
+    const type_id_t *caps = nullptr;
+    uint32_t ncaps = 0;
+    if (ck_fn_has_captures(k, fn_node)) {
+        type_id_t status = visible_cap_types(k, fn_node, &caps, &ncaps);
+        if (status == TYPE_UNKNOWN) {
+            ck_saw_unknown(k);
+        }
+        if (status != TYPE_NONE) {
+            return status;
+        }
+    }
+    type_id_t type = type_fn(&k->c->types, fn_node, caps, ncaps);
+    if (type == TYPE_NONE) {
+        ck_set_oom(k);
+        return TYPE_ERROR;
+    }
+    return type;
+}
+
+/*
+ * Whether `g` has the function `fn_node` with captures of the types `caps`,
+ * as far as these are known by now.
+ */
+static bool group_has_member(checker_t *k, const fn_group_t *g, node_id_t fn_node,
+                             const type_id_t *caps, uint32_t ncaps) {
+    for (size_t i = 0; i < g->members.len; i++) {
+        const fn_group_member_t *m = &g->members.items[i];
+        uint32_t same = 0;
+        while (m->fn_node == fn_node && same < ncaps &&
+               ck_unwrap_pending(k, m->cap_types[same]) == ck_unwrap_pending(k, caps[same])) {
+            same++;
+        }
+        if (m->fn_node == fn_node && same == ncaps) {
             return true;
-        }
-    }
-    /* Otherwise walk active parameter capture metadata up the caller chain. */
-    for (const fn_instance_t *cur = k->inst; cur != nullptr;
-         cur = cur->caller == INSTANCE_NONE ? nullptr : k->c->instances.items[cur->caller]) {
-        if (cur->arg_cap_types != nullptr) {
-            for (uint32_t i = 0; i < cur->key.nargs; i++) {
-                if (type_fn_node(&k->c->types, cur->key.args[i]) == fn_node &&
-                    cur->arg_cap_types[i] != nullptr) {
-                    *out_caps = cur->arg_cap_types[i];
-                    *out_ncaps = cur->arg_ncaps[i];
-                    return true;
-                }
-            }
         }
     }
     return false;
@@ -674,12 +681,8 @@ bool ck_lookup_fn_caps(checker_t *k, node_id_t fn_node,
 
 static bool group_add_member(checker_t *k, fn_group_t *g, node_id_t fn_node,
                              const type_id_t *cap_types, uint32_t ncaps) {
-    for (size_t i = 0; i < g->members.len; i++) {
-        const fn_group_member_t *m = &g->members.items[i];
-        if (m->fn_node == fn_node && m->ncaps == ncaps &&
-            (ncaps == 0 || same_types(m->cap_types, cap_types, ncaps))) {
-            return true;
-        }
+    if (group_has_member(k, g, fn_node, cap_types, ncaps)) {
+        return true;
     }
     fn_group_member_t mem = {
         .fn_node = fn_node,
@@ -773,7 +776,7 @@ static type_id_t resolve_group(checker_t *k, node_id_t at, fn_group_t *g) {
         g->has_error = true;
         return TYPE_ERROR;
     }
-    if (saw_unk || ret == TYPE_NONE) {
+    if ((saw_unk && !g->settle) || ret == TYPE_NONE) {
         ck_saw_unknown(k);
         return g->self_type;
     }
@@ -850,17 +853,7 @@ type_id_t ck_coerce_fn_to_closure(checker_t *k, node_id_t at, type_id_t fn_ty,
                np, np == 1 ? "" : "s", buf);
         return TYPE_ERROR;
     }
-    const type_id_t *caps = nullptr;
-    uint32_t ncaps = 0;
-    bool unk = false;
-    if (!ck_lookup_fn_caps(k, fn_node, &caps, &ncaps, &unk)) {
-        if (unk) {
-            ck_saw_unknown(k);
-            return TYPE_UNKNOWN;
-        }
-        return TYPE_ERROR;
-    }
-    fn_instance_t *inst = ck_specialize_caps(k, at, fn_node, cs->params, cs->nparams, caps, ncaps);
+    fn_instance_t *inst = ck_specialize(k, at, fn_ty, cs->params, cs->nparams);
     if (inst == nullptr) {
         return TYPE_ERROR;
     }
@@ -908,7 +901,7 @@ static bool sync_one_closure_spawn_info(checker_t *k, closure_spawn_info_t *info
             continue;
         }
         const fn_instance_t *m = k->c->instances.items[mid];
-        if (m->spawned_unknown || m->state == INST_CHECKING) {
+        if (!k->spawns_settled && (m->spawned_unknown || !m->checked)) {
             any_unk = true;
         }
         for (size_t j = 0; j < m->spawned_err_types.len; j++) {
@@ -1019,28 +1012,24 @@ void ck_closure_spawn_status(checker_t *k, type_id_t closure_ty, bool *out_err, 
 
 void ck_record_coerced_target(checker_t *k, node_id_t expr, type_id_t fn_ty,
                               type_id_t closure_ty) {
-    node_id_t fn_node = type_fn_node(&k->c->types, fn_ty);
     const closure_sig_t *cs = type_closure_sig(&k->c->types, closure_ty);
-    if (fn_node == NODE_NONE || cs == nullptr) {
+    if (type_fn_node(&k->c->types, fn_ty) == NODE_NONE || cs == nullptr) {
         return;
     }
-    const type_id_t *caps = nullptr;
-    uint32_t ncaps = 0;
-    bool unk = false;
-    if (!ck_lookup_fn_caps(k, fn_node, &caps, &ncaps, &unk)) {
+    /* What it captured may have been unknown when the closure type was found. */
+    const fn_instance_t *target = ck_specialize(k, expr, fn_ty, cs->params, cs->nparams);
+    if (target == nullptr) {
         return;
     }
-    inst_key_t key = {
-        .fn = {.node = fn_node},
-        .args = cs->params,
-        .nargs = cs->nparams,
-        .cap_types = caps,
-        .ncaps = ncaps,
-    };
-    instance_id_t tid = check_find_instance(k->c, key);
-    if (tid == INSTANCE_NONE) {
+    type_id_t ret = ck_unwrap_pending(k, target->return_type);
+    if (ret != cs->ret && !type_is_sentinel(ret) && !ck_type_has_pending(&k->c->types, ret)) {
+        char a[32];
+        char b[32];
+        REPORT(k, expr, "incompatible function return types: %s and %s", ck_tname(k, ret, a),
+               ck_tname(k, cs->ret, b));
         return;
     }
+    instance_id_t tid = target->id;
     fn_instance_t *inst = k->inst;
     node_id_t cur = expr;
     while (cur != NODE_NONE) {
@@ -1149,10 +1138,8 @@ type_id_t ck_unify_callable(checker_t *k, node_id_t at, type_id_t a, type_id_t b
     } else {
         /* Reuse an existing group created at this same site across fixpoint passes. */
         for (uint32_t i = 0; i < k->fn_groups.len; i++) {
-            if (k->fn_groups.items[i].merged_into == UINT32_MAX &&
-                k->fn_groups.items[i].first_at == at &&
-                k->fn_groups.items[i].nparams == np_a) {
-                gid = i;
+            if (k->fn_groups.items[i].first_at == at && k->fn_groups.items[i].nparams == np_a) {
+                gid = group_root(k, i);
                 break;
             }
         }
@@ -1168,19 +1155,9 @@ type_id_t ck_unify_callable(checker_t *k, node_id_t at, type_id_t a, type_id_t b
     type_id_t pair[2] = {a, b};
     for (int p = 0; p < 2; p++) {
         type_id_t ty = pair[p];
-        if (type_fn_node(&k->c->types, ty) != NODE_NONE) {
-            node_id_t fn_node = type_fn_node(&k->c->types, ty);
-            const type_id_t *caps = nullptr;
-            uint32_t ncaps = 0;
-            bool unk = false;
-            if (!ck_lookup_fn_caps(k, fn_node, &caps, &ncaps, &unk)) {
-                if (unk) {
-                    ck_saw_unknown(k);
-                    return TYPE_UNKNOWN;
-                }
-                return TYPE_ERROR;
-            }
-            if (!group_add_member(k, &k->fn_groups.items[gid], fn_node, caps, ncaps)) {
+        fn_sig_t sig = type_fn_sig(&k->c->types, ty);
+        if (sig.node != NODE_NONE) {
+            if (!group_add_member(k, &k->fn_groups.items[gid], sig.node, sig.caps, sig.ncaps)) {
                 return TYPE_ERROR;
             }
         } else {
@@ -1222,43 +1199,22 @@ type_id_t ck_wrap_escaping_closure(checker_t *k, node_id_t expr, type_id_t ty,
     if (type_is_closure(&k->c->types, hint)) {
         return ck_coerce_expr_to_closure(k, expr, ty, hint);
     }
-    node_id_t fn_node = type_fn_node(&k->c->types, ty);
-    if (fn_node == NODE_NONE) {
+    fn_sig_t sig = type_fn_sig(&k->c->types, ty);
+    if (sig.node == NODE_NONE) {
         return ty;
     }
-    const type_id_t *caps = nullptr;
-    uint32_t ncaps = 0;
-    bool unk = false;
-    if (!ck_lookup_fn_caps(k, fn_node, &caps, &ncaps, &unk)) {
-        if (unk) {
-            ck_saw_unknown(k);
-            return TYPE_UNKNOWN;
-        }
-        return TYPE_ERROR;
-    }
+    node_id_t fn_node = sig.node;
+    const type_id_t *caps = sig.caps;
+    uint32_t ncaps = sig.ncaps;
     /* Reuse an existing group matching (fn_node, caps) at this site or as a singleton. */
     for (uint32_t gid = 0; gid < k->fn_groups.len; gid++) {
         fn_group_t *g = &k->fn_groups.items[gid];
-        bool match = false;
-        if (g->first_at == expr) {
-            uint32_t root = group_root(k, gid);
-            fn_group_t *rg = &k->fn_groups.items[root];
-            for (size_t m = 0; m < rg->members.len; m++) {
-                if (rg->members.items[m].fn_node == fn_node &&
-                    rg->members.items[m].ncaps == ncaps &&
-                    (ncaps == 0 || same_types(rg->members.items[m].cap_types, caps, ncaps))) {
-                    g = rg;
-                    match = true;
-                    break;
-                }
-            }
-        } else if (g->merged_into == UINT32_MAX && g->members.len == 1 &&
-                   g->members.items[0].fn_node == fn_node &&
-                   g->members.items[0].ncaps == ncaps &&
-                   (ncaps == 0 || same_types(g->members.items[0].cap_types, caps, ncaps))) {
-            match = true;
+        bool here = g->first_at == expr;
+        if (here) {
+            g = &k->fn_groups.items[group_root(k, gid)];
         }
-        if (match) {
+        if ((here || (g->merged_into == UINT32_MAX && g->members.len == 1)) &&
+            group_has_member(k, g, fn_node, caps, ncaps)) {
             type_id_t r = resolve_group(k, expr, g);
             if (type_is_closure(&k->c->types, r)) {
                 ck_record_coerced_target(k, expr, ty, r);
@@ -1279,6 +1235,32 @@ type_id_t ck_wrap_escaping_closure(checker_t *k, node_id_t expr, type_id_t ty,
         ck_record_coerced_target(k, expr, ty, r);
     }
     return r;
+}
+
+/* Whether the function type `type`, or one that it captured, captured the function `node`. */
+static bool captured_fn(const type_table_t *types, type_id_t type, node_id_t node) {
+    fn_sig_t sig = type_fn_sig(types, type);
+    for (uint32_t i = 0; i < sig.ncaps; i++) {
+        if (type_fn_node(types, sig.caps[i]) == node || captured_fn(types, sig.caps[i], node)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+type_id_t ck_check_arg(checker_t *k, node_id_t arg) {
+    type_id_t type = ck_unwrap_pending(k, ck_check_expr(k, arg));
+    node_id_t fn = type_fn_node(&k->c->types, type);
+    if (fn != NODE_NONE && captured_fn(&k->c->types, type, fn)) {
+        /* With a closure in it that is not known yet, this is a later turn: that one comes first. */
+        type = ck_type_has_pending(&k->c->types, type)
+                   ? TYPE_UNKNOWN
+                   : ck_wrap_escaping_closure(k, arg, type, TYPE_NONE);
+    }
+    if (ck_type_has_pending(&k->c->types, type)) {
+        ck_saw_unknown(k);
+    }
+    return type;
 }
 
 type_id_t ck_call_pending_group(checker_t *k, node_id_t at, type_id_t callee,
@@ -1322,6 +1304,26 @@ type_id_t ck_call_pending_group(checker_t *k, node_id_t at, type_id_t callee,
     }
     ck_saw_unknown(k);
     return common_ret != TYPE_NONE ? common_ret : TYPE_UNKNOWN;
+}
+
+bool ck_settle_closures(checker_t *k) {
+    bool settled = false;
+    for (size_t i = 0; i < k->c->instances.len && !k->spawns_settled; i++) {
+        fn_instance_t *inst = k->c->instances.items[i];
+        inst->saw_unknown = inst->saw_unknown || inst->spawned_unknown;
+        settled = settled || inst->spawned_unknown;
+    }
+    k->spawns_settled = k->spawns_settled || settled;
+    for (uint32_t gid = 0; gid < k->fn_groups.len && !k->c->oom; gid++) {
+        fn_group_t *g = &k->fn_groups.items[gid];
+        if (g->merged_into != UINT32_MAX || g->resolved_closure != TYPE_NONE || g->has_error ||
+            g->settle || (g->nparams > 0 && !g->has_args)) {
+            continue;
+        }
+        g->settle = true;
+        settled = type_is_closure(&k->c->types, resolve_group(k, g->first_at, g)) || settled;
+    }
+    return settled;
 }
 
 /*

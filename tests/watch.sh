@@ -524,6 +524,62 @@ else
     fail "watch_map_clean_sigterm_exit: rc=$mrc err=$(cat "$tmp_err")"
 fi
 
+# One function for several function arguments: each version goes on with its own code.
+fn_prog="$tmp_dir/fn_live.xo"
+write_fn_prog() {
+    cat <<EOF >"$fn_prog.new"
+/ std/io
+/ std/time
+
+\$ apply = (f, x) {
+  ^ f(x) + $1
+}
+\$ inc = (x) {
+  ^ x + 1
+}
+\$ dbl = (x) {
+  ^ x * 2
+}
+\$ n = 5
+~ i = 0
+* {
+  \$ k = i
+  \$ a = apply(inc, 10)
+  \$ b = apply(dbl, 10)
+  \$ c = apply((x) {
+    ^ x * n + k - k
+  }, 10)
+  io.print("fn {a} {b} {c}")
+  ~ i = i + 1
+  time.sleep_ms(25)
+}
+EOF
+    mv "$fn_prog.new" "$fn_prog"
+}
+write_fn_prog 0
+XO_CACHE_DIR="$tmp_cache" "$BIN" run --watch "$fn_prog" >"$tmp_out" 2>"$tmp_err" &
+fpid=$!
+waited=0
+while [ "$waited" -lt 100 ] && ! grep -q '^fn ' "$tmp_out" 2>/dev/null; do
+    sleep 0.05
+    waited=$((waited + 1))
+done
+write_fn_prog 1000
+waited=0
+while [ "$waited" -lt 100 ] && ! grep -q '^fn 1011 1020 1050$' "$tmp_out" 2>/dev/null; do
+    sleep 0.05
+    waited=$((waited + 1))
+done
+kill -TERM "$fpid" 2>/dev/null
+wait "$fpid"
+# A swap can come in the middle of a line's three calls.
+if grep -q '^fn 11 20 50$' "$tmp_out" && grep -q '^fn 1011 1020 1050$' "$tmp_out" &&
+    ! grep -v '^fn 1*0*11 \(10\)*20 \(10\)*50$' "$tmp_out"; then
+    pass watch_versions_keep_their_code
+else
+    fail "watch_versions_keep_their_code: out=$(sort -u "$tmp_out") err=$(cat "$tmp_err")"
+fi
+
 if [ "$failures" -ne 0 ]; then
     printf '%d watch test(s) failed\n' "$failures" >&2
     exit 1

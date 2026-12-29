@@ -591,8 +591,7 @@ type_id_t ck_check_field_or_receiver(checker_t *k, node_id_t id, const ast_node_
         }
         const symbol_t *sym = &k->c->names.symbols.items[sym_id];
         if (sym->fn_value != NODE_NONE) {
-            type_id_t fty = type_fn(&k->c->types, sym->fn_value);
-            return fty == TYPE_NONE ? TYPE_ERROR : fty;
+            return ck_fn_type(k, sym->fn_value);
         }
         if (sym->kind == BIND_HASH) {
             return ck_constant_type(k, sym_id);

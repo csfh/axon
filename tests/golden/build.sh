@@ -145,6 +145,9 @@ for name in \
     closures_dynamic \
     closures_rc \
     closures_stored \
+    closures_captured \
+    closures_versions \
+    closures_recursive \
     std_fs_write \
     std_math \
     std_json \
@@ -515,6 +518,9 @@ for name in \
     effects_top_err \
     closures_rc \
     closures_stored \
+    closures_captured \
+    closures_versions \
+    closures_recursive \
     std_fs_write \
     std_math \
     std_json \

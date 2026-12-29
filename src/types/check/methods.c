@@ -225,11 +225,8 @@ type_id_t ck_check_method_call_at(checker_t *k, node_id_t id, const ast_node_t *
     bool any_error = false;
     bool any_unknown = false;
     for (uint32_t i = 0; i < args.len; i++) {
-        type_id_t type = ck_unwrap_pending(k, ck_check_expr(k, args.items[i]));
+        type_id_t type = ck_check_arg(k, args.items[i]);
         k->arg_types.items[base + 1 + i] = type;
-        if (ck_type_has_pending(&k->c->types, type)) {
-            ck_saw_unknown(k);
-        }
         any_error = any_error || type == TYPE_ERROR;
         any_unknown = any_unknown || type == TYPE_UNKNOWN;
     }
@@ -336,10 +333,9 @@ type_id_t ck_check_method_call_at(checker_t *k, node_id_t id, const ast_node_t *
         return TYPE_ERROR;
     }
     node_id_t fn = mem->fn_node;
-    type_id_t fn_ty = type_fn(&k->c->types, fn);
-    if (fn_ty == TYPE_NONE) {
-        ck_set_oom(k);
-        return TYPE_ERROR;
+    type_id_t fn_ty = ck_fn_type(k, fn);
+    if (type_is_sentinel(fn_ty)) {
+        return fn_ty;
     }
     ck_set_type(k, node->a, fn_ty);
 
@@ -373,7 +369,7 @@ type_id_t ck_check_method_call_at(checker_t *k, node_id_t id, const ast_node_t *
         return TYPE_UNKNOWN;
     }
     fn_instance_t *callee_inst =
-        ck_specialize(k, id, fn, k->arg_types.items + base, 1 + args.len);
+        ck_specialize(k, id, fn_ty, k->arg_types.items + base, 1 + args.len);
     if (callee_inst == nullptr) {
         return TYPE_ERROR;
     }
@@ -571,6 +567,10 @@ void ck_check_field_assign(checker_t *k, const ast_node_t *node) {
                     ck_saw_unknown(k);
                 }
             }
+        }
+        if (type_is_tuple(&k->c->types, cur_ty) && type_is_tuple(&k->c->types, val_ty)) {
+            type_id_t unified = ck_unify_shape_types(k, node->b, cur_ty, val_ty);
+            val_ty = unified == TYPE_ERROR || unified == TYPE_NONE ? val_ty : cur_ty;
         }
         if (!type_is_sentinel(cur_ty) && !type_is_sentinel(val_ty) && val_ty != cur_ty) {
             char a[32];

@@ -44,7 +44,8 @@ static type_id_t check_tuple(checker_t *k, node_id_t id, type_id_t hint) {
             et = ck_check_expr_hint(k, eid, eh);
         }
         node_id_t fn_node = type_fn_node(&k->c->types, et);
-        if (fn_node != NODE_NONE && ck_fn_has_captures(k, fn_node)) {
+        if (fn_node != NODE_NONE &&
+            (ck_fn_has_captures(k, fn_node) || type_is_closure(&k->c->types, eh))) {
             /* Whoever takes it out of the tuple does not know what it captures. */
             et = ck_wrap_escaping_closure(k, eid, et, eh);
         }
@@ -104,6 +105,68 @@ static type_id_t check_tuple_index(checker_t *k, node_id_t id, const ast_node_t 
     return ts->elems[idx];
 }
 
+/*
+ * The type of the element `id` once other functions can take the place of
+ * those in it, when it is a tuple literal; else `type`, which it has now.
+ */
+static type_id_t erase_tuple_fns(checker_t *k, node_id_t id, type_id_t type) {
+    const ast_node_t *node = ast_get(k->c->ast, id);
+    const tuple_sig_t *sig = type_tuple_sig(&k->c->types, type);
+    if (sig == nullptr || node == nullptr || node->kind != AST_TUPLE) {
+        return type;
+    }
+    node_list_t kids = ast_kids(k->c->ast, id);
+    const type_id_t *elems = sig->elems;
+    type_id_t *erased = ck_alloc_u32(k->c->arena, kids.len);
+    if (erased == nullptr) {
+        ck_set_oom(k);
+        return TYPE_ERROR;
+    }
+    for (uint32_t i = 0; i < kids.len; i++) {
+        erased[i] = type_fn_node(&k->c->types, elems[i]) != NODE_NONE
+                        ? ck_wrap_escaping_closure(k, kids.items[i], elems[i], TYPE_NONE)
+                        : erase_tuple_fns(k, kids.items[i], elems[i]);
+        if (type_is_sentinel(erased[i])) {
+            return erased[i];
+        }
+    }
+    type = type_tuple(&k->c->types, erased, kids.len);
+    if (type == TYPE_NONE) {
+        ck_set_oom(k);
+        return TYPE_ERROR;
+    }
+    ck_set_type(k, id, type);
+    return type;
+}
+
+/* erase_tuple_fns() for the first `count` elements of a list, which had the type `type` so far. */
+static type_id_t erase_list_fns(checker_t *k, node_list_t elems, uint32_t count, type_id_t type) {
+    type_id_t all = TYPE_UNKNOWN;
+    for (uint32_t i = 0; i < count; i++) {
+        if (check_type_of(k->c, k->inst->id, elems.items[i]) != type) {
+            continue;
+        }
+        type_id_t own = erase_tuple_fns(k, elems.items[i], type);
+        all = all == TYPE_UNKNOWN || own == TYPE_ERROR
+                  ? own
+                  : ck_unify_shape_types(k, elems.items[i], all, own);
+        if (all == TYPE_NONE || all == TYPE_ERROR) {
+            return all;
+        }
+    }
+    return all;
+}
+
+static bool all_tuple_literals(const checker_t *k, node_list_t elems) {
+    for (uint32_t i = 0; i < elems.len; i++) {
+        const ast_node_t *node = ast_get(k->c->ast, elems.items[i]);
+        if (node == nullptr || node->kind != AST_TUPLE) {
+            return false;
+        }
+    }
+    return true;
+}
+
 /* Checks a list literal `[e1, e2, ...]`, adopting `hint` for empty `[]` or element literals. */
 static type_id_t check_list(checker_t *k, node_id_t id, type_id_t hint) {
     node_list_t elems = ast_kids(k->c->ast, id);
@@ -120,6 +183,7 @@ static type_id_t check_list(checker_t *k, node_id_t id, type_id_t hint) {
     type_id_t elem_ty = elem_hint != TYPE_NONE ? elem_hint : TYPE_UNKNOWN;
     bool saw_err = false;
     bool saw_unk = false;
+    bool erase = false;
     char a[32];
     char b[32];
     for (uint32_t i = 0; i < elems.len; i++) {
@@ -160,6 +224,19 @@ static type_id_t check_list(checker_t *k, node_id_t id, type_id_t hint) {
                 saw_err = true;
             }
             continue;
+        }
+        if (elem_ty != TYPE_UNKNOWN && elem_ty != et && all_tuple_literals(k, elems)) {
+            /* The functions in all tuples so far may differ, and one type holds them. */
+            type_id_t all = erase ? elem_ty : erase_list_fns(k, elems, i, elem_ty);
+            erase = true;
+            et = erase_tuple_fns(k, eid, et);
+            if (type_is_sentinel(et) || type_is_sentinel(all)) {
+                saw_err = saw_err || et == TYPE_ERROR || all == TYPE_ERROR;
+                saw_unk = true;
+                ck_saw_unknown(k);
+                continue;
+            }
+            elem_ty = all != TYPE_NONE ? all : elem_ty;
         }
         if (elem_ty == TYPE_UNKNOWN) {
             elem_ty = et;
@@ -204,6 +281,9 @@ static type_id_t check_list(checker_t *k, node_id_t id, type_id_t hint) {
         elem_ty = wrapped;
     }
     elem_ty = ck_unwrap_pending(k, elem_ty);
+    if (elem_ty == TYPE_ERROR) {
+        return TYPE_ERROR;
+    }
     if (type_is_closure(&k->c->types, elem_ty)) {
         for (uint32_t i = 0; i < elems.len; i++) {
             node_id_t eid = elems.items[i];
@@ -299,14 +379,8 @@ static type_id_t expr_type(checker_t *k, node_id_t id, const ast_node_t *node, t
         return ck_check_named_struct(k, id, node, hint);
     case AST_OBJECT:
         return ck_check_object(k, id, node, hint);
-    case AST_FUNCTION: {
-        type_id_t type = type_fn(&k->c->types, id);
-        if (type == TYPE_NONE) {
-            ck_set_oom(k);
-            return TYPE_ERROR;
-        }
-        return type;
-    }
+    case AST_FUNCTION:
+        return ck_fn_type(k, id);
     default:
         /* AST_ERROR, and kinds the resolve pass reported as unsupported. */
         return TYPE_ERROR;

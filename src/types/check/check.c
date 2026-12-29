@@ -164,7 +164,7 @@ static void resolve_unknown_returns(checker_t *k) {
                 progress = true;
             }
         }
-        if (progress || c->oom) {
+        if (progress || c->oom || ck_settle_closures(k)) {
             continue;
         }
         bool has_unknown = false;

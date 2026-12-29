@@ -176,7 +176,7 @@ static bool callback_fits(checker_t *k, node_id_t at, const list_call_t *call, u
             return false;
         }
         size_t reported = k->inst->diags.len;
-        const fn_instance_t *inst = ck_specialize(k, at, fn, params, nparams);
+        const fn_instance_t *inst = ck_specialize(k, at, type, params, nparams);
         if (inst == nullptr) {
             /* Without a report, the types of its captures are not known yet. */
             return k->inst->diags.len == reported;

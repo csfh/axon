@@ -92,7 +92,7 @@ static void lower_bind_item(lower_t *l, node_id_t item_id) {
                         continue;
                     }
                     ir_slot_id_t snap = lw_alloc_temp_slot(l, cty);
-                    ir_val_t v = lw_emit_load_slot(l, osym->slot.index, cty);
+                    ir_val_t v = lw_load_binding(l, osym);
                     lw_emit_store_slot(l, snap, v);
                     cap_snap_t rec = {.fn_node = item->b, .cap_idx = ci, .slot = snap};
                     if (!array_push(l->arena, &l->cap_snaps, rec)) {
@@ -1133,47 +1133,9 @@ static ir_val_t lower_spawn_call(lower_t *l, node_id_t spawn_id, node_id_t call_
 
             if (tinfo->captures.len > 0) {
                 direct_has_env = true;
-                bool caller_owns_caps = (l->inst->key.fn.node == tinfo->parent_fn);
-                if (!caller_owns_caps && l->info->captures.len > 0) {
-                    bool all_match = true;
-                    for (size_t ci = 0; ci < tinfo->captures.len; ci++) {
-                        symbol_id_t want_root = tinfo->captures.items[ci].root_sym;
-                        bool found = false;
-                        for (size_t cj = 0; cj < l->info->captures.len; cj++) {
-                            if (l->info->captures.items[cj].root_sym == want_root) {
-                                found = true;
-                                break;
-                            }
-                        }
-                        if (!found) {
-                            all_match = false;
-                            break;
-                        }
-                    }
-                    caller_owns_caps = all_match;
-                }
-                ir_val_t env_val = IR_VAL_NONE;
-                type_id_t env_ty = callee_ty;
-                if (caller_owns_caps) {
-                    type_id_t fty = TYPE_NONE;
-                    for (size_t ti = 0; ti < l->check->types.types.len; ti++) {
-                        if (type_fn_node(&l->check->types, (type_id_t)ti) == tinfo->node) {
-                            fty = (type_id_t)ti;
-                            break;
-                        }
-                    }
-                    if (fty == TYPE_NONE) {
-                        lw_fail(l, "missing function type for spawned capturing fn #%" PRIu32,
-                                tinfo->node);
-                        return IR_VAL_NONE;
-                    }
-                    env_ty = fty;
-                    env_val = lw_emit_closure_new_for(l, direct_target, fty);
-                } else {
-                    env_val = lw_lower_expr(l, call_node->a);
-                }
+                ir_val_t env_val = lw_lower_callee_env(l, call_node->a, direct_target);
                 if (!array_push(l->arena, &cap_vals, env_val) ||
-                    !array_push(l->arena, &cap_tys, env_ty)) {
+                    !array_push(l->arena, &cap_tys, lw_cur_type_of(l, call_node->a))) {
                     l->oom = true;
                     return IR_VAL_NONE;
                 }

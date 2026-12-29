@@ -61,7 +61,7 @@ ir_val_t lw_load_capture_arg(lower_t *l, node_id_t fn_node, uint32_t cap_idx,
     }
     const symbol_t *osym = &l->check->names.symbols.items[outer_sym];
     if (osym->fn == l->inst->key.fn.node && osym->slot.index < l->inst->nslots) {
-        return lw_emit_load_slot(l, osym->slot.index, l->inst->slot_types[osym->slot.index]);
+        return lw_load_binding(l, osym);
     }
     /* Sibling capturing fn: match by root_sym in the caller's own captures. */
     for (size_t c = 0; c < l->info->captures.len; c++) {
@@ -75,9 +75,14 @@ ir_val_t lw_load_capture_arg(lower_t *l, node_id_t fn_node, uint32_t cap_idx,
     return IR_VAL_NONE;
 }
 
-static instance_id_t find_cap_instance(const lower_t *l, node_id_t fn_node) {
+/* An instance of the function with the type `ty`, whatever its arguments, or INSTANCE_NONE. */
+static instance_id_t find_fn_instance(const lower_t *l, type_id_t ty) {
+    fn_sig_t sig = type_fn_sig(&l->check->types, ty);
     for (size_t i = 0; i < l->check->instances.len; i++) {
-        if (l->check->instances.items[i]->key.fn.node == fn_node) {
+        const inst_key_t *key = &l->check->instances.items[i]->key;
+        if (key->fn.node == sig.node && key->ncaps == sig.ncaps &&
+            (sig.ncaps == 0 ||
+             memcmp(key->cap_types, sig.caps, sig.ncaps * sizeof *sig.caps) == 0)) {
             return (instance_id_t)i;
         }
     }
@@ -184,9 +189,31 @@ static bool can_build_closure(const lower_t *l, const fn_info_t *target) {
     return true;
 }
 
+/* The function with the type `ty`, made here, for the instance `target` if there is one. */
+static ir_val_t make_fn_value(lower_t *l, type_id_t ty, instance_id_t target) {
+    fn_sig_t sig = type_fn_sig(&l->check->types, ty);
+    if (sig.ncaps == 0) {
+        return lw_emit_const_fn(l, ty, INSTANCE_NONE);
+    }
+    const fn_info_t *info = &l->check->names.fns.items[l->check->names.fn_index[sig.node]];
+    if (!can_build_closure(l, info)) {
+        lw_fail(l, "cannot make function #%" PRIu32 " in instance %" PRIu32, sig.node, l->inst->id);
+        return IR_VAL_NONE;
+    }
+    return lw_emit_closure_new_for(l, target != INSTANCE_NONE ? target : find_fn_instance(l, ty),
+                                   ty);
+}
+
+ir_val_t lw_load_binding(lower_t *l, const symbol_t *sym) {
+    type_id_t ty = l->inst->slot_types[sym->slot.index];
+    return is_fn_type(l, ty) && !slot_holds_closure(l, sym)
+               ? make_fn_value(l, ty, INSTANCE_NONE)
+               : lw_emit_load_slot(l, sym->slot.index, ty);
+}
+
 static ir_val_t lower_fn_value(lower_t *l, node_id_t id, type_id_t ty) {
+    instance_id_t target = lw_cur_call_target(l, id);
     if (type_is_closure(&l->check->types, ty)) {
-        instance_id_t target = lw_cur_call_target(l, id);
         if (target == INSTANCE_NONE || target >= l->check->instances.len) {
             lw_fail(l, "missing closure target for node #%" PRIu32 " in instance %" PRIu32,
                     id, l->inst->id);
@@ -194,21 +221,21 @@ static ir_val_t lower_fn_value(lower_t *l, node_id_t id, type_id_t ty) {
         }
         return lw_emit_closure_new_for(l, target, ty);
     }
-    node_id_t fn_node = type_fn_node(&l->check->types, ty);
-    if (fn_node != NODE_NONE) {
-        uint32_t fi = l->check->names.fn_index[fn_node];
-        if (fi != UINT32_MAX && l->check->names.fns.items[fi].captures.len > 0) {
-            const fn_info_t *tinfo = &l->check->names.fns.items[fi];
-            if (can_build_closure(l, tinfo)) {
-                instance_id_t target = lw_cur_call_target(l, id);
-                if (target == INSTANCE_NONE) {
-                    target = find_cap_instance(l, fn_node);
-                }
-                return lw_emit_closure_new_for(l, target, ty);
-            }
-        }
+    return make_fn_value(l, ty, target);
+}
+
+ir_val_t lw_lower_callee_env(lower_t *l, node_id_t callee, instance_id_t target) {
+    const ast_node_t *node = ast_get(lw_cur_ast(l), callee);
+    bool in_module = (lw_cur_flags_of(l, callee) & RESOLVE_F_MOD_REF) != 0;
+    bool is_method = (node->kind == AST_FIELD && !in_module) || node->kind == AST_RECEIVER;
+    bool is_name = false;
+    if (node->kind == AST_IDENT || in_module) {
+        const symbol_t *sym = &l->check->names.symbols.items[lw_cur_symbol_of(l, callee)];
+        is_name = sym->fn_value != NODE_NONE || !slot_holds_closure(l, sym);
     }
-    return lw_emit_const_fn(l, ty, INSTANCE_NONE);
+    return is_method || is_name
+               ? lw_emit_closure_new_for(l, target, lw_cur_type_of(l, callee))
+               : lw_lower_expr(l, callee);
 }
 
 static ir_val_t lower_symbol_ref(lower_t *l, node_id_t id, symbol_id_t sym_id, type_id_t ty) {
@@ -247,10 +274,8 @@ static ir_val_t lower_symbol_ref(lower_t *l, node_id_t id, symbol_id_t sym_id, t
     }
     if (is_fn_type(l, ty)) {
         /* Parameter or binding holding a capturing TYPE_KIND_FN closure struct. */
-        node_id_t fn_node = type_fn_node(&l->check->types, ty);
-        uint32_t fi = fn_node != NODE_NONE ? l->check->names.fn_index[fn_node] : UINT32_MAX;
-        if (fi != UINT32_MAX && l->check->names.fns.items[fi].captures.len > 0 &&
-            sym->fn == l->inst->key.fn.node && sym->slot.index < l->inst->nslots) {
+        if (type_fn_sig(&l->check->types, ty).ncaps > 0 && sym->fn == l->inst->key.fn.node &&
+            sym->slot.index < l->inst->nslots) {
             return slot_holds_closure(l, sym) ? lw_emit_load_slot(l, sym->slot.index, ty)
                                               : lower_fn_value(l, id, ty);
         }
@@ -975,41 +1000,7 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
         const fn_info_t *tinfo = &l->check->names.fns.items[tinst->fn_info];
         ir_val_t call_env = IR_VAL_NONE;
         if (tinfo->captures.len > 0) {
-            bool caller_owns_caps = (l->inst->key.fn.node == tinfo->parent_fn);
-            if (!caller_owns_caps && l->info->captures.len > 0) {
-                bool all_match = true;
-                for (size_t ci = 0; ci < tinfo->captures.len; ci++) {
-                    symbol_id_t want_root = tinfo->captures.items[ci].root_sym;
-                    bool found = false;
-                    for (size_t cj = 0; cj < l->info->captures.len; cj++) {
-                        if (l->info->captures.items[cj].root_sym == want_root) {
-                            found = true;
-                            break;
-                        }
-                    }
-                    if (!found) {
-                        all_match = false;
-                        break;
-                    }
-                }
-                caller_owns_caps = all_match;
-            }
-            if (caller_owns_caps) {
-                type_id_t fty = TYPE_NONE;
-                for (size_t ti = 0; ti < l->check->types.types.len; ti++) {
-                    if (type_fn_node(&l->check->types, (type_id_t)ti) == tinfo->node) {
-                        fty = (type_id_t)ti;
-                        break;
-                    }
-                }
-                if (fty == TYPE_NONE) {
-                    lw_fail(l, "missing function type for capturing fn node #%" PRIu32, tinfo->node);
-                    return IR_VAL_NONE;
-                }
-                call_env = lw_emit_closure_new_for(l, target, fty);
-            } else {
-                call_env = lw_lower_expr(l, node->a);
-            }
+            call_env = lw_lower_callee_env(l, node->a, target);
             if (l->oom || l->error != nullptr) {
                 return IR_VAL_NONE;
             }

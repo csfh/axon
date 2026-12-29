@@ -86,6 +86,13 @@ void hs_set_err_buf(char *buf, size_t cap, const char *msg);
 bool hs_read_file_into_arena(arena_t *arena, const char *path, str_t *out,
                              char *err_buf, size_t err_cap);
 char *hs_build_fn_sig_key(const ir_module_t *ir, const ir_fn_t *fn, char **display_out);
+/*
+ * Tells reachable functions with the same key apart by their order and number,
+ * as the versions of one function for several function arguments. With another
+ * number of them there is no telling which is which: they get new slots, and
+ * code that is running keeps the ones it had. False when out of memory.
+ */
+bool hs_number_same_keys(char **sig_keys, const bool *reachable, size_t nfns);
 bool hs_build_salt(arena_t *arena, ir_hash_salt_t *out);
 bool hs_hash_is_loaded(const xo_hotswap_t *hs, const uint8_t hash[XO_BLAKE3_OUT_LEN]);
 bool hs_record_loaded_hash(xo_hotswap_t *hs, const uint8_t hash[XO_BLAKE3_OUT_LEN]);

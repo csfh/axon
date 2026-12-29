@@ -24,7 +24,7 @@ static void type_key(type_t type, char key[TYPE_KEY_LEN]) {
     key[0] = (char)type.kind;
     key[1] = (char)(type.is_signed ? 1 : 0);
     key[2] = (char)type.bits;
-    key[3] = 0;
+    key[3] = (char)(type.captures ? 1 : 0);
     for (int i = 0; i < 4; i++) {
         key[4 + i] = (char)((type.fn_node >> (8 * i)) & 0xFFu);
     }
@@ -37,6 +37,9 @@ static type_t canonical_type(type_t type) {
     }
     if (type.kind != TYPE_KIND_INT && type.kind != TYPE_KIND_FLOAT) {
         type.bits = 0;
+    }
+    if (type.kind != TYPE_KIND_FN) {
+        type.captures = false;
     }
     if (type.kind != TYPE_KIND_FN && type.kind != TYPE_KIND_SHAPE &&
         type.kind != TYPE_KIND_LIST && type.kind != TYPE_KIND_MAP &&
@@ -132,8 +135,33 @@ bool type_table_init(type_table_t *table, arena_t *arena) {
     return true;
 }
 
-type_id_t type_fn(type_table_t *table, node_id_t fn_node) {
-    return type_intern(table, (type_t){.kind = TYPE_KIND_FN, .fn_node = fn_node});
+type_id_t type_fn(type_table_t *table, node_id_t fn_node, const type_id_t *caps, uint32_t ncaps) {
+    if (ncaps == 0) {
+        return type_intern(table, (type_t){.kind = TYPE_KIND_FN, .fn_node = fn_node});
+    }
+    if (table == nullptr || table->arena == nullptr || fn_node == NODE_NONE || caps == nullptr) {
+        return TYPE_NONE;
+    }
+    size_t size = ncaps * sizeof *caps;
+    type_t type = {.kind = TYPE_KIND_FN, .captures = true};
+    for (size_t i = 0; i < table->fn_sigs.len; i++) {
+        const fn_sig_t *sig = &table->fn_sigs.items[i];
+        if (sig->node == fn_node && sig->ncaps == ncaps && memcmp(sig->caps, caps, size) == 0) {
+            type.fn_sig_id = (uint32_t)i;
+            return type_intern(table, type);
+        }
+    }
+    type_id_t *copy = arena_alloc(table->arena, size);
+    if (copy == nullptr) {
+        return TYPE_NONE;
+    }
+    memcpy(copy, caps, size);
+    type.fn_sig_id = (uint32_t)table->fn_sigs.len;
+    if (!array_push(table->arena, &table->fn_sigs,
+                    ((fn_sig_t){.node = fn_node, .caps = copy, .ncaps = ncaps}))) {
+        return TYPE_NONE;
+    }
+    return type_intern(table, type);
 }
 
 type_id_t type_shape(type_table_t *table, uint32_t shape_id) {
@@ -737,12 +765,17 @@ bool type_is_sentinel(type_id_t id) {
     return id == TYPE_ERROR || id == TYPE_UNKNOWN;
 }
 
-node_id_t type_fn_node(const type_table_t *table, type_id_t id) {
+fn_sig_t type_fn_sig(const type_table_t *table, type_id_t id) {
     const type_t *type = type_get(table, id);
     if (type == nullptr || type->kind != TYPE_KIND_FN) {
-        return NODE_NONE;
+        return (fn_sig_t){.node = NODE_NONE};
     }
-    return type->fn_node;
+    return type->captures ? table->fn_sigs.items[type->fn_sig_id]
+                          : (fn_sig_t){.node = type->fn_node};
+}
+
+node_id_t type_fn_node(const type_table_t *table, type_id_t id) {
+    return type_fn_sig(table, id).node;
 }
 
 type_id_t type_from_width_name(str_t name) {
@@ -779,7 +812,7 @@ const char *type_name(const type_table_t *table, type_id_t id, char *buf, size_t
     } else if (type == nullptr) {
         snprintf(buf, size, "<none>");
     } else if (type->kind == TYPE_KIND_FN) {
-        snprintf(buf, size, "fn#%" PRIu32, type->fn_node);
+        snprintf(buf, size, "fn#%" PRIu32, type_fn_node(table, id));
     } else if (type->kind == TYPE_KIND_FN_PENDING) {
         snprintf(buf, size, "fn(?#%" PRIu32 ")", type->pending_id);
     } else if (type->kind == TYPE_KIND_CLOSURE) {

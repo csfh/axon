@@ -118,6 +118,9 @@ typedef struct fn_instance_t {
     uint32_t chain;
     instance_id_t outer;
 
+    /* The body was checked at least once, so what it spawns was seen. */
+    bool checked;
+
     /* INST_CHECKING while the body is being checked. */
     inst_state_t state;
 
@@ -186,10 +189,6 @@ typedef struct fn_instance_t {
      * before `diags`; a diagnostic in both is shown once.
      */
     diag_array_t kept;
-
-    /* Per-closure-arg capture types passed by caller (only when a param is a capturing TYPE_KIND_FN). */
-    const type_id_t *const *arg_cap_types;
-    const uint32_t *arg_ncaps;
 
     /* True when the latest check observed TYPE_UNKNOWN anywhere. */
     bool saw_unknown;

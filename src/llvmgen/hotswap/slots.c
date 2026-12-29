@@ -271,7 +271,14 @@ static void append_type_sig(str_builder_t *sb, const ir_module_t *ir, type_id_t 
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_FN) {
-        hs_sb_cstr(sb, "fn");
+        /* Not which function it is: that has no name that lasts. */
+        fn_sig_t sig = type_fn_sig(ir->types, tid);
+        hs_sb_cstr(sb, "fn[");
+        for (uint32_t c = 0; c < sig.ncaps; c++) {
+            if (c > 0) hs_sb_cstr(sb, ",");
+            append_type_sig(sb, ir, sig.caps[c], depth + 1);
+        }
+        hs_sb_cstr(sb, "]");
         return;
     }
     char tmp[32];
@@ -323,6 +330,31 @@ char *hs_build_fn_sig_key(const ir_module_t *ir, const ir_fn_t *fn, char **displ
         return nullptr;
     }
     return sb.buf;
+}
+
+bool hs_number_same_keys(char **sig_keys, const bool *reachable, size_t nfns) {
+    for (size_t f = 0; f < nfns; f++) {
+        size_t same = 0;
+        for (size_t g = f; reachable[f] && g < nfns; g++) {
+            same += reachable[g] && strcmp(sig_keys[g], sig_keys[f]) == 0;
+        }
+        /* From the last one back, as each is compared with the key of the first. */
+        size_t left = same;
+        for (size_t g = nfns; same > 1 && g-- > f;) {
+            if (!reachable[g] || strcmp(sig_keys[g], sig_keys[f]) != 0) {
+                continue;
+            }
+            size_t size = strlen(sig_keys[g]) + 48;
+            char *key = malloc(size);
+            if (key == nullptr) {
+                return false;
+            }
+            snprintf(key, size, "%s#%zu/%zu", sig_keys[g], --left, same);
+            free(sig_keys[g]);
+            sig_keys[g] = key;
+        }
+    }
+    return true;
 }
 
 bool hs_build_salt(arena_t *arena, ir_hash_salt_t *out) {

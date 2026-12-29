@@ -101,9 +101,13 @@ typedef struct type_t {
     /* TYPE_KIND_INT and TYPE_KIND_FLOAT: width in bits (8, 16, 32, 64). */
     uint8_t bits;
 
+    /* TYPE_KIND_FN: the function captures something, and `fn_sig_id` is set, not `fn_node`. */
+    bool captures;
+
     /* Payload keyed by `kind`. */
     union {
         node_id_t fn_node;
+        uint32_t fn_sig_id;
         uint32_t shape_id;
         type_id_t elem_type;
         uint32_t tuple_id;
@@ -115,6 +119,18 @@ typedef struct type_t {
         uint32_t task_id;
     };
 } type_t;
+
+/*
+ * A function that captures, and the types of what it captured, in the order
+ * of fn_info_t.captures. One literal gives another type for each set of them.
+ */
+typedef struct fn_sig_t {
+    node_id_t node;
+    const type_id_t *caps;
+    uint32_t ncaps;
+} fn_sig_t;
+
+typedef array_t(fn_sig_t) fn_sig_array_t;
 
 /* Structural signature of an interned `TYPE_KIND_MAP` (`map(K, V)`). */
 typedef struct map_sig_t {
@@ -192,6 +208,9 @@ typedef struct type_table_t {
     /* Every interned type; a type's id is its index. */
     type_array_t types;
 
+    /* Functions that capture, indexed by `type_t.fn_sig_id`. */
+    fn_sig_array_t fn_sigs;
+
     /* Structural signatures indexed by `type_t.closure_id`. */
     closure_sig_array_t closures;
 
@@ -238,10 +257,18 @@ typedef struct type_table_t {
 [[nodiscard]] type_id_t type_intern(type_table_t *table, type_t type);
 
 /*
- * Returns the function-value type of the AST_FUNCTION node `fn_node`,
- * interning it on first use. TYPE_NONE when an allocation fails.
+ * Returns the function-value type of the AST_FUNCTION node `fn_node` with
+ * captures of the types `caps`, interning it on first use. TYPE_NONE when an
+ * allocation fails.
  */
-[[nodiscard]] type_id_t type_fn(type_table_t *table, node_id_t fn_node);
+[[nodiscard]] type_id_t type_fn(type_table_t *table, node_id_t fn_node, const type_id_t *caps,
+                                uint32_t ncaps);
+
+/*
+ * The function of a `TYPE_KIND_FN` and what it captures, with no `caps` when
+ * that is nothing. The node is NODE_NONE for any other type.
+ */
+fn_sig_t type_fn_sig(const type_table_t *table, type_id_t id);
 
 /*
  * Returns the shape value type for `shape_id`, interning it on first use.

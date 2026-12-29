@@ -1,0 +1,56 @@
+; `g` is the same function as `h`, from a call with another `n`.
+/ std/io
+$ outer = (n, first, g, how) {
+  $ h = (x) {
+    ^ x + n
+  }
+  ? first {
+    ^ outer(n + 100, _, h, how)
+  }
+  ? how == 0 {
+    ^ g(1)
+  }
+  : how == 1 {
+    $ both = [g, h]
+    $ p = both[0]
+    $ q = both[1]
+    ^ p(1) * 1000 + q(1)
+  }
+  : how == 2 {
+    $ (p, q) = (g, h)
+    ^ p(1) * 1000 + q(1)
+  }
+  : how == 3 {
+    + a = g(1)
+    + b = h(1)
+    - x = a
+    - y = b
+    ^ x * 1000 + y
+  }
+  : how == 4 {
+    $ call = (f) {
+      ^ f(1)
+    }
+    ^ call(g) * 1000 + call(h)
+  }
+  : how == 5 {
+    $ inner = () {
+      ^ g(1) * 1000 + h(1)
+    }
+    ^ inner()
+  }
+  : how == 6 {
+    ~ m = h
+    ~ m = g
+    ^ m(1)
+  }
+  ~ n = 5
+  ^ g(1) * 1000 + h(1)
+}
+$ zero = 0
+$ start = (x) {
+  ^ x + zero
+}
+* how: 0..7 {
+  io.print("{how}: {outer(10, |, start, how)}")
+}

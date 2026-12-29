@@ -130,6 +130,36 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
         }
     }
 
+    /* Determine reachable functions from <main> (fn 0). */
+    bool *reachable = arena_alloc_zeroed(arena, nfns * sizeof(bool));
+    uint32_t *queue = arena_alloc(arena, nfns * sizeof(uint32_t));
+    size_t qlen = 0;
+    if (ok) {
+        if (reachable == nullptr || queue == nullptr) {
+            hs_set_err_buf(err_buf, err_cap, "out of memory");
+            ok = false;
+        } else {
+            reachable[0] = true;
+            queue[qlen++] = 0;
+            for (size_t qi = 0; qi < qlen; qi++) {
+                const ir_fn_t *fn = &ir.fns.items[queue[qi]];
+                for (size_t i = 0; i < fn->insts.len; i++) {
+                    const ir_inst_t *in = &fn->insts.items[i];
+                    uint32_t tgt = ir_inst_target(in);
+                    if (tgt < nfns && !reachable[tgt]) {
+                        reachable[tgt] = true;
+                        queue[qlen++] = tgt;
+                    }
+                }
+            }
+        }
+    }
+
+    if (ok && !hs_number_same_keys(sig_keys, reachable, nfns)) {
+        hs_set_err_buf(err_buf, err_cap, "out of memory building signature keys");
+        ok = false;
+    }
+
     /* Reject incompatible <main> signature change on reload before allocating any slots. */
     if (ok && !is_initial && hs->main_sig_key != nullptr &&
         strcmp(sig_keys[0], hs->main_sig_key) != 0) {
@@ -165,31 +195,6 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
             !ir_hash_functions_hotswap(arena, &ir, &salt, fn_slots, hashes)) {
             hs_set_err_buf(err_buf, err_cap, "failed to compute hot-swap function hashes");
             ok = false;
-        }
-    }
-
-    /* Determine reachable functions from <main> (fn 0). */
-    bool *reachable = arena_alloc_zeroed(arena, nfns * sizeof(bool));
-    uint32_t *queue = arena_alloc(arena, nfns * sizeof(uint32_t));
-    size_t qlen = 0;
-    if (ok) {
-        if (reachable == nullptr || queue == nullptr) {
-            hs_set_err_buf(err_buf, err_cap, "out of memory");
-            ok = false;
-        } else {
-            reachable[0] = true;
-            queue[qlen++] = 0;
-            for (size_t qi = 0; qi < qlen; qi++) {
-                const ir_fn_t *fn = &ir.fns.items[queue[qi]];
-                for (size_t i = 0; i < fn->insts.len; i++) {
-                    const ir_inst_t *in = &fn->insts.items[i];
-                    uint32_t tgt = ir_inst_target(in);
-                    if (tgt < nfns && !reachable[tgt]) {
-                        reachable[tgt] = true;
-                        queue[qlen++] = tgt;
-                    }
-                }
-            }
         }
     }
 

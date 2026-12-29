@@ -206,6 +206,10 @@ The rules it enforces:
   the closure do not change the captured copy, and a function cannot
   assign to an outer binding. Top-level `$` functions and `#` constants
   remain direct references.
+- A function is a value, with all that it captured: it can be returned, kept
+  in a field, list, map or tuple, and captured by another function. One that
+  is kept takes arguments of one type, which is found from its calls, so
+  something has to call it.
 - A name is bound before it is used. Function bodies may call each other
   in any order, so recursion and mutual recursion work, but the code
   around a function sees it only from its binding on: `$ a = b()` before

@@ -403,6 +403,7 @@ void ck_run_passes(checker_t *k, fn_instance_t *inst) {
         check_pass(k, inst);
     }
     inst->state = INST_DONE;
+    inst->checked = true;
 }
 
 
@@ -552,38 +553,6 @@ fn_instance_t *ck_specialize_caps(checker_t *k, node_id_t at, node_id_t fn,
         inst->chain = caller->chain + 1;
         inst->outer = ck_is_main(caller) ? inst->id : caller->outer;
 
-        /* Attach capture metadata for any capturing TYPE_KIND_FN arguments. */
-        bool has_fn_caps = false;
-        for (uint32_t i = 0; i < nargs; i++) {
-            node_id_t afn = type_fn_node(&k->c->types, args[i]);
-            if (afn != NODE_NONE && ck_fn_has_captures(k, afn)) {
-                has_fn_caps = true;
-                break;
-            }
-        }
-        if (has_fn_caps) {
-            const type_id_t **act = arena_alloc_zeroed(k->c->arena, nargs * sizeof *act);
-            uint32_t *anc = arena_alloc_zeroed(k->c->arena, nargs * sizeof *anc);
-            if (act == nullptr || anc == nullptr) {
-                ck_set_oom(k);
-                return inst;
-            }
-            for (uint32_t i = 0; i < nargs; i++) {
-                node_id_t afn = type_fn_node(&k->c->types, args[i]);
-                if (afn != NODE_NONE && ck_fn_has_captures(k, afn)) {
-                    const type_id_t *ac = nullptr;
-                    uint32_t an = 0;
-                    bool unk = false;
-                    if (ck_lookup_fn_caps(k, afn, &ac, &an, &unk)) {
-                        act[i] = ac;
-                        anc[i] = an;
-                    }
-                }
-            }
-            inst->arg_cap_types = act;
-            inst->arg_ncaps = anc;
-        }
-
         const ast_t *saved_ast = k->c->ast;
         symbol_id_t *saved_sym = k->c->names.symbol_of;
         shape_id_t *saved_shape = k->c->names.shape_of;
@@ -619,18 +588,10 @@ fn_instance_t *ck_specialize_caps(checker_t *k, node_id_t at, node_id_t fn,
     return inst;
 }
 
-fn_instance_t *ck_specialize(checker_t *k, node_id_t at, node_id_t fn, const type_id_t *args,
+fn_instance_t *ck_specialize(checker_t *k, node_id_t at, type_id_t fn_type, const type_id_t *args,
                              uint32_t nargs) {
-    const type_id_t *caps = nullptr;
-    uint32_t ncaps = 0;
-    bool unk = false;
-    if (ck_fn_has_captures(k, fn) && !ck_lookup_fn_caps(k, fn, &caps, &ncaps, &unk)) {
-        if (unk) {
-            ck_saw_unknown(k);
-        }
-        return nullptr;
-    }
-    return ck_specialize_caps(k, at, fn, args, nargs, caps, ncaps);
+    fn_sig_t sig = type_fn_sig(&k->c->types, fn_type);
+    return ck_specialize_caps(k, at, sig.node, args, nargs, sig.caps, sig.ncaps);
 }
 
 /* Ensures k->scratch is allocated (used for constant and field-default checks). */

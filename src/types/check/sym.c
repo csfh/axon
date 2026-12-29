@@ -288,12 +288,7 @@ type_id_t ck_symbol_type(checker_t *k, symbol_id_t symbol) {
     }
     const symbol_t *sym = &k->c->names.symbols.items[symbol];
     if (sym->fn_value != NODE_NONE) {
-        type_id_t type = type_fn(&k->c->types, sym->fn_value);
-        if (type == TYPE_NONE) {
-            ck_set_oom(k);
-            return TYPE_ERROR;
-        }
-        return type;
+        return ck_fn_type(k, sym->fn_value);
     }
     const uint16_t *flags = k->in_hole ? k->main_flags : k->c->names.flags;
     if (sym->kind == BIND_HASH && (flags[sym->decl] & RESOLVE_F_CONSTANT) != 0) {
@@ -521,6 +516,64 @@ static bool is_shape_or_shape_union(const checker_t *k, type_id_t ty) {
 }
 
 /*
+ * The one type of `a` and `b`, the same part of two values: functions and
+ * maps whose types are not known yet settle on each other. TYPE_NONE when
+ * they differ.
+ */
+static type_id_t unify_parts(checker_t *k, node_id_t at, type_id_t a, type_id_t b) {
+    const type_table_t *types = &k->c->types;
+    a = ck_unwrap_pending(k, a);
+    b = ck_unwrap_pending(k, b);
+    type_id_t one = a == b ? a
+                    : ck_is_map_like(types, a) && ck_is_map_like(types, b)
+                        ? ck_unify_map_types(k, at, a, b)
+                    : ck_is_callable_type(types, a) && ck_is_callable_type(types, b)
+                        ? ck_unify_callable(k, at, a, b)
+                        : ck_unify_shape_types(k, at, a, b);
+    if (one == TYPE_UNKNOWN) {
+        /* The functions are merged now; what they are is known on a later check. */
+        ck_saw_unknown(k);
+        return a;
+    }
+    return one;
+}
+
+/*
+ * The one type of two tuples or two lists `a` and `b`, whose parts settle on
+ * each other. Nothing converts a part of a value that exists already, so the
+ * two must be the same type afterwards, else TYPE_NONE.
+ */
+static type_id_t unify_elems(checker_t *k, node_id_t at, type_id_t a, type_id_t b) {
+    const type_table_t *types = &k->c->types;
+    const tuple_sig_t *ta = type_tuple_sig(types, a);
+    const tuple_sig_t *tb = type_tuple_sig(types, b);
+    const type_id_t lists[2] = {type_list_elem(types, a), type_list_elem(types, b)};
+    const type_id_t *pa = ta != nullptr ? ta->elems : &lists[0];
+    const type_id_t *pb = tb != nullptr ? tb->elems : &lists[1];
+    uint32_t nelems = ta != nullptr ? ta->nelems : 1;
+    if (nelems != (tb != nullptr ? tb->nelems : 1)) {
+        return TYPE_NONE;
+    }
+    for (uint32_t i = 0; i < nelems; i++) {
+        if (pa[i] != pb[i] && (type_fn_node(types, pa[i]) != NODE_NONE ||
+                               type_fn_node(types, pb[i]) != NODE_NONE)) {
+            return TYPE_NONE;
+        }
+        type_id_t one = unify_parts(k, at, pa[i], pb[i]);
+        if (one == TYPE_NONE || one == TYPE_ERROR) {
+            return one;
+        }
+    }
+    a = ck_unwrap_pending(k, a);
+    b = ck_unwrap_pending(k, b);
+    if (ck_type_has_pending(types, a) || ck_type_has_pending(types, b)) {
+        ck_saw_unknown(k);
+        return a;
+    }
+    return a == b ? a : TYPE_NONE;
+}
+
+/*
  * The one type of two versions `a` and `b` of the same open shape: they must
  * be the same, except that functions and maps whose types are not known yet
  * settle on each other. TYPE_NONE when they differ.
@@ -547,19 +600,7 @@ static type_id_t unify_versions(checker_t *k, node_id_t at, type_id_t a, type_id
         if (!shape->open[f]) {
             continue;
         }
-        type_id_t other = ck_unwrap_pending(k, ck_field_type(k, sb, f));
-        type_id_t own = ck_unwrap_pending(k, merged[f]);
-        merged[f] = own == other ? own
-                    : ck_is_map_like(types, own) && ck_is_map_like(types, other)
-                        ? ck_unify_map_types(k, at, own, other)
-                    : ck_is_callable_type(types, own) && ck_is_callable_type(types, other)
-                        ? ck_unify_callable(k, at, own, other)
-                        : ck_unify_shape_types(k, at, own, other);
-        if (merged[f] == TYPE_UNKNOWN) {
-            /* The functions are merged now; what they are is known on a later check. */
-            ck_saw_unknown(k);
-            merged[f] = own;
-        }
+        merged[f] = unify_parts(k, at, merged[f], ck_field_type(k, sb, f));
         if (merged[f] == TYPE_NONE || merged[f] == TYPE_ERROR) {
             return merged[f];
         }
@@ -571,16 +612,21 @@ static type_id_t unify_versions(checker_t *k, node_id_t at, type_id_t a, type_id
 /*
  * Unifies two shape or shape-union types into their canonical flattened union
  * type. TYPE_NONE when they have none: one is no shape, or they are different
- * versions of an open shape, which no match arm could tell apart.
+ * versions of an open shape, which no match arm could tell apart. Two tuples
+ * or two lists have one when their parts can settle on the same types.
  */
 type_id_t ck_unify_shape_types(checker_t *k, node_id_t at, type_id_t a, type_id_t b) {
     if (a == b) {
         return a;
     }
+    const type_table_t *types = &k->c->types;
+    if ((type_is_tuple(types, a) && type_is_tuple(types, b)) ||
+        (type_is_list(types, a) && type_is_list(types, b))) {
+        return unify_elems(k, at, a, b);
+    }
     if (!is_shape_or_shape_union(k, a) || !is_shape_or_shape_union(k, b)) {
         return TYPE_NONE;
     }
-    const type_table_t *types = &k->c->types;
     const type_id_t both[2] = {a, b};
     type_id_array_t variants = {0};
     for (int side = 0; side < 2; side++) {

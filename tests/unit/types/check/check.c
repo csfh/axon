@@ -70,13 +70,28 @@ static void test_fixed_types_and_interning(void) {
     CHECK(type_intern(&table, (type_t){.kind = TYPE_KIND_INT, .is_signed = true, .bits = 16}) ==
           TYPE_I16);
     CHECK(type_intern(&table, (type_t){.kind = TYPE_KIND_BOOL, .bits = 99}) == TYPE_BOOL);
-    CHECK(type_fn(&table, NODE_NONE) == TYPE_NONE);
-    type_id_t f = type_fn(&table, 7);
+    CHECK(type_fn(&table, NODE_NONE, nullptr, 0) == TYPE_NONE);
+    type_id_t f = type_fn(&table, 7, nullptr, 0);
     CHECK(f == TYPE_FIRST_FN);
-    CHECK(type_fn(&table, 7) == f);
-    CHECK(type_fn(&table, 8) != f);
+    CHECK(type_fn(&table, 7, nullptr, 0) == f);
+    CHECK(type_fn(&table, 8, nullptr, 0) != f);
     CHECK(type_fn_node(&table, f) == 7);
     CHECK(type_fn_node(&table, TYPE_I64) == NODE_NONE);
+
+    /* What a function captured is part of its type. */
+    const type_id_t caps[2] = {TYPE_I64, f};
+    const type_id_t others[2] = {TYPE_STR, f};
+    type_id_t g = type_fn(&table, 7, caps, 2);
+    CHECK(g != f && g != TYPE_NONE);
+    CHECK(type_fn(&table, 7, caps, 2) == g);
+    CHECK(type_fn(&table, 7, caps, 1) != g);
+    CHECK(type_fn(&table, 7, others, 2) != g);
+    CHECK(type_fn(&table, 8, caps, 2) != g);
+    CHECK(type_fn(&table, 7, nullptr, 2) == TYPE_NONE);
+    CHECK(type_fn_node(&table, g) == 7);
+    CHECK(type_fn_sig(&table, g).ncaps == 2 && type_fn_sig(&table, g).caps[1] == f);
+    CHECK(type_fn_sig(&table, f).ncaps == 0);
+    CHECK(type_fn_sig(&table, TYPE_I64).node == NODE_NONE);
 
     CHECK(type_from_width_name(STR("byte")) == TYPE_UI8);
     CHECK(type_from_width_name(STR("ui64")) == TYPE_UI64);
@@ -294,7 +309,7 @@ static void test_lookup_helpers(void) {
     CHECK(check.names.symbols.items[fib].global);
     CHECK(check.names.symbols.items[fib].fn_value == fn);
     CHECK(check_slot_of(&check, 0, bind).scope == 0);
-    CHECK(check_type_of(&check, 0, bind) == type_fn(&check.types, fn));
+    CHECK(check_type_of(&check, 0, bind) == type_fn(&check.types, fn, nullptr, 0));
     arena_destroy(arena);
 }
 

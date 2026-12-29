@@ -189,6 +189,14 @@ instance_id_t lw_cur_call_target(const lower_t *l, node_id_t id);
 ir_val_t lw_lower_str_literal(lower_t *l, node_id_t id);
 ir_val_t lw_load_capture_arg(lower_t *l, node_id_t fn_node, uint32_t cap_idx,
                              symbol_id_t outer_sym, symbol_id_t root_sym);
+/* What the binding `sym` of the current function holds. */
+ir_val_t lw_load_binding(lower_t *l, const symbol_t *sym);
+/*
+ * The closure that a call of `callee` hands to `target`, which captures. It is
+ * made here only for a function called by its own name: any other value may be
+ * the same function with other captures, even where its parent calls it.
+ */
+ir_val_t lw_lower_callee_env(lower_t *l, node_id_t callee, instance_id_t target);
 ir_val_t lw_emit_closure_new_for(lower_t *l, instance_id_t target, type_id_t ty);
 /* The closure in `slot` as a value of the erased type `ty`, which calls `target`. */
 ir_val_t lw_emit_closure_as(lower_t *l, ir_slot_id_t slot, instance_id_t target, type_id_t ty);

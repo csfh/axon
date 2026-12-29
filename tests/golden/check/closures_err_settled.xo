@@ -1,0 +1,13 @@
+; `h` waits for the list it is in: it returns text, and the other one a number.
+$ n = 1
+$ fs = [(x) {
+  ^ x + n
+}]
+$ f = fs[0]
+$ h = (x) {
+  $ r = f(x)
+  ^ "{r}"
+}
+$ gs = [h, f]
+$ g = gs[0]
+$ _ = g(5)

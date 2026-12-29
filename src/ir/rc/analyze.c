@@ -216,6 +216,27 @@ bool rc_inst_may_clobber_slot(const ir_inst_t *in, ir_slot_id_t s) {
 }
 
 /*
+ * Marks what `g`, given the environment `env`, captured. A counted one holds counted values
+ * only. It may have been made for another instance of the same function, with other arguments.
+ */
+static bool mark_env_captures(const ir_module_t *mod, instance_id_t g, ir_val_t env,
+                              const ir_fn_t *fn, const bool *vr, bool **slot_rc) {
+    bool changed = false;
+    if (g >= mod->fns.len || env >= fn->nvalues || !vr[env]) {
+        return false;
+    }
+    const ir_fn_t *callee = &mod->fns.items[g];
+    for (uint32_t c = 0; c < callee->ncaptures; c++) {
+        ir_slot_id_t s = callee->captures[c];
+        if (!slot_rc[g][s] && ir_type_is_rc_capable(mod, callee->slots.items[s].type)) {
+            slot_rc[g][s] = true;
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+/*
  * Computes per-function `may_be_rc` flags for values and slots across the
  * entire module.
  *
@@ -302,6 +323,8 @@ bool rc_compute_may_be_rc(arena_t *arena, const ir_module_t *mod,
                             vr[in->result] = true;
                             changed = true;
                         }
+                        changed |= mark_env_captures(mod, in->closure_as.target, in->closure_as.val,
+                                                     fn, vr, slot_rc);
                         break;
                     case IR_UNION_WRAP:
                         if (in->result < fn->nvalues && in->union_op.operand < fn->nvalues &&
@@ -431,6 +454,7 @@ bool rc_compute_may_be_rc(arena_t *arena, const ir_module_t *mod,
                         break;
                     case IR_CALL: {
                         instance_id_t g = in->call.target;
+                        changed |= mark_env_captures(mod, g, in->call.env, fn, vr, slot_rc);
                         if (g < nfns) {
                             const ir_fn_t *callee = &mod->fns.items[g];
                             for (uint32_t k = 0; k < in->call.arg_count && k < callee->nparams; k++) {
