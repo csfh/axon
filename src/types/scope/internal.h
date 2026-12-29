@@ -314,6 +314,15 @@ bool sc_fn_return_unsupported(const fn_ctx_t *ctx, bool falls_off);
 /* scope_interp.c */
 void sc_resolve_interp_string(resolver_t *r, node_id_t id);
 
+/* scope/c.c */
+struct xo_module_t;
+/* Resolves `id`, a name of the C header `mod` that is not called. */
+void sc_resolve_c_value(resolver_t *r, node_id_t id, const struct xo_module_t *mod);
+/* Resolves the call `id` to a function of the C header `mod`. */
+void sc_resolve_c_call(resolver_t *r, node_id_t id, const struct xo_module_t *mod);
+/* Reports each `~ name` without a value that no C function gets. After the walk. */
+void sc_report_empty(resolver_t *r);
+
 /* scope_shapes.c */
 shape_id_t sc_find_shape_in_mod(const resolver_t *r, str_t name);
 void sc_resolve_named_struct(resolver_t *r, node_id_t id, const ast_node_t *node);

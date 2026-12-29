@@ -7,8 +7,9 @@
  * symbol table; the checker, IR passes, and codegen read the row.
  *
  * C ABI. Arguments are passed in order: `str` as `(const char *ptr, int64_t
- * len)`, `i64` as `int64_t`, `duration` as `int64_t` nanoseconds, and `[i64]`
- * as `const xo_list_t *`. The result shape decides the rest:
+ * len)`, `i64` as `int64_t`, `duration` as `int64_t` nanoseconds, `[i64]` as
+ * `const xo_list_t *`, and a pointer of a C library as `const void *`. The result
+ * shape decides the rest:
  *
  *   RTCALL_UNIT      void f(args...)
  *   RTCALL_I64       int64_t f(args...)
@@ -18,9 +19,11 @@
  *   RTCALL_RES_UNIT  uint8_t f(args..., xo_str_t *out)
  *   RTCALL_RES_LIST  uint8_t f(args..., drop_fn, xo_list_t **out, xo_str_t *err)
  *   RTCALL_RES_INTS  uint8_t f(args..., drop_fn, xo_list_t **out, xo_str_t *err)
+ *   RTCALL_OPT_STR   uint8_t f(args..., xo_str_t *out)
+ *   RTCALL_BYTES     void f(args..., xo_str_t *out)
  *
  * The `RES` forms return 1 with the `ok` value (an empty string for unit) or 0
- * with an `str` error.
+ * with an `str` error, and the `OPT` form returns 0 for `none`.
  * A function that returns nothing also gets `void *owner` after each `len`:
  * what it has to retain to keep the string, or null when it has to copy it.
  * Arguments are borrowed. Returned strings and lists are RC-owned by the
@@ -46,17 +49,22 @@ typedef enum : uint8_t {
     RTCALL_RES_LIST, /* result([str], str) */
     RTCALL_RES_UNIT, /* result(unit, str) */
     RTCALL_RES_INTS, /* result([i64], str) */
+    RTCALL_OPT_STR,  /* option(str) */
+    RTCALL_BYTES,    /* bytes */
 } rtcall_ret_t;
 
 /* Stands for `[i64]` in `rtcall_t.args`: the ids of lists differ from program to program. */
 static constexpr type_id_t RTCALL_ARG_INTS = TYPE_NONE;
+
+/* Stands for any pointer of a C library there. */
+static constexpr type_id_t RTCALL_ARG_PTR = TYPE_UNIT;
 
 typedef struct rtcall_t {
     const char *name;   /* `runtime.<name>` */
     const char *symbol; /* C function in runtime/ */
     rtcall_ret_t ret;
     uint8_t nargs;
-    type_id_t args[RTCALL_MAX_ARGS]; /* str, i64, duration, or RTCALL_ARG_INTS */
+    type_id_t args[RTCALL_MAX_ARGS]; /* str, i64, duration, or RTCALL_ARG_* */
 } rtcall_t;
 
 /* Not a valid index in the table. */

@@ -1,0 +1,10 @@
+; A text with a NUL in it cannot go to C, which would see only its start.
+/ std/io
+/ c/things
+
+; Bytes can have one.
+$ data = b"a\x00b"
+io.print("{things.length(data)} {things.sum_uchars(data, 3)} {things.sum_bytes(data, 3)}")
+$ text = "a\x00b"
+io.print("{things.sum_bytes(text, 3)}")
+io.print("{things.length(text)}")

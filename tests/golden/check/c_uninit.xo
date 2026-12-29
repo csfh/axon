@@ -1,0 +1,31 @@
+; Variables that start without a value.
+/ std/io
+/ c/things
+
+~ early
+io.print("{things.value(early)}")
+things.open('a', 1, &early)
+
+~ never
+~ wrong
+~ wrong = 5
+
+~ maybe
+? things.OK == 0 {
+  things.open('a', 1, &maybe)
+}
+io.print("{things.value(maybe)}")
+
+~ inside
+$ open = () {
+  things.open('a', 1, &inside)
+}
+open()
+io.print("{things.value(inside)}")
+
+~ twice
+things.size(&twice, &twice)
+io.print("{twice}")
+
+# nothing
+$ fixed

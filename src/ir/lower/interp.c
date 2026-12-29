@@ -31,6 +31,7 @@ ir_val_t lw_lower_interp_string(lower_t *l, node_id_t id) {
         const symbol_id_t *saved_sym = l->hole_symbols;
         const shape_id_t *saved_shape = l->hole_shapes;
         const uint32_t *saved_flags = l->hole_flags;
+        const uint32_t *saved_members = l->hole_members;
         const type_id_t *saved_types = l->hole_types;
         const instance_id_t *saved_targets = l->hole_targets;
         const fn_conv_array_t *saved_convs = l->hole_convs;
@@ -40,6 +41,7 @@ ir_val_t lw_lower_interp_string(lower_t *l, node_id_t id) {
         l->hole_symbols = p->symbol_of;
         l->hole_shapes = p->shape_of;
         l->hole_flags = p->flags;
+        l->hole_members = p->member_of;
         l->hole_types = ht->types;
         l->hole_targets = ht->targets;
         l->hole_convs = &ht->convs;
@@ -51,6 +53,7 @@ ir_val_t lw_lower_interp_string(lower_t *l, node_id_t id) {
         l->hole_symbols = saved_sym;
         l->hole_shapes = saved_shape;
         l->hole_flags = saved_flags;
+        l->hole_members = saved_members;
         l->hole_types = saved_types;
         l->hole_targets = saved_targets;
         l->hole_convs = saved_convs;

@@ -1,0 +1,14 @@
+; A pointer of C stays in its sync value.
+/ std/io
+/ std/sync
+/ c/things
+
+~ box
+things.open('blue', 0, &box)
+$ safe = sync.from(box)
+$ b = safe.get()
+io.print("{things.value(b)}")
+$ c = safe.use((b2) {
+  ^ [b2]
+})
+io.print("{c.len}")

@@ -1,0 +1,57 @@
+/*
+ * types/types/c.c - The types of xo that stand for C types (see cheader/cheader.h).
+ */
+
+#include "cheader/cheader.h"
+#include "types/types.h"
+
+bool type_is_c_ptr(const type_table_t *table, type_id_t id) {
+    const type_t *type = type_get(table, id);
+    return type != nullptr && type->kind == TYPE_KIND_C_PTR;
+}
+
+type_id_t type_of_c(type_table_t *table, uint32_t c_type) {
+    if (table->c == nullptr || c_type >= table->c->types.len) {
+        return TYPE_NONE;
+    }
+    const c_type_t *type = &table->c->types.items[c_type];
+    switch (type->kind) {
+    case C_VOID:
+        return TYPE_UNIT;
+    case C_NUM:
+        return type->num;
+    case C_PTR:
+        return type_intern(table, (type_t){.kind = TYPE_KIND_C_PTR, .c_type = c_type});
+    case C_RECORD:
+    case C_FN:
+    case C_OTHER:
+        break;
+    }
+    return TYPE_NONE;
+}
+
+type_id_t type_find_c(const type_table_t *table, uint32_t c_type) {
+    const c_type_t *type = &table->c->types.items[c_type];
+    for (size_t i = 0; type->kind == C_PTR && i < table->types.len; i++) {
+        const type_t *one = &table->types.items[i];
+        if (one->kind == TYPE_KIND_C_PTR && one->c_type == c_type) {
+            return (type_id_t)i;
+        }
+    }
+    return type->kind == C_VOID ? TYPE_UNIT : type->kind == C_NUM ? type->num : TYPE_NONE;
+}
+
+type_id_t type_wider_int(const type_table_t *table, type_id_t a, type_id_t b) {
+    const type_t *x = type_get(table, a);
+    const type_t *y = type_get(table, b);
+    if (x->bits != y->bits) {
+        return x->bits > y->bits ? a : b;
+    }
+    return x->is_signed ? b : a;
+}
+
+type_id_t type_c_target(type_table_t *table, type_id_t id) {
+    return type_is_c_ptr(table, id)
+               ? type_of_c(table, table->c->types.items[type_get(table, id)->c_type].of)
+               : TYPE_NONE;
+}

@@ -1,0 +1,120 @@
+; Pointers of C, and results that C writes.
+/ std/io
+/ c/things
+
+~ box
+$ status = things.open('blue', 5, &box)
+io.print("{status} {things.value(box)} {things.open_boxes()}")
+things.set(box, 9)
+io.print("{things.value(box)} {box == 0} {box != 0} {box == box}")
+| things.box_name(box) {
+  $ name {
+    io.print(name)
+  }
+  : {}
+}
+
+~ none
+$ failed = things.open('', 5, &none)
+io.print("{failed} {none == 0} {things.value(none)} {things.value(0)}")
+~ none = box
+io.print("{none == box}")
+~ none = 0
+io.print("{none == 0}")
+
+; A pointer in a shape, a list, a function and a map.
+% shelf(box) {
+  $ box
+  ~ count = 1
+}
+$ s = shelf{ box: box }
+$ boxes = [box, none]
+$ value_of = (b) {
+  ^ things.value(b)
+}
+io.print("{things.value(s.box)} {things.value(boxes[0])} {value_of(boxes[1])} {value_of(s.box)}")
+$ get = () {
+  ^ things.value(box)
+}
+io.print("{get()}")
+
+$ any = things.any(box)
+io.print("{any == 0} {things.done(box, things.KEEP)} {things.done(box, things.COPY)} {things.done(0, 0)}")
+
+$ open = (name) {
+  ~ b
+  ? things.open(name, 1, &b) != things.OK {
+    ! 'no name'
+  }
+  ^ b
+}
+| open('') {
+  $ b {
+    things.close(b)
+  }
+  ! e {
+    io.print(e)
+  }
+}
+| open('red') {
+  $ b {
+    io.print("{things.open_boxes()}")
+    things.close(b)
+  }
+  ! e {
+    io.print(e)
+  }
+}
+things.close(box)
+io.print("{things.open_boxes()}")
+
+; Numbers.
+~ w
+~ h
+$ known = things.size(&w, &h)
+io.print("{known} {w}x{h}")
+~ only
+things.size(0, &only)
+io.print("{only}")
+~ a
+~ b
+~ d
+~ e
+~ f
+~ g
+~ i
+things.all(&a, &b, &i, &d, &e, &f, &g)
+io.print("{a} {b} {i} {d} {e} {f} {g}")
+~ n = <i32> 21
+things.double(&n)
+things.double(&n)
+io.print("{n}")
+
+$ size = (first) {
+  ~ x = first
+  things.double(&x)
+  ^ x
+}
+io.print("{size(<i32> 4)} {size(<i32> 5)}")
+$ twice = (x) {
+  things.double(&x)
+  ^ x
+}
+io.print("{twice(<i32> 8)}")
+
+; The same address in each call.
+~ place = <i32> 0
+* _: 0..5 {
+  things.same_place(&place)
+}
+io.print("{place}")
+
+; Lists.
+$ xs = [<i32> 0, 0, 0, 0, 0]
+things.fill(xs, <ui64> xs.len)
+io.print("{xs} {things.total(xs, 5)} {things.total(xs, 2)}")
+$ ds = [1.5, 2.5]
+io.print("{things.average(ds, 2)} {things.average([], 0)}")
+$ bs = [<ui8> 1, 2, 250]
+io.print("{things.sum_bytes(bs, 3)} {things.sum_uchars(bs, 3)}")
+io.print("{things.total([4, 5, -6], 3)} {things.average([1, 2.5], 2)} {things.total([], 0)}")

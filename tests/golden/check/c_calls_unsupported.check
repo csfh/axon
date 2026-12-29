@@ -1,0 +1,68 @@
+instance 0 <main>() -> unit
+  #12 ident: <error>
+  #15 call: <error>
+  #16 string: str
+  #17 number: i64
+  #19 bind_item: <error> $ sym 19 a slot 11:10
+  #21 ident: <error>
+  #24 call: <error>
+  #26 bind_item: <error> $ sym 20 b slot 11:11
+  #28 ident: <error>
+  #31 call: <error>
+  #32 number: i64
+  #34 bind_item: <error> $ sym 21 c slot 11:12
+  #36 ident: <error>
+  #39 call: <error>
+  #40 number: i64
+  #42 bind_item: <error> $ sym 22 d slot 11:13
+  #44 ident: <error>
+  #47 call: <error>
+  #48 number: i64
+  #50 bind_item: <error> $ sym 23 e slot 11:14
+  #52 ident: <error>
+  #55 call: <error>
+  #56 number: i64
+  #58 bind_item: <error> $ sym 24 f slot 11:15
+  #60 ident: <error>
+  #61 field: <error>
+  #64 bind_item: <error> $ sym 25 g slot 11:16
+  #66 ident: <error>
+  #67 field: <error>
+  #70 bind_item: <error> $ sym 26 h slot 11:17
+  #72 ident: <error>
+  #73 field: <error>
+  #76 bind_item: <error> $ sym 27 i slot 11:18
+  #78 ident: <error>
+  #79 field: <error>
+  #82 bind_item: <error> $ sym 28 j slot 11:19
+  #87 call: <error>
+  #88 ident: <error>
+  #89 field: <error>
+  #91 number: i32
+  #94 field: fn#105
+  #96 call: unit -> instance 1
+  #97 string: str
+  #103 bind_item: fn#105 $ sym 1 print slot 0:0
+  #105 function: fn#105
+  #115 bind_item: fn#117 $ sym 2 write slot 0:1
+  #117 function: fn#117
+  #132 bind_item: fn#134 $ sym 3 write_range slot 0:2
+  #134 function: fn#134
+  #149 bind_item: fn#151 $ sym 4 hold slot 0:3
+  #151 function: fn#151
+  #159 bind_item: fn#161 $ sym 5 held slot 0:4
+  #161 function: fn#161
+  #169 bind_item: fn#171 $ sym 6 eprint slot 0:5
+  #171 function: fn#171
+  #190 bind_item: fn#192 $ sym 7 read slot 0:6
+  #192 function: fn#192
+  #200 bind_item: fn#202 $ sym 8 read_lines slot 0:7
+  #202 function: fn#202
+  #210 bind_item: fn#212 $ sym 9 is_stdin_tty slot 0:8
+  #212 function: fn#212
+  #223 bind_item: fn#225 $ sym 10 is_stdout_tty slot 0:9
+  #225 function: fn#225
+instance 1 print(str) -> unit
+  #106 ident: str param sym 11 x slot 1:0
+  #112 call: unit
+  #113 ident: str sym 11 x

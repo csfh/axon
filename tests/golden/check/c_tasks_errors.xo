@@ -1,0 +1,45 @@
+; What tasks must not do with pointers and lists that C gets.
+/ std/io
+/ c/things
+
+~ box
+things.open('blue', 5, &box)
+
++ t = {
+  ^ things.value(box)
+}
+- a = t
+io.print("{a}")
+
+% shelf(box) {
+  $ box
+}
+$ s = shelf{ box: box }
++ t2 = {
+  ^ things.value(s.box)
+}
+- a2 = t2
+io.print("{a2}")
+
+$ value = (b) {
+  ^ things.value(b)
+}
++ t3 = value(box)
+- a3 = t3
+io.print("{a3}")
+
+$ get = () {
+  ^ things.value(box)
+}
+$ gets = [get]
++ t4 = {
+  ^ gets[0]()
+}
+- a4 = t4
+io.print("{a4}")
+
+$ xs = [<i32> 1, 2]
++ t5 = {
+  things.fill(xs, 2)
+}
+- _ = t5

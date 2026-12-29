@@ -128,6 +128,10 @@ for name in \
     objects \
     bytes_dur_loc \
     strings \
+    c_numbers \
+    c_text \
+    c_pointers \
+    c_tasks \
     str_match \
     str_shapes \
     str_return \

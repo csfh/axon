@@ -8,6 +8,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "cheader/cheader.h"
+
 static bool canon_init(arena_t *arena, canon_map_t *c, size_t cap) {
     c->cap = cap;
     c->next = 0;
@@ -72,6 +74,13 @@ static void hash_shape(xo_blake3_t *h, const ir_module_t *mod, shape_id_t sid, u
     }
 }
 
+/* What the code of a call has to know about the type of an argument or a result. */
+static void hash_c_type(xo_blake3_t *h, const c_table_t *c, c_type_id_t id) {
+    const c_type_t *type = &c->types.items[id];
+    xo_blake3_u8(h, type->kind);
+    xo_blake3_u8(h, type->kind == C_NUM ? type->num : 0);
+}
+
 static void hash_type(xo_blake3_t *h, const ir_module_t *mod, type_id_t tid, uint32_t depth) {
     if (depth > 64) {
         xo_blake3_u8(h, 0xFE);
@@ -109,6 +118,10 @@ static void hash_type(xo_blake3_t *h, const ir_module_t *mod, type_id_t tid, uin
         } else {
             xo_blake3_u32(h, 0);
         }
+        return;
+    }
+    if (t != nullptr && t->kind == TYPE_KIND_C_PTR) {
+        xo_blake3_u8(h, 'P'); /* they are all the same to the code */
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_SYNC) {
@@ -510,6 +523,26 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
                     xo_blake3_u32(h, canon_id(&vals, in->rtcall.args[k]));
                 }
                 break;
+            case IR_CCALL: {
+                const c_fn_t *cfn = &mod->c->fns.items[in->ccall.fn];
+                xo_blake3_bytes(h, cfn->symbol, strlen(cfn->symbol));
+                hash_c_type(h, mod->c, cfn->ret.type);
+                xo_blake3_u32(h, in->ccall.arg_count);
+                for (uint32_t k = 0; k < in->ccall.arg_count; k++) {
+                    hash_c_type(h, mod->c, cfn->params[k].type);
+                    xo_blake3_u8(h, cfn->params[k].is_text ? 1u : 0u);
+                    xo_blake3_u32(h, canon_id(&vals, fn->args.items[in->ccall.arg_start + k]));
+                }
+                xo_blake3_u32(h, in->ccall.ref_count);
+                for (uint32_t k = 0; k < in->ccall.ref_count; k++) {
+                    ir_c_ref_t ref = fn->c_refs.items[in->ccall.ref_start + k];
+                    xo_blake3_u32(h, ref.arg);
+                    xo_blake3_u32(h, canon_id(&slots, ref.slot));
+                    hash_type(h, mod, fn->slots.items[ref.slot].type, 0);
+                    xo_blake3_u8(h, ref.is_out ? 1u : 0u);
+                }
+                break;
+            }
             case IR_LIST_GET:
             case IR_LIST_PUSH:
             case IR_LIST_RESERVE:

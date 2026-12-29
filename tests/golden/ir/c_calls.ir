@@ -1,0 +1,115 @@
+str 0 "blue"
+str 1 "cannot open"
+str 2 " "
+fn 0 <main>() -> unit
+  slot 0 scope 0 fn#90 $ print
+  slot 1 scope 0 fn#102 $ write
+  slot 2 scope 0 fn#119 $ write_range
+  slot 3 scope 0 fn#136 $ hold
+  slot 4 scope 0 fn#146 $ held
+  slot 5 scope 0 fn#156 $ eprint
+  slot 6 scope 0 fn#177 $ read
+  slot 7 scope 0 fn#187 $ read_lines
+  slot 8 scope 0 fn#197 $ is_stdin_tty
+  slot 9 scope 0 fn#210 $ is_stdout_tty
+  slot 10 scope 11 things_box * ~ box
+  slot 11 scope 11 i32 ~ w
+  slot 12 scope 11 bool $ known
+  slot 13 scope 11 [i64] $ xs region 11
+  slot 14 scope 11 [i32] $ squares region 11
+  slot 15 scope 13 str $ name
+  slot 16 scope 11 option(str) ~
+  block 0 (entry):
+    scope.enter 11
+    region.enter 11
+    %0 = const.int things_box * 0
+    store slot 10, %0
+    %1 = const.str 0
+    %2 = const.int i32 100
+    %3 = load things_box * slot 10
+    %4 = ccall things_open %1, %2, &%3
+    %5 = tuple.get %4.0
+    %6 = tuple.get %4.1
+    store slot 10, %6
+    %7 = const.int i32 0
+    %8 = binop != i32 %5, %7
+    cond_br %8, block 2, block 3
+  block 1 (if.end):
+    %10 = const.int i32 0
+    store slot 11, %10
+    %11 = load i32 slot 11
+    %12 = const.int i32 * 0
+    %13 = ccall things_size &%11, %12
+    %14 = tuple.get %13.0
+    %15 = tuple.get %13.1
+    store slot 11, %15
+    store slot 12, %14
+    %16 = const.int i64 1
+    %17 = const.int i64 2
+    %18 = const.int i64 3
+    %19 = list.new [i64](%16, %17, %18) region 11
+    store slot 13, %19
+    %20 = const.int i32 0
+    %21 = const.int i32 0
+    %22 = list.new [i32](%20, %21) region 11
+    store slot 14, %22
+    %23 = load [i32] slot 14
+    %24 = const.int ui64 2
+    ccall things_fill %23, %24
+    %25 = load things_box * slot 10
+    %26 = ccall things_box_name %25
+    %27 = rtcall c_text %26
+    release.slot option(str) slot 16
+    store slot 16, %27
+    %28 = load option(str) slot 16
+    %29 = union.tag option(str) %28
+    %30 = const.int ui8 0
+    %31 = binop == ui8 %29, %30
+    cond_br %31, block 5, block 6
+  block 2 (if.then):
+    scope.enter 12
+    %9 = const.str 1
+    eprint str %9
+    scope.exit 12
+    release.slot option(str) slot 16
+    region.exit 11
+    scope.exit 11
+    ret err_exit
+  block 3 (if.next):
+    br block 1
+  block 4 (match.end):
+    release.slot option(str) slot 16
+    region.exit 11
+    scope.exit 11
+    ret
+  block 5 (match.ok):
+    scope.enter 13
+    region.enter 13
+    %32 = load option(str) slot 16
+    clear.slot option(str) slot 16
+    %33 = union.unwrap str #0 %32
+    release.slot str slot 15
+    store slot 15, %33
+    %34 = load str slot 15
+    %35 = load i32 slot 11
+    %36 = load bool slot 12
+    %37 = load [i64] slot 13
+    %38 = load [i32] slot 14
+    %39 = str.build(str %34, str 2, i32 %35, str 2, bool %36, str 2, [i64] %37, str 2, [i32] %38) region 13
+    %40 = call fn 1(%39)
+    release.slot str slot 15
+    region.exit 13
+    scope.exit 13
+    br block 4
+  block 6 (match.next):
+    scope.enter 14
+    scope.exit 14
+    br block 4
+fn 1 print(str) -> unit
+  slot 0 scope 1 str param x
+  block 0 (entry):
+    scope.enter 1
+    %0 = load str slot 0
+    print str %0
+    scope.exit 1
+    ret

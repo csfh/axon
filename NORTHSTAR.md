@@ -264,7 +264,13 @@ widthTag      = "<", ident, ">" ;
 postfix(S)    = atom(S), { suffix } ;
 suffix        = arguments | fieldAccess | tupleAccess | indexAccess ;
 indexAccess   = "[", nl, expression, nl, "]" ;
-arguments     = "(", nl, [ exprList ], ")" ;
+arguments     = "(", nl, [ argList ], ")" ;
+
+(* "&" goes in front of the name of a variable that a C function reads or
+   fills in, as in sqlite3.open('a.db', &db). The parser takes any postfix,
+   so that the message can say so. *)
+argList       = argument, nl, { ",", nl, argument, nl } ;
+argument      = "&", postfix(allowStruct) | expression ;
 
 (* Atom decision rules:
      - "(" in allowStruct: scan forward over nl and an optional paramList; if

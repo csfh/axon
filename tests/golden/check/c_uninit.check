@@ -1,0 +1,77 @@
+instance 0 <main>() -> unit
+  #12 bind_item: things_box * ~ sym 20 early slot 11:11
+  #16 field: fn#121
+  #18 call: unit -> instance 1
+  #19 string: str
+  #22 field: (i32, things_box *)
+  #24 call: i32
+  #25 string: str
+  #26 number: i32
+  #27 ident: things_box * sym 20 early
+  #28 unary: things_box **
+  #30 bind_item: <error> ~ sym 21 never slot 11:12
+  #33 bind_item: <error> ~ sym 22 wrong slot 11:13
+  #36 bind_item: <error> assign sym 22 wrong slot 11:13
+  #38 number: i64
+  #40 bind_item: things_box * ~ sym 23 maybe slot 11:14
+  #44 field: i32
+  #46 number: i32
+  #47 binary: bool
+  #51 field: (i32, things_box *)
+  #53 call: i32
+  #54 string: str
+  #55 number: i32
+  #56 ident: things_box * sym 23 maybe
+  #57 unary: things_box **
+  #60 field: fn#121
+  #62 call: unit -> instance 1
+  #63 string: str
+  #65 bind_item: <error> ~ sym 24 inside slot 11:15
+  #68 bind_item: fn#70 $ sym 19 open slot 11:10
+  #70 function: fn#70
+  #82 ident: fn#70 sym 19 open
+  #83 call: unit -> instance 2
+  #86 field: fn#121
+  #88 call: unit -> instance 1
+  #89 string: str
+  #91 bind_item: i32 ~ sym 25 twice slot 11:16
+  #95 field: (bool, i32, i32)
+  #97 call: bool
+  #98 ident: i32 sym 25 twice
+  #99 unary: i32 *
+  #100 ident: i32 sym 25 twice
+  #101 unary: i32 *
+  #104 field: fn#121
+  #106 call: unit -> instance 1
+  #107 string: str
+  #109 bind_item: <error> # sym 26 nothing slot 11:17
+  #112 bind_item: <error> $ sym 27 fixed slot 11:18
+  #119 bind_item: fn#121 $ sym 1 print slot 0:0
+  #121 function: fn#121
+  #131 bind_item: fn#133 $ sym 2 write slot 0:1
+  #133 function: fn#133
+  #148 bind_item: fn#150 $ sym 3 write_range slot 0:2
+  #150 function: fn#150
+  #165 bind_item: fn#167 $ sym 4 hold slot 0:3
+  #167 function: fn#167
+  #175 bind_item: fn#177 $ sym 5 held slot 0:4
+  #177 function: fn#177
+  #185 bind_item: fn#187 $ sym 6 eprint slot 0:5
+  #187 function: fn#187
+  #206 bind_item: fn#208 $ sym 7 read slot 0:6
+  #208 function: fn#208
+  #216 bind_item: fn#218 $ sym 8 read_lines slot 0:7
+  #218 function: fn#218
+  #226 bind_item: fn#228 $ sym 9 is_stdin_tty slot 0:8
+  #228 function: fn#228
+  #239 bind_item: fn#241 $ sym 10 is_stdout_tty slot 0:9
+  #241 function: fn#241
+instance 1 print(str) -> unit
+  #122 ident: str param sym 11 x slot 1:0
+  #128 call: unit
+  #129 ident: str sym 11 x
+instance 2 open() -> unit
+  #76 call: <error>
+  #77 string: str
+  #78 number: i32
+  #80 unary: <error>

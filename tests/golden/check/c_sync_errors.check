@@ -1,0 +1,85 @@
+shape sync
+  $ field inside: open
+  $ method use
+  $ method change
+  $ method get
+shape sync(things_box *)
+  $ field inside: things_box *
+  $ method use
+  $ method change
+  $ method get
+instance 0 <main>() -> unit
+  #17 bind_item: things_box * ~ sym 28 box slot 16:11
+  #21 field: (i32, things_box *)
+  #23 call: i32
+  #24 string: str
+  #25 number: i32
+  #26 ident: things_box * sym 28 box
+  #27 unary: things_box **
+  #29 bind_item: sync(things_box *) $ sym 29 safe slot 16:12
+  #32 field: fn#230
+  #34 call: sync(things_box *) -> instance 1
+  #35 ident: things_box * sym 28 box
+  #37 bind_item: <error> $ sym 30 b slot 16:13
+  #39 ident: sync(things_box *) sym 29 safe
+  #40 field: fn#299
+  #42 call: <error> -> instance 2
+  #45 field: fn#75
+  #47 call: unit -> instance 3
+  #48 string: str
+  #50 bind_item: <error> $ sym 32 c slot 16:14
+  #52 ident: sync(things_box *) sym 29 safe
+  #53 field: fn#251
+  #55 call: <error> -> instance 5
+  #56 function: fn#56
+  #64 field: fn#75
+  #66 call: unit -> instance 3
+  #67 string: str
+  #73 bind_item: fn#75 $ sym 1 print slot 0:0
+  #75 function: fn#75
+  #85 bind_item: fn#87 $ sym 2 write slot 0:1
+  #87 function: fn#87
+  #102 bind_item: fn#104 $ sym 3 write_range slot 0:2
+  #104 function: fn#104
+  #119 bind_item: fn#121 $ sym 4 hold slot 0:3
+  #121 function: fn#121
+  #129 bind_item: fn#131 $ sym 5 held slot 0:4
+  #131 function: fn#131
+  #139 bind_item: fn#141 $ sym 6 eprint slot 0:5
+  #141 function: fn#141
+  #160 bind_item: fn#162 $ sym 7 read slot 0:6
+  #162 function: fn#162
+  #170 bind_item: fn#172 $ sym 8 read_lines slot 0:7
+  #172 function: fn#172
+  #180 bind_item: fn#182 $ sym 9 is_stdin_tty slot 0:8
+  #182 function: fn#182
+  #193 bind_item: fn#195 $ sym 10 is_stdout_tty slot 0:9
+  #195 function: fn#195
+  #228 bind_item: fn#230 $ sym 18 from slot 11:10
+  #230 function: fn#230
+instance 1 from(things_box *) -> sync(things_box *)
+  #231 ident: things_box * param sym 19 value slot 12:0
+  #242 call: things_box *
+  #243 ident: things_box * sym 19 value
+  #244 named_struct: sync(things_box *)
+instance 2 sync.get(sync(things_box *)) -> <error>
+  #305 call: <error>
+  #306 receiver: things_box *
+  #311 call: things_box *
+  #312 receiver: things_box *
+instance 3 print(str) -> unit
+  #76 ident: str param sym 11 x slot 1:0
+  #82 call: unit
+  #83 ident: str sym 11 x
+instance 4 <fn#56>(things_box *) -> [things_box *]
+  #57 ident: things_box * param sym 31 b2 slot 17:0
+  #60 list: [things_box *]
+  #61 ident: things_box * sym 31 b2
+instance 5 sync.use(sync(things_box *), fn#56) -> <error>
+  #252 ident: fn#56 param sym 21 f slot 13:1
+  #258 call: <error>
+  #259 receiver: things_box *
+  #261 ident: fn#56 sym 21 f
+  #262 call: [things_box *] -> instance 4
+  #266 call: things_box *
+  #267 receiver: things_box *

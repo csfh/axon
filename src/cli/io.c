@@ -126,7 +126,8 @@ const char *xo_cli_default_output_name(arena_t *arena, const char *src_path) {
  * metacharacters are passed verbatim.
  */
 int xo_cli_link_executable(arena_t *arena, const char *const *obj_paths, size_t n_objs,
-                           const char *rt_obj, const char *out_path) {
+                           const char *rt_obj, const llvmgen_libs_t *libs,
+                           const char *out_path) {
     const char *cc = getenv("CC");
     if (cc == nullptr || cc[0] == '\0') {
         cc = "cc";
@@ -137,8 +138,8 @@ int xo_cli_link_executable(arena_t *arena, const char *const *obj_paths, size_t 
 #else
     constexpr bool in_libc = false;
 #endif
-    /* cc -o out objs... rt_obj [-pthread -ldl] -lm NULL */
-    size_t nargs = 3 + n_objs + (in_libc ? 3 : 5);
+    /* cc -o out objs... rt_obj libs... [-pthread -ldl] -lm NULL */
+    size_t nargs = 3 + n_objs + 2 * libs->len + (in_libc ? 3 : 5);
     char **args = arena_alloc(arena, nargs * sizeof(char *));
     if (args == nullptr) {
         fprintf(stderr, "xo build: out of memory\n");
@@ -152,6 +153,21 @@ int xo_cli_link_executable(arena_t *arena, const char *const *obj_paths, size_t 
         args[ai++] = (char *)obj_paths[i];
     }
     args[ai++] = (char *)rt_obj;
+    for (size_t i = 0; i < libs->len; i++) {
+        args[ai++] = (char *)libs->items[i];
+        if (strncmp(libs->items[i], "-L", 2) == 0) {
+            /* The program then finds the library where `xo run` does. */
+            static const char start[] = "-Wl,-rpath,";
+            size_t size = sizeof start + strlen(libs->items[i] + 2);
+            char *option = arena_alloc(arena, size);
+            if (option == nullptr) {
+                fprintf(stderr, "xo build: out of memory\n");
+                return 1;
+            }
+            snprintf(option, size, "%s%s", start, libs->items[i] + 2);
+            args[ai++] = option;
+        }
+    }
     if (!in_libc) {
         args[ai++] = "-pthread";
         args[ai++] = "-ldl";

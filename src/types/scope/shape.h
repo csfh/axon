@@ -168,8 +168,16 @@ typedef struct symbol_t {
     /* True when something reads it, or exports it, or when it has `_` in place of a name. */
     bool used;
 
-    /* True when a later `~` gives it another value. */
+    /* True when a later `~` gives it another value, or a C function with `&name`. */
     bool assigned;
+
+    /*
+     * True for `~ name` without a value: a C function gives it one, with `&name`, and the type
+     * comes from the header. Until then it is all zeroes, and `empty` while the resolver has
+     * not come to that call yet.
+     */
+    bool from_c;
+    bool empty;
 } symbol_t;
 
 /* Arena-backed list of symbols. A zeroed value is an empty list. */

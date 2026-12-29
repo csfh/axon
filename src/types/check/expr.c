@@ -60,6 +60,42 @@ bool ck_check_comparable(checker_t *k, node_id_t at, str_t op, type_id_t type) {
     return true;
 }
 
+/*
+ * Checks `a` and `b`, which need the same type. An untagged integer literal on one side adopts
+ * the other side's integer type (see "Literals" in types/check.h); against a side still
+ * TYPE_UNKNOWN it must not decide the result, so it stays unknown. With `equality` a literal 0
+ * can be a pointer of C. Returns whether one side adopted the type of the other.
+ */
+bool ck_check_pair(checker_t *k, node_id_t a, node_id_t b, bool equality, type_id_t *left,
+                   type_id_t *right) {
+    literal_rank_t rank_left = ck_literal_rank(k, a);
+    literal_rank_t rank_right = ck_literal_rank(k, b);
+    if (rank_left == rank_right) {
+        if (rank_left == RANK_C_CONST) {
+            type_id_t type = ck_c_const_pair(k, a, b);
+            *left = ck_check_literal_as(k, a, type);
+            *right = ck_check_literal_as(k, b, type);
+        } else {
+            *left = ck_check_expr(k, a);
+            *right = ck_check_expr(k, b);
+        }
+        return false;
+    }
+    bool literal_left = rank_left > rank_right;
+    node_id_t literal = literal_left ? a : b;
+    type_id_t other = ck_check_expr(k, literal_left ? b : a);
+    /* Next to an error, the type it would adopt is not known either. */
+    type_id_t own = type_is_int(other) ? ck_check_literal_as(k, literal, other)
+                    : other == TYPE_UNKNOWN || other == TYPE_ERROR
+                        ? ck_literal_pending(k, literal)
+                    : type_is_c_ptr(&k->c->types, other) && equality
+                        ? ck_check_null(k, literal, other)
+                        : ck_check_expr(k, literal);
+    *left = literal_left ? own : other;
+    *right = literal_left ? other : own;
+    return true;
+}
+
 type_id_t ck_check_binary(checker_t *k, node_id_t id, const ast_node_t *node) {
     op_class_t cls = ck_binary_class((token_kind_t)node->op);
     /* Logic, order, and equality give bool whatever went wrong. */
@@ -67,16 +103,9 @@ type_id_t ck_check_binary(checker_t *k, node_id_t id, const ast_node_t *node) {
     type_id_t failed = fixed != TYPE_NONE ? fixed : TYPE_ERROR;
     type_id_t left = TYPE_ERROR;
     type_id_t right = TYPE_ERROR;
-    /*
-     * An untagged integer literal on one side adopts the other side's
-     * integer type (see "Literals" in types/check.h); against a side still
-     * TYPE_UNKNOWN it must not decide the result, so it stays unknown.
-     */
-    bool literal_left = cls != OPS_LOGIC && ck_int_literal(k, node->a) != NODE_NONE;
-    bool literal_right = cls != OPS_LOGIC && ck_int_literal(k, node->b) != NODE_NONE;
     bool empty_left = cls == OPS_EQUALITY && ck_is_empty_list(k, node->a);
     bool empty_right = cls == OPS_EQUALITY && ck_is_empty_list(k, node->b);
-    bool adopting = (literal_left != literal_right) || (empty_left != empty_right);
+    bool adopting = empty_left != empty_right;
     if (empty_left != empty_right) {
         node_id_t empty = empty_left ? node->a : node->b;
         type_id_t other = ck_check_expr(k, empty_left ? node->b : node->a);
@@ -86,19 +115,11 @@ type_id_t ck_check_binary(checker_t *k, node_id_t id, const ast_node_t *node) {
                         : ck_check_expr_hint(k, empty, hint);
         left = empty_left ? own : other;
         right = empty_left ? other : own;
-    } else if (adopting) {
-        node_id_t literal = literal_left ? node->a : node->b;
-        type_id_t other = ck_check_expr(k, literal_left ? node->b : node->a);
-        /* Next to an error, the type it would adopt is not known either. */
-        type_id_t own = type_is_int(other) ? ck_check_literal_as(k, literal, other)
-                        : other == TYPE_UNKNOWN || other == TYPE_ERROR
-                            ? ck_literal_pending(k, literal)
-                            : ck_check_expr(k, literal);
-        left = literal_left ? own : other;
-        right = literal_left ? other : own;
-    } else {
+    } else if (cls == OPS_LOGIC) {
         left = ck_check_expr(k, node->a);
         right = ck_check_expr(k, node->b);
+    } else {
+        adopting = ck_check_pair(k, node->a, node->b, cls == OPS_EQUALITY, &left, &right);
     }
     str_t op = ck_op_text(k, node);
     char a[32];
@@ -247,6 +268,13 @@ static type_id_t check_rtcall(checker_t *k, node_id_t id, const ast_node_t *node
             ck_saw_unknown(k);
         } else if (aty == TYPE_ERROR) {
             any_err = true;
+        } else if (want == RTCALL_ARG_PTR) {
+            if (!type_is_c_ptr(&k->c->types, aty)) {
+                char ab[64];
+                REPORT(k, args.items[i], "expected a pointer of a C library, got %s",
+                       ck_tname(k, aty, ab));
+                any_err = true;
+            }
         } else if (want != TYPE_NONE && aty != want) {
             char ab[64];
             char wb[64];
@@ -573,6 +601,11 @@ static type_id_t check_sync(checker_t *k, node_id_t id, const ast_node_t *node) 
         REPORT(k, args.items[0], "expected a sync value, found %s", ck_tname(k, types[0], a));
         return TYPE_ERROR;
     }
+    if (op == SYNC_END && ck_has_c_ptr(k, types[1], 0)) {
+        REPORT(k, id, "a C pointer cannot leave a sync value, because tasks could then use it at "
+                      "the same time; use it inside 'use'");
+        return TYPE_ERROR;
+    }
     return op == SYNC_END ? types[1] : type_sync_elem(&k->c->types, types[0]);
 }
 
@@ -677,6 +710,9 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
     }
     if ((k->c->names.flags[id] & RESOLVE_F_RTCALL) != 0) {
         return check_rtcall(k, id, node);
+    }
+    if ((k->c->names.flags[id] & RESOLVE_F_C_CALL) != 0) {
+        return ck_check_c_call(k, id, node);
     }
     if ((k->c->names.flags[id] & RESOLVE_F_STR_INTRINSIC) != 0) {
         const ast_node_t *callee = ast_get(k->c->ast, node->a);

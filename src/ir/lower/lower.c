@@ -476,6 +476,7 @@ ir_module_t ir_lower(arena_t *arena, const check_t *check) {
     mod.types = types_copy;
     mod.shapes = shapes_copy;
     mod.shape_field_types = check->shape_field_types;
+    mod.c = check->types.c;
     map_init(&mod.str_map, arena);
 
     size_t ninst = check->instances.len;

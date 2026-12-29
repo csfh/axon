@@ -157,6 +157,9 @@ bool rc_inst_uses(arena_t *arena, const ir_module_t *mod, const ir_fn_t *fn, con
             USE(in->rtcall.args[k], false);
         }
         break;
+    case IR_CCALL:
+        USE_ARGS(ccall, false)
+        break;
     case IR_FIELD_GET:
     case IR_TUPLE_GET:
         USE(in->field_get.base, false);

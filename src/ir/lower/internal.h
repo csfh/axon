@@ -105,6 +105,7 @@ typedef struct lower_t {
     const symbol_id_t *hole_symbols;
     const shape_id_t *hole_shapes;
     const uint32_t *hole_flags;
+    const uint32_t *hole_members;
     const type_id_t *hole_types;
     const instance_id_t *hole_targets;
     const fn_conv_array_t *hole_convs;
@@ -172,6 +173,17 @@ void lw_carry_operand(lower_t *l, ir_val_t *v);
 ir_val_t lw_emit_load_slot(lower_t *l, ir_slot_id_t slot, type_id_t ty);
 void lw_emit_store_slot(lower_t *l, ir_slot_id_t slot, ir_val_t val);
 ir_val_t lw_emit_const_bool(lower_t *l, bool b);
+ir_val_t lw_emit_const_int(lower_t *l, type_id_t type, uint64_t bits);
+ir_val_t lw_emit_const_float(lower_t *l, type_id_t type, double value);
+
+/* The constant of a C header that the node `id` names, or NULL, and its own type. */
+const struct c_const_t *lw_c_const(const lower_t *l, node_id_t id);
+type_id_t lw_c_const_type(const lower_t *l, const struct c_const_t *value);
+/* That constant as the type `type`, which the checker gave it. */
+ir_val_t lw_lower_c_const(lower_t *l, const struct c_const_t *value, type_id_t type);
+ir_val_t lw_lower_c_call(lower_t *l, node_id_t id);
+/* The value of a variable that a C function still has to set. */
+ir_val_t lw_emit_zero(lower_t *l, type_id_t type);
 ir_val_t lw_emit_const_fn(lower_t *l, type_id_t fn_ty, instance_id_t target);
 ir_val_t lw_emit_binop(lower_t *l, token_kind_t op, type_id_t op_ty, type_id_t res_ty,
                        ir_val_t lhs, ir_val_t rhs);
@@ -181,7 +193,6 @@ ir_val_t lw_emit_field_get(lower_t *l, ir_val_t base, shape_id_t sid, uint32_t f
 ir_val_t lw_emit_union_wrap(lower_t *l, ir_val_t val, type_id_t src_ty, type_id_t sum_ty,
                             uint32_t variant_idx);
 ir_val_t lw_maybe_wrap_sum(lower_t *l, ir_val_t val, type_id_t src_ty, type_id_t target_ty);
-bool lw_is_int_literal_expr(const ast_t *ast, node_id_t id);
 bool lw_is_negated_number(const ast_t *ast, node_id_t id, node_id_t *lit_out);
 ir_val_t lw_lower_literal(lower_t *l, node_id_t lit_id, bool negated, type_id_t ty);
 const ast_t *lw_cur_ast(const lower_t *l);
@@ -189,6 +200,7 @@ type_id_t lw_cur_type_of(const lower_t *l, node_id_t id);
 symbol_id_t lw_cur_symbol_of(const lower_t *l, node_id_t id);
 shape_id_t lw_cur_shape_of(const lower_t *l, node_id_t id);
 uint32_t lw_cur_flags_of(const lower_t *l, node_id_t id);
+uint32_t lw_cur_member_of(const lower_t *l, node_id_t id);
 instance_id_t lw_cur_call_target(const lower_t *l, node_id_t id);
 ir_val_t lw_lower_str_literal(lower_t *l, node_id_t id);
 ir_val_t lw_load_capture_arg(lower_t *l, node_id_t fn_node, uint32_t cap_idx,

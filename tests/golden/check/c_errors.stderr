@@ -1,0 +1,32 @@
+tests/golden/check/c_errors.xo:8:18: error: 'things.add' takes i32 as argument 1, got i64: cast it with <i32>
+tests/golden/check/c_errors.xo:9:7: error: 'things.add' takes 2 arguments, but 3 were given
+tests/golden/check/c_errors.xo:12:18: error: literal '300' is out of range for ui8
+tests/golden/check/c_errors.xo:13:27: error: the C function may change 'n': bind it with '~'
+tests/golden/check/c_errors.xo:16:20: error: the only number that can stand for a pointer is 0, which is NULL
+tests/golden/check/c_errors.xo:17:20: error: 'things.value' takes things_box * as argument 1, got str
+tests/golden/check/c_errors.xo:18:20: error: 'things.value' takes a pointer to things_box as argument 1, but 'box' is things_box *
+tests/golden/check/c_errors.xo:20:19: error: 'things.size' takes a pointer to i32 as argument 1, but 'm' is i64
+tests/golden/check/c_errors.xo:21:7: error: 'things.add' is a C function, which can only be called
+tests/golden/check/c_errors.xo:22:14: error: 'things.OK' is a constant, not a function
+tests/golden/check/c_errors.xo:23:7: error: 'things.point' is a struct, not a value
+tests/golden/check/c_errors.xo:24:14: error: the C header 'things.h' has no 'nope'
+tests/golden/check/c_errors.xo:25:14: error: 'things_print' takes any number of arguments, which xo cannot pass yet
+tests/golden/check/c_errors.xo:28:24: error: C cannot call functions of xo yet: 'things.done' takes one as argument 2
+tests/golden/check/c_errors.xo:29:24: error: the only number that can stand for a pointer is 0, which is NULL
+tests/golden/check/c_errors.xo:30:19: error: 'things.free' may change what argument 1 points to, but a str never changes: pass a pointer or a list
+tests/golden/check/c_errors.xo:31:18: error: literal '1e300' is out of range for f32
+tests/golden/check/c_errors.xo:32:19: error: 'things.f32' takes f32 as argument 1, got i64: cast it with <f32>
+tests/golden/check/c_errors.xo:33:19: error: 'things.add' takes i32 as argument 1, not a pointer: leave out '&'
+tests/golden/check/c_errors.xo:34:17: error: '&' is only for arguments of C functions
+tests/golden/check/c_errors.xo:36:19: error: 'things.not' takes bool as argument 1, got i64
+tests/golden/check/c_errors.xo:38:8: error: cannot bind a value of type unit to 'ff'
+tests/golden/check/c_errors.xo:39:15: error: the only number that can stand for a pointer is 0, which is NULL
+tests/golden/check/c_errors.xo:42:15: error: 'text' can be 'things_text' or 'THINGS_text' in C: write the full name
+tests/golden/check/c_errors.xo:43:15: error: '&' needs the name of a variable, as in '&x'
+tests/golden/check/c_errors.xo:44:15: error: '&' needs the name of a variable, as in '&x'
+tests/golden/check/c_errors.xo:45:15: error: '&' needs the name of a variable, as in '&x'
+tests/golden/check/c_errors.xo:46:16: error: undefined name 'nope'
+tests/golden/check/c_errors.xo:47:33: error: literal '300' is out of range for ui8
+tests/golden/check/c_errors.xo:48:27: error: list element has type f32, expected f64
+std/io.xo:6:23: error: cannot print a value of type things_box *
+tests/golden/check/c_errors.xo:35:1: note: in print(things_box *), called here

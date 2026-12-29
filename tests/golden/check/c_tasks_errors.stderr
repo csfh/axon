@@ -1,0 +1,9 @@
+tests/golden/check/c_tasks_errors.xo:9:18: error: a task cannot use the C pointer 'box' from outside, because others may use it at the same time; keep it in sync.from(..)
+tests/golden/check/c_tasks_errors.xo:8:1: note: in a task, started here
+tests/golden/check/c_tasks_errors.xo:19:18: error: a task cannot use a C pointer in 's' from outside, because others may use it at the same time; keep it in sync.from(..)
+tests/golden/check/c_tasks_errors.xo:18:1: note: in a task, started here
+tests/golden/check/c_tasks_errors.xo:27:1: error: a task cannot use the C pointer 'box' from outside, because others may use it at the same time; keep it in sync.from(..)
+tests/golden/check/c_tasks_errors.xo:36:5: error: a task cannot use a C pointer in 'gets' from outside, because others may use it at the same time; keep it in sync.from(..)
+tests/golden/check/c_tasks_errors.xo:35:1: note: in a task, started here
+tests/golden/check/c_tasks_errors.xo:43:3: error: a task cannot change 'xs', because others may use it at the same time; keep it in sync.from(..)
+tests/golden/check/c_tasks_errors.xo:42:1: note: in a task, started here

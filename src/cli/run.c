@@ -55,6 +55,7 @@ bool xo_cli_run_jit_with_fallback(arena_t *arena, const ir_module_t *ir,
         total_objs++;
     }
 
+    opts->ir = ir;
     size_t max_retries = bundle->n_objs + 1;
     bool cache_enabled = use_cache && xo_cache_dir(arena) != nullptr;
     for (size_t attempt = 0; attempt < max_retries; attempt++) {

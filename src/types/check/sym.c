@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "cheader/cheader.h"
 #include "modules/loader.h"
 
 void ck_set_oom(checker_t *k) {
@@ -130,6 +131,9 @@ node_id_t ck_non_constant(const checker_t *k, node_id_t id) {
     case AST_NAMED_STRUCT:
         return ck_non_constant(k, node->b);
     case AST_FIELD: {
+        if (ck_c_const(k, id) != nullptr) {
+            return NODE_NONE;
+        }
         node_id_t bad = ck_non_constant(k, node->a);
         return bad == NODE_NONE && type_is_str_like(type_of_node(k, node->a)) ? id : bad;
     }
@@ -361,7 +365,8 @@ bool ck_is_printable_type(const type_table_t *types, type_id_t ty) {
     const type_t *t = type_get(types, ty);
     if (t == nullptr || t->kind == TYPE_KIND_FN || t->kind == TYPE_KIND_CLOSURE ||
         t->kind == TYPE_KIND_FN_PENDING || t->kind == TYPE_KIND_TASK ||
-        t->kind == TYPE_KIND_SYNC || t->kind == TYPE_KIND_NEVER || ck_is_sync_value(types, ty)) {
+        t->kind == TYPE_KIND_SYNC || t->kind == TYPE_KIND_NEVER || t->kind == TYPE_KIND_C_PTR ||
+        ck_is_sync_value(types, ty)) {
         return false;
     }
     if (t->kind == TYPE_KIND_LIST) {
@@ -423,7 +428,7 @@ static bool sum_eq_rec(const checker_t *k, type_id_t ty, uint32_t depth) {
     }
     const type_table_t *types = &k->c->types;
     if (ty == TYPE_UNIT || type_is_primitive(ty) || type_is_str_like(ty) ||
-        ty == TYPE_DURATION) {
+        ty == TYPE_DURATION || type_is_c_ptr(types, ty)) {
         return true;
     }
     if (type_is_list(types, ty)) {
@@ -686,6 +691,7 @@ bool ck_class_accepts(const type_table_t *types, op_class_t cls, type_id_t type)
         return type == TYPE_BOOL;
     case OPS_EQUALITY:
         return type_is_primitive(type) || type_is_str_like(type) || type == TYPE_DURATION ||
+               type_is_c_ptr(types, type) ||
                type_is_list(types, type) || ck_is_map_like(types, type) ||
                type_is_tuple(types, type) || type_is_sum(types, type) ||
                type_is_shape(types, type);
@@ -716,7 +722,8 @@ str_t ck_op_text(const checker_t *k, const ast_node_t *node) {
 
 /*
  * The untagged integer literal that expression `id` is, through any
- * parentheses and unary minuses (`1`, `-1`, `(-(2))`), or NODE_NONE. Such a
+ * parentheses and unary minuses (`1`, `-1`, `(-(2))`), or NODE_NONE. An
+ * integer constant of a C header (`sqlite3.OK`) counts as one. Such a
  * literal adopts the integer type its context gives it; see "Literals" in
  * types/check.h. A node the checker does not ck_enter(too deep, unsupported)
  * ends the search with NODE_NONE.
@@ -734,7 +741,7 @@ node_id_t ck_int_literal(const checker_t *k, node_id_t id) {
             id = node->a;
             continue;
         }
-        return type_is_int_literal(ast, id) ? id : NODE_NONE;
+        return type_is_int_literal(ast, id) || ck_c_const_is_int(k, id) ? id : NODE_NONE;
     }
 }
 
@@ -754,13 +761,17 @@ static node_id_t literal_chain(const checker_t *k, node_id_t id, bool *negated, 
     *negated = false;
     *minus = NODE_NONE;
     node_id_t at = id;
-    for (const ast_node_t *node = ast_get(ast, at); node->kind != AST_NUMBER;
-         node = ast_get(ast, at)) {
+    for (const ast_node_t *node = ast_get(ast, at);
+         node->kind == AST_GROUP || node->kind == AST_UNARY; node = ast_get(ast, at)) {
         direct = node->kind == AST_UNARY;
         if (direct) {
             *minus = *minus == NODE_NONE ? at : *minus;
         }
         at = node->a;
+    }
+    if (ck_c_const(k, at) != nullptr) {
+        *reported = false;
+        return at;
     }
     *negated = direct;
     type_id_t own = TYPE_ERROR;
@@ -792,7 +803,8 @@ type_id_t ck_literal_pending(checker_t *k, node_id_t id) {
     bool reported = false;
     node_id_t minus = NODE_NONE;
     node_id_t at = literal_chain(k, id, &negated, &minus, &reported);
-    type_id_t type = reported ? TYPE_ERROR : TYPE_I64;
+    const c_const_t *value = ck_c_const(k, at);
+    type_id_t type = reported ? TYPE_ERROR : value != nullptr ? ck_c_const_type(k, value) : TYPE_I64;
     set_chain_type(k, id, at, type);
     return type;
 }
@@ -818,6 +830,12 @@ type_id_t ck_check_literal_as(checker_t *k, node_id_t id, type_id_t type) {
     } else if (minus != NODE_NONE && type_is_unsigned_int(type)) {
         REPORT(k, minus, "cannot negate a value of unsigned type %s", ck_tname(k, type, a));
         result = TYPE_ERROR;
+    } else if (ck_c_const(k, at) != nullptr) {
+        if (!ck_c_const_fits(k, ck_c_const(k, at), type)) {
+            REPORT(k, at, "the value of '%.*s' is out of range for %s",
+                   STR_ARG(ast_node_text(ast, ast_get(ast, at)->b)), ck_tname(k, type, a));
+            result = TYPE_ERROR;
+        }
     } else if (type_check_literal_as(ast, at, negated, type) != LITERAL_OK) {
         str_t text = ast_node_text(ast, at);
         REPORT(k, at, "literal '%s%.*s' is out of range for %s", negated ? "-" : "", STR_ARG(text),

@@ -1,0 +1,75 @@
+; Nothing is known about what a C function returns or writes. What it cannot reach stays.
+/ c/things
+
+$ returned = (a) [
+  ^ . == a
+] {
+  ^ things.i64(a)
+}
+
+$ written = () [
+  ^ . == 4
+] {
+  ~ n = <i32> 2
+  things.double(&n)
+  ^ n
+}
+
+$ looked_at = (a) [
+  ^ . > 0
+] {
+  $ v = things.i64(a)
+  ? v > 0 {
+    ^ v
+  }
+  ^ 1
+}
+
+; All lists of a type are forgotten when C may change one, but not how long they are.
+$ kept = () [
+  ^ . == 6
+] {
+  $ xs = [<i32> 1, 2, 3]
+  $ ys = [<i32> 0, 0]
+  things.fill(ys, 2)
+  things.total(ys, 2)
+  ^ xs[0] + xs[1] + xs[2]
+}
+
+$ filled = () [
+  ^ . == 0
+] {
+  $ ys = [<i32> 0, 0]
+  things.fill(ys, 2)
+  ^ ys[0]
+}
+
+$ length = () [
+  ^ . == 2
+] {
+  $ ys = [<i32> 0, 0]
+  things.fill(ys, 2)
+  ^ ys.len
+}
+
+$ found = () [
+  ^ . == 1
+] {
+  ~ box
+  things.open('a', 1, &box)
+  ? box == 0 {
+    ^ 1
+  }
+  ? box != 0 {
+    ^ 1
+  }
+  ^ 2
+}
+
+returned(1)
+written()
+looked_at(2)
+kept()
+filled()
+length()
+found()

@@ -944,9 +944,11 @@ uint32_t c_read_header(c_table_t *table, const char *path, const map_t *used) {
     }
     c_header_t *made = &table->headers.items[index];
     if (outcome == READ_NO_HEADER) {
-        made->error = c_fmt(table, "cannot find the C header '%s.h': install the library with "
-                                   "its headers, or name its package first, as in "
-                                   "'c/libjpeg/jpeglib'", path);
+        made->error = c_fmt(table, "cannot find the C header '%s.h': install %s", path,
+                            table->no_pkg_config
+                                ? "the program pkg-config, which knows where the library is"
+                                : "the library with its headers, or name its package first, as in "
+                                  "'c/libjpeg/jpeglib'");
     } else if (outcome == READ_FAILED) {
         made->error = c_fmt(table, "cannot read the C header '%s.h': %s", path,
                             why != nullptr ? why : "out of memory");

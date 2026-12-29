@@ -142,6 +142,7 @@ typedef enum : uint8_t {
     SLEEPS,
     READS_CLOCK,
     CHANGES_LIST,
+    CALLS_C,
     CHANGES_MAP,
     CALLS_VALUE,
     USES_EFFECT,
@@ -155,6 +156,7 @@ static const char *const impurity_reason[] = {
     [SLEEPS] = "sleeps",
     [READS_CLOCK] = "reads the clock",
     [CHANGES_LIST] = "changes a list",
+    [CALLS_C] = "calls a C function",
     [CHANGES_MAP] = "changes a map",
     [CALLS_VALUE] = "calls a function value",
     [USES_EFFECT] = "uses an effect block",
@@ -219,9 +221,9 @@ static void visit_call(purity_t *p, const tree_t *tree, node_id_t id, bool in_cl
         }
         return;
     }
-    if ((flags & RESOLVE_F_SYNC) != 0) {
+    if ((flags & (RESOLVE_F_SYNC | RESOLVE_F_C_CALL)) != 0) {
         if (!p->report) {
-            mark(p, USES_SYNC);
+            mark(p, (flags & RESOLVE_F_SYNC) != 0 ? USES_SYNC : CALLS_C);
         }
         return;
     }

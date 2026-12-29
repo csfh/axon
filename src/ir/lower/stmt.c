@@ -54,11 +54,13 @@ static void lower_bind_item(lower_t *l, node_id_t item_id) {
         return;
     }
     const ast_node_t *init = ast_get(l->check->ast, item->b);
+    symbol_id_t sym_id = check_symbol_of(l->check, l->inst->id, item_id);
     if (init == nullptr) {
-        lw_fail(l, "bind item #%" PRIu32 " has no initializer", item_id);
+        /* A C function sets it before anything reads it. */
+        const symbol_t *sym = &l->check->names.symbols.items[sym_id];
+        lw_store_symbol(l, sym_id, lw_emit_zero(l, l->inst->slot_types[sym->slot.index]));
         return;
     }
-    symbol_id_t sym_id = check_symbol_of(l->check, l->inst->id, item_id);
     bool slot_is_closure = false;
     if (sym_id != SYMBOL_NONE && sym_id < l->check->names.symbols.len) {
         const symbol_t *sym = &l->check->names.symbols.items[sym_id];
@@ -193,7 +195,7 @@ static bool is_printable_type(const type_table_t *types, type_id_t ty) {
     const type_t *t = type_get(types, ty);
     if (t == nullptr || t->kind == TYPE_KIND_FN || t->kind == TYPE_KIND_CLOSURE ||
         t->kind == TYPE_KIND_FN_PENDING || t->kind == TYPE_KIND_TASK ||
-        t->kind == TYPE_KIND_SYNC || t->kind == TYPE_KIND_NEVER) {
+        t->kind == TYPE_KIND_SYNC || t->kind == TYPE_KIND_NEVER || t->kind == TYPE_KIND_C_PTR) {
         return false;
     }
     if (t->kind == TYPE_KIND_LIST) {

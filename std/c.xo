@@ -1,0 +1,33 @@
+; std/c - What the headers of C libraries do not tell.
+;
+; Public API:
+;   \ text
+;   \ bytes
+;
+; A function that returns a `const char *` gives an option of a text already:
+;
+;   | sqlite3.errmsg(db) {
+;     $ reason {
+;       io.print(reason)
+;     }
+;     : {}
+;   }
+;
+; Others return a `char *` that the program has to free, or a pointer to bytes whose number
+; another function tells. What these two functions return is a copy, so it stays when C frees or
+; changes the memory.
+
+/ runtime
+
+; The text at `p`, up to the NUL that ends it, or none if `p` is NULL.
+$ text = (p) {
+  ^ runtime.c_text(p)
+}
+
+; The `n` bytes at `p`. There have to be that many: nothing can check it.
+$ bytes = (p, n) {
+  ^ runtime.c_bytes(p, <i64> n)
+}
+
+\ text
+\ bytes

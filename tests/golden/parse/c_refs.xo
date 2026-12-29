@@ -1,0 +1,8 @@
+; '&' in front of an argument, and '~' without a value.
+~ db
+lib.open('a', &db)
+lib.pair(&a, &b)
+& {
+  lib.open('a', &db)
+}
+$ x = f(1 & 2)

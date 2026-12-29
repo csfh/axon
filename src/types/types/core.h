@@ -85,6 +85,7 @@ typedef enum : uint8_t {
     TYPE_KIND_UNION,      /* tagged shape union `union(S0, S1, ...)`; see `union_id` */
     TYPE_KIND_TASK,       /* concurrent task handle `task(Ok, Err)`; see `task_id` */
     TYPE_KIND_SYNC,       /* what std/sync keeps for tasks, `sync(T)`; see `elem_type` */
+    TYPE_KIND_C_PTR,      /* a pointer that a C library gave; see `c_type` */
 } type_kind_t;
 
 /*
@@ -118,6 +119,7 @@ typedef struct type_t {
         uint32_t result_id;
         uint32_t union_id;
         uint32_t task_id;
+        uint32_t c_type; /* the pointer type in `type_table_t.c` */
     };
 } type_t;
 
@@ -239,6 +241,9 @@ typedef struct type_table_t {
     /* Optional shape names indexed by shape_id (for type_name()). Not owned. */
     const str_t *shape_names;
     uint32_t nshapes;
+
+    /* What the program uses of C, or NULL if that is nothing. Not owned. */
+    const struct c_table_t *c;
 } type_table_t;
 
 /*
@@ -424,6 +429,25 @@ uint32_t type_sum_variant_count(const type_table_t *table, type_id_t id);
 
 /* Payload type for variant `idx` of a sum type, or TYPE_NONE. */
 type_id_t type_sum_variant_type(const type_table_t *table, type_id_t id, uint32_t idx);
+
+/* True when `id` is a pointer that a C library gave. */
+bool type_is_c_ptr(const type_table_t *table, type_id_t id);
+
+/*
+ * The type of xo for the type `c_type` of `table->c`: unit for `void`, or TYPE_NONE when there is
+ * none or an allocation fails.
+ */
+[[nodiscard]] type_id_t type_of_c(type_table_t *table, uint32_t c_type);
+
+/* The same without making a new type: TYPE_NONE for a pointer that no value has. */
+type_id_t type_find_c(const type_table_t *table, uint32_t c_type);
+
+/* The type for two constants of C next to each other: the wider integer type, or of two that are
+ * as wide the one without a sign. */
+type_id_t type_wider_int(const type_table_t *table, type_id_t a, type_id_t b);
+
+/* What the pointer type `id` points to, like type_of_c(). TYPE_NONE for any other type. */
+[[nodiscard]] type_id_t type_c_target(type_table_t *table, type_id_t id);
 
 /*
  * Registers `names[0..count-1]` so type_name() can print shape names.

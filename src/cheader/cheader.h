@@ -126,6 +126,7 @@ typedef struct c_table_t {
     /* Every name that the program has after a `.`: only such fields are of use. */
     map_t fields;
     bool oom;
+    bool no_pkg_config; /* it was needed and is not installed */
 } c_table_t;
 
 c_table_t *c_table_new(arena_t *arena);
@@ -142,5 +143,13 @@ const c_name_t *c_find_name(const c_table_t *table, uint32_t header, str_t name)
 
 /* The type of pointers to `of`. */
 c_type_id_t c_pointer_to(c_table_t *table, c_type_id_t of);
+
+/*
+ * Finds the functions of `table` with a true in `used`, and puts their addresses in `addresses`.
+ * Opens their libraries in this process, which keep running code until it ends. Returns false
+ * with a message in `*error` if one is missing.
+ */
+[[nodiscard]] bool c_load_fns(arena_t *arena, const c_table_t *table, const bool *used,
+                              void **addresses, const char **error);
 
 #endif

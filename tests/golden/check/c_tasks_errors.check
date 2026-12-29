@@ -1,0 +1,108 @@
+shape shelf
+  $ field box: open
+shape shelf(things_box *)
+  $ field box: things_box *
+instance 0 <main>() -> unit
+  #12 bind_item: things_box * ~ sym 21 box slot 11:12
+  #16 field: (i32, things_box *)
+  #18 call: i32
+  #19 string: str
+  #20 number: i32
+  #21 ident: things_box * sym 21 box
+  #22 unary: things_box **
+  #23 spawn: task(i32, never) $ sym 23 t slot 11:13 -> instance 1
+  #32 join: i32 $ sym 24 a slot 11:14
+  #34 ident: task(i32, never) sym 23 t
+  #37 field: fn#164
+  #39 call: unit -> instance 2
+  #40 string: str
+  #49 bind_item: shelf(things_box *) $ sym 25 s slot 11:15
+  #56 ident: things_box * sym 21 box
+  #57 named_struct: shelf(things_box *)
+  #58 spawn: task(i32, never) $ sym 27 t2 slot 11:16 -> instance 3
+  #69 join: i32 $ sym 28 a2 slot 11:17
+  #71 ident: task(i32, never) sym 27 t2
+  #74 field: fn#164
+  #76 call: unit -> instance 2
+  #77 string: str
+  #79 bind_item: fn#81 $ sym 19 value slot 11:10
+  #81 function: fn#81
+  #90 spawn: task(i32, never) $ sym 30 t3 slot 11:18
+  #92 ident: fn#81 sym 19 value
+  #93 call: i32 -> instance 4
+  #94 ident: things_box * sym 21 box
+  #95 join: i32 $ sym 31 a3 slot 11:19
+  #97 ident: task(i32, never) sym 30 t3
+  #100 field: fn#164
+  #102 call: unit -> instance 2
+  #103 string: str
+  #105 bind_item: fn#107 $ sym 20 get slot 11:11
+  #107 function: fn#107
+  #116 bind_item: [fn() -> i32] $ sym 33 gets slot 11:20
+  #118 list: [fn() -> i32]
+  #119 ident: fn() -> i32 sym 20 get
+  #120 spawn: task(i32, never) $ sym 35 t4 slot 11:21 -> instance 6
+  #128 join: i32 $ sym 36 a4 slot 11:22
+  #130 ident: task(i32, never) sym 35 t4
+  #133 field: fn#164
+  #135 call: unit -> instance 2
+  #136 string: str
+  #138 bind_item: [i32] $ sym 37 xs slot 11:23
+  #140 list: [i32]
+  #142 tagged: i32
+  #143 number: i32
+  #144 spawn: task(unit, never) $ sym 39 t5 slot 11:24 -> instance 7
+  #154 join: unit $ sym 40 _ slot 11:25
+  #156 ident: task(unit, never) sym 39 t5
+  #162 bind_item: fn#164 $ sym 1 print slot 0:0
+  #164 function: fn#164
+  #174 bind_item: fn#176 $ sym 2 write slot 0:1
+  #176 function: fn#176
+  #191 bind_item: fn#193 $ sym 3 write_range slot 0:2
+  #193 function: fn#193
+  #208 bind_item: fn#210 $ sym 4 hold slot 0:3
+  #210 function: fn#210
+  #218 bind_item: fn#220 $ sym 5 held slot 0:4
+  #220 function: fn#220
+  #228 bind_item: fn#230 $ sym 6 eprint slot 0:5
+  #230 function: fn#230
+  #249 bind_item: fn#251 $ sym 7 read slot 0:6
+  #251 function: fn#251
+  #259 bind_item: fn#261 $ sym 8 read_lines slot 0:7
+  #261 function: fn#261
+  #269 bind_item: fn#271 $ sym 9 is_stdin_tty slot 0:8
+  #271 function: fn#271
+  #282 bind_item: fn#284 $ sym 10 is_stdout_tty slot 0:9
+  #284 function: fn#284
+instance 1 <task#23>() -> i32
+  #28 field: i32
+  #30 call: i32
+  #31 ident: things_box * sym 22 box
+instance 2 print(str) -> unit
+  #165 ident: str param sym 11 x slot 1:0
+  #171 call: unit
+  #172 ident: str sym 11 x
+instance 3 <task#58>() -> i32
+  #63 field: i32
+  #65 call: i32
+  #66 ident: shelf(things_box *) sym 26 s
+  #67 field: things_box *
+instance 4 value(things_box *) -> i32
+  #82 ident: things_box * param sym 29 b slot 14:0
+  #86 field: i32
+  #88 call: i32
+  #89 ident: things_box * sym 29 b
+instance 5 get() -> i32
+  #111 field: i32
+  #113 call: i32
+  #114 ident: things_box * sym 32 box
+instance 6 <task#120>() -> i32
+  #124 ident: [fn() -> i32] sym 34 gets
+  #125 index: fn() -> i32
+  #126 number: i64
+  #127 call: i32
+instance 7 <task#144>() -> unit
+  #149 field: unit
+  #151 call: unit
+  #152 ident: [i32] sym 38 xs
+  #153 number: ui64

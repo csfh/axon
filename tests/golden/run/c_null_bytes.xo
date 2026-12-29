@@ -1,0 +1,9 @@
+; Bytes at a pointer that is NULL: none are fine.
+/ std/c
+/ std/io
+/ c/things
+
+~ tail
+things.tail('ab', &tail)
+io.print("{c.bytes(tail, 0).len}")
+io.print("{c.bytes(tail, 1).len}")

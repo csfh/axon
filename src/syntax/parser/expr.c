@@ -80,11 +80,24 @@ static node_id_t parse_obj_field(parser_t *p) {
     return field;
 }
 
+static node_id_t parse_postfix(parser_t *p, bool allow);
+static node_id_t make_op(parser_t *p, ast_kind_t kind, uint32_t op, node_id_t a, node_id_t b);
+
+/* argument = "&", postfix | expression ; the resolve pass wants a name after "&". */
+static node_id_t parse_argument(parser_t *p) {
+    if (!is(p, TOK_AMP)) {
+        return ps_parse_expression(p);
+    }
+    uint32_t amp = p->pos;
+    ps_advance(p);
+    return make_op(p, AST_UNARY, amp, parse_postfix(p, true), NODE_NONE);
+}
+
 /*
  * A construct in "(", "[", or "{": a group, list, object, call, index, or
  * write index. `base` is the callee or the indexed expression.
  *   group       = "(", nl, expression, nl, ")" ;
- *   arguments   = "(", nl, [ exprList ], ")" ;
+ *   arguments   = "(", nl, [ argument, nl, { ",", nl, argument, nl } ], ")" ;
  *   list        = "[", nl, [ exprList ], "]" ;
  *   object      = "{", nl, [ field, nl, { ",", nl, field, nl } ], "}" ;
  *   indexAccess = "[", nl, expression, nl, "]" ;
@@ -118,7 +131,9 @@ node_id_t ps_parse_delimited(parser_t *p, ast_kind_t kind, node_id_t base, bool 
     ps_set_base(p, id, base);
     if (kind != AST_GROUP && kind != AST_INDEX) {
         p->in_comma = true;
-        ps_parse_items(p, id, closer, kind == AST_OBJECT ? parse_obj_field : ps_parse_expression);
+        ps_parse_items(p, id, closer, kind == AST_OBJECT ? parse_obj_field
+                                      : kind == AST_CALL ? parse_argument
+                                                         : ps_parse_expression);
         p->in_comma = false;
     } else {
         ps_skip_nl(p);

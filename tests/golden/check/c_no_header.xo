@@ -1,0 +1,6 @@
+; A C header that is not there, and one whose name is not a path.
+/ c/no_such_library
+/ c/../things
+
+$ a = no_such_library.open()
+$ b = things.OK

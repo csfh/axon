@@ -114,7 +114,10 @@ static void resolve_bind_item(resolver_t *r, ast_kind_t stmt_kind, node_id_t id)
     }
 
     if (init == nullptr) {
-        REPORT(r, id, "binding requires an initializer");
+        /* `~ db` waits for a C function that gets `&db`. */
+        if (stmt_kind != AST_TILDE_BIND) {
+            REPORT(r, id, "binding requires an initializer");
+        }
     } else if (init->kind == AST_FUNCTION) {
         sc_resolve_function(r, item->b, name);
     } else {
@@ -135,7 +138,11 @@ static void resolve_bind_item(resolver_t *r, ast_kind_t stmt_kind, node_id_t id)
     node_id_t fn_value =
         (stmt_kind != AST_TILDE_BIND && init != nullptr && init->kind == AST_FUNCTION) ? item->b
                                                                                        : NODE_NONE;
-    sc_declare(r, item->a, id, kind, fn_value);
+    symbol_id_t symbol = sc_declare(r, item->a, id, kind, fn_value);
+    if (init == nullptr && kind == BIND_TILDE && symbol != SYMBOL_NONE) {
+        r->out->symbols.items[symbol].from_c = true;
+        r->out->symbols.items[symbol].empty = r->dead == 0;
+    }
 }
 
 /* Resolves a block in a scope of its own. */

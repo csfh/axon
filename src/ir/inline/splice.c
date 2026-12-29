@@ -62,6 +62,18 @@ static bool emit_remapped(arena_t *arena, ir_fn_t *caller, ir_inst_t in,
             in.rtcall.args[a] = RM(in.rtcall.args[a]);
         }
         break;
+    case IR_CCALL: {
+        uint32_t start = (uint32_t)caller->args.len;
+        for (uint32_t a = 0; a < in.ccall.arg_count; a++) {
+            ir_val_t av = caller->args.items[in.ccall.arg_start + a];
+            if (!array_push(arena, &caller->args, RM(av))) {
+                *oom = true;
+                return false;
+            }
+        }
+        in.ccall.arg_start = start;
+        break;
+    }
     case IR_NOW_MS:
     case IR_MAP_NEW:
         break;
@@ -439,6 +451,18 @@ bool inline_block(arena_t *arena, const ir_module_t *mod, ir_fn_t *caller,
                     }
                 }
                 cin.field_set.path_start = start;
+            }
+            if (cin.op == IR_CCALL) {
+                uint32_t start = (uint32_t)caller->c_refs.len;
+                for (uint32_t r = 0; r < cin.ccall.ref_count; r++) {
+                    ir_c_ref_t ref = callee->c_refs.items[cin.ccall.ref_start + r];
+                    ref.slot = slot_map[ref.slot];
+                    if (!array_push(arena, &caller->c_refs, ref)) {
+                        *oom = true;
+                        return false;
+                    }
+                }
+                cin.ccall.ref_start = start;
             }
             /* The arguments are in the callee's table, so emit_remapped() can't find them. */
             if ((cin.op == IR_STRUCT_INIT || cin.op == IR_TUPLE_INIT) &&

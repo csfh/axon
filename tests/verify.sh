@@ -54,6 +54,8 @@ summary() {
 # ---- Without z3 ----
 
 mkdir "$tmp_dir/empty"
+# The program that calls C needs this one.
+ln -s "$(command -v pkg-config)" "$tmp_dir/empty/pkg-config"
 
 PATH="$tmp_dir/empty" "$BIN" verify --emit-smt "$dir/clamp.xo" >"$tmp_out" 2>"$tmp_err"
 rc=$?

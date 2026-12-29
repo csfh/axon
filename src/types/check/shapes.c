@@ -604,6 +604,9 @@ type_id_t ck_check_field_or_receiver(checker_t *k, node_id_t id, const ast_node_
         }
         return TYPE_ERROR;
     }
+    if (ck_c_const(k, id) != nullptr) {
+        return ck_c_const_type(k, ck_c_const(k, id));
+    }
     type_id_t base_ty = TYPE_ERROR;
     node_id_t name_node = NODE_NONE;
     if (node->kind == AST_RECEIVER && k->result_type != TYPE_NONE) {

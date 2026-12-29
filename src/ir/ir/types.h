@@ -188,6 +188,17 @@ typedef enum : uint8_t {
      * RC value.
      */
     IR_RTCALL,
+    /*
+     * A call of the C function `ccall.fn` in the table of the module (cheader/cheader.h). It
+     * borrows its operands: `args[arg_start .. arg_start + arg_count)`.
+     *
+     * For an argument `&name` the operand is what the variable holds, and one of
+     * `c_refs[ref_start .. ref_start + ref_count)` is about it: C gets the address of a copy.
+     * The result has what C leaves there, so every change of a variable is still an
+     * IR_STORE_SLOT. It is made of what the function returns, unless that is nothing, and of one
+     * value for each ref with `is_out`: unit for none, the value itself for one, else a tuple.
+     */
+    IR_CCALL,
 } ir_op_t;
 
 /* What a contract clause, and each IR_CHECK of it, states. */

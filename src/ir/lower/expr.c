@@ -414,23 +414,8 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
 
     switch (node->kind) {
     case AST_NUMBER:
-    case AST_TAGGED: {
-        literal_val_t val = {0};
-        literal_status_t st = type_eval_literal(ast, id, false,
-                                                type_is_int(ty) ? ty : TYPE_NONE, &val);
-        if (st != LITERAL_OK) {
-            lw_fail(l, "failed to evaluate literal at node #%" PRIu32 " (status %d)", id, (int)st);
-            return IR_VAL_NONE;
-        }
-        if (type_is_float(ty)) {
-            ir_inst_t in = {.op = IR_CONST_FLOAT, .tok_op = TOK_EOF, .type = ty,
-                            .aux_type = TYPE_NONE, .fval = val.f};
-            return lw_emit_inst(l, in, true);
-        }
-        ir_inst_t in = {.op = IR_CONST_INT, .tok_op = TOK_EOF, .type = ty,
-                        .aux_type = TYPE_NONE, .ival = val.u};
-        return lw_emit_inst(l, in, true);
-    }
+    case AST_TAGGED:
+        return lw_lower_literal(l, id, false, ty);
     case AST_TRUE:
         return lw_emit_const_bool(l, true);
     case AST_FALSE:
@@ -520,21 +505,7 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
     case AST_UNARY: {
         node_id_t lit = NODE_NONE;
         if (lw_is_negated_number(ast, id, &lit)) {
-            literal_val_t val = {0};
-            literal_status_t st = type_eval_literal(ast, lit, true,
-                                                    type_is_int(ty) ? ty : TYPE_NONE, &val);
-            if (st != LITERAL_OK) {
-                lw_fail(l, "failed to evaluate negated literal at node #%" PRIu32, lit);
-                return IR_VAL_NONE;
-            }
-            if (type_is_float(ty)) {
-                ir_inst_t in = {.op = IR_CONST_FLOAT, .tok_op = TOK_EOF, .type = ty,
-                                .aux_type = TYPE_NONE, .fval = val.f};
-                return lw_emit_inst(l, in, true);
-            }
-            ir_inst_t in = {.op = IR_CONST_INT, .tok_op = TOK_EOF, .type = ty,
-                            .aux_type = TYPE_NONE, .ival = val.u};
-            return lw_emit_inst(l, in, true);
+            return lw_lower_literal(l, lit, true, ty);
         }
         ir_val_t operand = lw_lower_expr(l, node->a);
         if (l->oom || l->error != nullptr) {
@@ -602,6 +573,9 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
     case AST_FIELD: {
         if ((lw_cur_flags_of(l, id) & RESOLVE_F_MOD_REF) != 0) {
             return lower_symbol_ref(l, id, lw_cur_symbol_of(l, id), ty);
+        }
+        if (lw_c_const(l, id) != nullptr) {
+            return lw_lower_c_const(l, lw_c_const(l, id), ty);
         }
         ir_val_t base = lw_lower_expr(l, node->a);
         if (l->oom || l->error != nullptr) {
@@ -793,6 +767,9 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
                          .fn = mathfn_find(ast_node_text(ast, ast_get(ast, node->a)->b))},
             };
             return lw_emit_inst(l, in, true);
+        }
+        if ((lw_cur_flags_of(l, id) & RESOLVE_F_C_CALL) != 0) {
+            return lw_lower_c_call(l, id);
         }
         if ((lw_cur_flags_of(l, id) & RESOLVE_F_RTCALL) != 0) {
             node_list_t arg_nodes = ast_kids(ast, id);

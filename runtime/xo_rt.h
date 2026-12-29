@@ -630,6 +630,18 @@ void xo_strbuf_json_value(xo_strbuf_t *sb, const char *text, int64_t len, const 
                           int64_t at, int64_t problem);
 
 /*
+ * Calls of C functions (runtime/xo_c.c). xo_c_give() returns a copy of a text or of bytes that
+ * ends in a NUL: in `room`, which has XO_C_TEXT_ROOM bytes, if it is short, else in memory that
+ * xo_c_take() frees. With `whole`, the program stops if there is a NUL before the end. The other
+ * two copy what a pointer of C points to: xo_c_text() returns 0 for NULL.
+ */
+static constexpr size_t XO_C_TEXT_ROOM = 256;
+const char *xo_c_give(const char *ptr, int64_t len, uint8_t whole, char *room);
+void xo_c_take(const char *copy);
+uint8_t xo_c_text(const void *text, xo_str_t *out);
+void xo_c_bytes(const void *at, int64_t len, xo_str_t *out);
+
+/*
  * A failed contract check: flushes stdout, writes `msg` (`len` bytes: file,
  * line and clause) to stderr and exits with status 1.
  */

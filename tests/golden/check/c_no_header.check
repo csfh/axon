@@ -1,0 +1,7 @@
+instance 0 <main>() -> unit
+  #13 bind_item: <error> $ sym 2 a slot 0:0
+  #15 ident: <error>
+  #18 call: <error>
+  #20 bind_item: <error> $ sym 3 b slot 0:1
+  #22 ident: <error>
+  #23 field: <error>

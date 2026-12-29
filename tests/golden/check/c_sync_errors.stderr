@@ -1,0 +1,4 @@
+std/sync.xo:34:7: error: a C pointer cannot leave a sync value, because tasks could then use it at the same time; use it inside 'use'
+tests/golden/check/c_sync_errors.xo:11:7: note: in sync.use(sync(things_box *), fn#56), called here
+std/sync.xo:47:7: error: a C pointer cannot leave a sync value, because tasks could then use it at the same time; use it inside 'use'
+tests/golden/check/c_sync_errors.xo:9:7: note: in sync.get(sync(things_box *)), called here

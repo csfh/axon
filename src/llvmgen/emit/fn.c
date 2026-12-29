@@ -92,6 +92,9 @@ void lg_emit_fn(gen_t *g, const ir_fn_t *fn) {
     g->strbuf_alloca = nullptr;
     g->strlen_alloca = nullptr;
     g->rows_alloca = nullptr;
+    g->c_types = nullptr;
+    g->c_homes = nullptr;
+    g->c_rooms.len = 0;
 
     g->slots = fn->slots.len > 0
                    ? arena_alloc_zeroed(g->arena, fn->slots.len * sizeof *g->slots)

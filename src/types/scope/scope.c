@@ -384,6 +384,7 @@ resolve_t resolve_modules(arena_t *arena, const struct module_graph_t *mods,
     }
 
     sc_propagate_fn_captures(&r);
+    sc_report_empty(&r);
     sc_report_unused(&r);
     out.fns.items[0].nslots = main_fn.nslots;
     out.fns.items[0].falls_off = sc_walked_completes(&r, 0);
@@ -444,6 +445,7 @@ resolve_t resolve_file(arena_t *arena, const ast_t *ast, diag_array_t *diags) {
         sc_pop_scope(&r, file);
     }
     sc_propagate_fn_captures(&r);
+    sc_report_empty(&r);
     sc_report_unused(&r);
     out.fns.items[0].nslots = main_fn.nslots;
     out.fns.items[0].falls_off = sc_walked_completes(&r, 0);

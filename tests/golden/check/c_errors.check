@@ -1,0 +1,198 @@
+instance 0 <main>() -> unit
+  #12 bind_item: i64 $ sym 19 n slot 11:10
+  #14 number: i64
+  #16 bind_item: things_box * ~ sym 20 box slot 11:11
+  #20 field: fn#383
+  #22 call: unit -> instance 1
+  #23 ident: i64 sym 19 n
+  #25 bind_item: <error> $ sym 21 a slot 11:12
+  #30 call: <error>
+  #31 ident: i64 sym 19 n
+  #32 number: i32
+  #34 bind_item: <error> $ sym 22 b slot 11:13
+  #39 call: <error>
+  #40 number: i32
+  #41 number: i32
+  #42 number: i64
+  #44 bind_item: f32 $ sym 23 c slot 11:14
+  #47 field: f32
+  #49 call: f32
+  #50 number: f32
+  #52 bind_item: f32 $ sym 24 d slot 11:15
+  #55 field: f32
+  #57 call: f32
+  #58 number: f32
+  #60 bind_item: <error> $ sym 25 e slot 11:16
+  #65 call: <error>
+  #66 number: <error>
+  #68 bind_item: <error> $ sym 26 f slot 11:17
+  #73 call: <error>
+  #74 string: str
+  #75 number: i32
+  #77 unary: <error>
+  #79 bind_item: i32 $ sym 27 g slot 11:18
+  #82 field: (i32, things_box *)
+  #84 call: i32
+  #85 string: str
+  #86 number: i32
+  #87 ident: things_box * sym 20 box
+  #88 unary: things_box **
+  #90 bind_item: i32 $ sym 28 h slot 11:19
+  #93 field: i32
+  #95 call: i32
+  #96 ident: things_box * sym 20 box
+  #98 bind_item: <error> $ sym 29 i slot 11:20
+  #103 call: <error>
+  #104 number: <error>
+  #106 bind_item: <error> $ sym 30 j slot 11:21
+  #111 call: <error>
+  #112 string: str
+  #114 bind_item: <error> $ sym 31 k slot 11:22
+  #119 call: <error>
+  #120 ident: things_box * sym 20 box
+  #121 unary: <error>
+  #123 bind_item: i64 ~ sym 32 m slot 11:23
+  #125 number: i64
+  #127 bind_item: <error> $ sym 33 o slot 11:24
+  #132 call: <error>
+  #133 ident: i64 sym 32 m
+  #134 unary: <error>
+  #135 number: i32 *
+  #137 bind_item: <error> $ sym 34 p slot 11:25
+  #139 ident: <error>
+  #140 field: <error>
+  #143 bind_item: <error> $ sym 35 q slot 11:26
+  #145 ident: <error>
+  #148 call: <error>
+  #150 bind_item: <error> $ sym 36 r slot 11:27
+  #152 ident: <error>
+  #153 field: <error>
+  #156 bind_item: <error> $ sym 37 s slot 11:28
+  #158 ident: <error>
+  #159 field: <error>
+  #162 bind_item: <error> $ sym 38 t slot 11:29
+  #164 ident: <error>
+  #167 call: <error>
+  #168 string: str
+  #170 bind_item: ui32 $ sym 39 u slot 11:30
+  #173 field: ui32
+  #175 call: ui32
+  #177 field: ui32
+  #180 field: ui32
+  #182 binary: ui32
+  #184 bind_item: i8 $ sym 40 v slot 11:31
+  #187 field: i8
+  #189 call: i8
+  #191 field: i8
+  #193 number: i8
+  #194 binary: i8
+  #196 bind_item: <error> $ sym 41 w slot 11:32
+  #201 call: <error>
+  #202 ident: things_box * sym 20 box
+  #203 function: fn#203
+  #206 bind_item: <error> $ sym 42 x slot 11:33
+  #211 call: <error>
+  #212 number: <error>
+  #213 number: i32
+  #215 bind_item: <error> $ sym 43 y slot 11:34
+  #220 call: <error>
+  #221 string: str
+  #223 bind_item: <error> $ sym 44 z slot 11:35
+  #228 call: <error>
+  #229 number: <error>
+  #231 bind_item: <error> $ sym 45 aa slot 11:36
+  #236 call: <error>
+  #237 ident: i64 sym 19 n
+  #239 bind_item: <error> $ sym 46 bb slot 11:37
+  #244 call: <error>
+  #246 unary: <error>
+  #247 number: i32
+  #249 bind_item: <error> $ sym 47 cc slot 11:38
+  #252 field: fn#383
+  #254 call: <error>
+  #256 unary: <error>
+  #259 field: fn#383
+  #261 call: unit -> instance 2
+  #262 ident: things_box * sym 20 box
+  #264 bind_item: <error> $ sym 48 dd slot 11:39
+  #269 call: <error>
+  #270 number: i64
+  #272 bind_item: i64 $ sym 49 ee slot 11:40
+  #275 field: i64
+  #277 call: i64
+  #278 list: [i32]
+  #279 number: i32
+  #280 number: i32
+  #281 number: ui64
+  #283 bind_item: <error> $ sym 50 ff slot 11:41
+  #286 field: unit
+  #288 call: unit
+  #289 list: [i32]
+  #291 tagged: i32
+  #293 tagged: i32
+  #294 number: ui64
+  #296 bind_item: bool $ sym 51 gg slot 11:42
+  #298 ident: things_box * sym 20 box
+  #299 number: <error>
+  #300 binary: bool
+  #302 bind_item: bool $ sym 52 hh slot 11:43
+  #304 ident: things_box * sym 20 box
+  #305 number: things_box *
+  #306 binary: bool
+  #308 bind_item: i32 $ sym 53 ii slot 11:44
+  #311 field: i32
+  #313 call: i32
+  #314 string: str
+  #315 number: ui64
+  #317 bind_item: <error> $ sym 54 jj slot 11:45
+  #319 ident: <error>
+  #320 field: <error>
+  #326 call: <error>
+  #330 unary: <error>
+  #335 call: <error>
+  #337 unary: <error>
+  #342 call: <error>
+  #344 unary: <error>
+  #349 call: <error>
+  #351 unary: <error>
+  #353 bind_item: <error> $ sym 55 kk slot 11:46
+  #358 call: <error>
+  #359 list: <error>
+  #360 number: ui8
+  #361 number: ui8
+  #362 number: <error>
+  #363 number: ui64
+  #365 bind_item: <error> $ sym 56 ll slot 11:47
+  #370 call: <error>
+  #371 list: <error>
+  #372 number: f64
+  #374 tagged: f32
+  #375 number: i32
+  #381 bind_item: fn#383 $ sym 1 print slot 0:0
+  #383 function: fn#383
+  #393 bind_item: fn#395 $ sym 2 write slot 0:1
+  #395 function: fn#395
+  #410 bind_item: fn#412 $ sym 3 write_range slot 0:2
+  #412 function: fn#412
+  #427 bind_item: fn#429 $ sym 4 hold slot 0:3
+  #429 function: fn#429
+  #437 bind_item: fn#439 $ sym 5 held slot 0:4
+  #439 function: fn#439
+  #447 bind_item: fn#449 $ sym 6 eprint slot 0:5
+  #449 function: fn#449
+  #468 bind_item: fn#470 $ sym 7 read slot 0:6
+  #470 function: fn#470
+  #478 bind_item: fn#480 $ sym 8 read_lines slot 0:7
+  #480 function: fn#480
+  #488 bind_item: fn#490 $ sym 9 is_stdin_tty slot 0:8
+  #490 function: fn#490
+  #501 bind_item: fn#503 $ sym 10 is_stdout_tty slot 0:9
+  #503 function: fn#503
+instance 1 print(i64) -> unit
+  #384 ident: i64 param sym 11 x slot 1:0
+  #390 call: unit
+  #391 ident: i64 sym 11 x
+instance 2 print(things_box *) -> unit
+  #384 ident: things_box * param sym 11 x slot 1:0
+  #390 call: unit
+  #391 ident: things_box * sym 11 x

@@ -506,6 +506,35 @@ typedef enum : uint8_t {
 } op_class_t;
 
 op_class_t ck_binary_class(token_kind_t op);
+
+/* check/c.c */
+
+/*
+ * What decides the type of an integer next to another one: a value has a type, a constant of a C
+ * header takes that of a value, and a literal takes that of either.
+ */
+typedef enum : uint8_t { RANK_VALUE, RANK_C_CONST, RANK_LITERAL } literal_rank_t;
+
+literal_rank_t ck_literal_rank(const checker_t *k, node_id_t id);
+/* The type for `a` and `b`, which are both of RANK_C_CONST, next to each other. */
+type_id_t ck_c_const_pair(checker_t *k, node_id_t a, node_id_t b);
+/* The constant of a C header that node `id` names, or NULL. */
+const struct c_const_t *ck_c_const(const checker_t *k, node_id_t id);
+/* Whether it is an integer, which takes the type of what is around it like a literal. */
+bool ck_c_const_is_int(const checker_t *k, node_id_t id);
+bool ck_c_const_fits(const checker_t *k, const struct c_const_t *value, type_id_t type);
+/* The type it has in the header. */
+type_id_t ck_c_const_type(checker_t *k, const struct c_const_t *value);
+/* Checks the literal `id` as the pointer type `type`: 0 is the pointer to nothing. */
+type_id_t ck_check_null(checker_t *k, node_id_t id, type_id_t type);
+/* Whether `id` is made of integer literals and constants of C headers only. */
+bool ck_is_written_int(const checker_t *k, node_id_t id);
+/* Checks `id` where C wants the number type `want`, which a written number takes. */
+type_id_t ck_check_c_number(checker_t *k, node_id_t id, type_id_t want);
+type_id_t ck_check_c_call(checker_t *k, node_id_t id, const ast_node_t *node);
+/* True if a value of `type` has a pointer of C in it, outside of sync values. */
+bool ck_has_c_ptr(const checker_t *k, type_id_t type, uint32_t depth);
+
 bool ck_list_supports_eq(const type_table_t *types, type_id_t ty);
 bool ck_class_accepts(const type_table_t *types, op_class_t cls, type_id_t type);
 const char *ck_class_needs(op_class_t cls);
@@ -513,6 +542,8 @@ str_t ck_op_text(const checker_t *k, const ast_node_t *node);
 
 bool ck_check_operand(checker_t *k, node_id_t at, str_t op, op_class_t cls, type_id_t type);
 bool ck_check_comparable(checker_t *k, node_id_t at, str_t op, type_id_t type);
+bool ck_check_pair(checker_t *k, node_id_t a, node_id_t b, bool equality, type_id_t *left,
+                   type_id_t *right);
 type_id_t ck_check_binary(checker_t *k, node_id_t id, const ast_node_t *node);
 type_id_t ck_check_unary(checker_t *k, node_id_t id, const ast_node_t *node);
 type_id_t ck_check_cast(checker_t *k, node_id_t id, const ast_node_t *node);

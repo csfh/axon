@@ -134,6 +134,9 @@ type_id_t ck_check_assigned(checker_t *k, node_id_t value, type_id_t target) {
         if (target == TYPE_ERROR) {
             return ck_literal_pending(k, value);
         }
+        if (type_is_c_ptr(&k->c->types, target)) {
+            return ck_check_null(k, value, target);
+        }
     }
     return ck_check_expr_hint(k, value,
                               (type_is_list(&k->c->types, target) ||
@@ -817,7 +820,9 @@ static void check_bind_item(checker_t *k, ast_kind_t stmt_kind, node_id_t id) {
             type = shint;
         }
     }
-    if (type == TYPE_UNIT) {
+    if (item->b == NODE_NONE) {
+        /* `~ db`: the C function that gets `&db` decides what this is. */
+    } else if (type == TYPE_UNIT) {
         /* Nothing can use a unit value, so binding one is a mistake. */
         str_t name = ast_node_text(k->c->ast, item->a);
         REPORT(k, item->b, "cannot bind a value of type unit to '%.*s'", STR_ARG(name));
@@ -1005,7 +1010,7 @@ static void check_literal_return(checker_t *k, node_id_t id, node_id_t value) {
         }
         return;
     }
-    if (cur == TYPE_UNKNOWN) {
+    if (cur == TYPE_UNKNOWN && ck_literal_rank(k, value) == RANK_LITERAL) {
         if (ck_literal_pending(k, value) == TYPE_ERROR) {
             inst->returned_error = true;
             return;
@@ -1033,7 +1038,7 @@ static void check_literal_err_return(checker_t *k, node_id_t id, node_id_t value
         }
         return;
     }
-    if (inst->err_type == TYPE_UNKNOWN) {
+    if (inst->err_type == TYPE_UNKNOWN && ck_literal_rank(k, value) == RANK_LITERAL) {
         if (ck_literal_pending(k, value) == TYPE_ERROR) {
             inst->returned_error = true;
             return;
@@ -1744,23 +1749,9 @@ static void check_loop(checker_t *k, node_id_t id, const ast_node_t *node) {
         const ast_node_t *iter = ast_get(k->c->ast, node->b);
         type_id_t elem_ty = TYPE_ERROR;
         if (iter != nullptr && iter->kind == AST_BINARY && iter->op == TOK_DOT_DOT) {
-            bool ll = ck_int_literal(k, iter->a) != NODE_NONE;
-            bool lr = ck_int_literal(k, iter->b) != NODE_NONE;
             type_id_t lt = TYPE_ERROR;
             type_id_t rt = TYPE_ERROR;
-            if (ll != lr) {
-                node_id_t lit = ll ? iter->a : iter->b;
-                type_id_t other = ck_check_expr(k, ll ? iter->b : iter->a);
-                type_id_t own = type_is_int(other) ? ck_check_literal_as(k, lit, other)
-                                : other == TYPE_UNKNOWN || other == TYPE_ERROR
-                                    ? ck_literal_pending(k, lit)
-                                    : ck_check_expr(k, lit);
-                lt = ll ? own : other;
-                rt = ll ? other : own;
-            } else {
-                lt = ck_check_expr(k, iter->a);
-                rt = ck_check_expr(k, iter->b);
-            }
+            (void)ck_check_pair(k, iter->a, iter->b, false, &lt, &rt);
             if (!type_is_sentinel(lt) && !type_is_int(lt)) {
                 char a[32];
                 REPORT(k, iter->a, "range bound must be an integer, found %s",

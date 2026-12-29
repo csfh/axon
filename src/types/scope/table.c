@@ -540,6 +540,15 @@ void sc_report_missing(resolver_t *r, node_id_t at, str_t name, bool assign) {
     }
 }
 
+/* Reports at `id` that `symbol` is read before a C function gave it a value, the first time. */
+static void report_empty_use(resolver_t *r, node_id_t id, symbol_id_t symbol) {
+    symbol_t *sym = &r->out->symbols.items[symbol];
+    if (sym->empty && r->dead == 0) {
+        sym->empty = false;
+        REPORT(r, id, "'%.*s' has no value yet", STR_ARG(sym->name));
+    }
+}
+
 /* Resolves the identifier use `id`. */
 void sc_resolve_use(resolver_t *r, node_id_t id) {
     str_t name = sc_ident_name(r->ast, id);
@@ -553,6 +562,7 @@ void sc_resolve_use(resolver_t *r, node_id_t id) {
                    STR_ARG(name), STR_ARG(name));
         } else {
             r->out->symbol_of[id] = symbol;
+            report_empty_use(r, id, symbol);
             /* A function that only calls itself is not used. */
             if (sym->fn_value == NODE_NONE || sym->fn_value != r->fn->fn) {
                 r->out->symbols.items[symbol].used = true;
@@ -576,6 +586,7 @@ void sc_resolve_use(resolver_t *r, node_id_t id) {
             break;
         }
         r->out->symbols.items[symbol].used = true;
+        report_empty_use(r, id, symbol);
         symbol_id_t local_sym = sc_capture_symbol(r, symbol);
         if (local_sym != SYMBOL_NONE) {
             r->out->symbol_of[id] = local_sym;
@@ -607,6 +618,13 @@ void sc_resolve_assign_to(resolver_t *r, node_id_t at, node_id_t record, symbol_
                                                  : "it is immutable, bound with '$'";
         REPORT(r, at, "cannot assign to '%.*s': %s", STR_ARG(sym->name), why);
         return;
+    }
+    if (sym->empty) {
+        r->out->symbols.items[symbol].empty = false;
+        REPORT(r, at,
+               "'%.*s' was declared without a value, which only a C function can give it, with "
+               "'&%.*s': give it one where it is declared",
+               STR_ARG(sym->name), STR_ARG(sym->name));
     }
     r->out->symbol_of[record] = symbol;
     r->out->symbols.items[symbol].assigned = true;

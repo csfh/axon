@@ -9,6 +9,8 @@
 
 #include "ir/tasks/internal.h"
 
+#include "cheader/cheader.h"
+
 #include <string.h>
 
 /* ---- Sets of objects ---- */
@@ -333,6 +335,15 @@ static bool walk_change(flow_t *f, uint32_t inst, ir_val_t boxes, ir_val_t what)
            note_change(f, val_set(f, boxes), box, inst, UINT32_MAX, 0);
 }
 
+ir_val_t flow_c_list(const flow_t *f, const ir_inst_t *in, uint32_t i) {
+    const ir_module_t *mod = f->t->mod;
+    ir_val_t v = f->fn->args.items[in->ccall.arg_start + i];
+    return in->ccall.sets_lists && v < f->fn->nvalues && type_is_list(mod->types, f->types[v]) &&
+                   !mod->c->fns.items[in->ccall.fn].params[i].to_const
+               ? v
+               : IR_VAL_NONE;
+}
+
 static void set_slot(flow_t *f, ir_slot_id_t slot, ir_val_t v, bool all) {
     if (v >= f->fn->nvalues || !has_boxes(f, f->fn->slots.items[slot].type)) {
         return;
@@ -391,6 +402,13 @@ static bool walk_inst(flow_t *f, uint32_t inst) {
     case IR_LIST_SORT:
     case IR_LIST_RESERVE:
         return walk_change(f, inst, in->binop.lhs, IR_VAL_NONE);
+    case IR_CCALL:
+        for (uint32_t i = 0; i < in->ccall.arg_count; i++) {
+            if (!walk_change(f, inst, flow_c_list(f, in, i), IR_VAL_NONE)) {
+                return false;
+            }
+        }
+        return true;
     case IR_MAP_PUT:
         if (!walk_change(f, inst, in->map_op.map, in->map_op.key) ||
             !walk_change(f, inst, in->map_op.map, in->map_op.val)) {
@@ -880,23 +898,39 @@ static bool add_changes(flow_t *f, const ir_inst_t *in, uint32_t callee, changed
     return !f->oom;
 }
 
+static bool add_boxes(flow_t *f, ir_val_t boxes, changed_array_t *out) {
+    if (boxes >= f->fn->nvalues) {
+        return true;
+    }
+    const objset_t *changed = val_set(f, boxes);
+    for (uint32_t i = 0; i < changed->len; i++) {
+        if (!add_changed(f, changed->items[i], f->t->box_of[f->types[boxes]], out)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool flow_changes(flow_t *f, uint32_t inst, changed_array_t *out) {
     const ir_inst_t *in = &f->fn->insts.items[inst];
-    ir_val_t boxes = IR_VAL_NONE;
     switch (in->op) {
     case IR_LIST_SET:
-        boxes = in->list_set.list;
-        break;
+        return add_boxes(f, in->list_set.list, out);
     case IR_LIST_PUSH:
     case IR_LIST_SORT:
     case IR_LIST_RESERVE:
-        boxes = in->binop.lhs;
-        break;
+        return add_boxes(f, in->binop.lhs, out);
+    case IR_CCALL:
+        for (uint32_t i = 0; i < in->ccall.arg_count; i++) {
+            if (!add_boxes(f, flow_c_list(f, in, i), out)) {
+                return false;
+            }
+        }
+        return true;
     case IR_MAP_PUT:
     case IR_MAP_SEED:
     case IR_MAP_REMOVE:
-        boxes = in->map_op.map;
-        break;
+        return add_boxes(f, in->map_op.map, out);
     case IR_CALL:
         return in->call.target >= f->t->mod->fns.len ||
                add_changes(f, in, in->call.target, out);
@@ -913,14 +947,4 @@ bool flow_changes(flow_t *f, uint32_t inst, changed_array_t *out) {
         /* A task only changes its own. */
         return true;
     }
-    if (boxes >= f->fn->nvalues) {
-        return true;
-    }
-    const objset_t *changed = val_set(f, boxes);
-    for (uint32_t i = 0; i < changed->len; i++) {
-        if (!add_changed(f, changed->items[i], f->t->box_of[f->types[boxes]], out)) {
-            return false;
-        }
-    }
-    return true;
 }

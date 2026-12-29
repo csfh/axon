@@ -7,6 +7,70 @@
 
 #include <inttypes.h>
 
+#include "cheader/cheader.h"
+
+/* True if a value of `type` can be what C takes or returns as `c_type`. */
+static bool is_c_value(const ir_module_t *mod, type_id_t type, c_type_id_t c_type) {
+    const c_type_t *want = &mod->c->types.items[c_type];
+    if (want->kind == C_PTR) {
+        return type_is_c_ptr(mod->types, type) || type_is_list(mod->types, type) ||
+               type == TYPE_STR || type == TYPE_BYTES;
+    }
+    return want->kind == C_NUM && type == want->num;
+}
+
+/* Checks what an IR_CCALL gets and returns. */
+static bool check_ccall(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
+                        const ir_inst_t *in, const ir_block_id_t *def_bb, const type_id_t *val_ty,
+                        diag_array_t *diags) {
+    const c_fn_t *callee = mod->c != nullptr && in->ccall.fn < mod->c->fns.len
+                               ? &mod->c->fns.items[in->ccall.fn]
+                               : nullptr;
+    bool fits = callee != nullptr && in->ccall.arg_count == callee->nparams &&
+                in->ccall.arg_start <= fn->args.len &&
+                in->ccall.arg_count <= fn->args.len - in->ccall.arg_start &&
+                in->ccall.ref_start <= fn->c_refs.len &&
+                in->ccall.ref_count <= fn->c_refs.len - in->ccall.ref_start;
+    if (!fits) {
+        ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32 " ccall is invalid", fn->id);
+        return false;
+    }
+    const tuple_sig_t *parts = type_tuple_sig(mod->types, in->type);
+    bool returns = mod->c->types.items[callee->ret.type].kind != C_VOID;
+    uint32_t nresults = returns ? 1 : 0;
+    type_id_t first = parts != nullptr ? parts->elems[0] : in->type;
+    fits = !returns || is_c_value(mod, first, callee->ret.type);
+    const ir_c_ref_t *refs = &fn->c_refs.items[in->ccall.ref_start];
+    uint32_t next = 0;
+    for (uint32_t i = 0; i < in->ccall.arg_count && fits; i++) {
+        ir_val_t v = fn->args.items[in->ccall.arg_start + i];
+        type_id_t type = v < fn->nvalues ? val_ty[v] : TYPE_NONE;
+        if (!ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, v, type, diags, "ccall arg")) {
+            return false;
+        }
+        if (next == in->ccall.ref_count || refs[next].arg != i) {
+            fits = is_c_value(mod, type, callee->params[i].type);
+            continue;
+        }
+        const ir_c_ref_t *ref = &refs[next++];
+        fits = ref->slot < fn->slots.len && fn->slots.items[ref->slot].type == type;
+        if (ref->is_out && fits) {
+            type_id_t out = parts == nullptr           ? in->type
+                            : nresults < parts->nelems ? parts->elems[nresults]
+                                                       : TYPE_NONE;
+            fits = out == type;
+            nresults++;
+        }
+    }
+    uint32_t has = in->type == TYPE_UNIT ? 0 : parts != nullptr ? parts->nelems : 1;
+    if (!fits || next != in->ccall.ref_count || nresults != has) {
+        ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32 " ccall of %s does not fit",
+                         fn->id, callee->symbol);
+        return false;
+    }
+    return true;
+}
+
 bool ir_verify_inst(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
                     const ir_inst_t *in, ir_block_id_t *def_bb, type_id_t *val_ty,
                     uint32_t *seen_values, diag_array_t *diags) {
@@ -14,7 +78,8 @@ bool ir_verify_inst(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
     bool produces_val = true;
     switch (in->op) {
     case IR_CONST_INT:
-        if (!type_is_int(in->type) && in->type != TYPE_DURATION) {
+        if (!type_is_int(in->type) && in->type != TYPE_DURATION &&
+            !type_is_c_ptr(mod->types, in->type)) {
             ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32
                       " const.int has non-integer type", fn->id);
             ok = false;
@@ -612,7 +677,7 @@ bool ir_verify_inst(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
         if (in->aux_type == TYPE_UNIT || pt == nullptr || pt->kind == TYPE_KIND_FN ||
             pt->kind == TYPE_KIND_CLOSURE || pt->kind == TYPE_KIND_TASK ||
             pt->kind == TYPE_KIND_SYNC || pt->kind == TYPE_KIND_NEVER ||
-            type_is_sentinel(in->aux_type)) {
+            pt->kind == TYPE_KIND_C_PTR || type_is_sentinel(in->aux_type)) {
             ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32
                       " print has non-printable type", fn->id);
             ok = false;
@@ -655,6 +720,10 @@ bool ir_verify_inst(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
                 type_list_elem(mod->types, val_ty[arg]) == TYPE_I64) {
                 want = val_ty[arg];
             }
+            if (want == RTCALL_ARG_PTR && arg < fn->nvalues &&
+                type_is_c_ptr(mod->types, val_ty[arg])) {
+                want = val_ty[arg];
+            }
             if (!ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->rtcall.args[k], want,
                                          diags, call->name)) {
                 ok = false;
@@ -662,6 +731,12 @@ bool ir_verify_inst(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
         }
         break;
     }
+    case IR_CCALL:
+        produces_val = in->type != TYPE_UNIT;
+        if (!check_ccall(mod, fn, b, in, def_bb, val_ty, diags)) {
+            ok = false;
+        }
+        break;
     case IR_SCOPE_ENTER:
     case IR_SCOPE_EXIT:
     case IR_REGION_ENTER:

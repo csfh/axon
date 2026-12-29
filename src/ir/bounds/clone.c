@@ -293,6 +293,18 @@ bool bounds_clone_loop_unchecked(arena_t *arena, ir_fn_t *fn,
                     in.rtcall.args[a] = RM(in.rtcall.args[a]);
                 }
                 break;
+            case IR_CCALL: {
+                uint32_t orig_start = in.ccall.arg_start;
+                uint32_t start = (uint32_t)fn->args.len;
+                for (uint32_t a = 0; a < in.ccall.arg_count; a++) {
+                    if (!array_push(arena, &fn->args, RM(fn->args.items[orig_start + a]))) {
+                        *oom = true;
+                        return false;
+                    }
+                }
+                in.ccall.arg_start = start;
+                break;
+            }
             case IR_NOW_MS:
             case IR_MAP_NEW:
                 break;

@@ -162,6 +162,11 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
         if (ty == nullptr) {
             return;
         }
+        if (type_is_c_ptr(g->ir->types, in->type)) {
+            LLVMValueRef bits = LLVMConstInt(LLVMInt64TypeInContext(g->ctx), in->ival, 0);
+            out = in->ival == 0 ? LLVMConstNull(ty) : LLVMConstIntToPtr(bits, ty);
+            break;
+        }
         unsigned bits = lg_type_bits(in->type);
         uint64_t masked = bits < 64 ? (in->ival & ((UINT64_C(1) << bits) - 1)) : in->ival;
         out = LLVMConstInt(ty, masked, /*SignExtend=*/0);
@@ -303,6 +308,12 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
         return;
     case IR_SYNC:
         out = lg_emit_sync(g, in);
+        break;
+    case IR_CCALL:
+        out = lg_emit_ccall(g, in);
+        if (in->type == TYPE_UNIT) {
+            return;
+        }
         break;
     case IR_ALLOC:
     case IR_LIST_NEW:

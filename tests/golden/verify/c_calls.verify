@@ -1,0 +1,12 @@
+unknown returned(i64)
+  c_calls.xo:5: postcondition of 'returned': ^ . == a, at c_calls.xo:7: cannot be proven; it depends on a C function
+unknown written()
+  c_calls.xo:11: postcondition of 'written': ^ . == 4, at c_calls.xo:15: cannot be proven; it depends on a C function
+ok      looked_at(i64): 2 obligations
+unknown kept()
+  c_calls.xo:30: postcondition of 'kept': ^ . == 6, at c_calls.xo:36: cannot be proven; it depends on what a C function wrote to a list
+unknown filled()
+  c_calls.xo:40: postcondition of 'filled': ^ . == 0, at c_calls.xo:44: cannot be proven; it depends on what a C function wrote to a list
+ok      length(): 1 obligation
+ok      found(): 3 obligations
+3 ok, 0 failed, 4 unknown

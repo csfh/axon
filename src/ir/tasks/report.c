@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "cheader/cheader.h"
 #include "modules/loader.h"
 
 /* The longest name of what is changed that a message says in full. */
@@ -37,8 +38,22 @@ static const ir_inst_t *inst_of(const report_t *r, step_t step) {
 }
 
 /* What changes the list or map in the instruction `in`, which does so itself. */
-static ir_val_t changed_by(const ir_inst_t *in) {
+static ir_val_t changed_by(const report_t *r, const ir_fn_t *fn, const ir_inst_t *in,
+                           uint32_t box) {
     switch (in->op) {
+    case IR_CCALL:
+        /* The first list with elements of that type which C may change. */
+        for (uint32_t i = 0; i < in->ccall.arg_count; i++) {
+            ir_val_t v = fn->args.items[in->ccall.arg_start + i];
+            for (size_t k = 0; k < fn->insts.len; k++) {
+                const ir_inst_t *def = &fn->insts.items[k];
+                if (def->result == v && r->tasks.box_of[def->type] == box &&
+                    !r->mod->c->fns.items[in->ccall.fn].params[i].to_const) {
+                    return v;
+                }
+            }
+        }
+        return IR_VAL_NONE;
     case IR_LIST_SET:
         return in->list_set.list;
     case IR_MAP_PUT:
@@ -70,7 +85,9 @@ static bool find_steps(report_t *r, flow_t *f, uint32_t spawn, const change_t *c
         if (callee == UINT32_MAX) {
             step_t last = {.fn = fn,
                            .inst = inst,
-                           .boxes = changed_by(&r->mod->fns.items[fn].insts.items[inst]),
+                           .boxes = changed_by(r, &r->mod->fns.items[fn],
+                                               &r->mod->fns.items[fn].insts.items[inst],
+                                               change->box),
                            .box = change->box};
             return array_push(r->arena, steps, last);
         }
@@ -246,7 +263,83 @@ static bool report_steps(report_t *r, const step_array_t *steps) {
     return add_notes(r, steps, at, 0);
 }
 
-/* Reports what the tasks change that `fn_id` starts. */
+/*
+ * True if a value of `type` has a pointer of C in it, also one that a kept function captured. What
+ * is in a sync value does not count. `seen` has a bit for each type that was looked at.
+ */
+static bool has_c_ptr(const report_t *r, type_id_t type, uint64_t *seen) {
+    const type_table_t *types = r->mod->types;
+    if (type >= types->types.len || bitset_test(seen, type)) {
+        return false;
+    }
+    bitset_set(seen, type);
+    if (type_is_c_ptr(types, type)) {
+        return true;
+    }
+    for (size_t i = 0; i < r->tasks.kept.len; i++) {
+        const ir_fn_t *fn = &r->mod->fns.items[r->tasks.kept.items[i].fn];
+        for (uint32_t c = 0; r->tasks.kept.items[i].type == type && c < fn->ncaptures; c++) {
+            if (has_c_ptr(r, fn->slots.items[fn->captures[c]].type, seen)) {
+                return true;
+            }
+        }
+    }
+    type_id_t part = TYPE_NONE;
+    for (uint32_t i = 0; (part = tasks_part_of(r->mod, type, i)) != TYPE_NONE; i++) {
+        if (has_c_ptr(r, part, seen)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* The node in `fn` that first reads input `i`, or NODE_NONE. */
+static node_id_t find_use(const ir_fn_t *fn, uint32_t i) {
+    for (size_t k = 0; k < fn->insts.len; k++) {
+        const ir_inst_t *in = &fn->insts.items[k];
+        if (in->op == IR_LOAD_SLOT && in->slot_op.slot == input_slot(fn, i)) {
+            return in->node;
+        }
+    }
+    return NODE_NONE;
+}
+
+/* Reports the pointers of C that the task gets that `inst` of `f->fn` starts. */
+static bool report_c_ptrs(report_t *r, const flow_t *f, uint32_t inst) {
+    const ir_inst_t *in = &f->fn->insts.items[inst];
+    const ir_fn_t *task = &r->mod->fns.items[in->spawn.target];
+    for (uint32_t i = 0; i < count_inputs(task); i++) {
+        type_id_t type = task->slots.items[input_slot(task, i)].type;
+        uint64_t *seen = bitset_alloc(r->arena, r->mod->types->types.len + 1);
+        if (seen == nullptr) {
+            return false;
+        }
+        if (!has_c_ptr(r, type, seen)) {
+            continue;
+        }
+        char name[MAX_NAME] = "";
+        ir_val_t given = flow_input(f, in, in->spawn.target, i);
+        bool named = name_value(r->mod, f->fn, given, name, sizeof name, 0);
+        bool is_whole = type_is_c_ptr(r->mod->types, type);
+        /* What only passes on arguments is not in the source. */
+        node_id_t use = task->is_task_call_wrapper ? NODE_NONE : find_use(task, i);
+        step_array_t steps = {0};
+        step_t first = {.fn = f->fn->id, .inst = inst, .boxes = IR_VAL_NONE, .box = UINT32_MAX};
+        if (!array_push(r->arena, &steps, first) ||
+            !types_report(r->arena, r->diags, r->check->ast, use != NODE_NONE ? use : in->node,
+                          "a task cannot use %s%s%s%s from outside, because others may use it at "
+                          "the same time; keep it in sync.from(..)",
+                          is_whole ? "the C pointer" : "a C pointer in",
+                          named ? " '" : is_whole ? "" : " a value", name, named ? "'" : "") ||
+            (use != NODE_NONE && !add_note(r, in->node, "in a task, started here")) ||
+            !add_notes(r, &steps, 0, 0)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* Reports what the tasks change that `fn_id` starts, and which pointers of C they get. */
 static bool report_fn(report_t *r, arena_t *scratch, uint32_t fn_id) {
     const ir_fn_t *fn = &r->mod->fns.items[fn_id];
     bool starts = false;
@@ -265,6 +358,9 @@ static bool report_fn(report_t *r, arena_t *scratch, uint32_t fn_id) {
         const ir_inst_t *in = &fn->insts.items[i];
         if (in->op != IR_SPAWN || in->spawn.target >= r->mod->fns.len) {
             continue;
+        }
+        if (!report_c_ptrs(r, &f, i)) {
+            return false;
         }
         const change_array_t *changes = &r->tasks.fns[in->spawn.target].changes;
         for (size_t c = 0; c < changes->len; c++) {

@@ -195,6 +195,14 @@ typedef struct ir_inst_t {
             uint32_t nargs;
             ir_val_t args[RTCALL_MAX_ARGS];
         } rtcall;              /* IR_RTCALL */
+        struct {
+            uint32_t fn;       /* in the C table of the module */
+            uint32_t arg_start;
+            uint32_t arg_count;
+            uint32_t ref_start; /* in ir_fn_t.c_refs */
+            uint32_t ref_count;
+            bool sets_lists;   /* C may replace elements of the lists that it gets */
+        } ccall;               /* IR_CCALL */
     };
 } ir_inst_t;
 
@@ -253,6 +261,13 @@ typedef struct ir_slot_t {
 } ir_slot_t;
 
 typedef array_t(ir_slot_t) ir_slot_array_t;
+
+/* An argument `&name` of an IR_CCALL. */
+typedef struct ir_c_ref_t {
+    uint32_t arg;      /* which one, from 0 */
+    ir_slot_id_t slot; /* the variable: C gets the same address for it in every call */
+    bool is_out;       /* C may write there */
+} ir_c_ref_t;
 
 /* One piece of an `IR_STR_BUILD` instruction (literal pool id or hole value). */
 typedef struct ir_str_part_t {

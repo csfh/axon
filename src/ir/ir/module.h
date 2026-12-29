@@ -158,6 +158,7 @@ typedef struct ir_fn_t {
     array_t(ir_val_t) args;
     array_t(uint32_t) field_paths;
     ir_str_part_array_t str_parts;
+    array_t(ir_c_ref_t) c_refs;
 
     /* Total value ids allocated in this function. */
     uint32_t nvalues;
@@ -183,6 +184,9 @@ typedef struct ir_module_t {
     const type_table_t *types;
     const shape_info_array_t *shapes;
     type_id_t *const *shape_field_types;
+
+    /* The C functions that the program can call, or NULL when it imports no header. */
+    const struct c_table_t *c;
 
     /* Deduplicated string constant pool in first-appearance order. */
     ir_str_array_t strings;

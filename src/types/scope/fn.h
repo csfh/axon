@@ -200,6 +200,15 @@ enum : uint32_t {
 
     /* Call node: direct call to a `runtime.sync_<name>` of types/syncop.h. */
     RESOLVE_F_SYNC = 1u << 16,
+
+    /*
+     * Field node: a constant of a C header, `sqlite3.OK`. Its index in `consts` of the module
+     * graph's C table (cheader/cheader.h) is in `member_of`.
+     */
+    RESOLVE_F_C_CONST = 1u << 17,
+
+    /* Call node: a call to a C function, whose index in `fns` of the C table is in `member_of`. */
+    RESOLVE_F_C_CALL = 1u << 18,
 };
 
 /*

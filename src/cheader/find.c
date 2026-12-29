@@ -72,6 +72,7 @@ static char *ask_pkg_config(c_table_t *table, const char *a, const char *b, cons
     close(fds[1]);
     if (err != 0) {
         close(fds[0]);
+        table->no_pkg_config = true;
         return nullptr;
     }
     char buf[8192];

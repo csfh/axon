@@ -75,15 +75,21 @@ static LLVMValueRef emit_rtcall(gen_t *g, const ir_inst_t *in) {
             }
             continue;
         }
-        params[n] = call->args[i] == RTCALL_ARG_INTS ? ptr_ty : i64_ty;
+        params[n] = call->args[i] == RTCALL_ARG_INTS || call->args[i] == RTCALL_ARG_PTR ? ptr_ty
+                                                                                        : i64_ty;
         args[n++] = v;
     }
 
     LLVMTypeRef ret_ty = i8_ty;
     LLVMValueRef list_slot = nullptr;
     LLVMValueRef str_slot = nullptr;
-    if (call->ret == RTCALL_UNIT) {
+    if (call->ret == RTCALL_UNIT || call->ret == RTCALL_BYTES) {
         ret_ty = LLVMVoidTypeInContext(g->ctx);
+        if (call->ret == RTCALL_BYTES) {
+            str_slot = lg_entry_alloca(g, str_ty, "rtstr");
+            params[n] = ptr_ty;
+            args[n++] = str_slot;
+        }
     } else if (call->ret == RTCALL_I64) {
         ret_ty = i64_ty;
     } else if (call->ret == RTCALL_LIST || call->ret == RTCALL_INTS) {
@@ -105,10 +111,14 @@ static LLVMValueRef emit_rtcall(gen_t *g, const ir_inst_t *in) {
 
     LLVMTypeRef fn_ty = nullptr;
     LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, call->symbol, ret_ty, params, n, &fn_ty);
-    LLVMValueRef ret = LLVMBuildCall2(g->builder, fn_ty, fn, args, n,
-                                      call->ret == RTCALL_UNIT ? "" : "rt");
+    bool is_void = call->ret == RTCALL_UNIT || call->ret == RTCALL_BYTES;
+    LLVMValueRef ret = LLVMBuildCall2(g->builder, fn_ty, fn, args, n, is_void ? "" : "rt");
+    if (is_void) {
+        return str_slot == nullptr ? nullptr
+                                   : LLVMBuildLoad2(g->builder, str_ty, str_slot, "rtsv");
+    }
     if (str_slot == nullptr) {
-        return call->ret == RTCALL_UNIT ? nullptr : ret;
+        return ret;
     }
 
     LLVMTypeRef res_ty = lg_llvm_type_of(g, in->type);

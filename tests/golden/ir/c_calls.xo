@@ -1,0 +1,19 @@
+; Calls of C functions, with constants, text, results through '&', and lists.
+/ std/io
+/ c/things
+
+~ box
+? things.open('blue', things.MANY, &box) != things.OK {
+  ! 'cannot open'
+}
+~ w
+$ known = things.size(&w, 0)
+$ xs = [1, 2, 3]
+$ squares = [<i32> 0, 0]
+things.fill(squares, 2)
+| things.box_name(box) {
+  $ name {
+    io.print("{name} {w} {known} {xs} {squares}")
+  }
+  : {}
+}

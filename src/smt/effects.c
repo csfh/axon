@@ -151,6 +151,17 @@ bool smt_inst_writes(smt_program_t *prog, const ir_fn_t *fn, const uint32_t *def
     case IR_LIST_SET:
         return add_at(arena, out, smt_origin(fn, defs, slots, in->list_set.list),
                       in->aux_type, false, false);
+    case IR_CCALL:
+        if (!in->ccall.sets_lists) {
+            return true;
+        }
+        /* Which list of numbers it is does not matter: C may change it. */
+        for (uint32_t i = 0; i < prog->nlists; i++) {
+            if (!add_write(arena, out, (smt_write_t){.elem = prog->lists[i], .any = true})) {
+                return false;
+            }
+        }
+        return true;
     case IR_MAP_PUT:
     case IR_MAP_REMOVE:
     case IR_MAP_SEED:
@@ -561,7 +572,7 @@ bool smt_analyze_effects(smt_program_t *prog) {
                 }
                 fx->reads_heap = fx->reads_heap || reads_heap(mod, in);
                 fx->nondet = fx->nondet || in->op == IR_NOW_MS || in->op == IR_RTCALL ||
-                             in->op == IR_CALL_INDIRECT || in->op == IR_SPAWN ||
+                             in->op == IR_CCALL || in->op == IR_CALL_INDIRECT || in->op == IR_SPAWN ||
                              in->op == IR_SYNC || in->op == IR_JOIN ||
                              in->op == IR_JOIN_FRAME_EXIT;
                 fx->indirect = fx->indirect || in->op == IR_CALL_INDIRECT;
@@ -638,6 +649,7 @@ static bool shares(const ir_fn_t *fn, const bool *held, const ir_inst_t *in) {
     case IR_SLEEP_MS:
     case IR_NOW_MS:
     case IR_RTCALL:
+    case IR_CCALL:
     case IR_SCOPE_ENTER:
     case IR_SCOPE_EXIT:
     case IR_REGION_ENTER:

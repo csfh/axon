@@ -38,6 +38,8 @@ static bool may_do_anything(const ir_inst_t *in) {
     case IR_LIST_SORT:
     case IR_PTR_STORE:
         return true;
+    case IR_CCALL:
+        return in->ccall.sets_lists;
     default:
         return false;
     }
@@ -152,5 +154,6 @@ bool ir_inst_may_push(const ir_module_t *mod, const ir_inst_t *in, type_id_t ele
         const ir_call_effects_t *e = effects_of(mod, in);
         return e == nullptr || has_type(&e->pushes, elem);
     }
-    return in->op == IR_LIST_PUSH ? in->aux_type == elem : may_do_anything(in);
+    return in->op == IR_LIST_PUSH ? in->aux_type == elem
+                                  : in->op != IR_CCALL && may_do_anything(in);
 }

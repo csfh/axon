@@ -117,6 +117,13 @@ int xo_cli_cmd_build(int argc, char **argv) {
         return 1;
     }
 
+    llvmgen_libs_t libs = {0};
+    if (!llvmgen_c_libs(arena, &ir, &libs)) {
+        fprintf(stderr, "xo build: out of memory\n");
+        arena_destroy(arena);
+        return 1;
+    }
+
     const uint8_t *glue_bytes = nullptr;
     size_t glue_size = 0;
     const char *glue_err = nullptr;
@@ -188,7 +195,7 @@ int xo_cli_cmd_build(int argc, char **argv) {
 
     if (status == 0) {
         uint64_t t_link0 = profile ? xo_now_ns() : 0;
-        status = xo_cli_link_executable(arena, obj_paths, total_objs, rt_obj, out_path);
+        status = xo_cli_link_executable(arena, obj_paths, total_objs, rt_obj, &libs, out_path);
         /*
          * Belt-and-suspenders recovery: if `cc` rejects a cached `.o` that
          * still parsed as a valid binary, recompile all cache-hit objects,
@@ -249,7 +256,7 @@ int xo_cli_cmd_build(int argc, char **argv) {
                     }
                 }
                 if (rebuilt) {
-                    status = xo_cli_link_executable(arena, obj_paths, total_objs, rt_obj, out_path);
+                    status = xo_cli_link_executable(arena, obj_paths, total_objs, rt_obj, &libs, out_path);
                 }
             }
         }

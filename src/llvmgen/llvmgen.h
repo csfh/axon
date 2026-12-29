@@ -203,7 +203,16 @@ typedef struct llvmgen_run_opts_t {
     xo_profile_t *prof;     /* optional timing output */
     xo_rt_stats_t *rt_out;  /* optional single-run runtime allocation stats */
     int *exit_code_out;     /* optional inferred exit code from `<main>` */
+    const ir_module_t *ir;  /* what runs, for the C functions that it calls, or NULL */
 } llvmgen_run_opts_t;
+
+typedef array_t(const char *) llvmgen_libs_t;
+
+/*
+ * Puts the options in `out` with which a linker finds the C libraries that `ir` calls, as in
+ * `-lsqlite3`. Returns false when out of memory.
+ */
+[[nodiscard]] bool llvmgen_c_libs(arena_t *arena, const ir_module_t *ir, llvmgen_libs_t *out);
 
 /* Summary statistics populated by llvmgen_jit_run_ex() when opts->bench is true. */
 typedef struct llvmgen_bench_t {

@@ -7,6 +7,8 @@
 #include <float.h>
 #include <inttypes.h>
 
+#include "cheader/cheader.h"
+
 /* Prints an operator token spelling for IR dumps. */
 static const char *op_symbol(token_kind_t op) {
     switch (op) {
@@ -605,6 +607,21 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                         fprintf(out, "%s%%%" PRIu32, k > 0 ? ", " : " ", in->rtcall.args[k]);
                     }
                     break;
+                case IR_CCALL: {
+                    if (in->result != IR_VAL_NONE) {
+                        fprintf(out, "%%%" PRIu32 " = ", in->result);
+                    }
+                    fprintf(out, "ccall %s", mod->c->fns.items[in->ccall.fn].symbol);
+                    uint32_t next = in->ccall.ref_start;
+                    uint32_t end = next + in->ccall.ref_count;
+                    for (uint32_t k = 0; k < in->ccall.arg_count; k++) {
+                        bool is_ref = next < end && fn->c_refs.items[next].arg == k;
+                        fprintf(out, "%s%s%%%" PRIu32, k > 0 ? ", " : " ", is_ref ? "&" : "",
+                                fn->args.items[in->ccall.arg_start + k]);
+                        next += is_ref ? 1 : 0;
+                    }
+                    break;
+                }
                 case IR_CHECK:
                     fprintf(out, "check %%%" PRIu32 ", str %" PRIu32, in->check.operand,
                             mod->clauses.items[in->check.clause].msg);

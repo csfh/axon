@@ -78,6 +78,8 @@ static const rtcall_t rtcalls[] = {
     {"http_part_end", "xo_http_part_end", RTCALL_I64, 2, {TYPE_STR, TYPE_I64}},
     {"http_query", "xo_http_query", RTCALL_RES_STR, 2, {TYPE_STR, TYPE_STR}},
     {"http_answer", "xo_http_answer", RTCALL_UNIT, 4, {TYPE_STR, TYPE_I64, TYPE_STR, TYPE_STR}},
+    {"c_text", "xo_c_text", RTCALL_OPT_STR, 1, {RTCALL_ARG_PTR}},
+    {"c_bytes", "xo_c_bytes", RTCALL_BYTES, 2, {RTCALL_ARG_PTR, TYPE_I64}},
 };
 
 static constexpr uint32_t NRTCALLS = sizeof rtcalls / sizeof rtcalls[0];
@@ -123,6 +125,10 @@ type_id_t rtcall_type(type_table_t *types, const rtcall_t *call) {
     case RTCALL_RES_UNIT:
         ok = TYPE_UNIT;
         break;
+    case RTCALL_OPT_STR:
+        return type_option(types, TYPE_STR);
+    case RTCALL_BYTES:
+        return TYPE_BYTES;
     case RTCALL_RES_STR:
         break;
     }
@@ -132,6 +138,9 @@ type_id_t rtcall_type(type_table_t *types, const rtcall_t *call) {
 bool rtcall_returns(const type_table_t *types, const rtcall_t *call, type_id_t type) {
     if (call->ret == RTCALL_UNIT || call->ret == RTCALL_I64) {
         return type == (call->ret == RTCALL_UNIT ? TYPE_UNIT : TYPE_I64);
+    }
+    if (call->ret == RTCALL_BYTES || call->ret == RTCALL_OPT_STR) {
+        return type == (call->ret == RTCALL_BYTES ? TYPE_BYTES : type_find_option(types, TYPE_STR));
     }
     if (call->ret != RTCALL_LIST && call->ret != RTCALL_INTS) {
         const result_sig_t *rs = type_result_sig(types, type);

@@ -1,0 +1,113 @@
+; Keeps notes in a SQLite database, notes.db:
+;
+;   xo run examples/c/notes.xo -- add "buy milk"
+;   xo run examples/c/notes.xo -- done 1
+;   xo run examples/c/notes.xo
+;
+; Needs SQLite with its header: the package is sqlite, or libsqlite3-dev on Debian and Ubuntu.
+/ std/io
+/ std/os
+/ std/str
+/ c/sqlite3
+
+; Why the last call failed.
+$ reason = (db) {
+  | sqlite3.errmsg(db) {
+    $ text {
+      ^ text
+    }
+    : {
+      ^ 'unknown error'
+    }
+  }
+}
+
+$ open = (path) {
+  ~ db
+  ? sqlite3.open(path, &db) != sqlite3.OK {
+    ! "cannot open {path}: {reason(db)}"
+  }
+  $ sql = 'create table if not exists notes (id integer primary key, text, done default 0)'
+  ? sqlite3.exec(db, sql, 0, 0, 0) != sqlite3.OK {
+    ! "cannot make the table: {reason(db)}"
+  }
+  ^ db
+}
+
+; A statement whose `?` stands for a value that comes later.
+$ prepare = (db, sql) {
+  ~ stmt
+  ? sqlite3.prepare_v2(db, sql, -1, &stmt, 0) != sqlite3.OK {
+    ! "bad statement: {reason(db)}"
+  }
+  ^ stmt
+}
+
+; Runs a statement that gives no rows. The result is how many notes it changed.
+$ finish = (db, stmt) {
+  $ status = sqlite3.step(stmt)
+  sqlite3.finalize(stmt)
+  ? status != sqlite3.DONE {
+    ! reason(db)
+  }
+  ^ sqlite3.changes(db)
+}
+
+$ add = (db, text) {
+  & {
+    $ stmt = prepare(db, 'insert into notes (text) values (?)')
+    ; The text is gone after this call, so SQLite has to make a copy. TRANSIENT tells it so.
+    sqlite3.bind_text(stmt, 1, text, -1, sqlite3.TRANSIENT)
+    $ _ = finish(db, stmt)
+  }
+}
+
+$ check_off = (db, id) {
+  & {
+    $ stmt = prepare(db, 'update notes set done = 1 where id = ?')
+    sqlite3.bind_int64(stmt, 1, id)
+    $ changed = finish(db, stmt)
+    ? changed == 0 {
+      ! "there is no note {id}"
+    }
+  }
+}
+
+$ show = (db) {
+  & {
+    $ stmt = prepare(db, 'select id, text, done from notes order by id')
+    * sqlite3.step(stmt) == sqlite3.ROW {
+      $ id = sqlite3.column_int64(stmt, 0)
+      ~ mark = ' '
+      ? sqlite3.column_int(stmt, 2) == 1 {
+        ~ mark = 'x'
+      }
+      | sqlite3.column_text(stmt, 1) {
+        $ text {
+          io.print("[{mark}] {id} {text}")
+        }
+        : {}
+      }
+    }
+    sqlite3.finalize(stmt)
+  }
+}
+
+$ args = os.args()
+& {
+  $ db = open('notes.db')
+  ? args.len == 0 {
+    show(db)
+  }
+  : args.len == 2 && args[0] == 'add' {
+    add(db, args[1])
+  }
+  : args.len == 2 && args[0] == 'done' {
+    $ id = str.parse_int(args[1])
+    check_off(db, id)
+  }
+  : {
+    ! 'usage: notes [add <text> | done <number>]'
+  }
+  sqlite3.close(db)
+}

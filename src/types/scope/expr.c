@@ -322,7 +322,11 @@ void sc_resolve_expr(resolver_t *r, node_id_t id) {
         break;
     case AST_UNARY: {
         const ast_node_t *operand = ast_get(r->ast, node->a);
-        if ((node->op == TOK_MINUS || node->op == TOK_BANG) && operand != nullptr &&
+        if (node->op == TOK_AMP) {
+            REPORT(r, id, "'&' is only for arguments of C functions");
+            r->out->flags[id] |= RESOLVE_F_REJECTED;
+            sc_resolve_expr(r, node->a);
+        } else if ((node->op == TOK_MINUS || node->op == TOK_BANG) && operand != nullptr &&
             operand->kind == AST_TAGGED) {
             report_unary_tag(r, id, node, operand);
         } else if (node->op == TOK_MINUS && operand != nullptr && operand->kind == AST_NUMBER) {
@@ -358,6 +362,10 @@ void sc_resolve_expr(resolver_t *r, node_id_t id) {
                 str_t mname = sc_ident_name(r->ast, node->b);
                 if (tmod < r->mods->modules.len && r->mods->modules.items[tmod].is_virtual_runtime) {
                     REPORT(r, id, "runtime functions must be called directly");
+                    break;
+                }
+                if (tmod < r->mods->modules.len && r->mods->modules.items[tmod].is_c) {
+                    sc_resolve_c_value(r, id, &r->mods->modules.items[tmod]);
                     break;
                 }
                 void *raw = nullptr;
@@ -413,6 +421,10 @@ void sc_resolve_expr(resolver_t *r, node_id_t id) {
                     r->out->symbols.items[bsym].used = true;
                     uint32_t tmod = r->out->symbols.items[bsym].mod_id;
                     str_t mname = sc_ident_name(r->ast, callee->b);
+                    if (tmod < r->mods->modules.len && r->mods->modules.items[tmod].is_c) {
+                        sc_resolve_c_call(r, id, &r->mods->modules.items[tmod]);
+                        break;
+                    }
                     if (tmod < r->mods->modules.len &&
                         r->mods->modules.items[tmod].is_virtual_runtime) {
                         if (r->contract != CONTRACT_NONE) {

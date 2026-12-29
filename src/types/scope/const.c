@@ -68,7 +68,8 @@ node_id_t sc_non_constant(const resolver_t *r, node_id_t id) {
         return left != NODE_NONE ? left : sc_non_constant(r, node->b);
     }
     case AST_FIELD:
-        return sc_non_constant(r, node->a);
+        return (r->out->flags[id] & RESOLVE_F_C_CONST) != 0 ? NODE_NONE
+                                                            : sc_non_constant(r, node->a);
     case AST_OBJECT: {
         node_list_t fields = ast_kids(r->ast, id);
         for (uint32_t i = 0; i < fields.len; i++) {

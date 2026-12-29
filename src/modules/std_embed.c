@@ -68,6 +68,10 @@ static const uint8_t std_map_src[] = {
 #embed "../../std/collections/map.xo"
 };
 
+static const uint8_t std_c_src[] = {
+#embed "../../std/c.xo"
+};
+
 static const std_file_t std_files[] = {
     {
         .module_name = "std/io",
@@ -116,6 +120,12 @@ static const std_file_t std_files[] = {
         .rel_path = "std/time.xo",
         .data = std_time_src,
         .len = sizeof std_time_src,
+    },
+    {
+        .module_name = "std/c",
+        .rel_path = "std/c.xo",
+        .data = std_c_src,
+        .len = sizeof std_c_src,
     },
     {
         .module_name = "std/math",

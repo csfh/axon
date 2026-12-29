@@ -1,0 +1,44 @@
+; Tasks that share a pointer of C keep it in a sync value.
+/ std/io
+/ std/sync
+/ c/things
+
+~ box
+things.open('blue', 0, &box)
+$ safe = sync.from(box)
+$ add = () {
+  * _: 1..1000 {
+    safe.use((b) {
+      things.set(b, things.value(b) + 1)
+    })
+  }
+}
+- {
+  * _: 1..4 {
+    + add()
+  }
+}
+$ total = safe.use((b) {
+  ^ things.value(b)
+})
+io.print("{total}")
+
+; A pointer that a task opens itself is its own.
+$ own = (name) {
+  ~ b
+  things.open(name, 7, &b)
+  $ value = things.value(b)
+  things.close(b)
+  ^ value
+}
+- {
+  + a = own('a')
+  + b = own('b')
+  - x = a
+  - y = b
+  io.print("{x + y}")
+}
+safe.use((b) {
+  things.close(b)
+})
+io.print("{things.open_boxes()}")

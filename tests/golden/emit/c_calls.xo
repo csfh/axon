@@ -1,0 +1,18 @@
+; The code for calls of C functions: small numbers, text that is known and text that is not,
+; results that C writes, and NULL.
+/ std/io
+/ c/things
+
+$ name = (n) {
+  ^ "box {n}"
+}
+~ box
+things.open('blue', 5, &box)
+things.open(name(1), things.MANY, &box)
+~ w
+things.size(&w, 0)
+io.print(w)
+io.print(things.i8(-3))
+io.print(things.ui16(9))
+io.print(things.not(|))
+things.nothing()

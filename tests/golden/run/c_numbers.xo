@@ -1,0 +1,43 @@
+; Numbers and constants on their way to C and back.
+/ std/io
+/ c/things
+
+io.print("{things.add(2, 3)} {things.sum(-2, 3)} {things.things_add(1, 1)}")
+io.print("{things.i8(-128)} {things.i16(-32768)} {things.i32(-2147483648)}")
+io.print("{things.i64(-9223372036854775808)}")
+io.print("{things.ui8(255)} {things.ui16(65535)} {things.ui32(4294967295)}")
+io.print("{things.ui64(18446744073709551615)}")
+io.print("{things.f32(0.1)} {things.f64(0.1)} {things.f32(10)} {things.f64(-3)} {things.f64(-(2.5))}")
+io.print("{things.not(|)} {things.not(_)} {things.char(65)} {things.long(-7)}")
+io.print("{things.mix(-1, 2, 3, 4, 5, |, 7, 8, 9, 10, -11, 12)}")
+
+$ small = <i8> -100
+$ big = <ui64> 5
+io.print("{things.i8(small)} {things.ui64(big)} {things.i8(small + 1)}")
+
+; Constants: with the type that C has, or the one that is wanted.
+io.print("{things.OK} {things.MANY} {things.NEGATIVE} {things.BIG} {things.HALF} {things.THIRD}")
+io.print("{things.VERSION} {things.YES} {things.RED} {things.GREEN} {things.BLUE}")
+io.print("{things.FLAG_A | things.FLAG_B} {things.i8(things.MANY)} {things.f32(things.MANY)}")
+io.print("{things.i64(things.MANY * 3 + 1)} {things.MANY + big} {big + things.MANY}")
+io.print("{things.next_color(things.CYAN)} {things.next_color(things.CYAN) == things.PINK}")
+
+# LIMIT = things.MANY
+# FLAGS = things.FLAG_A | things.FLAG_B
+# MORE = things.MANY * 2 + 1
+# WIDE = <i64> things.MANY
+# NAME = things.VERSION
+# LESS = -things.MANY
+io.print("{LIMIT} {FLAGS} {MORE} {WIDE} {NAME} {LESS}")
+
+~ sum = <i32> 0
+* i: 0..things.MANY {
+  ~ sum = sum + i
+}
+io.print("{sum}")
+
+things.nothing()
+things.nothing()
+io.print("{things.calls()}")
+$ xs = [things.RED, things.GREEN]
+io.print("{xs}")

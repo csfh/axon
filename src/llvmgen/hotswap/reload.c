@@ -133,8 +133,12 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
         return false;
     }
 
-    bool ok = true;
-    for (size_t f = 0; f < nfns; f++) {
+    const char *c_error = nullptr;
+    bool ok = lg_define_c_fns(arena, hs->jit, hs->main_jd, &ir, &c_error);
+    if (!ok) {
+        hs_set_err_buf(err_buf, err_cap, c_error);
+    }
+    for (size_t f = 0; f < nfns && ok; f++) {
         sig_keys[f] = hs_build_fn_sig_key(&ir, &ir.fns.items[f], &disp_names[f]);
         if (sig_keys[f] == nullptr || disp_names[f] == nullptr) {
             hs_set_err_buf(err_buf, err_cap, "out of memory building signature keys");

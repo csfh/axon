@@ -2120,6 +2120,7 @@ static bool exec_fn(run_ctx_t *ctx, const ir_fn_t *fn, const run_val_t *args, ui
                 break;
             case IR_NOW_MS:
             case IR_RTCALL:
+            case IR_CCALL:
                 stop_run(ctx, SMT_RUN_INCONCLUSIVE);
                 break;
             case IR_CHECK: {

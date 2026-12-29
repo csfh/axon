@@ -291,6 +291,7 @@ static check_t check_once(arena_t *arena, const ast_t *ast, const struct module_
         c.oom = true;
         return c;
     }
+    c.types.c = mods != nullptr ? mods->c : nullptr;
     c.names = mods != nullptr ? resolve_modules(arena, mods, diags)
                               : resolve_file(arena, ast, diags);
     if (c.names.oom) {

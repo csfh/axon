@@ -162,6 +162,9 @@ static void carry_operands(lower_t *l, ir_inst_t *in) {
             lw_carry_operand(l, &in->rtcall.args[i]);
         }
         break;
+    case IR_CCALL:
+        carry_args(l, in->ccall.arg_start, in->ccall.arg_count);
+        break;
     case IR_MAP_PUT:
     case IR_MAP_GET:
     case IR_MAP_REMOVE:
@@ -501,19 +504,6 @@ ir_val_t lw_maybe_wrap_sum(lower_t *l, ir_val_t val, type_id_t src_ty, type_id_t
     return val;
 }
 
-/* True when `node` is an untagged integer literal, optionally wrapped in `(...)` or `-`. */
-bool lw_is_int_literal_expr(const ast_t *ast, node_id_t id) {
-    for (const ast_node_t *node = ast_get(ast, id); node != nullptr;
-         node = ast_get(ast, id)) {
-        if (node->kind == AST_GROUP || (node->kind == AST_UNARY && node->op == TOK_MINUS)) {
-            id = node->a;
-            continue;
-        }
-        return type_is_int_literal(ast, id);
-    }
-    return false;
-}
-
 /* True when `id` is a direct unary `-` applied to an AST_NUMBER literal. */
 bool lw_is_negated_number(const ast_t *ast, node_id_t id, node_id_t *lit_out) {
     const ast_node_t *node = ast_get(ast, id);
@@ -532,31 +522,20 @@ bool lw_is_negated_number(const ast_t *ast, node_id_t id, node_id_t *lit_out) {
 
 /* Evaluates a numeric literal node (with optional unary `-` folding) into IR. */
 ir_val_t lw_lower_literal(lower_t *l, node_id_t lit_id, bool negated, type_id_t ty) {
+    const ast_t *ast = lw_cur_ast(l);
     literal_val_t val = {0};
-    literal_status_t st = type_eval_literal(l->check->ast, lit_id, negated,
+    literal_status_t st = type_eval_literal(ast, lit_id, negated,
                                             type_is_int(ty) ? ty : TYPE_NONE, &val);
     if (st != LITERAL_OK) {
         lw_fail(l, "failed to evaluate literal at node #%" PRIu32 " (status %d)", lit_id, (int)st);
         return IR_VAL_NONE;
     }
-    if (type_is_float(ty)) {
-        ir_inst_t in = {
-            .op = IR_CONST_FLOAT,
-            .tok_op = TOK_EOF,
-            .type = ty,
-            .aux_type = TYPE_NONE,
-            .fval = val.f,
-        };
-        return lw_emit_inst(l, in, true);
+    if (!type_is_float(ty)) {
+        return lw_emit_const_int(l, ty, val.u);
     }
-    ir_inst_t in = {
-        .op = IR_CONST_INT,
-        .tok_op = TOK_EOF,
-        .type = ty,
-        .aux_type = TYPE_NONE,
-        .ival = val.u,
-    };
-    return lw_emit_inst(l, in, true);
+    /* `10` can stand for a number with a decimal point in a call to C. */
+    bool is_int = type_is_int_literal(ast, lit_id);
+    return lw_emit_const_float(l, ty, is_int ? (double)(int64_t)val.u : val.f);
 }
 
 /* Accessors that transparently read either the main AST or an active hole AST. */
@@ -603,6 +582,10 @@ uint32_t lw_cur_flags_of(const lower_t *l, node_id_t id) {
         return id < l->hole_count ? l->hole_flags[id] : 0;
     }
     return l->check->names.flags[id];
+}
+
+uint32_t lw_cur_member_of(const lower_t *l, node_id_t id) {
+    return l->hole_ast != nullptr ? l->hole_members[id] : l->check->names.member_of[id];
 }
 
 instance_id_t lw_cur_call_target(const lower_t *l, node_id_t id) {

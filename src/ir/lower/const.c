@@ -4,6 +4,29 @@
 
 #include "ir/lower/internal.h"
 
+#include "cheader/cheader.h"
+
+/*
+ * How much a part of a constant decides about its type, as in the checker (literal_rank_t in
+ * types/check/internal.h): next to one of a lower rank, an integer takes the type of that.
+ */
+typedef enum : uint8_t { RANK_VALUE, RANK_C_CONST, RANK_LITERAL } const_rank_t;
+
+static const_rank_t const_rank(const lower_t *l, node_id_t id) {
+    const ast_t *ast = l->check->ast;
+    const ast_node_t *node = ast_get(ast, id);
+    while (node != nullptr &&
+           (node->kind == AST_GROUP || (node->kind == AST_UNARY && node->op == TOK_MINUS))) {
+        id = node->a;
+        node = ast_get(ast, id);
+    }
+    const c_const_t *value = lw_c_const(l, id);
+    if (value != nullptr) {
+        return type_is_int(lw_c_const_type(l, value)) ? RANK_C_CONST : RANK_VALUE;
+    }
+    return type_is_int_literal(ast, id) ? RANK_LITERAL : RANK_VALUE;
+}
+
 /* The kind of a constant's node, where `module.X` reads a name as `X` does. */
 static ast_kind_t const_kind(const lower_t *l, node_id_t id) {
     bool in_module = (l->check->names.flags[id] & RESOLVE_F_MOD_REF) != 0;
@@ -67,9 +90,14 @@ static type_id_t const_expr_type(lower_t *l, node_id_t id, type_id_t int_hint) {
             op == TOK_EQ_EQ_EQ || op == TOK_BANG_EQ_EQ) {
             return TYPE_BOOL;
         }
-        bool lit_l = lw_is_int_literal_expr(ast, node->a);
-        bool lit_r = lw_is_int_literal_expr(ast, node->b);
-        if (lit_l != lit_r) {
+        const_rank_t rank_l = const_rank(l, node->a);
+        const_rank_t rank_r = const_rank(l, node->b);
+        if (rank_l == RANK_C_CONST && rank_r == RANK_C_CONST) {
+            return type_wider_int(&l->check->types, const_expr_type(l, node->a, TYPE_NONE),
+                                  const_expr_type(l, node->b, TYPE_NONE));
+        }
+        if (rank_l != rank_r) {
+            bool lit_l = rank_l > rank_r;
             type_id_t other = const_expr_type(l, lit_l ? node->b : node->a, TYPE_NONE);
             return type_is_int(other) ? other : const_expr_type(l, lit_l ? node->a : node->b, TYPE_NONE);
         }
@@ -84,6 +112,11 @@ static type_id_t const_expr_type(lower_t *l, node_id_t id, type_id_t int_hint) {
         return lw_lookup_shape_type(l, sid);
     }
     case AST_FIELD: {
+        const c_const_t *value = lw_c_const(l, id);
+        if (value != nullptr) {
+            type_id_t own = lw_c_const_type(l, value);
+            return type_is_int(own) && type_is_int(int_hint) ? int_hint : own;
+        }
         type_id_t base_ty = const_expr_type(l, node->a, TYPE_NONE);
         if (!type_is_shape(&l->check->types, base_ty)) {
             return TYPE_NONE;
@@ -253,13 +286,19 @@ ir_val_t lw_lower_const_expr(lower_t *l, node_id_t id, type_id_t int_hint, type_
             }
             return lower_const_logical(l, node->a, node->b, op == TOK_AMP_AMP);
         }
-        bool lit_l = lw_is_int_literal_expr(ast, node->a);
-        bool lit_r = lw_is_int_literal_expr(ast, node->b);
+        const_rank_t rank_l = const_rank(l, node->a);
+        const_rank_t rank_r = const_rank(l, node->b);
         type_id_t op_ty = TYPE_NONE;
         ir_val_t lhs = IR_VAL_NONE;
         ir_val_t rhs = IR_VAL_NONE;
-        if (lit_l != lit_r) {
-            if (lit_l) {
+        if (rank_l == RANK_C_CONST && rank_r == RANK_C_CONST) {
+            type_id_t type = type_wider_int(&l->check->types,
+                                            const_expr_type(l, node->a, TYPE_NONE),
+                                            const_expr_type(l, node->b, TYPE_NONE));
+            lhs = lw_lower_const_expr(l, node->a, type, &op_ty);
+            rhs = lw_lower_const_expr(l, node->b, type, nullptr);
+        } else if (rank_l != rank_r) {
+            if (rank_l > rank_r) {
                 rhs = lw_lower_const_expr(l, node->b, TYPE_NONE, &op_ty);
                 type_id_t lty = TYPE_NONE;
                 lhs = lw_lower_const_expr(l, node->a, type_is_int(op_ty) ? op_ty : TYPE_NONE, &lty);
@@ -427,6 +466,14 @@ ir_val_t lw_lower_const_expr(lower_t *l, node_id_t id, type_id_t int_hint, type_
         return lw_check_shape(l, sid, ty, lw_emit_inst(l, in, true));
     }
     case AST_FIELD: {
+        const c_const_t *value = lw_c_const(l, id);
+        if (value != nullptr) {
+            type_id_t type = const_expr_type(l, id, int_hint);
+            if (ty_out != nullptr) {
+                *ty_out = type;
+            }
+            return lw_lower_c_const(l, value, type);
+        }
         type_id_t base_ty = TYPE_NONE;
         ir_val_t base = lw_lower_const_expr(l, node->a, TYPE_NONE, &base_ty);
         if (l->oom || l->error != nullptr) {

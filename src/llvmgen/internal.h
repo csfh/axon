@@ -78,6 +78,9 @@ typedef struct gen_t {
     array_t(LLVMValueRef) join_frame_allocas;
     LLVMValueRef strbuf_alloca;  /* entry-block xo_strbuf_t (when fn has IR_STR_BUILD) */
     LLVMValueRef strlen_alloca;  /* entry-block i64 out-len (when fn has IR_STR_BUILD) */
+    type_id_t *c_types;          /* of each value, or NULL until a call to C needs them */
+    LLVMValueRef *c_homes;       /* per slot, what C gets the address of, or NULL */
+    array_t(LLVMValueRef) c_rooms; /* for texts passed to C: the n-th one of any call */
     LLVMValueRef rows_alloca; /* where IR_ROWS_FIND gets its table from the runtime */
     LLVMValueRef main_result;    /* `<main>` result alloca when non-unit */
     LLVMBasicBlockRef main_exit;
@@ -159,6 +162,9 @@ void lg_init_native_target(void);
 char *lg_cpu_features(const char *cpu);
 bool lg_create_host_tm(arena_t *arena, LLVMTargetMachineRef *tm_out,
                        char **triple_out, const char **err_out);
+/* Defines the C functions that `ir` calls. */
+bool lg_define_c_fns(arena_t *arena, LLVMOrcLLJITRef jit, LLVMOrcJITDylibRef jd,
+                     const ir_module_t *ir, const char **err_out);
 bool lg_create_jit_with_rt(arena_t *arena, LLVMOrcLLJITRef *jit_out,
                            LLVMOrcJITDylibRef *jd_out, const char **err_out);
 bool lg_emit_module_to_bytes(arena_t *arena, llvmgen_result_t *res,
@@ -215,6 +221,9 @@ void lg_emit_one_side(gen_t *g, const ir_inst_t *in);
 void lg_emit_copies(gen_t *g, const ir_inst_t *in);
 LLVMValueRef lg_emit_own(gen_t *g, LLVMBuilderRef b, type_id_t type, LLVMValueRef val);
 LLVMValueRef lg_emit_sync(gen_t *g, const ir_inst_t *in);
+
+/* Emits an IR_CCALL (emit/c.c). Returns its result, a call without a value for unit. */
+LLVMValueRef lg_emit_ccall(gen_t *g, const ir_inst_t *in);
 LLVMValueRef lg_get_val_drop_fn(gen_t *g, type_id_t ty);
 LLVMValueRef lg_get_val_retain_fn(gen_t *g, type_id_t ty);
 LLVMValueRef lg_get_map_drop_fn(gen_t *g, type_id_t map_ty);

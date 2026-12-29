@@ -1,0 +1,48 @@
+; Mistakes in calls of C functions and in the use of C names.
+/ std/io
+/ c/things
+
+$ n = 5
+~ box
+io.print(n)
+$ a = things.add(n, 1)
+$ b = things.add(1, 2, 3)
+$ c = things.f32(1.5)
+$ d = things.f32(1)
+$ e = things.ui8(300)
+$ f = things.open('a', 1, &n)
+$ g = things.open('a', 1, &box)
+$ h = things.value(box)
+$ i = things.value(1)
+$ j = things.value('x')
+$ k = things.value(&box)
+~ m = 1
+$ o = things.size(&m, 0)
+$ p = things.add
+$ q = things.OK()
+$ r = things.point
+$ s = things.nope
+$ t = things.print('x')
+$ u = things.ui32(things.FLAG_A | things.FLAG_B)
+$ v = things.i8(things.MANY + 100)
+$ w = things.done(box, () { })
+$ x = things.make_text(1, 2)
+$ y = things.free('x')
+$ z = things.f32(1e300)
+$ aa = things.f32(n)
+$ bb = things.add(&m, 2)
+$ cc = io.print(&m)
+io.print(box)
+$ dd = things.not(1)
+$ ee = things.total([1, 2], 2)
+$ ff = things.fill([<i32> 1, <i32> 2], 2)
+$ gg = box == 1
+$ hh = box == 0
+$ ii = things.sum_uchars('abc', 3)
+$ jj = things.text
+things.double(&things.OK)
+things.double(&1)
+things.double(&io)
+things.double(&nope)
+$ kk = things.sum_uchars([1, 2, 300], 3)
+$ ll = things.average([1, <f32> 2], 2)

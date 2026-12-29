@@ -209,6 +209,10 @@ bool lg_create_jit_with_rt(arena_t *arena, LLVMOrcLLJITRef *jit_out,
         {"xo_http_part_end", (void (*)(void))(uintptr_t)&xo_http_part_end},
         {"xo_http_query", (void (*)(void))(uintptr_t)&xo_http_query},
         {"xo_http_answer", (void (*)(void))(uintptr_t)&xo_http_answer},
+        {"xo_c_text", (void (*)(void))(uintptr_t)&xo_c_text},
+        {"xo_c_bytes", (void (*)(void))(uintptr_t)&xo_c_bytes},
+        {"xo_c_give", (void (*)(void))(uintptr_t)&xo_c_give},
+        {"xo_c_take", (void (*)(void))(uintptr_t)&xo_c_take},
         {"xo_str_cut", (void (*)(void))(uintptr_t)&xo_str_cut},
         {"xo_str_of_byte", (void (*)(void))(uintptr_t)&xo_str_of_byte},
         {"xo_str_decode", (void (*)(void))(uintptr_t)&xo_str_decode},
@@ -499,6 +503,11 @@ bool llvmgen_jit_run_objects(arena_t *arena,
     LLVMOrcLLJITRef jit = nullptr;
     LLVMOrcJITDylibRef jd = nullptr;
     if (!lg_create_jit_with_rt(arena, &jit, &jd, err_out)) {
+        return false;
+    }
+    if (!lg_define_c_fns(arena, jit, jd, opts != nullptr ? opts->ir : nullptr, err_out)) {
+        LLVMErrorRef disp_err = LLVMOrcDisposeLLJIT(jit);
+        if (disp_err != nullptr) LLVMConsumeError(disp_err);
         return false;
     }
 

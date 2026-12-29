@@ -351,7 +351,7 @@ LLVMTypeRef lg_llvm_type_of_raw(LLVMContextRef ctx, const type_table_t *types,
         }
         if (t != nullptr && (t->kind == TYPE_KIND_FN || t->kind == TYPE_KIND_LIST ||
                              t->kind == TYPE_KIND_MAP || t->kind == TYPE_KIND_TASK ||
-                             t->kind == TYPE_KIND_SYNC)) {
+                             t->kind == TYPE_KIND_SYNC || t->kind == TYPE_KIND_C_PTR)) {
             /* These, and non-capturing function placeholders, use the opaque ptr ABI. */
             return LLVMPointerTypeInContext(ctx, 0);
         }
@@ -1158,6 +1158,10 @@ static void hash_type_struct_rec(xo_blake3_t *h, const ir_module_t *mod, type_id
         xo_blake3_u8(h, 'V');
         return;
     }
+    if (t != nullptr && t->kind == TYPE_KIND_C_PTR) {
+        xo_blake3_u8(h, 'A');
+        return;
+    }
     xo_blake3_u8(h, 'P');
     xo_blake3_u32(h, tid);
 }
@@ -1396,7 +1400,7 @@ static bool lg_is_printable_type(const ir_module_t *mod, type_id_t ty, uint32_t 
     const type_t *t = type_get(mod->types, ty);
     if (t == nullptr || t->kind == TYPE_KIND_FN || t->kind == TYPE_KIND_CLOSURE ||
         t->kind == TYPE_KIND_FN_PENDING || t->kind == TYPE_KIND_TASK ||
-        t->kind == TYPE_KIND_SYNC || t->kind == TYPE_KIND_NEVER) {
+        t->kind == TYPE_KIND_SYNC || t->kind == TYPE_KIND_NEVER || t->kind == TYPE_KIND_C_PTR) {
         return false;
     }
     if (t->kind == TYPE_KIND_LIST) {
