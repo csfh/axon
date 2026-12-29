@@ -390,7 +390,7 @@ The rules it enforces:
   `<path>.xo` or a directory module (sorted `*.xo` files with unioned exports).
   Private names stay module-local; only `\ name` / `\ a, b` exports are visible
   via `mod.name` (or `mod.shape{ ... }`). Standard library modules (`std/io`,
-  `std/str`, `std/list`, `std/collection`, `std/os`, `std/fs`, `std/time`, `std/math`, `std/json`, `std/net`, `std/http`, `std/sync`, `std/regex`, `std/collections/map`) are versioned with the compiler
+  `std/str`, `std/list`, `std/collection`, `std/os`, `std/fs`, `std/time`, `std/math`, `std/json`, `std/net`, `std/http`, `std/sync`, `std/c`, `std/regex`, `std/collections/map`) are versioned with the compiler
   and embedded via C23 `#embed` (override with `XO_STD_DIR`). `std/str` exports
   `from`, `len`, `is_empty`, `cat`, `contains`, `starts_with`, `ends_with`,
   `get`, `slice`, `trim`, `to_lower`, `to_upper`, `split`, `replace`, `join`,
@@ -670,6 +670,94 @@ the first of them. A chain of more than 8 calls shows the first 7 and the
 outermost, and says how many it leaves out. Errors reported by the resolve
 pass (such as unreachable code) have no notes.
 
+## C libraries
+
+A program can call any installed C library that has a header. `/ c/sqlite3` reads
+`sqlite3.h` with libclang, so the types, the constants and the layout of the structs are
+those that a C program would get. `examples/c/` has a list of notes in SQLite and a small
+game with SDL.
+
+```
+/ std/io
+/ c/sqlite3
+
+~ db
+? sqlite3.open('shop.db', &db) != sqlite3.OK {
+  ! 'cannot open shop.db'
+}
+~ stmt
+? sqlite3.prepare_v2(db, "select 'pear', 3", -1, &stmt, 0) != sqlite3.OK {
+  ! 'bad query'
+}
+* sqlite3.step(stmt) == sqlite3.ROW {
+  $ count = sqlite3.column_int(stmt, 1)
+  | sqlite3.column_text(stmt, 0) {
+    $ name {
+      io.print("{name}: {count}")
+    }
+    : {}
+  }
+}
+sqlite3.finalize(stmt)
+sqlite3.close(db)
+```
+
+- **Header and library.** `/ c/SDL3/SDL` is the header `SDL3/SDL.h`. `pkg-config` tells
+  where it is and which library goes with it, by the name of one of the parts; where a
+  package has another name, put it first: `/ c/libjpeg/jpeglib`. `xo run` opens the library,
+  and `xo build` links the program to it.
+- **Names.** `sqlite3.close` is `sqlite3_close`, and `sqlite3.OK` is `SQLITE_OK`. The full
+  name works too, and an exact name wins over a short one. Names that start with something
+  else than the header does have no short one: `jpeglib.jpeg_std_error`.
+- **Numbers** have the width they have in C: `int` is `i32`, `float` is `f32`. In a call and
+  in a struct of C, a written number takes the type that C wants, so `10` is fine for a
+  `float`. A constant of a header does so everywhere. Variables need a cast.
+- **Text.** C gets a copy that ends in NUL, which is gone after the call. Text with a NUL in
+  it stops the program. A `const char *` that a function returns is an option of a text:
+  `none` for NULL.
+- **Results that C writes.** `&db` passes a variable, as in C. `~ db` without a value makes
+  one whose type the header tells. Reading it before a call has written it is a compile
+  error. A name bound with `$` can be passed where the header says `const`.
+- **Pointers** have the type of the header, so `stmt` in place of `db` is a compile error.
+  `0` is NULL, also in `window == 0`. They can be kept, passed and compared, but not printed.
+- **Behind a pointer.** `surface.w` reads a field and `keys[3]` an element. NULL stops the
+  program with a message.
+- **Structs** work as shapes do: `SDL.FRect{ x: 10, w: 50 }`, `~ box.x = box.x + step`,
+  lists of them. What a literal leaves out is zero. Of a union such as `SDL_Event`, every
+  member can be read: `event.key.scancode`.
+- **Lists and `bytes`** give C their elements. If C may change them, that counts as changing
+  the list.
+- **`std/c`** has what headers do not tell. `c.text(p)` is the text at a `char *`, which some
+  functions return for you to free, and which structs have. `c.bytes(p, n)` is a copy of `n`
+  bytes at a pointer.
+
+**What can go wrong.** xo cannot see what C does with memory. These crash a program, or give
+it wrong values, and nothing warns you:
+
+- using a pointer after the library freed it, such as `db` after `sqlite3.close(db)`
+- an index or a length that is too large: `keys[i]`, `c.bytes(p, n)`, or the length that
+  goes with a list
+- a function that keeps a text or a `&x` after it returned. For `sqlite3.bind_text`, pass
+  `sqlite3.TRANSIENT`, which makes SQLite copy the text.
+
+**Tasks** cannot use a C pointer from outside, nor a struct with one in it. That is a compile
+error. Keep it in `sync.from(db)`, and only use it inside `use` and `change`. xo sees
+pointers, but not what a library shares behind them: SDL, for one, wants most of its calls
+from the main program.
+
+**What does not work yet**, each a compile error where a program uses it:
+
+- callbacks, functions with any number of arguments such as `curl_easy_setopt`, structs
+  passed or returned by value, functions that are only in the header, and macros that take
+  arguments
+- fields that are arrays or bit fields, and as a value a struct that is packed or has bit
+  fields
+- writing through a pointer, to a union, or to a field in a part that has no name
+- printing, or writing as JSON, a struct that has a pointer, an array or a union in it
+
+`xo verify` knows nothing of what C returns or changes, nor of what is behind a pointer or
+in a union. A contract cannot call C.
+
 ## Contracts
 
 Functions, loops and shapes can say what must hold. The clauses sit in a
@@ -788,6 +876,8 @@ invariant said too little), the obligation is `unknown`. What it assumes:
 - A C23 compiler (GCC or Clang)
 - LLVM, with `llvm-config` on your `PATH` (developed against LLVM 23)
 - GNU Make
+- For programs that import `c/..`: libclang (package `clang`, or `libclang-dev` on Debian and
+  Ubuntu) and `pkg-config`. Nothing else needs them.
 - [`just`](https://github.com/casey/just) (optional)
 
 If `llvm-config` isn't on your `PATH`, point the build at it:
@@ -831,14 +921,15 @@ src/base/      arena allocator, string slices, growable arrays, hash map, BLAKE3
 src/cache/     per-function content-addressed on-disk `.o` cache, and proven verdicts (`cache`)
 src/smt/       SMT-LIB2 verifier behind `xo verify`: `sorts`, `effects`, `encode`, `inst`, `calls`, `run`, `solver`
 src/modules/   module loader (`loader/{io,resolve,loader}`), and C23 `#embed` stdlib (`std_embed`)
-std/           versioned xo standard library (`std/io.xo`, `std/str.xo`, `std/list.xo`, `std/collection.xo`, `std/os.xo`, `std/fs.xo`, `std/time.xo`, `std/math.xo`, `std/json.xo`, `std/net.xo`, `std/http.xo`, `std/http/as_json.xo`, `std/sync.xo`, `std/regex.xo`, `std/collections/map.xo`)
-examples/      small programs, `radix/`, a radix sort, and `ripgrep/`, a port of ripgrep in several modules
+src/cheader/   headers of C libraries: `find` (pkg-config), `clang` (opens libclang), `read` (names, types, constants), `record` (where fields are), and `load` (opens the library)
+std/           versioned xo standard library (`std/io.xo`, `std/str.xo`, `std/list.xo`, `std/collection.xo`, `std/os.xo`, `std/fs.xo`, `std/time.xo`, `std/math.xo`, `std/json.xo`, `std/net.xo`, `std/http.xo`, `std/http/as_json.xo`, `std/sync.xo`, `std/c.xo`, `std/regex.xo`, `std/collections/map.xo`)
+examples/      small programs, `c/`, two that use C libraries, `radix/`, a radix sort, and `ripgrep/`, a port of ripgrep in several modules
 src/syntax/    `spec`, `lexer/{lexer,scan}`, `parser/{parser,nodes,expr,stmt,contracts}`, `ast`, and `textmate`
 src/fmt/       `xo fmt`: `tokens` (spaces) and `fmt` (lines and comments)
 src/types/     `types/{types,literal,string}`, `rtcall`, `mathfn`, `scope/{table,expr,const,stmt,scope,interp,reach,shapes}`, `check/{sym,expr,expr_list,stmt,stdlist,specialize,diag,interp,print,shapes,methods,check}` (umbrella headers stay at `src/types/{types,scope,check}.h`)
 src/ir/        `ir/{types,inst,module}.h` (re-exported by `ir.h`), `lower/`, `tasks/` (what tasks may change, and the copies they get), `joins`, `region/`, `rc/`, `borrow`, `presize`, `inline/`, `bounds/`, `hash/`, `verify/`, and `print`
 src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,map_table,fn,object}`, `ops`, `order`, `print/{fmt,compound}`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, and `aot`
-runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_rows`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_copy`, `xo_sync`, `xo_sys`, `xo_fs`, public `xo_rt.h`), `json/`: `read` and `write` (the calls of `std/json`), `net/`: `dial` (waiting, names, connecting) and `net` (the calls of `std/net`), `http/`: `url`, `message`, `tls`, `client`, and `server` (the calls of `std/http`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
+runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_rows`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_copy`, `xo_sync`, `xo_sys`, `xo_fs`, `xo_c` (text for C, and what is at its pointers), public `xo_rt.h`), `json/`: `read` and `write` (the calls of `std/json`), `net/`: `dial` (waiting, names, connecting) and `net` (the calls of `std/net`), `http/`: `url`, `message`, `tls`, `client`, and `server` (the calls of `std/http`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
 tests/unit/    unit tests mirroring every `.c` file under `src/` and `runtime/` (`tests/unit/<dir>/<name>.c`)
 tests/golden/  golden test suites and fixtures (`lex`, `parse`, `fmt`, `check`, `ir`, `emit`, `run`, `verify`, `*.sh`)
 tests/         shared harness (`test.h`, `run_suites.sh`) and CLI/cache/watch/mem_limit/verify integration tests (`{cli,cache,watch,mem_limit,verify,ripgrep}.sh`); the verify ones that need a solver are skipped without `z3`

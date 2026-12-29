@@ -213,6 +213,57 @@ only the public surface of a module with `\ name` or `\ a, b`.
 Prefer keeping helper functions private to a module. Only export the names
 callers should depend on.
 
+## C libraries
+
+Keep calls of a C library in a few small functions, and give the rest of the
+program xo values: a text, a list, a shape. Those functions are then the only
+place where a wrong length or a freed pointer can hide.
+
+Turn the status that C returns into an error right away. The effect block
+around the calls then does the rest.
+
+```xo
+/ std/io
+/ c/sqlite3
+
+$ reason = (db) {
+  | sqlite3.errmsg(db) {
+    $ text {
+      ^ text
+    }
+    : {
+      ^ 'unknown error'
+    }
+  }
+}
+
+$ open = (path) {
+  ~ db
+  ? sqlite3.open(path, &db) != sqlite3.OK {
+    ! "cannot open {path}: {reason(db)}"
+  }
+  ^ db
+}
+
+& {
+  $ db = open('shop.db')
+  io.print(sqlite3.total_changes(db))
+  sqlite3.close(db)
+}
+```
+
+Use the short names, `sqlite3.OK` and not `sqlite3.SQLITE_OK`. Give numbers
+that C will get their type where they start, so that no cast is needed later:
+
+```xo
+# SPEED = <f32> 480
+
+$ box = SDL.FRect{ x: 280, y: 440, w: 80, h: 16 }
+```
+
+Share a handle between tasks with `sync.from(db)`, and make each `use` one
+complete piece of work, such as a whole transaction.
+
 ## Hot-swap friendly loops
 
 When writing long-running programs meant for `xo run --watch`, put evolving
