@@ -65,6 +65,14 @@ char *xo_c_string(const char *ptr, int64_t len);
  * because they have started without that. */
 bool xo_task_share_files(void);
 
+/* Gives as many of the next tasks that this thread starts as it returns each a thread of its
+ * own, for tasks that run as long as the program. There are always some. */
+int64_t xo_task_own_threads(void);
+
+/* Lets this thread run the next task that it starts itself, before it goes on. No join block
+ * waits for that one, and if it fails, the program says so at its end. */
+void xo_task_run_next(void);
+
 /* Where this task's output goes: stdout, or what xo_io_hold() opened. The other
  * sets that, null for stdout, and returns what it was. */
 typedef struct xo_held_t xo_held_t;

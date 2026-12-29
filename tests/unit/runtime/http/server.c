@@ -1,8 +1,8 @@
 /*
  * tests/unit/runtime/http/server.c - Unit tests for runtime/http/server.c.
  *
- * A thread takes requests as http.serve does, and answers them, or leaves that to others. The
- * tests are clients that send exact bytes, and compare all that comes back.
+ * Some threads take requests and answer them, as those of http.serve do. The tests are clients
+ * that send exact bytes, and compare all that comes back.
  */
 
 #include <arpa/inet.h>
@@ -24,10 +24,12 @@
 
 static const int64_t MS = 1000000;
 static constexpr size_t LONG_BODY = 20 * 1000 * 1000;
+static constexpr size_t MANY = 8;
 
 static xo_str_t server;
 static struct sockaddr_in address;
-static pthread_t waiter;
+static pthread_t loops[MANY];
+static size_t nloops;
 static xo_str_t long_body;
 
 /* --- The program --- */
@@ -83,41 +85,20 @@ static void handle(xo_str_t asked) {
     xo_rc_release(asked.owner);
 }
 
-static void *handle_alone(void *arg) {
-    xo_str_t *asked = arg;
-    handle(*asked);
-    free(asked);
-    return nullptr;
-}
-
 static void *serve(void *arg) {
-    bool with_threads = arg != nullptr;
+    (void)arg;
     for (;;) {
         xo_str_t asked = {0};
         if (xo_http_next(server.ptr, server.len, &asked) != 1) {
             xo_rc_release(asked.owner);
             return nullptr;
         }
-        if (is(part(&asked, 2), "/stop")) {
-            answer(&asked, 204, "", (xo_str_t){0});
-            xo_rc_release(asked.owner);
-            return nullptr;
-        }
-        xo_str_t *copy = with_threads ? malloc(sizeof *copy) : nullptr;
-        pthread_t thread;
-        if (copy != nullptr) {
-            *copy = asked;
-            if (pthread_create(&thread, nullptr, handle_alone, copy) == 0) {
-                (void)pthread_detach(thread);
-                continue;
-            }
-            free(copy);
-        }
         handle(asked);
     }
 }
 
-static void start(bool with_threads) {
+static void start(size_t n) {
+    xo_rt_share(true);
     CHECK(xo_http_listen("127.0.0.1:0", 11, &server) == 1);
     const char *colon = memrchr(server.ptr, ':', (size_t)server.len);
     char port[8] = "";
@@ -125,7 +106,9 @@ static void start(bool with_threads) {
     address = (struct sockaddr_in){.sin_family = AF_INET,
                                    .sin_port = htons((uint16_t)atoi(port)),
                                    .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
-    CHECK(pthread_create(&waiter, nullptr, serve, with_threads ? &server : nullptr) == 0);
+    for (nloops = 0; nloops < n; nloops++) {
+        CHECK(pthread_create(&loops[nloops], nullptr, serve, nullptr) == 0);
+    }
 }
 
 /* --- Clients --- */
@@ -204,13 +187,14 @@ static bool is_closed(int fd) {
 }
 
 static void stop(void) {
-    int fd = dial();
-    (void)say(fd, "GET /stop HTTP/1.1\r\nHost: x\r\n\r\n", 31);
-    CHECK(hears(fd, "HTTP/1.1 204 No Content\r\n\r\n"));
-    CHECK(pthread_join(waiter, nullptr) == 0);
-    (void)close(fd);
+    xo_rt_request_stop();
+    for (size_t i = 0; i < nloops; i++) {
+        CHECK(pthread_join(loops[i], nullptr) == 0);
+    }
+    xo_rt_clear_stop();
     xo_rc_release(server.owner);
     server = (xo_str_t){0};
+    xo_rt_share(false);
 }
 
 /* --- Tests --- */
@@ -428,7 +412,7 @@ static void test_times(void) {
     http_times_t usual = http_times;
     http_times = (http_times_t){
         .idle = 60 * MS, .head = 60 * MS, .step = 60 * MS, .linger = 60 * MS, .look = 10 * MS};
-    start(false);
+    start(3);
     int64_t begin = xo_time_ns();
     int idle = dial();
     int head = dial();
@@ -522,21 +506,63 @@ static void *ask_many(void *arg) {
     return (void *)wrong;
 }
 
-static void test_threads(void) {
-    xo_rt_share(true);
-    start(true);
-    pthread_t threads[8];
-    for (size_t i = 0; i < 8; i++) {
-        CHECK(pthread_create(&threads[i], nullptr, ask_many, nullptr) == 0);
+static void run_clients(void *(*client)(void *)) {
+    pthread_t threads[MANY];
+    for (size_t i = 0; i < MANY; i++) {
+        CHECK(pthread_create(&threads[i], nullptr, client, (void *)i) == 0);
     }
-    for (size_t i = 0; i < 8; i++) {
+    for (size_t i = 0; i < MANY; i++) {
         void *wrong = nullptr;
         CHECK(pthread_join(threads[i], &wrong) == 0 && wrong == nullptr);
     }
+}
+
+static void test_many(void) {
+    run_clients(ask_many);
+}
+
+/* Asks at about the time when the server gives up on it. Either all of the answer comes, or
+ * nothing does. */
+static void *ask_late(void *arg) {
+    unsigned seed = (unsigned)(uintptr_t)arg;
+    uintptr_t wrong = 0;
+    uintptr_t answered = 0;
+    for (int64_t end = xo_time_ns() + 700 * MS; xo_time_ns() < end;) {
+        int fd = dial();
+        for (;;) {
+            char got[256] = "";
+            (void)usleep((useconds_t)rand_r(&seed) % 3000);
+            SAY(fd, "GET /a HTTP/1.1\r\nHost: x\r\n");
+            if (rand_r(&seed) % 4 == 0) {
+                (void)usleep((useconds_t)rand_r(&seed) % 3000);
+            }
+            bool leaves = rand_r(&seed) % 16 == 0; /* in the middle of a long answer */
+            if (leaves) {
+                SAY(fd, "\r\nGET /long HTTP/1.1\r\nHost: x\r\n");
+            }
+            SAY(fd, "\r\n");
+            hear(fd, got, sizeof got, false);
+            const char *body = strstr(got, "\r\n\r\n");
+            bool whole = body != nullptr && strcmp(body, "\r\n\r\nGET /a ? []") == 0;
+            wrong += whole || got[0] == '\0' ? 0 : 1;
+            answered += whole ? 1 : 0;
+            if (!whole || leaves) {
+                break;
+            }
+        }
+        (void)close(fd);
+    }
+    return (void *)(answered > 0 ? wrong : 1);
+}
+
+static void test_late(void) {
+    http_times_t usual = http_times;
+    http_times = (http_times_t){
+        .idle = 2 * MS, .head = 2 * MS, .step = 2 * MS, .linger = MS, .look = MS / 2};
+    start(MANY);
+    run_clients(ask_late);
     stop();
-    /* The last threads may still be on their way out. */
-    (void)usleep(50000);
-    xo_rt_share(false);
+    http_times = usual;
 }
 
 static bool finds(const char *query, const char *name, const char *want) {
@@ -571,16 +597,20 @@ int main(void) {
         text[i] = (char)('a' + i * 7 % 26);
     }
     long_body = (xo_str_t){.ptr = text, .len = (int64_t)LONG_BODY, .owner = text};
-    start(false);
-    RUN(test_requests);
-    RUN(test_answers);
-    RUN(test_paths);
-    RUN(test_refused);
-    RUN(test_long_answer);
-    RUN(test_full);
-    stop();
+    static const size_t LOOPS[] = {1, MANY};
+    for (size_t i = 0; i < 2; i++) {
+        start(LOOPS[i]);
+        RUN(test_requests);
+        RUN(test_answers);
+        RUN(test_paths);
+        RUN(test_refused);
+        RUN(test_long_answer);
+        RUN(test_full);
+        RUN(test_many);
+        stop();
+    }
     RUN(test_times);
-    RUN(test_threads);
+    RUN(test_late);
     RUN(test_query);
     xo_rc_release(text);
     return test_failures != 0;

@@ -1,16 +1,19 @@
 /*
  * runtime/http/server.c - Answering requests: the C side of `http.serve`.
  *
- * The loop of http.serve asks xo_http_next() for a request, starts a task for it, and asks for
- * the next one. The thread that does so, the waiter, watches all connections at once and only
- * ever gives a request that has arrived as a whole. So a task never waits for a client, and
- * any number of clients can be connected without saying anything.
+ * Several threads run the same loop: each asks xo_http_next() for a request, answers it, and
+ * asks for the next one. All of them wait for events of one epoll, so whoever is free gets
+ * what comes next, and no request goes from one thread to another. They only ever get a
+ * request that has arrived as a whole. So no thread waits for a client, and any number of
+ * clients can be connected without saying anything.
  *
- * A connection belongs to one side at a time. While it waits for a client it is armed in the
- * epoll of the server, for one event, and belongs to the waiter. From when its request is
- * complete until it is answered it belongs to the task. The task sends the answer itself, and
- * what does not fit into the socket is left to the waiter. Handing it over happens under `mu`:
- * after that the one who had it must not touch it again.
+ * A connection belongs to one thread at a time. While it waits for its client it is armed in
+ * the epoll, for one event, and belongs to nobody. The thread that gets the event has it until
+ * it arms it again, and must not touch it after that. What does not fit into the socket when
+ * it is answered is left to whoever gets the event that there is room.
+ *
+ * Only the thread that has a connection closes it. When one has to go that belongs to nobody,
+ * as its client is too slow, another thread ends it with shutdown(), which makes an event.
  *
  * A request is one string: the body, the method, the path, "?" with the query, and the headers
  * in the form of http.h. Its owner is an asked_t, which knows the connection.
@@ -27,9 +30,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/epoll.h>
-#include <sys/eventfd.h>
 #include <sys/resource.h>
 #include <sys/socket.h>
+#include <sys/timerfd.h>
 #include <sys/uio.h>
 #include <time.h>
 #include <unistd.h>
@@ -38,14 +41,11 @@
 
 static constexpr size_t MAX_HEAD = 64 * 1024;
 static constexpr size_t MAX_BODY = 10 * 1024 * 1024;
-/* Of all requests that have arrived, or are arriving, and are not answered. */
+/* Of all requests that are arriving. */
 static constexpr size_t MAX_HELD = 256 * 1024 * 1024;
-/* Requests that tasks may have at once, running or waiting for a thread. More wait here: if
- * the queue of tasks were full, the waiter would have to run them itself. */
-static constexpr size_t MAX_RUNNING = 256;
 static constexpr size_t READ_SIZE = 64 * 1024;
 static constexpr int READS_AT_ONCE = 16; /* of one connection, before it is the turn of others */
-static constexpr int EVENTS = 256;
+static constexpr int ACCEPTS_AT_ONCE = 256;
 static constexpr size_t COPIED_BODY = 4096; /* rather than counted */
 
 http_times_t http_times = {
@@ -57,10 +57,11 @@ http_times_t http_times = {
 };
 
 typedef enum : uint8_t {
-    READING,
-    ASKED,    /* belongs to a task */
-    ANSWERED, /* and has more requests that have arrived already */
-    WRITING,
+    BUSY,      /* a thread has it */
+    QUIET,     /* waits for the start of a request */
+    READING,   /* waits for the rest of it */
+    WRITING,   /* waits for room for the rest of an answer */
+    ANSWERED,  /* waits for its turn, as more requests have arrived already */
     LINGERING, /* only so that the client gets to see the last answer */
 } state_t;
 
@@ -69,15 +70,14 @@ typedef struct server_t server_t;
 typedef struct conn_t {
     struct conn_t *prev; /* of all of the server, under `mu` */
     struct conn_t *next;
-    struct conn_t *next_answered;
     server_t *server;
     int fd;
-    state_t state;
+    _Atomic(state_t) state;
+    _Atomic(int64_t) deadline; /* of the state, if that is not BUSY */
     bool last;   /* it closes after this request */
     bool lingers; /* and before that waits for the client to stop sending */
     bool old;    /* HTTP/1.0 */
     bool silent; /* the reply has no body, whatever its headers say: HEAD */
-    int64_t deadline;
 
     /* The request that is arriving. */
     xo_strbuf_t in;   /* its bytes, as they came, unless all of it came at once */
@@ -103,10 +103,7 @@ typedef struct conn_t {
 enum { PART_BODY, PART_METHOD, PART_PATH, PART_QUERY, PART_HEADERS, PARTS };
 
 typedef struct asked_t {
-    struct asked_t *next; /* that is ready */
-    conn_t *conn;         /* null once it is answered */
-    server_t *server;     /* counted, from when a task has it */
-    size_t held;
+    conn_t *conn; /* null once it is answered */
     size_t ends[PARTS];
     char text[];
 } asked_t;
@@ -114,23 +111,13 @@ typedef struct asked_t {
 struct server_t {
     int listen_fd;
     int epoll_fd;
-    int wake_fd;
-    bool full;   /* there are no files left for another connection */
-    bool paused; /* so nobody is accepted for now */
-    int64_t next_look;
-    struct epoll_event events[EVENTS];
-    int nevents;
-    int event;
-    asked_t *ready; /* requests that wait for others to be answered, the oldest first */
-    asked_t *last_ready;
-    char *scratch;
+    int timer_fd;
     _Atomic(size_t) held;
 
-    pthread_mutex_t mu; /* over what follows, and handing over connections */
+    pthread_mutex_t mu; /* over what follows */
     conn_t *conns;
-    conn_t *answered;
-    size_t running;
-    bool wants_room; /* the waiter wants to know when `running` falls */
+    bool timed;  /* the timer runs, as there is something to look after */
+    bool paused; /* nobody is accepted, as there are no files left for another connection */
 
     char text[]; /* where it listens, which is the string that stands for it */
 };
@@ -145,17 +132,37 @@ static asked_t *asked_of(const char *text) {
 
 /* --- Connections --- */
 
-static void wake(server_t *s) {
-    (void)eventfd_write(s->wake_fd, 1);
+/* Gives it to whoever gets the event that there is something to read or room to write. */
+static void arm(conn_t *c, state_t state, int64_t time) {
+    bool writes = state == WRITING || state == ANSWERED;
+    struct epoll_event e = {.events = (writes ? EPOLLOUT : EPOLLIN) | EPOLLONESHOT,
+                            .data.ptr = c};
+    int epoll_fd = c->server->epoll_fd;
+    int fd = c->fd;
+    /* In this order, look_for_late() never sees the new state with an old deadline. */
+    atomic_store_explicit(&c->deadline, xo_time_ns() + time, memory_order_relaxed);
+    atomic_store_explicit(&c->state, state, memory_order_release);
+    (void)epoll_ctl(epoll_fd, EPOLL_CTL_MOD, fd, &e);
 }
 
-/* Lets the waiter have it when there is something to read or room to write. Under `mu`. */
-static void arm(conn_t *c, state_t state, int64_t time) {
-    struct epoll_event e = {.events = (state == WRITING ? EPOLLOUT : EPOLLIN) | EPOLLONESHOT,
-                            .data.ptr = c};
-    c->state = state;
-    c->deadline = xo_time_ns() + time;
-    (void)epoll_ctl(c->server->epoll_fd, EPOLL_CTL_MOD, c->fd, &e);
+/* Counts what `in` takes, which is nothing for most requests: then the threads must not
+ * wait for each other here. */
+static void count_held(server_t *s, size_t before, size_t after) {
+    if (after != before) {
+        atomic_fetch_add_explicit(&s->held, after - before, memory_order_relaxed);
+    }
+}
+
+static void watch_listener(server_t *s, int how) {
+    struct epoll_event e = {.events = EPOLLIN | EPOLLONESHOT, .data.ptr = &s->listen_fd};
+    (void)epoll_ctl(s->epoll_fd, how, s->listen_fd, &e);
+}
+
+/* Makes one event after a while. Under `mu`. */
+static void start_timer(server_t *s) {
+    struct itimerspec in = {.it_value = {.tv_sec = http_times.look / NET_SECOND,
+                                         .tv_nsec = http_times.look % NET_SECOND}};
+    s->timed = timerfd_settime(s->timer_fd, 0, &in, nullptr) == 0;
 }
 
 static void drop_answer(conn_t *c) {
@@ -167,12 +174,9 @@ static void drop_answer(conn_t *c) {
     c->body = (http_text_t){0};
 }
 
-/* Under `mu`. */
 static void close_conn(conn_t *c) {
     server_t *s = c->server;
-    /* Closing alone is not enough while a program that os.run() starts has a copy of it. */
-    (void)epoll_ctl(s->epoll_fd, EPOLL_CTL_DEL, c->fd, nullptr);
-    (void)close(c->fd);
+    (void)pthread_mutex_lock(&s->mu);
     if (c->prev != nullptr) {
         c->prev->next = c->next;
     } else {
@@ -181,19 +185,21 @@ static void close_conn(conn_t *c) {
     if (c->next != nullptr) {
         c->next->prev = c->prev;
     }
-    atomic_fetch_sub(&s->held, c->in.cap);
+    bool resume = s->paused;
+    s->paused = false;
+    (void)pthread_mutex_unlock(&s->mu);
+    /* Closing alone is not enough while a program that os.run() starts has a copy of it. */
+    (void)epoll_ctl(s->epoll_fd, EPOLL_CTL_DEL, c->fd, nullptr);
+    (void)close(c->fd);
+    count_held(s, c->in.cap, 0);
     drop_answer(c);
     xo_strbuf_destroy(&c->in);
     xo_strbuf_destroy(&c->head);
     xo_strbuf_destroy(&c->out);
     free(c);
-}
-
-static void lock_and_close(conn_t *c) {
-    server_t *s = c->server;
-    (void)pthread_mutex_lock(&s->mu);
-    close_conn(c);
-    (void)pthread_mutex_unlock(&s->mu);
+    if (resume) {
+        watch_listener(s, EPOLL_CTL_MOD);
+    }
 }
 
 static void add_conn(server_t *s, int fd) {
@@ -205,39 +211,57 @@ static void add_conn(server_t *s, int fd) {
     net_tune(fd);
     c->server = s;
     c->fd = fd;
-    c->state = READING;
-    c->deadline = xo_time_ns() + http_times.idle;
+    atomic_init(&c->state, QUIET);
+    atomic_init(&c->deadline, xo_time_ns() + http_times.idle);
     xo_strbuf_init(&c->in);
     xo_strbuf_init(&c->head);
     xo_strbuf_init(&c->out);
-    struct epoll_event e = {.events = EPOLLIN | EPOLLONESHOT, .data.ptr = c};
     (void)pthread_mutex_lock(&s->mu);
     c->next = s->conns;
     if (s->conns != nullptr) {
         s->conns->prev = c;
     }
     s->conns = c;
+    if (!s->timed) {
+        start_timer(s);
+    }
+    (void)pthread_mutex_unlock(&s->mu);
+    struct epoll_event e = {.events = EPOLLIN | EPOLLONESHOT, .data.ptr = c};
     if (epoll_ctl(s->epoll_fd, EPOLL_CTL_ADD, fd, &e) != 0) {
         close_conn(c);
+    }
+}
+
+/* Ends the connection that has been quiet for the longest time, as there are no files left. As
+ * soon as any is closed, or else after a while, it goes on with accepting. */
+static void make_room(server_t *s) {
+    conn_t *quiet = nullptr;
+    int64_t since = INT64_MAX;
+    (void)pthread_mutex_lock(&s->mu);
+    for (conn_t *c = s->conns; c != nullptr; c = c->next) {
+        int64_t deadline = atomic_load_explicit(&c->deadline, memory_order_relaxed);
+        if (atomic_load_explicit(&c->state, memory_order_relaxed) == QUIET && deadline < since) {
+            quiet = c;
+            since = deadline;
+        }
+    }
+    if (quiet != nullptr) {
+        (void)shutdown(quiet->fd, SHUT_RDWR);
+    }
+    s->paused = true;
+    if (!s->timed) {
+        start_timer(s);
     }
     (void)pthread_mutex_unlock(&s->mu);
 }
 
-static void watch_listener(server_t *s, int how) {
-    struct epoll_event e = {.events = EPOLLIN | EPOLLONESHOT, .data.ptr = &s->listen_fd};
-    (void)epoll_ctl(s->epoll_fd, how, s->listen_fd, &e);
-}
-
 static void accept_all(server_t *s) {
-    for (int i = 0; i < EVENTS; i++) {
+    for (int i = 0; i < ACCEPTS_AT_ONCE; i++) {
         int fd = accept4(s->listen_fd, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC);
         if (fd >= 0) {
             add_conn(s, fd);
         } else if (errno == EMFILE || errno == ENFILE || errno == ENOBUFS || errno == ENOMEM) {
-            /* Whoever is quiet has to go, but maybe there is an event for them just now. */
-            s->full = true;
-            s->paused = true;
-            s->next_look = 0;
+            make_room(s);
             return;
         } else if (errno != EINTR && errno != ECONNABORTED) {
             break;
@@ -246,34 +270,27 @@ static void accept_all(server_t *s) {
     watch_listener(s, EPOLL_CTL_MOD);
 }
 
-/* Closes connections that are out of time, and if there are no files left, also the one that
- * has been quiet for the longest time. Not between events that were not looked at. */
+/* Ends connections that are out of time. One that a thread gets an event for just now may be
+ * among them, which is as if that had come a moment later. */
 static void look_for_late(server_t *s) {
     int64_t now = xo_time_ns();
-    conn_t *quiet = nullptr;
     (void)pthread_mutex_lock(&s->mu);
-    for (conn_t *c = s->conns; c != nullptr;) {
-        conn_t *next = c->next;
-        bool ours = c->state == READING || c->state == WRITING || c->state == LINGERING;
-        if (ours && c->deadline <= now) {
-            close_conn(c);
-            s->full = false;
-        } else if (c->state == READING && c->in.len == 0 &&
-                   (quiet == nullptr || c->deadline < quiet->deadline)) {
-            quiet = c;
+    for (conn_t *c = s->conns; c != nullptr; c = c->next) {
+        if (atomic_load_explicit(&c->state, memory_order_acquire) != BUSY &&
+            atomic_load_explicit(&c->deadline, memory_order_relaxed) <= now) {
+            (void)shutdown(c->fd, SHUT_RDWR);
         }
-        c = next;
     }
-    if (s->full && quiet != nullptr) {
-        close_conn(quiet);
+    bool resume = s->paused;
+    s->paused = false;
+    s->timed = false;
+    if (s->conns != nullptr) {
+        start_timer(s);
     }
     (void)pthread_mutex_unlock(&s->mu);
-    if (s->paused) {
-        s->paused = false;
+    if (resume) {
         watch_listener(s, EPOLL_CTL_MOD);
     }
-    s->full = false;
-    s->next_look = now + http_times.look;
 }
 
 /* --- Sending --- */
@@ -305,15 +322,13 @@ static bool send_rest(conn_t *c, bool *failed) {
     return true;
 }
 
-/* Sends the answer as far as possible, and hands the connection to the waiter. */
-static void send_answer(conn_t *c, bool is_waiter) {
-    server_t *s = c->server;
+/* Sends the answer as far as possible. The connection may be gone then. */
+static void send_answer(conn_t *c) {
     bool failed = false;
     bool sent = send_rest(c, &failed);
     if (sent) {
         drop_answer(c);
     }
-    (void)pthread_mutex_lock(&s->mu);
     if (failed || (sent && c->last && !c->lingers)) {
         close_conn(c);
     } else if (!sent) {
@@ -322,16 +337,10 @@ static void send_answer(conn_t *c, bool is_waiter) {
         (void)shutdown(c->fd, SHUT_WR);
         arm(c, LINGERING, http_times.linger);
     } else if (c->in.len == 0) {
-        arm(c, READING, http_times.idle);
+        arm(c, QUIET, http_times.idle);
     } else {
-        c->state = ANSWERED;
-        c->next_answered = s->answered;
-        s->answered = c;
-        if (!is_waiter) {
-            wake(s);
-        }
+        arm(c, ANSWERED, http_times.step);
     }
-    (void)pthread_mutex_unlock(&s->mu);
 }
 
 static const char *reason_of(int64_t status) {
@@ -456,7 +465,7 @@ static void refuse(conn_t *c, int64_t status, const char *why) {
     /* It may still be sending. Without reading that, the system would tell it that the
      * connection broke, and it would not look at the answer. */
     c->lingers = true;
-    send_answer(c, true);
+    send_answer(c);
 }
 
 /* --- Reading --- */
@@ -633,36 +642,20 @@ static progress_t read_on(conn_t *c, char *buf, size_t *len, size_t *end) {
     return COMPLETE;
 }
 
-static void finish_asked(server_t *s, size_t held) {
-    atomic_fetch_sub(&s->held, held);
-    (void)pthread_mutex_lock(&s->mu);
-    s->running--;
-    if (s->wants_room) {
-        s->wants_room = false;
-        wake(s);
-    }
-    (void)pthread_mutex_unlock(&s->mu);
-}
-
 static void drop_asked(void *payload) {
     asked_t *a = payload;
     if (a->conn != nullptr) {
         /* Its task did not come to an end. */
-        lock_and_close(a->conn);
-    }
-    if (a->server != nullptr) {
-        finish_asked(a->server, a->held);
-        xo_rc_release(a->server);
+        close_conn(a->conn);
     }
 }
 
-/* Makes the string of a request that is complete, and puts it behind those that wait. */
-static void add_ready(conn_t *c, const char *buf) {
-    server_t *s = c->server;
+/* Makes the string of a request that is complete. */
+static asked_t *new_asked(conn_t *c, const char *buf) {
     size_t body = c->body_end - c->head_end;
     size_t len = body + c->head.len;
     asked_t *a = xo_rc_alloc(sizeof *a + len, alignof(asked_t), drop_asked);
-    *a = (asked_t){.conn = c, .held = len};
+    a->conn = c;
     a->ends[PART_BODY] = body;
     a->ends[PART_METHOD] = body + c->method_end;
     a->ends[PART_PATH] = body + c->path_end;
@@ -672,14 +665,7 @@ static void add_ready(conn_t *c, const char *buf) {
         memcpy(a->text, buf + c->head_end, body);
     }
     memcpy(a->text + body, c->head.data, c->head.len);
-    atomic_fetch_add(&s->held, len);
-    c->state = ASKED;
-    if (s->last_ready != nullptr) {
-        s->last_ready->next = a;
-    } else {
-        s->ready = a;
-    }
-    s->last_ready = a;
+    return a;
 }
 
 /* Keeps buf[from..len) in `in`, which `buf` may be the memory of. */
@@ -696,7 +682,7 @@ static void keep(conn_t *c, char *buf, size_t from, size_t len) {
         c->in.len = 0;
         xo_strbuf_bytes(&c->in, buf + from, (int64_t)(len - from));
     }
-    atomic_fetch_add(&c->server->held, c->in.cap - before);
+    count_held(c->server, before, c->in.cap);
 }
 
 /* How many line ends are at the start: some clients send one too many after a body. */
@@ -708,9 +694,15 @@ static size_t blank_start(const char *buf, size_t len) {
     return n;
 }
 
+/* Waits for the rest of a request, or its start, until the deadline that there is. */
+static void wait_for_more(conn_t *c) {
+    int64_t left = atomic_load_explicit(&c->deadline, memory_order_relaxed) - xo_time_ns();
+    arm(c, c->in.len == 0 ? QUIET : READING, left > 0 ? left : 0);
+}
+
 /* Reads on in `buf`, which is `in` or came at the start of a request. Returns whether the
- * connection still wants to read. */
-static bool take_in(conn_t *c, char *buf, size_t len) {
+ * connection still wants to read. If not, it is gone, or `out` is its request. */
+static bool take_in(conn_t *c, char *buf, size_t len, asked_t **out) {
     if (c->head_end == 0 && c->seen == 0) {
         size_t blank = blank_start(buf, len);
         if (blank > 0 && buf == c->in.data) {
@@ -723,7 +715,7 @@ static bool take_in(conn_t *c, char *buf, size_t len) {
         if (len == 0) {
             return true;
         }
-        c->deadline = xo_time_ns() + http_times.head;
+        atomic_store_explicit(&c->deadline, xo_time_ns() + http_times.head, memory_order_relaxed);
     }
     size_t end = 0;
     progress_t progress = read_on(c, buf, &len, &end);
@@ -733,184 +725,147 @@ static bool take_in(conn_t *c, char *buf, size_t len) {
         } else {
             keep(c, buf, 0, len);
         }
-        c->deadline = c->head_end > 0 ? xo_time_ns() + http_times.step : c->deadline;
+        if (c->head_end > 0) {
+            atomic_store_explicit(&c->deadline, xo_time_ns() + http_times.step,
+                                  memory_order_relaxed);
+        }
         return true;
     }
     if (progress == COMPLETE) {
-        add_ready(c, buf);
+        *out = new_asked(c, buf);
         keep(c, buf, end, len);
         forget_request(c);
     }
     return false;
 }
 
-static void wait_for_more(conn_t *c) {
+/* Reads what has arrived. Returns the request if it is complete with that. */
+static asked_t *read_conn(conn_t *c, char *scratch) {
     server_t *s = c->server;
-    int64_t left = c->deadline - xo_time_ns();
-    (void)pthread_mutex_lock(&s->mu);
-    arm(c, READING, left > 0 ? left : 0);
-    (void)pthread_mutex_unlock(&s->mu);
-}
-
-static void read_conn(conn_t *c) {
-    server_t *s = c->server;
+    asked_t *asked = nullptr;
     for (int i = 0; i < READS_AT_ONCE; i++) {
         /* What fits is read next to the rest, and a request that comes at once never gets
          * there. */
         bool first = c->in.len == 0;
         size_t before = c->in.cap;
         size_t more = c->in.len > READ_SIZE ? c->in.len : READ_SIZE;
-        char *to = first ? s->scratch : xo_strbuf_room(&c->in, more);
-        atomic_fetch_add(&s->held, c->in.cap - before);
+        char *to = first ? scratch : xo_strbuf_room(&c->in, more);
+        count_held(s, before, c->in.cap);
         size_t cap = first ? READ_SIZE : c->in.cap - c->in.len;
         ssize_t n = recv(c->fd, to, cap, 0);
         if (n < 0 && (errno == EAGAIN || errno == EINTR)) {
             break;
         }
         if (n <= 0) {
-            lock_and_close(c);
-            return;
+            close_conn(c);
+            return nullptr;
         }
-        if (atomic_load(&s->held) > MAX_HELD) {
+        if (atomic_load_explicit(&s->held, memory_order_relaxed) > MAX_HELD) {
             refuse(c, 503, "too much is arriving at once");
-            return;
+            return nullptr;
         }
         c->in.len += first ? 0 : (size_t)n;
-        if (!take_in(c, first ? to : c->in.data, first ? (size_t)n : c->in.len)) {
-            return;
+        if (!take_in(c, first ? to : c->in.data, first ? (size_t)n : c->in.len, &asked)) {
+            return asked;
         }
         if ((size_t)n < cap) {
             break;
         }
     }
     wait_for_more(c);
+    return nullptr;
+}
+
+/* Goes on with a connection that had sent more than one request. */
+static asked_t *read_answered(conn_t *c) {
+    asked_t *asked = nullptr;
+    if (take_in(c, c->in.data, c->in.len, &asked)) {
+        wait_for_more(c);
+    }
+    return asked;
 }
 
 /* Throws away what a client still sends to a connection that is over. */
-static void read_linger(conn_t *c) {
-    server_t *s = c->server;
+static void read_linger(conn_t *c, char *scratch) {
     ssize_t n = 1;
     for (int i = 0; i < READS_AT_ONCE && n > 0; i++) {
-        n = recv(c->fd, s->scratch, READ_SIZE, 0);
+        n = recv(c->fd, scratch, READ_SIZE, 0);
     }
-    int64_t left = c->deadline - xo_time_ns();
+    int64_t left = atomic_load_explicit(&c->deadline, memory_order_relaxed) - xo_time_ns();
     if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR) || left <= 0) {
-        lock_and_close(c);
+        close_conn(c);
         return;
     }
-    (void)pthread_mutex_lock(&s->mu);
     arm(c, LINGERING, left);
-    (void)pthread_mutex_unlock(&s->mu);
 }
 
-/* --- The waiter --- */
+/* --- The loops --- */
 
-static void handle_event(server_t *s, void *what) {
+/* Does what an event is for. Returns the request if one is complete with that. */
+static asked_t *handle_event(server_t *s, void *what, char *scratch) {
     if (what == &s->listen_fd) {
         accept_all(s);
-    } else if (what == &s->wake_fd) {
-        eventfd_t n = 0;
-        (void)eventfd_read(s->wake_fd, &n);
+    } else if (what == &s->timer_fd) {
+        look_for_late(s);
     } else if (what != nullptr) {
         conn_t *c = what;
-        if (c->state == READING) {
-            read_conn(c);
-        } else if (c->state == WRITING) {
-            send_answer(c, true);
-        } else {
-            read_linger(c);
+        switch (atomic_exchange_explicit(&c->state, BUSY, memory_order_acquire)) {
+        case WRITING:
+            send_answer(c);
+            break;
+        case ANSWERED:
+            return read_answered(c);
+        case LINGERING:
+            read_linger(c, scratch);
+            break;
+        case BUSY:
+        case QUIET:
+        case READING:
+            return read_conn(c, scratch);
         }
     }
+    return nullptr;
 }
 
-/* Goes on with connections that had sent more than one request. */
-static void handle_answered(server_t *s) {
-    (void)pthread_mutex_lock(&s->mu);
-    conn_t *c = s->answered;
-    s->answered = nullptr;
-    (void)pthread_mutex_unlock(&s->mu);
-    while (c != nullptr) {
-        conn_t *next = c->next_answered;
-        if (take_in(c, c->in.data, c->in.len)) {
-            wait_for_more(c);
-        }
-        c = next;
-    }
-}
-
-/* Takes the oldest request that is ready, if there may be one more. */
-static asked_t *take_ready(server_t *s) {
-    asked_t *a = s->ready;
-    if (a == nullptr) {
-        return nullptr;
-    }
-    (void)pthread_mutex_lock(&s->mu);
-    bool room = s->running < MAX_RUNNING;
-    s->running += room ? 1 : 0;
-    s->wants_room = !room;
-    (void)pthread_mutex_unlock(&s->mu);
-    if (!room) {
-        return nullptr;
-    }
-    s->ready = a->next;
-    if (s->ready == nullptr) {
-        s->last_ready = nullptr;
-    }
-    xo_rc_retain(s);
-    a->server = s;
-    return a;
+int64_t xo_http_threads(void) {
+    return xo_task_own_threads();
 }
 
 uint8_t xo_http_next(const char *server, int64_t len, xo_str_t *out) {
     (void)len;
     server_t *s = server_of(server);
-    for (;;) {
-        if (xo_rt_stop_requested()) {
-            return net_fail_errno("http.serve", 10, ECANCELED, 0, out);
-        }
-        asked_t *a = take_ready(s);
-        if (a != nullptr) {
-            *out = (xo_str_t){.ptr = a->text, .len = (int64_t)a->ends[PARTS - 1], .owner = a};
-            return 1;
-        }
-        handle_answered(s);
-        if (s->event < s->nevents) {
-            handle_event(s, s->events[s->event++].data.ptr);
+    char scratch[READ_SIZE];
+    while (!xo_rt_stop_requested()) {
+        /* Only one event, as those behind it would have to wait for its answer. */
+        struct epoll_event e;
+        if (epoll_wait(s->epoll_fd, &e, 1, -1) != 1) {
             continue;
         }
-        if (xo_time_ns() >= s->next_look) {
-            look_for_late(s);
+        asked_t *a = handle_event(s, e.data.ptr, scratch);
+        if (a != nullptr) {
+            *out = (xo_str_t){.ptr = a->text, .len = (int64_t)a->ends[PARTS - 1], .owner = a};
+            xo_task_run_next();
+            return 1;
         }
-        (void)pthread_mutex_lock(&s->mu);
-        bool alone = s->conns == nullptr;
-        (void)pthread_mutex_unlock(&s->mu);
-        s->event = 0;
-        s->nevents = epoll_wait(s->epoll_fd, s->events, EVENTS,
-                                alone ? -1 : (int)(http_times.look / 1000000));
     }
+    return net_fail_errno("http.serve", 10, ECANCELED, 0, out);
 }
 
 /* --- Starting --- */
 
 static void drop_server(void *payload) {
     server_t *s = payload;
-    for (asked_t *a = s->ready; a != nullptr;) {
-        asked_t *next = a->next;
-        xo_rc_release(a);
-        a = next;
-    }
     while (s->conns != nullptr) {
         close_conn(s->conns);
     }
     (void)close(s->listen_fd);
     (void)close(s->epoll_fd);
-    (void)close(s->wake_fd);
-    xo_heap_free(s->scratch, READ_SIZE);
+    (void)close(s->timer_fd);
     (void)pthread_mutex_destroy(&s->mu);
 }
 
-static void watch(server_t *s, int fd, void *what) {
-    struct epoll_event e = {.events = EPOLLIN, .data.ptr = what};
+static void watch(server_t *s, int fd, void *what, uint32_t how) {
+    struct epoll_event e = {.events = EPOLLIN | how, .data.ptr = what};
     if (fd >= 0) {
         (void)epoll_ctl(s->epoll_fd, EPOLL_CTL_ADD, fd, &e);
     }
@@ -936,15 +891,13 @@ uint8_t xo_http_listen(const char *address, int64_t len, xo_str_t *out) {
     memcpy(s->text, sb.data, sb.len);
     s->listen_fd = fd;
     s->epoll_fd = epoll_create1(EPOLL_CLOEXEC);
-    s->wake_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
-    s->scratch = xo_heap_alloc(READ_SIZE);
-    if (s->epoll_fd < 0 || s->wake_fd < 0 || s->scratch == nullptr ||
-        pthread_mutex_init(&s->mu, nullptr) != 0) {
+    s->timer_fd = timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC | TFD_NONBLOCK);
+    if (s->epoll_fd < 0 || s->timer_fd < 0 || pthread_mutex_init(&s->mu, nullptr) != 0) {
         xo_rt_fatal("cannot start a server");
     }
     watch_listener(s, EPOLL_CTL_ADD);
-    watch(s, s->wake_fd, &s->wake_fd);
-    watch(s, xo_rt_stop_fd(), nullptr);
+    watch(s, s->timer_fd, &s->timer_fd, EPOLLET); /* nobody reads it, so once for each time */
+    watch(s, xo_rt_stop_fd(), nullptr, 0);
     *out = (xo_str_t){.ptr = s->text, .len = (int64_t)sb.len, .owner = s};
     xo_strbuf_destroy(&sb);
     return 1;
@@ -1024,5 +977,5 @@ void xo_http_answer(const char *asked, int64_t len, void *owner, int64_t status,
             c->body = text;
         }
     }
-    send_answer(c, false);
+    send_answer(c);
 }

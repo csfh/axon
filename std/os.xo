@@ -25,7 +25,8 @@ $ run = (command, input) {
   ^ runtime.os_run(runtime.str_join(command, "\x00"), input)
 }
 
-; Runs tasks on at most `n` threads. This has to come before the first task.
+; Runs tasks on at most `n` threads, and http.serve on as many of its own. This has to come
+; before the first task.
 $ limit_threads = (n) {
   runtime.os_limit_threads(n)
 }

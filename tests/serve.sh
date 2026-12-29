@@ -44,11 +44,33 @@ cat >"$tmp_dir/port.xo" <<'EOF'
 EOF
 
 cat >"$tmp_dir/server.xo" <<'EOF'
+/ std/fs
 / std/http
 / std/os
 / std/time
 
+$ part = (n) {
+  time.sleep_ms(500)
+  ^ n
+}
+
+; Goes on after the answer, as nobody waits for it.
+$ note = (path) {
+  $ _ = fs.write(path, "noted")
+}
+
 $ answer = (req) {
+  ? req.path == "/parts" {
+    + a = part(1)
+    + b = part(2)
+    - x = a
+    - y = b
+    ^ http.reply(200, "{x + y}")
+  }
+  ? req.path == "/note" {
+    + note(req.body)
+    ^ http.reply(200, "soon")
+  }
   ? req.path == "/slow" {
     time.sleep_ms(200)
     ^ http.reply(200, "slow")
@@ -98,6 +120,12 @@ show(http.get("{base}/page"))
 show(http.get("{base}/broken"))
 show(http.get("{base}/a/../b%20c?d"))
 
+; Tasks that a request starts have threads, though those of the server wait for requests.
+$ begin = time.now_ms()
+show(http.get("{base}/parts"))
+io.print("both at once {time.now_ms() - begin < 950}")
+show(http.request("POST", "{base}/note").body(os.args()[1]).send())
+
 ; Connections that say nothing take no thread from those that do.
 ~ quiet = [net.connect(address)]
 * _: 1..99 {
@@ -127,13 +155,18 @@ cat >"$tmp_dir/ask.xo" <<'EOF'
 }
 EOF
 until_true "$BIN" run "$tmp_dir/ask.xo" -- "$address" up
-"$BIN" run "$tmp_dir/client.xo" -- "$address" >"$tmp_dir/got" 2>&1
+"$BIN" run "$tmp_dir/client.xo" -- "$address" "$tmp_dir/note" >"$tmp_dir/got" 2>&1
 check clients "$(cat "$tmp_dir/got")" '200 some("application/json") {"body":"text","name":"Ann & Bob","tag":"t"}
 200 some("text/html") <p>
 500 none 
 404 some("text/plain; charset=utf-8") GET /b c: version 1
+200 some("text/plain; charset=utf-8") 3
+both at once |
+200 some("text/plain; charset=utf-8") soon
 200 some("text/plain; charset=utf-8") slow
 100 quiet, soon |'
+until_true test -s "$tmp_dir/note"
+check note "$(cat "$tmp_dir/note")" noted
 check wrong_header "$(grep -c '^http.serve: X-A: a header cannot have line breaks in it$' "$tmp_dir/err")" 1
 
 got=$("$BIN" run "$tmp_dir/server.xo" -- "$address" 2>&1)

@@ -7,10 +7,12 @@
  *   3. Steal-on-join and nested join frames (spawn order, first error wins).
  *   4. Detached task cleanup and clean pool reset across multiple shutdown cycles.
  *   5. How counts are updated: atomically from the first task until all threads ended.
+ *   6. Tasks with threads of their own, and those that run at once.
  */
 
 #define _POSIX_C_SOURCE 200809L
 
+#include <pthread.h>
 #include <stdatomic.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -18,7 +20,7 @@
 #include <string.h>
 
 #include "test.h"
-#include "xo_rt.h"
+#include "xo_internal.h"
 
 typedef struct shared_box_t {
     _Atomic(int64_t) touches;
@@ -168,10 +170,93 @@ static void test_join_frame_forgets(void) {
     CHECK(xo_task_shutdown(0) == 0);
 }
 
+static _Atomic(int64_t) g_waiting = 0;
+static _Atomic(bool) g_go = false;
+
+/* Ends once somebody else says so. */
+static void run_wait(xo_task_t *task, void *env_ptr) {
+    (void)env_ptr;
+    atomic_fetch_add(&g_waiting, 1);
+    while (!atomic_load(&g_go)) {
+        xo_sleep_ms(1);
+    }
+    xo_task_complete_ok(task, nullptr, 0, nullptr);
+}
+
+static void run_go(xo_task_t *task, void *env_ptr) {
+    (void)env_ptr;
+    atomic_store(&g_go, true);
+    xo_task_complete_ok(task, nullptr, 0, nullptr);
+}
+
+/* Tasks with threads of their own leave the workers to the others, however few there are. */
+static void test_own_threads(void) {
+    xo_os_limit_threads(2);
+    int64_t n = xo_task_own_threads();
+    CHECK(n >= 1 && n <= 2);
+    xo_join_frame_t frame;
+    xo_task_frame_enter(&frame);
+    for (int64_t i = 0; i < n; i++) {
+        xo_rc_release(xo_task_spawn(run_wait, nullptr));
+    }
+    while (atomic_load(&g_waiting) < n) {
+        xo_sleep_ms(1);
+    }
+    xo_rc_release(xo_task_spawn(run_go, nullptr));
+    uint8_t out[8];
+    uint64_t hash = 0;
+    CHECK(xo_task_frame_exit(&frame, out, sizeof out, &hash) == XO_TASK_OK);
+    CHECK(xo_task_shutdown(0) == 0);
+    xo_os_limit_threads(16);
+}
+
+typedef struct here_t {
+    pthread_t thread;
+    int64_t code; /* it fails with, if that is not 0 */
+    bool *ran;
+} here_t;
+
+static void run_here_check(xo_task_t *task, void *env_ptr) {
+    here_t *env = env_ptr;
+    *env->ran = pthread_equal(env->thread, pthread_self()) != 0;
+    if (env->code != 0) {
+        xo_task_complete_err(task, &env->code, sizeof env->code, 7, nullptr, nullptr, 0);
+    } else {
+        xo_task_complete_ok(task, nullptr, 0, nullptr);
+    }
+}
+
+static void spawn_here(int64_t code) {
+    bool ran = false;
+    here_t *env = xo_rc_alloc(sizeof *env, alignof(here_t), nullptr);
+    *env = (here_t){.thread = pthread_self(), .code = code, .ran = &ran};
+    xo_task_run_next();
+    void *handle = xo_task_spawn(run_here_check, env);
+    CHECK(ran);
+    xo_rc_release(handle);
+}
+
+/* No join block has to do with them, but an error is reported at the end. */
+static void test_run_next(void) {
+    xo_join_frame_t frame;
+    xo_task_frame_enter(&frame);
+    spawn_here(0);
+    uint8_t out[8];
+    uint64_t hash = 0;
+    CHECK(frame.len == 0);
+    CHECK(xo_task_shutdown(0) == 0);
+    spawn_here(5);
+    CHECK(frame.len == 0);
+    CHECK(xo_task_frame_exit(&frame, out, sizeof out, &hash) == XO_TASK_OK);
+    CHECK(xo_task_shutdown(0) == 1);
+}
+
 int main(void) {
     RUN(test_atomic_rc_and_overflow_helping);
     RUN(test_join_frame_first_error_order);
     RUN(test_join_frame_forgets);
     RUN(test_count_mode);
+    RUN(test_own_threads);
+    RUN(test_run_next);
     return test_failures != 0;
 }

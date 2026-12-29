@@ -28,6 +28,10 @@
  *      inline instead of blocking.
  *    - While waiting on a running task, a worker helps run queued tasks before
  *      sleeping on `t->cv`. Other threads only sleep.
+ *    - Two kinds of tasks never see the queue. Those that run for as long as the
+ *      program get threads of their own (`xo_task_own_threads`), and leave the
+ *      workers to the others. And a thread can run its next task itself, at once
+ *      (`xo_task_run_next`), which takes no lock unless that fails.
  *
  * 3. Per-thread join frames (`tls_top_frame`):
  *    - Tracked dynamically in thread-local storage so helper functions called
@@ -38,7 +42,7 @@
  *
  * 4. Process exit (`xo_task_shutdown`):
  *    - Waits until `g_active_tasks == 0` (helping drain any queued tasks),
- *      stops and joins all worker threads, prints failed detached tasks in
+ *      stops and joins all threads, prints failed detached tasks in
  *      completion order (`complete_seq`) when `exit_code == 0`, and resets pool
  *      state so subsequent in-process JIT runs start cleanly.
  */
@@ -91,8 +95,9 @@ struct xo_task_t {
     xo_task_t *q_next;
     bool in_queue;
 
-    /* Lifecycle state (protected by `g_pool_mu`). */
-    uint8_t state;
+    /* Lifecycle state (protected by `g_pool_mu`). Once `state` is done, `outcome` can
+     * be read without that. */
+    _Atomic(uint8_t) state;
     uint8_t outcome;
     bool joined;
     bool detached;
@@ -130,12 +135,15 @@ typedef struct xo_failed_list_t {
 static pthread_mutex_t g_pool_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t g_pool_cv = PTHREAD_COND_INITIALIZER;
 static pthread_cond_t g_pool_done_cv = PTHREAD_COND_INITIALIZER;
+static bool g_threaded = false; /* there are threads for tasks */
 static bool g_pool_started = false;
 static bool g_pool_stopping = false;
-static bool g_share_files = false; /* does not change while there are workers */
+static bool g_share_files = false; /* does not change while there are threads */
 static uint32_t g_nworkers = 0;
 static uint32_t g_max_workers = XO_TASK_MAX_WORKERS;
-static pthread_t g_workers[XO_TASK_MAX_WORKERS];
+static pthread_t *g_threads = nullptr; /* workers, and those of single tasks */
+static size_t g_nthreads = 0;
+static size_t g_threads_cap = 0;
 static xo_task_t *g_q_head = nullptr;
 static xo_task_t *g_q_tail = nullptr;
 static size_t g_q_len = 0;
@@ -145,6 +153,10 @@ static xo_failed_list_t g_failed_detached = {0};
 
 /* Per-thread stack of active join-block frames. */
 static _Thread_local xo_join_frame_t *tls_top_frame = nullptr;
+
+/* How the next tasks that this thread starts run. */
+static _Thread_local uint32_t tls_own_threads = 0;
+static _Thread_local bool tls_run_next = false;
 
 /*
  * Per-worker unwind target for `xo run --watch` SIGINT/SIGTERM stop requests.
@@ -249,7 +261,8 @@ static xo_task_t *queue_pop_head_locked(void) {
     return t;
 }
 
-static void execute_task(xo_task_t *t) {
+/* Runs the body of a task. Returns whether a stop ended it before its time. */
+static bool run_body(xo_task_t *t) {
     /*
      * Isolate the task's join-block stack from the caller's thread (critical
      * when running inline because the queue was full or when helping).
@@ -285,7 +298,11 @@ static void execute_task(xo_task_t *t) {
         t->env = nullptr;
         xo_rc_release(env);
     }
+    return aborted;
+}
 
+static void execute_task(xo_task_t *t) {
+    bool aborted = run_body(t);
     pthread_mutex_lock(&g_pool_mu);
     t->aborted = aborted;
     t->state = TASK_STATE_DONE;
@@ -303,8 +320,8 @@ static void execute_task(xo_task_t *t) {
     task_unref(t);
 }
 
-static void *worker_main(void *arg) {
-    (void)arg;
+/* Runs the task `arg`, or if that is null those of the queue. */
+static void *thread_main(void *arg) {
     tls_is_worker = true;
     /* Threads that open many files wait for each other in the kernel when they
      * share a table of file descriptors. Only std/net gives one to another
@@ -315,8 +332,11 @@ static void *worker_main(void *arg) {
     }
     void *alt_stack = xo_rt_worker_stack_guard_init();
 
+    if (arg != nullptr) {
+        execute_task(arg);
+    }
     pthread_mutex_lock(&g_pool_mu);
-    for (;;) {
+    while (arg == nullptr) {
         while (g_q_head == nullptr && !g_pool_stopping) {
             pthread_cond_wait(&g_pool_cv, &g_pool_mu);
         }
@@ -341,29 +361,52 @@ static void *worker_main(void *arg) {
 
 bool xo_task_share_files(void) {
     pthread_mutex_lock(&g_pool_mu);
-    g_share_files = g_share_files || !g_pool_started;
+    g_share_files = g_share_files || !g_threaded;
     bool shared = g_share_files;
     pthread_mutex_unlock(&g_pool_mu);
     return shared;
+}
+
+/* How many workers there are, and as many threads xo_task_own_threads() gives. */
+static uint32_t pool_size_locked(void) {
+    long ncpu = sysconf(_SC_NPROCESSORS_ONLN);
+    if (ncpu <= 1) {
+        return 1;
+    }
+    return ncpu > (long)g_max_workers ? g_max_workers : (uint32_t)ncpu;
+}
+
+static bool start_thread_locked(xo_task_t *only) {
+    if (!g_threaded) {
+        g_threaded = true;
+        xo_rt_share(true);
+        xo_rt_mem_share(true);
+    }
+    if (g_nthreads == g_threads_cap) {
+        size_t cap = g_threads_cap > 0 ? g_threads_cap * 2 : XO_TASK_MAX_WORKERS;
+        pthread_t *grown = realloc(g_threads, cap * sizeof *grown);
+        if (grown == nullptr) {
+            return false;
+        }
+        g_threads = grown;
+        g_threads_cap = cap;
+    }
+    if (pthread_create(&g_threads[g_nthreads], nullptr, thread_main, only) != 0) {
+        return false;
+    }
+    g_nthreads++;
+    return true;
 }
 
 static void ensure_pool_started_locked(void) {
     if (g_pool_started || g_pool_stopping) {
         return;
     }
-    long ncpu = sysconf(_SC_NPROCESSORS_ONLN);
-    uint32_t want = 1;
-    if (ncpu > 1) {
-        want = ncpu > (long)g_max_workers ? g_max_workers : (uint32_t)ncpu;
-    }
     g_pool_started = true;
     g_nworkers = 0;
-    xo_rt_share(true);
-    xo_rt_mem_share(true);
+    uint32_t want = pool_size_locked();
     for (uint32_t i = 0; i < want; i++) {
-        if (pthread_create(&g_workers[g_nworkers], nullptr, worker_main, nullptr) == 0) {
-            g_nworkers++;
-        }
+        g_nworkers += start_thread_locked(nullptr) ? 1 : 0;
     }
 }
 
@@ -405,6 +448,10 @@ static void xo_task_handle_drop(void *payload) {
     }
     h->task = nullptr;
 
+    if (t->state == TASK_STATE_DONE && t->outcome == XO_TASK_OK) {
+        task_unref(t);
+        return;
+    }
     pthread_mutex_lock(&g_pool_mu);
     t->detached = true;
     if (t->state == TASK_STATE_DONE && t->outcome == XO_TASK_ERR &&
@@ -460,6 +507,30 @@ static void frame_push_task(xo_join_frame_t *frame, xo_task_t *t) {
     frame->tasks[frame->len++] = t;
 }
 
+int64_t xo_task_own_threads(void) {
+    pthread_mutex_lock(&g_pool_mu);
+    tls_own_threads = pool_size_locked();
+    pthread_mutex_unlock(&g_pool_mu);
+    return tls_own_threads;
+}
+
+void xo_task_run_next(void) {
+    tls_run_next = true;
+}
+
+/* Nobody else has seen the task. If it fails, dropping its handle takes care of that. */
+static void run_here(xo_task_t *t) {
+    t->state = TASK_STATE_RUNNING;
+    t->aborted = run_body(t);
+    if (t->outcome != XO_TASK_OK) {
+        pthread_mutex_lock(&g_pool_mu);
+        t->complete_seq = ++g_complete_seq;
+        pthread_mutex_unlock(&g_pool_mu);
+    }
+    t->state = TASK_STATE_DONE;
+    task_unref(t);
+}
+
 void *xo_task_spawn(xo_task_runner_fn runner, void *env) {
     if (runner == nullptr) {
         xo_rt_fatal("xo_task_spawn called with NULL runner");
@@ -482,15 +553,32 @@ void *xo_task_spawn(xo_task_runner_fn runner, void *env) {
     xo_task_handle_t *h = xo_rc_alloc(sizeof *h, alignof(xo_task_handle_t), xo_task_handle_drop);
     h->task = t;
 
+    if (tls_run_next) {
+        tls_run_next = false;
+        run_here(t);
+        return h;
+    }
     if (tls_top_frame != nullptr) {
         t->owned_by_frame = true;
         task_ref(t);
         frame_push_task(tls_top_frame, t);
     }
 
+    bool own_thread = tls_own_threads > 0;
+    tls_own_threads -= own_thread ? 1 : 0;
+
     pthread_mutex_lock(&g_pool_mu);
-    ensure_pool_started_locked();
     g_active_tasks++;
+    if (own_thread) {
+        t->state = TASK_STATE_RUNNING;
+        bool started = !g_pool_stopping && start_thread_locked(t);
+        pthread_mutex_unlock(&g_pool_mu);
+        if (!started) {
+            execute_task(t);
+        }
+        return h;
+    }
+    ensure_pool_started_locked();
     if (g_nworkers > 0 && g_q_len < XO_TASK_QUEUE_CAP && !g_pool_stopping) {
         queue_push_tail_locked(t);
         pthread_cond_signal(&g_pool_cv);
@@ -736,11 +824,8 @@ static int cmp_task_seq(const void *a, const void *b) {
 }
 
 int xo_task_shutdown(int exit_code) {
-    pthread_t to_join[XO_TASK_MAX_WORKERS];
-    uint32_t njoin = 0;
-
     pthread_mutex_lock(&g_pool_mu);
-    if (!g_pool_started && g_active_tasks == 0 && g_failed_detached.len == 0) {
+    if (!g_threaded && g_active_tasks == 0 && g_failed_detached.len == 0) {
         pthread_mutex_unlock(&g_pool_mu);
         return exit_code;
     }
@@ -757,17 +842,20 @@ int xo_task_shutdown(int exit_code) {
     }
     g_pool_stopping = true;
     pthread_cond_broadcast(&g_pool_cv);
-    njoin = g_nworkers;
-    for (uint32_t i = 0; i < njoin; i++) {
-        to_join[i] = g_workers[i];
-    }
+    pthread_t *threads = g_threads;
+    size_t nthreads = g_nthreads;
+    g_threads = nullptr;
+    g_nthreads = 0;
+    g_threads_cap = 0;
     g_nworkers = 0;
     g_pool_started = false;
     pthread_mutex_unlock(&g_pool_mu);
 
-    for (uint32_t i = 0; i < njoin; i++) {
-        (void)pthread_join(to_join[i], nullptr);
+    for (size_t i = 0; i < nthreads; i++) {
+        (void)pthread_join(threads[i], nullptr);
     }
+    free(threads);
+    g_threaded = false;
     g_share_files = false;
     xo_rt_mem_share(false);
     xo_rt_share(false);

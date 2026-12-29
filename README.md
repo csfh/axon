@@ -518,9 +518,11 @@ The rules it enforces:
   ```
 
   It only returns when it cannot listen, and the `&` block then ends the program with the
-  reason. Each request runs in a task, which starts when all of it has arrived: one thread
-  watches all connections (`runtime/http/server.c`), so clients that are slow or silent
-  take none from the others. `path` has `%20` and the like replaced, and never has `..` in
+  reason. Each request runs in a task, which starts when all of it has arrived: some threads
+  watch all connections together, and the one that gets a request answers it
+  (`runtime/http/server.c`), so clients that are slow or silent take none from the others.
+  There are as many of these as other tasks have (up to 16), and so many requests are
+  answered at once; more wait. `path` has `%20` and the like replaced, and never has `..` in
   it. A body can have 10 MB and all headers 64 KB; connections are closed after 60 seconds
   without a request. `xo run --watch` swaps the code of a server while it runs. It speaks
   HTTP/1.1 without encryption, for which it needs a server such as Caddy in front.

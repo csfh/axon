@@ -537,6 +537,10 @@ int64_t xo_http_body_end(const char *reply, int64_t len);
 /* Answering requests (runtime/http/server.c). Both servers and the requests that
  * xo_http_next() waits for are strings that only this module can use. */
 uint8_t xo_http_listen(const char *address, int64_t len, xo_str_t *out);
+/* How many tasks are to ask for requests. The next ones that this thread starts, up to that
+ * number, get threads of their own for that. */
+int64_t xo_http_threads(void);
+/* The next request. The next task that this thread starts is to answer it, and runs at once. */
 uint8_t xo_http_next(const char *server, int64_t len, xo_str_t *out);
 int64_t xo_http_part_end(const char *asked, int64_t len, int64_t i);
 uint8_t xo_http_query(const char *query, int64_t len, const char *name, int64_t name_len,

@@ -179,27 +179,37 @@ $ request = (method, url) {
 ; 0.0.0.0 everybody.
 ;
 ; Every request runs in a task of its own, as soon as it has arrived with all of its body, so
-; clients that are slow or say nothing cost no thread. A body can have 10 MB.
+; clients that are slow or say nothing cost no thread. As many requests are answered at once
+; as tasks can run, on threads that other tasks do not use. A body can have 10 MB.
 $ serve = (address, handler) {
   | runtime.http_listen(address) {
     $ server {
-      ~ problem = ''
-      * problem == '' {
-        | runtime.http_next(server) {
-          $ asked {
-            + answer(asked, handler)
-          }
-          ! e {
-            ~ problem = e
-          }
+      - {
+        * _: 1..runtime.http_threads() {
+          + work(server, handler)
         }
       }
-      ! problem
     }
     ! e {
       ! e
     }
   }
+}
+
+; One of the threads of serve().
+$ work = (server, handler) {
+  ~ problem = ''
+  * problem == '' {
+    | runtime.http_next(server) {
+      $ asked {
+        + answer(asked, handler)
+      }
+      ! e {
+        ~ problem = e
+      }
+    }
+  }
+  ! problem
 }
 
 $ answer = (asked, handler) {
