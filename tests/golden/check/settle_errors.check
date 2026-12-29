@@ -23,10 +23,10 @@ instance 0 <main>() -> unit
   #92 function: fn#92
   #104 bind_item: fn#106 $ sym 7 g slot 0:7
   #106 function: fn#106
-  #124 bind_item: <error> $ sym 12 x slot 0:8
+  #124 bind_item: <error>
   #126 ident: fn#92 sym 6 f
   #127 call: <error> -> instance 7
-  #129 bind_item: <error> $ sym 13 y slot 0:9
+  #129 bind_item: <error>
   #131 ident: fn#106 sym 7 g
   #132 call: <error> -> instance 8
 instance 1 p() -> i64
@@ -38,22 +38,22 @@ instance 1 p() -> i64
   #37 call: unit -> instance 3
   #38 binary: <error>
 instance 2 e() -> <error>
-  #12 bind_item: i64 $ sym 8 v slot 2:0
+  #12 bind_item: i64
   #14 ident: fn#26 sym 2 p
   #15 call: i64 -> instance 1
-  #17 bind_item: <error> $ sym 9 w slot 2:1
+  #17 bind_item: <error> $ sym 8 w slot 2:0
   #19 ident: fn#4 sym 0 u
   #20 call: unit -> instance 3
-  #22 ident: <error> sym 9 w
+  #22 ident: <error> sym 8 w
 instance 3 u() -> unit
 instance 4 e2() -> <error>
-  #56 bind_item: i64 $ sym 10 v slot 6:0
+  #56 bind_item: i64
   #58 ident: fn#70 sym 5 p2
   #59 call: i64 -> instance 5
-  #61 bind_item: <error> $ sym 11 w slot 6:1
+  #61 bind_item: <error> $ sym 9 w slot 6:0
   #63 ident: fn#48 sym 3 u2
   #64 call: unit -> instance 6
-  #66 ident: <error> sym 11 w
+  #66 ident: <error> sym 9 w
 instance 5 p2() -> i64
   #73 false: bool
   #76 number: i64

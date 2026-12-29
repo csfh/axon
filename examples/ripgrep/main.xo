@@ -113,7 +113,7 @@ $ run = (args) {
       ^ 0
     }
     $ table = types.table(o)
-    $ wanted = types.choices(o, table) ; or an error
+    $ _ = types.choices(o, table) ; or an error
     ? mode == 'types' {
       * (name, globs): table.entries() {
         io.print("{name}: {str.join(globs, ', ')}")

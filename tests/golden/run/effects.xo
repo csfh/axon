@@ -136,7 +136,7 @@ io.print(u_err)
 io.print(fall_ok)
 io.print(fall_err)
 | fall_ok {
-  $ u {
+  $ _ {
     io.print('fall_ok')
   }
   ! e {
@@ -144,7 +144,7 @@ io.print(fall_err)
   }
 }
 | fall_err {
-  $ u {
+  $ _ {
     io.print('fall_err_ok')
   }
   ! e {

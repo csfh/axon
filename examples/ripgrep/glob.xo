@@ -181,7 +181,7 @@ $ none = () {
 $ compile = (rules) {
   ~ out = none()
   ~ sources = util.strs()
-  & all = {
+  & _ = {
     * i: 0..rules.len - 1 {
       $ (source, verdict) = rules[i]
       ~ sources[] = source
@@ -249,7 +249,7 @@ $ decide = (rules, path, from) {
 
 ; Whether a list keeps anything, so that what it says nothing about goes.
 $ is_choice = (rules) {
-  * (re, verdict): rules {
+  * (_, verdict): rules {
     ? verdict == KEEP {
       ^ |
     }

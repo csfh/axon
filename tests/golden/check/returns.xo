@@ -34,7 +34,7 @@ $ forever = (n) {
   }
 }
 $ none = (n) {
-  ~ x = n
+  $ _ = n
 }
 $ mixed = (n) {
   ? n > 0 {
@@ -42,9 +42,9 @@ $ mixed = (n) {
   }
   ^ |
 }
-$ a = missing(1)
-$ b = chain(1)
-$ c = full(1)
-$ d = forever(1)
+$ _ = missing(1)
+$ _ = chain(1)
+$ _ = full(1)
+$ _ = forever(1)
 none(1)
-$ g = mixed(1)
+$ _ = mixed(1)

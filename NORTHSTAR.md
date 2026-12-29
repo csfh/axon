@@ -185,11 +185,12 @@ conditional   = leadQuestion, condExpr, block
               | leadColon, [ condExpr ], block ;
 jump          = leadBang, expression | leadCaret, [ expression ]
               | leadLt | leadGt ;
-loop          = leadStar, ( ( ident | tuplePat ), ":", nl, condExpr | [ condExpr ] ),
+loop          = leadStar, ( ( ident | "_" | tuplePat ), ":", nl, condExpr | [ condExpr ] ),
                 [ nl, invariantList ], nl, block ;
 
 match         = leadPipe, condExpr, "{", nl, { arm, ( sep | ? at "}" ? ) }, "}" ;
-arm           = ( leadDollar | leadBang | leadPercent ), ident, block
+arm           = ( leadDollar | leadBang ), ( ident | "_" ), block
+              | leadPercent, ident, block
               | leadColon, block
               | leadPipe, block
               | "_", block
@@ -208,8 +209,8 @@ spawn         = leadPlus, ( resultName, ( taskClosure | block | expression )
 spawnCall     = atom(allowStruct), callStep, { callStep } ;
 callStep      = { fieldAccess | indexAccess }, arguments ;
 taskClosure   = "(", nl, ")", [ "[", nl, [ paramList ], "]" ], block ;
-join          = leadMinus, [ resultName ], ( block | expression ) ;
-effect        = leadAmpersand, [ resultName ], block ;
+join          = leadMinus, [ resultName | "_", "=" ], ( block | expression ) ;
+effect        = leadAmpersand, [ resultName | "_", "=" ], block ;
 resultName    = ident, "=" ;
 
 (* Imports, exports, and comma-separated lists.

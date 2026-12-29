@@ -40,7 +40,7 @@ $ call_res = (r) {
     $ f {
       ^ f(7)
     }
-    ! e {
+    ! _ {
       ^ -1
     }
   }
@@ -91,8 +91,8 @@ $ unwrap_clo_eff = (n) {
   ^ h
 }
 
-$ a = call_res(make_eff(2))
-$ b = call_res(forward_res(5))
-$ c = call_res(make_ord_two(0))
-$ d = call_res(make_eff_two(2))
-$ e = call_res(unwrap_clo_eff(3))
+$ _ = call_res(make_eff(2))
+$ _ = call_res(forward_res(5))
+$ _ = call_res(make_ord_two(0))
+$ _ = call_res(make_eff_two(2))
+$ _ = call_res(unwrap_clo_eff(3))

@@ -68,7 +68,7 @@ $ list = (path) {
           $ name {
             ~ out[] = (name, kind_name(<i64> (entry[end]) - 48))
           }
-          ! e {
+          ! _ {
           }
         }
       }

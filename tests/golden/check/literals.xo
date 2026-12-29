@@ -10,7 +10,7 @@ $ fib = (n) {
   }
   ^ n
 }
-$ f32 = fib(<i32> 10)
+$ _ = fib(<i32> 10)
 ; A literal next to a value still unknown does not decide the type: the
 ; recursive branch comes first here, and `count` still returns i8.
 $ count = (n) {
@@ -19,7 +19,7 @@ $ count = (n) {
   }
   ^ n
 }
-$ c8 = count(<i8> 5)
+$ _ = count(<i8> 5)
 ; A literal `^` takes the type the other `^` gives.
 $ fact = (n) {
   ? n < 2 {
@@ -27,7 +27,7 @@ $ fact = (n) {
   }
   ^ n * fact(n - 1)
 }
-$ f16 = fact(<i16> 5)
+$ _ = fact(<i16> 5)
 $ pick = (x) {
   | x {
     1 {
@@ -38,18 +38,18 @@ $ pick = (x) {
     }
   }
 }
-$ p = pick(<i16> 1)
+$ _ = pick(<i16> 1)
 $ reset = (x) {
   ~ y = x
   ~ y = 255
   ~ y = 256
   ^ y
 }
-$ r = reset(<ui8> 1)
+$ _ = reset(<ui8> 1)
 $ wide = (x) {
   ^ x + 18446744073709551615
 }
-$ w = wide(<ui64> 1)
+$ _ = wide(<ui64> 1)
 ; A literal `^` checked before the return type is known reports nothing
 ; yet: this one fits the ui64 that `^ x` gives.
 $ top = (x) {
@@ -58,9 +58,9 @@ $ top = (x) {
   }
   ^ x
 }
-$ t = top(<ui64> 1)
+$ _ = top(<ui64> 1)
 $ unsigned = (x) {
   ^ x - -1
 }
-$ u = unsigned(<ui8> 1)
-$ arg = fib(1)
+$ _ = unsigned(<ui8> 1)
+$ _ = fib(1)

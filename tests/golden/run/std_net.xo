@@ -24,7 +24,7 @@ $ echo = (conn) {
 ; Takes `n` clients, each in a task.
 $ serve = (server, n) {
   - {
-    * i: 1..n {
+    * _: 1..n {
       | server.accept() {
         $ conn {
           + echo(conn)
@@ -67,7 +67,7 @@ $ talk = () {
     ^ z
   }
   | r {
-    $ z {
+    $ _ {
       io.print('talked')
     }
     ! e {
@@ -95,7 +95,7 @@ $ send = (address) {
   & r = {
     $ conn = net.connect(address)
     $ text = str.repeat('0123456789abcdex', 65536)
-    * i: 1..8 {
+    * _: 1..8 {
       conn.write(text)
     }
     conn.write('')
@@ -127,7 +127,7 @@ $ pieces = (address) {
 
 $ failures = (server) {
   $ address = server.address()
-  & r = {
+  & _ = {
     $ conn = net.connect(address)
     $ other = server.accept()
     io.print(conn.address() == address)
@@ -142,7 +142,7 @@ $ failures = (server) {
     ~ sent = |
     * sent {
       | conn.write(text) {
-        $ ok {
+        $ _ {
         }
         ! e {
           io.print(hide(e, address))
@@ -162,7 +162,7 @@ $ failures = (server) {
     $ sink = server.accept()
     + long.write(str.repeat('y', 1200000))
     | sink.read_line() {
-      $ line {
+      $ _ {
       }
       ! e {
         io.print(str.ends_with(e, 'a line of more than 1 MB'))
@@ -220,7 +220,7 @@ $ both = () {
   & r = {
     $ server = net.listen('[::]:0')
     $ port = str.replace(server.address(), '[::]', '')
-    $ a = net.connect("127.0.0.1{port}")
+    $ _ = net.connect("127.0.0.1{port}")
     $ from_a = server.accept()
     $ b = net.connect("[::1]{port}")
     $ from_b = server.accept()
@@ -234,7 +234,7 @@ both()
 
 * address: ['localhost', 'localhost:', ':80', 'localhost:http', 'localhost:65536', '::1:80', '[::1]', 'http://localhost:80', ''] {
   | net.connect(address) {
-    $ conn {
+    $ _ {
       io.print("connected to {address}")
     }
     ! e {

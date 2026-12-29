@@ -19,7 +19,7 @@
 }
 
 | regex.compile('a(', '') {
-  $ re {
+  $ _ {
     io.print('no error')
   }
   ! e {

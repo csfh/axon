@@ -164,6 +164,12 @@ typedef struct symbol_t {
 
     /* True when this symbol is a synthetic capture slot created by a closure. */
     bool is_capture;
+
+    /* True when something reads it, or exports it, or when it has `_` in place of a name. */
+    bool used;
+
+    /* True when a later `~` gives it another value. */
+    bool assigned;
 } symbol_t;
 
 /* Arena-backed list of symbols. A zeroed value is an empty list. */

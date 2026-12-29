@@ -71,7 +71,7 @@ io.print(prod)
 $ u8_start = <ui8> (253)
 $ u8_end = <ui8> (255)
 ~ u8_cnt = 0
-* x: u8_start..u8_end {
+* _: u8_start..u8_end {
   ~ u8_cnt = u8_cnt + 1
 }
 io.print(u8_cnt)
@@ -79,7 +79,7 @@ io.print(u8_cnt)
 $ u64_start = <ui64> 18446744073709551614
 $ u64_end = <ui64> 18446744073709551615
 ~ u64_cnt = 0
-* x: u64_start..u64_end {
+* _: u64_start..u64_end {
   ~ u64_cnt = u64_cnt + 1
 }
 io.print(u64_cnt)

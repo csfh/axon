@@ -9,7 +9,7 @@ instance 0 <main>() -> unit
   #29 ident: fn#4 sym 0 mk
   #30 call: result(fn#11, str) -> instance 1
   #31 false: bool
-  #33 bind_item: bool $ sym 5 eq slot 0:3
+  #33 bind_item: bool
   #35 ident: result(fn#11, str) sym 3 a
   #36 ident: result(fn#11, str) sym 4 b
   #37 binary: bool

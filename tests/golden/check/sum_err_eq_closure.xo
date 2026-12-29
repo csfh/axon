@@ -8,4 +8,4 @@ $ mk = (flag) {
 }
 $ a = mk(|)
 $ b = mk(_)
-$ eq = a == b
+$ _ = a == b

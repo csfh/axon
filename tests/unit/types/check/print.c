@@ -15,7 +15,7 @@
 static void test_check_print_outputs_instance(void) {
     arena_t *arena = arena_create(64 * 1024);
     REQUIRE(arena != nullptr);
-    str_t src = STR("$ x = 1 + 2\n");
+    str_t src = STR("$ _ = 1 + 2\n");
     diag_array_t diags = {0};
     token_array_t toks = lex_file(arena, src, &diags);
     ast_t ast = parse_tokens(arena, src, &toks, &diags);

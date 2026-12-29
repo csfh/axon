@@ -58,7 +58,7 @@ static void test_open_shape_versions(void) {
     arena_t *arena = arena_create(64 * 1024);
     REQUIRE(arena != nullptr);
     str_t src = STR("% box(v) {\n  $ v\n  $ n = 0\n}\n"
-                    "$ a = box{ v: 1 }\n$ b = box{ v: 2, n: 3 }\n$ c = box{ v: ['x'] }\n^ c\n");
+                    "$ _ = box{ v: 1 }\n$ _ = box{ v: 2, n: 3 }\n$ c = box{ v: ['x'] }\n^ c\n");
     diag_array_t diags = {0};
     token_array_t toks = lex_file(arena, src, &diags);
     ast_t ast = parse_tokens(arena, src, &toks, &diags);

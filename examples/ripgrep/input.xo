@@ -176,9 +176,9 @@ $ make = (o, paths) {
     }
     $ pre_globs = glob.from_flags(globs)
     | decode('', encoding) {
-      $ known {
+      $ _ {
       }
-      ! e {
+      ! _ {
         ! "error parsing flag -E: grep config error: unknown encoding: {encoding}"
       }
     }

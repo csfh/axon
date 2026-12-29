@@ -25,9 +25,10 @@ static index_t kind_of(const char *index, const char *more) {
     char text[512];
     snprintf(text, sizeof text,
              "$ g = (rows) {\n  ~ rows[0] = [1]\n  ^ 0\n}\n"
-             "$ f = (xs, rows, k) {\n  ~ c = 0\n  ~ t = 0\n  * i: 0..9 {\n"
-             "    ~ t = t + xs[%s]\n    %s\n  }\n  ^ t + c\n}\n^ f([1], [[1]], 1)\n",
-             index, more);
+             "$ f = (xs, rows, k) {\n  ~ c = 0\n  ~ t = 0\n  * %s: 0..9 {\n"
+             "    ~ t = t + xs[%s]\n    %s\n  }\n  ^ t + c\n}\n^ f([1], [[1]], 1) + g([[1]])\n",
+             strchr(index, 'i') != nullptr || strchr(more, 'i') != nullptr ? "i" : "_", index,
+             more);
     arena_t *arena = arena_create(128 * 1024);
     diag_array_t diags = {0};
     str_t src = {.ptr = text, .len = strlen(text)};

@@ -23,7 +23,7 @@ io.print(list.contains(fns, inc))
 io.print(list.contains([(1, inc)], (1, inc)))
 + task = inc(1)
 io.print(list.contains([task], task))
-- done = task
+- _ = task
 io.print(list.contains([1], 'a'))
 io.print(list.contains([1], <i32> 1))
 
@@ -34,7 +34,7 @@ io.print(list.sort([[inc]]))
 io.print(list.sort([{ f: inc }]))
 + other = inc(1)
 io.print(list.sort([other]))
-- finished = other
+- _ = other
 
 ; get: the index is an i64
 io.print(list.get([1], <i32> 0))

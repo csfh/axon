@@ -352,7 +352,7 @@ $ apply = (o, name, value) {
 
 ; Undoes the flag that `--no-name` names; one with an argument is just forgotten.
 $ undo = (o, name, kind) {
-  * (flag, setting, to): meanings() {
+  * (flag, setting, _): meanings() {
     ? flag == name {
       o.values.remove(setting)
     }
@@ -369,7 +369,7 @@ $ undo = (o, name, kind) {
 $ unrecognized = (shown, flags) {
   $ parts = triples(util.after(shown, 2))
   ~ similar = util.strs()
-  * (flag, entry): flags.entries() {
+  * (flag, _): flags.entries() {
     $ others = triples(util.after(flag, 2))
     ~ both = 0
     * part: parts {

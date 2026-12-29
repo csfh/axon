@@ -423,7 +423,7 @@ symbol_id_t check_symbol_of(const check_t *check, instance_id_t id, node_id_t no
         return SYMBOL_NONE;
     }
     const ast_node_t *n = ast_get(check->ast, node);
-    if (n == nullptr || (n->kind != AST_IDENT && n->kind != AST_BIND_ITEM &&
+    if (n == nullptr || (n->kind != AST_IDENT && n->kind != AST_FALSE && n->kind != AST_BIND_ITEM &&
                          n->kind != AST_EFFECT && n->kind != AST_SPAWN && n->kind != AST_JOIN &&
                          !(n->kind == AST_FIELD &&
                            (check->names.flags[node] & RESOLVE_F_MOD_REF) != 0))) {

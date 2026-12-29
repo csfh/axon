@@ -91,7 +91,7 @@ $ bx = box{ n: 7 }
 + h_call = add(base, 4)
 + h_meth = bx.get(5)
 + h_unit = {
-  $ tmp = base + 1
+  $ _ = base + 1
 }
 + h_fall = maybe_div(20, 4)
 + h_same = same_str(|)
@@ -101,62 +101,62 @@ $ bx = box{ n: 7 }
 $ h_union_err = spawn_multi_err(3)
 
 ; Joined-value typing for handle joins.
-- v_block = h_block
-- v_clos = h_clos
-- v_caps = h_caps
-- v_call = h_call
-- v_meth = h_meth
+- _ = h_block
+- _ = h_clos
+- _ = h_caps
+- _ = h_call
+- _ = h_meth
 - h_unit
-- v_fall = h_fall
-- v_same = h_same
-- v_fail_only = h_fail_only
-- v_union_err = h_union_err
+- _ = h_fall
+- _ = h_same
+- _ = h_fail_only
+- _ = h_union_err
 
 ; Join blocks: unbound and bound (infallible, fallible, same-type, fail-only).
 - {
   + {
-    $ z = base
+    $ _ = base
   }
   + () {
-    $ z = base
+    $ _ = base
   }
   + () [base] {
-    $ z = base
+    $ _ = base
   }
   + add(1, 2)
   + bx.get(1)
 }
 
-- jb_ok = {
+- _ = {
   + {
     ^ 1
   }
   ^ 42
 }
 
-- jb_res = {
+- _ = {
   + maybe_div(10, 2)
   ^ 42
 }
 
-- jb_same = {
+- _ = {
   + maybe_div(10, 2)
   ^ 'ok'
 }
 
-- jb_fail = {
+- _ = {
   + maybe_div(10, 2)
   ! 'boom'
 }
 
 ; Interactions inside `&` blocks (Option B).
-& eff_unwrap = {
+& _ = {
   + hf = maybe_div(12, 3)
   - q = hf
   ^ q + 1
 }
 
-& eff_jb_boundary = {
+& _ = {
   - inner = {
     + maybe_div(12, 3)
     ^ 'done'
@@ -164,7 +164,7 @@ $ h_union_err = spawn_multi_err(3)
   ^ inner
 }
 
-& eff_no_double_unwrap = {
+& _ = {
   + h_infallible_res = {
     ^ maybe_div(12, 3)
   }
@@ -172,7 +172,7 @@ $ h_union_err = spawn_multi_err(3)
   ^ r
 }
 
-& eff_unbound_join = {
+& _ = {
   + hf = maybe_div(12, 3)
   - hf
   - {
@@ -183,7 +183,7 @@ $ h_union_err = spawn_multi_err(3)
 
 ; Handles passed, returned, stored in lists and shapes, and captured.
 $ h_from_fn = make_task(5)
-$ from_fn_val = join_it(h_from_fn)
+$ _ = join_it(h_from_fn)
 
 + h_list_a = {
   ^ 1
@@ -192,14 +192,14 @@ $ from_fn_val = join_it(h_from_fn)
   ^ 2
 }
 $ hlist = [h_list_a, h_list_b]
-- h0 = hlist[0]
-- h1 = hlist[1]
+- _ = hlist[0]
+- _ = hlist[1]
 
 + h_in_shape = {
   ^ 99
 }
 $ hold = holder{ h: h_in_shape }
-- held_val = hold.h
+- _ = hold.h
 
 + h_cap = {
   ^ 77
@@ -208,20 +208,20 @@ $ cap_join = () {
   - v = h_cap
   ^ v
 }
-$ cap_val = cap_join()
+$ _ = cap_join()
 
 ; Tasks returning closures (plain and through result).
 $ h_fn = make_adder_task(5)
 - adder = h_fn
-$ added = adder(10)
+$ _ = adder(10)
 
 $ h_rfn = make_res_closure_task(|, 3)
 - rfn = h_rfn
 | rfn {
   $ f {
-    $ y = f(4)
+    $ _ = f(4)
   }
   ! e {
-    $ m = e
+    $ _ = e
   }
 }

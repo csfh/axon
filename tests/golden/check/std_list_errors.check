@@ -111,7 +111,7 @@ instance 0 <main>() -> unit
   #102 list: [task(i64, never)]
   #103 ident: task(i64, never) sym 97 task
   #104 ident: task(i64, never) sym 97 task
-  #105 join: i64 $ sym 98 done slot 53:26
+  #105 join: i64 $ sym 98 _ slot 53:26
   #107 ident: task(i64, never) sym 97 task
   #110 field: fn#661
   #112 call: <error>
@@ -165,7 +165,7 @@ instance 0 <main>() -> unit
   #196 call: <error>
   #197 list: [task(i64, never)]
   #198 ident: task(i64, never) sym 99 other
-  #199 join: i64 $ sym 100 finished slot 53:28
+  #199 join: i64 $ sym 100 _ slot 53:28
   #201 ident: task(i64, never) sym 99 other
   #204 field: fn#661
   #206 call: <error>

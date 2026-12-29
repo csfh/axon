@@ -1,0 +1,37 @@
+; Names that nothing uses.
+/ std/io
+/ std/fs
+
+# LIMIT = 10
+$ never = (x) {
+  ^ x
+}
+$ calls_itself = (x) {
+  ^ calls_itself(x)
+}
+$ text = 'a'
+~ count = 0
+~ count = 1
+$ (a, b) = (1, 2)
+io.print(a)
+* i: 1..2 {
+}
+$ f = (x) {
+  ? x > 0 {
+    ! 'no'
+  }
+  $ inner = x
+}
+| f(1) {
+  $ ok {
+  }
+  ! e {
+  }
+}
+& stopped = {
+  f(1)
+}
++ task = f(0)
+- joined = {
+  + f(0)
+}

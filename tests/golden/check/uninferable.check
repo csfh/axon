@@ -11,7 +11,7 @@ instance 0 <main>() -> <error>
   #32 function: fn#32
   #45 bind_item: fn#47 $ sym 3 turn slot 0:3
   #47 function: fn#47
-  #57 bind_item: <error> $ sym 9 y slot 0:5
+  #57 bind_item: <error>
   #59 ident: fn#47 sym 3 turn
   #60 call: <error> -> instance 3
   #61 number: i64

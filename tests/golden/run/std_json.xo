@@ -67,7 +67,7 @@ io.print([list.str(), doc.str(), doc.get('n').str(), doc.get('x').str(), doc.get
 }
 | doc.fields() {
   $ fields {
-    * (name, v): fields {
+    * (name, _): fields {
       io.write("{json.write(name)} ")
     }
     io.print(fields.len)

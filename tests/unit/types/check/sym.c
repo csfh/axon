@@ -15,7 +15,7 @@
 static void run_case(void) {
     arena_t *arena = arena_create(64 * 1024);
     REQUIRE(arena != nullptr);
-    str_t src = STR("# K = 12\n$ v = K + 3\n");
+    str_t src = STR("# K = 12\n$ _ = K + 3\n");
     diag_array_t diags = {0};
     token_array_t toks = lex_file(arena, src, &diags);
     ast_t ast = parse_tokens(arena, src, &toks, &diags);

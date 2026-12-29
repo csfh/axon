@@ -288,7 +288,7 @@ $ is_name = (text) {
     $ word {
       ^ regex.has(word, text, 0)
     }
-    ! e {
+    ! _ {
       ^ _
     }
   }

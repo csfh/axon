@@ -7,18 +7,18 @@ instance 0 <main>() -> unit
   #43 ident: fn#4 sym 0 classify
   #44 call: i64 -> instance 1
   #45 number: i64
-  #47 bind_item: i64 $ sym 5 c slot 0:3
+  #47 bind_item: i64
   #49 ident: fn#27 sym 1 flag
   #50 call: i64 -> instance 2
   #51 true: bool
   #53 ident: i64 sym 4 a
   #55 number: f64
-  #58 bind_item: i64 $ sym 6 x slot 8:4
+  #58 bind_item: i64
   #60 number: i64
-  #64 bind_item: i64 $ sym 7 y slot 9:5
+  #64 bind_item: i64
   #66 number: i64
   #68 ident: fn#4 sym 0 classify
-  #72 bind_item: i64 $ sym 8 z slot 10:6
+  #72 bind_item: i64
   #74 number: i64
 instance 1 classify(i64) -> i64
   #5 ident: i64 param sym 2 n slot 1:0

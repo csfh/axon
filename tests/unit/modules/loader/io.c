@@ -22,7 +22,7 @@ static void test_mod_io_helpers(void) {
 
     module_graph_t g = {.arena = arena, .ok = true};
     mod_file_t mf = {0};
-    CHECK(mod_parse_one_file(&g, "inline.xo", STR("$ x = 1\n"), &mf));
+    CHECK(mod_parse_one_file(&g, "inline.xo", STR("$ _ = 1\n"), &mf));
     CHECK(mf.ast.nodes.len > 0);
     arena_destroy(arena);
 }

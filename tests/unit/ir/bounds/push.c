@@ -70,7 +70,7 @@ static void test_range_loops(void) {
 
 static void test_list_loops(void) {
     /* There is one way into the loop, so it needs a copy only if there is a guard. */
-    counts_t n = count("$ f = (a, xs) {\n  * x: xs {\n    ~ a[] = 1.5\n  }\n}\nf([2.5], [1])\n");
+    counts_t n = count("$ f = (a, xs) {\n  * _: xs {\n    ~ a[] = 1.5\n  }\n}\nf([2.5], [1])\n");
     CHECK(n.pushes == 0 && n.unchecked == 1 && n.guards == 0);
     n = count("$ f = (a, xs) {\n  * x: xs {\n    ~ a[] = x\n  }\n}\nf([2], [1])\n");
     CHECK(n.pushes == 1 && n.unchecked == 1 && n.guards == 1);
@@ -81,11 +81,11 @@ static void test_kept_checks(void) {
     counts_t n = count("$ f = (a) {\n  * i: 1..9 {\n    ~ a[] = i\n    ~ a[] = i\n  }\n}\nf([1])\n");
     CHECK(n.pushes == 2 && n.unchecked == 0);
     n = count("$ g = (a) {\n  * i: 1..9 {\n    ~ a[] = i\n  }\n  ^ 1\n}\n"
-              "$ f = (a) {\n  * i: 1..9 {\n    ~ a[] = g(a)\n  }\n}\nf([1])\n");
+              "$ f = (a) {\n  * _: 1..9 {\n    ~ a[] = g(a)\n  }\n}\nf([1])\n");
     CHECK(n.pushes == 1 && n.unchecked == 0);
     /* One that only appends to lists of another type cannot. */
-    n = count("$ g = (b) {\n  * i: 1..9 {\n    ~ b[] = 1.5\n  }\n  ^ 1\n}\n"
-              "$ f = (a, b) {\n  * i: 1..9 {\n    ~ a[] = g(b)\n  }\n}\nf([1], [2.5])\n");
+    n = count("$ g = (b) {\n  * _: 1..9 {\n    ~ b[] = 1.5\n  }\n  ^ 1\n}\n"
+              "$ f = (a, b) {\n  * _: 1..9 {\n    ~ a[] = g(b)\n  }\n}\nf([1], [2.5])\n");
     CHECK(n.pushes == 1 && n.unchecked == 1);
 }
 

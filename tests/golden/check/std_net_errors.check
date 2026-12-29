@@ -15,8 +15,8 @@ instance 0 <main>() -> unit
   #8 field: fn#81
   #10 call: <error> -> instance 1
   #11 number: i64
-  #13 ident: <error> param sym 34 conn slot 30:4
-  #16 ident: <error> param sym 35 e slot 31:5
+  #13 false: <error>
+  #16 false: <error>
   #20 field: fn#81
   #22 call: result(connection, str) -> instance 2
   #23 string: str
@@ -31,7 +31,7 @@ instance 0 <main>() -> unit
   #38 number: i64
   #40 ident: connection sym 36 conn
   #43 call: <error>
-  #45 ident: str param sym 37 e slot 33:7
+  #45 false: str
   #49 field: fn#81
   #51 call: result(connection, str) -> instance 2
   #52 string: str

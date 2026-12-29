@@ -45,7 +45,7 @@ static void conditional_join_keeps_owned_error(void) {
         "  }\n"
         "  ^ r\n"
         "}\n"
-        "$ out = run(_)\n");
+        "$ _ = run(_)\n");
     diag_array_t diags = {0};
     token_array_t toks = lex_file(arena, src, &diags);
     ast_t ast = parse_tokens(arena, src, &toks, &diags);
@@ -94,7 +94,7 @@ static void dynamic_closure_spawns_and_coerces(void) {
         "    }\n"
         "  }\n"
         "  ^ () {\n"
-        "    $ x = 1\n"
+        "    $ _ = 1\n"
         "  }\n"
         "}\n"
         "$ run = (which) {\n"
@@ -105,7 +105,7 @@ static void dynamic_closure_spawns_and_coerces(void) {
         "  }\n"
         "  ^ r\n"
         "}\n"
-        "$ out = run(|)\n");
+        "$ _ = run(|)\n");
     diag_array_t diags = {0};
     token_array_t toks = lex_file(arena, src, &diags);
     ast_t ast = parse_tokens(arena, src, &toks, &diags);
@@ -148,7 +148,8 @@ static void dynamic_closure_spawns_and_coerces(void) {
     "$ f = (x) {\n  ? x > 0 {\n    ! 'no'\n  }\n}\n"                                               \
     "$ num = (x) {\n  ? x > 0 {\n    ! 'no'\n  }\n  ^ 'n'\n}\n"                                    \
     "$ find = (x) {\n  ? x > 0 {\n    ^\n  }\n  ^ x\n}\n"                                          \
-    "$ say = (x) {\n  ~ y = x\n}\n"
+    "$ say = (x) {\n  $ _ = x\n}\n"                                                               \
+    "$ _ = f\n$ _ = num\n$ _ = find\n$ _ = say\n"
 
 static void ignored_errors_are_reported(void) {
     static const char CAN_FAIL[] = "this can fail, and nothing looks at the error";
@@ -164,12 +165,12 @@ static void ignored_errors_are_reported(void) {
         {FNS "$ r = f(1)\nr\n", CAN_BE},
         {FNS "$ r = f(1)\n& {\n  r\n}\n", CAN_BE},
         {FNS "& {\n  f(1)\n  num(1)\n}\n", nullptr},
-        {FNS "& r = {\n  - {\n    f(1)\n  }\n}\n", nullptr},
+        {FNS "& _ = {\n  - {\n    f(1)\n  }\n}\n", nullptr},
         {FNS "- {\n  f(1)\n}\n", CAN_FAIL},
         {FNS "- {\n  + f(1)\n}\n", nullptr},
         {FNS "+ f(1)\n", nullptr},
         {FNS "+ {\n  f(1)\n}\n", CAN_FAIL},
-        {FNS "| f(1) {\n  $ x {\n  }\n  ! e {\n  }\n}\n", nullptr},
+        {FNS "| f(1) {\n  $ _ {\n  }\n  ! _ {\n  }\n}\n", nullptr},
         /* In a function, which the caller cannot see. */
         {FNS "$ g = () {\n  f(1)\n}\ng()\n", CAN_FAIL},
         {FNS "$ g = () {\n  ^ f(1)\n}\ng()\n", CAN_FAIL},

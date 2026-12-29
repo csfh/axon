@@ -69,7 +69,7 @@ static void check_calls_left(str_t text, uint32_t want) {
 static void test_without_lists(void) {
     check_calls_left(STR("$ key = (x) {\n  ^ x\n}\n^ key(3)\n"), 0);
     check_calls_left(STR("$ less = (a, b) {\n  ^ a < b\n}\n"
-                         "$ r = less(1, 2) && less(2, 3)\n"), 0);
+                         "$ _ = less(1, 2) && less(2, 3)\n"), 0);
     /* In a loop, in more than one block of the caller. */
     check_calls_left(STR("$ twice = (x) {\n  ^ x * 2\n}\n~ n = twice(1)\n"
                          "* i: 1..3 {\n  ~ n = n + twice(i)\n}\n^ n\n"), 0);

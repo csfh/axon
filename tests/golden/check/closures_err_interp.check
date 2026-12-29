@@ -5,11 +5,11 @@ instance 0 <main>() -> unit
   #18 ident: fn#4 sym 0 make_adder
   #19 call: fn(i64) -> i64 -> instance 1
   #20 number: i64
-  #22 bind_item: i64 $ sym 5 ok slot 0:2
+  #22 bind_item: i64
   #24 ident: fn(i64) -> i64 sym 4 f
   #25 call: i64
   #26 number: i64
-  #28 bind_item: str $ sym 6 s slot 0:3
+  #28 bind_item: str
   #30 string: str
 instance 1 make_adder(i64) -> fn(i64) -> i64
   #5 ident: i64 param sym 1 n slot 1:0

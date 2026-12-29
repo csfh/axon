@@ -156,6 +156,7 @@ symbol_id_t sc_declare_receiver(resolver_t *r, node_id_t at, uint32_t scope) {
         .slot = {.scope = scope, .index = r->fn->nslots++},
         .kind = BIND_DOLLAR,
         .global = false,
+        .used = true,
     };
     if (!array_push(r->arena, &r->out->symbols, symbol)) {
         sc_set_oom(r);

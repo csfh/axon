@@ -11,7 +11,7 @@ $ in_top = (name) {
 ; Errors without the directory, which is another one every time.
 $ show = (what, r) {
   | r {
-    $ ok {
+    $ _ {
       io.print("{what}: ok")
     }
     ! e {

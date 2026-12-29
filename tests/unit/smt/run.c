@@ -135,7 +135,7 @@ static void test_spurious_and_inconclusive_runs(void) {
                  "  ^ . == 1\n"
                  "] {\n"
                  "  ~ s = 0\n"
-                 "  * i: 1..n [? s == 99] {\n"
+                 "  * _: 1..n [? s == 99] {\n"
                  "    ~ s = s + 1\n"
                  "  }\n"
                  "  ^ s\n"

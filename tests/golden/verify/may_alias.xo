@@ -16,7 +16,7 @@ $ through_field = () [
 ] {
   ~ a = [1]
   ~ b = Box { xs: a }
-  $ n = noop_box(b)
+  $ _ = noop_box(b)
   ^ a[0]
 }
 
@@ -31,7 +31,7 @@ $ two_params = (a, b) [
   ? a.len == 1 && a[0] == 1 && b.len == 1,
   ^ . == 1
 ] {
-  $ n = set_any(b)
+  $ _ = set_any(b)
   ^ a[0]
 }
 

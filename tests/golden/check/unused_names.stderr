@@ -1,0 +1,14 @@
+tests/golden/check/unused_names.xo:3:1: error: module 'fs' is never used
+tests/golden/check/unused_names.xo:5:3: error: constant 'LIMIT' is never used
+tests/golden/check/unused_names.xo:6:3: error: function 'never' is never used
+tests/golden/check/unused_names.xo:9:3: error: function 'calls_itself' is never used
+tests/golden/check/unused_names.xo:12:3: error: 'text' is never used
+tests/golden/check/unused_names.xo:13:3: error: 'count' gets values, but nothing uses them
+tests/golden/check/unused_names.xo:15:7: error: 'b' is never used: write '_' instead
+tests/golden/check/unused_names.xo:17:3: error: 'i' is never used: write '_' instead
+tests/golden/check/unused_names.xo:23:5: error: 'inner' is never used
+tests/golden/check/unused_names.xo:26:5: error: 'ok' is never used: write '_' instead
+tests/golden/check/unused_names.xo:28:5: error: 'e' is never used: write '_' instead
+tests/golden/check/unused_names.xo:31:3: error: 'stopped' is never used: write '& _ = { ... }' to ignore the result
+tests/golden/check/unused_names.xo:34:3: error: 'task' is never used: leave out 'task ='
+tests/golden/check/unused_names.xo:35:3: error: 'joined' is never used: write '- _ = ...' to ignore the result

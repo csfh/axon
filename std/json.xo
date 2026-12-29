@@ -63,7 +63,7 @@ $ pretty = (x) {
     $ text {
       ^ text
     }
-    ! e {
+    ! _ {
       ^ ''
     }
   }
@@ -85,7 +85,7 @@ $ or_empty = (part) {
     $ s {
       ^ s
     }
-    ! e {
+    ! _ {
       ^ ''
     }
   }
@@ -189,7 +189,7 @@ $ none_like = (x) {
       $ x {
         ^ x
       }
-      ! e {
+      ! _ {
         ! .too_big('an f64')
       }
     }
@@ -209,7 +209,7 @@ $ none_like = (x) {
     }
     ~ all = none_like(.)
     ~ pos = .pos + 2
-    * i: 1..count(.tape, .pos) {
+    * _: 1..count(.tape, .pos) {
       ~ all[] = .value_at(pos)
       ~ pos = after(.tape, pos)
     }

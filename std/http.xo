@@ -37,7 +37,6 @@
 # METHOD = 1
 # PATH = 2
 # QUERY = 3
-# HEADERS = 4
 
 # WRONG = -1
 
@@ -112,7 +111,7 @@ $ request = (method, url) {
       $ url {
         ^ .with(url, .headers, .text, .limit, .problem)
       }
-      ! e {
+      ! _ {
         ^ .
       }
     }
@@ -167,7 +166,7 @@ $ request = (method, url) {
       $ value {
         ^ value
       }
-      ! e {
+      ! _ {
         ^
       }
     }
@@ -238,7 +237,7 @@ $ json = (value) {
       $ value {
         ^ value
       }
-      ! e {
+      ! _ {
         ^
       }
     }
@@ -250,7 +249,7 @@ $ json = (value) {
       $ value {
         ^ value
       }
-      ! e {
+      ! _ {
         ^
       }
     }
@@ -280,7 +279,7 @@ $ cut = (text, from, end) {
     $ part {
       ^ part
     }
-    ! e {
+    ! _ {
       ^ ''
     }
   }

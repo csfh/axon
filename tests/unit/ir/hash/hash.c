@@ -94,11 +94,17 @@ static void test_invariance(void) {
         "$ main_v = add_one(41)\n"
         "^ main_v\n";
 
-    /* Renames, comments, formatting, different path, and unrelated helper added. */
+    /*
+     * Renames, comments, formatting, different path, and unrelated helpers added. Those use
+     * each other, since a function that nothing uses is an error.
+     */
     const char *src_b =
         "; leading comment\n"
         "$ unrelated = (k) {\n"
-        "  ^ k * 99\n"
+        "  ^ helped(k) * 99\n"
+        "}\n"
+        "$ helped = (k) {\n"
+        "  ^ unrelated(k)\n"
         "}\n"
         "$ bump = (value) { ; rename fn & param\n"
         "  $ result = value + 1\n"
@@ -126,7 +132,10 @@ static void test_invariance(void) {
         "}\n"
         "$ answer = bump(41)\n"
         "$ unrelated = (k) {\n"
-        "  ^ k * 99\n"
+        "  ^ helped(k) * 99\n"
+        "}\n"
+        "$ helped = (k) {\n"
+        "  ^ unrelated(k)\n"
         "}\n"
         "^ answer\n";
     hashed_prog_t c = {0};

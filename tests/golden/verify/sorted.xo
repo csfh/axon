@@ -7,7 +7,7 @@ $ kept = (xs) [
   ? xs.len > 0,
   ^ . == xs[0]
 ] {
-  $ ys = list.sort(xs)
+  $ _ = list.sort(xs)
   ^ xs[0]
 }
 

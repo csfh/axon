@@ -96,7 +96,7 @@ $ is_special = (byte) {
 $ template = (re, text) {
   ~ parts = [('', -1)]
   ~ from = 0
-  & done = {
+  & _ = {
     $ refs = compile('\$(?:(\$)|(\w+)|\{([^}]*)\})', 'u')
     $ found = find_all(refs, text, 0, text.len, 4)
     * i: 0..found.len / 8 - 1 {

@@ -1,6 +1,5 @@
 ; A precondition that a library function breaks is not hidden by it.
 / std/io
-/ std/list
 / std/collection
 
 $ half = (n) [

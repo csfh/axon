@@ -331,8 +331,8 @@ static void test_hotswap_result_and_union(void) {
         "  }\n"
         "  ^ err_box{ code: 7 }\n"
         "}\n"
-        "$ r = safe_div(10, 2)\n"
-        "$ w = wrap(|)\n"
+        "$ _ = safe_div(10, 2)\n"
+        "$ _ = wrap(|)\n"
         "^ 0\n";
     const char *v2 =
         "% ok_box {\n  ~ v = 0\n}\n"
@@ -349,8 +349,8 @@ static void test_hotswap_result_and_union(void) {
         "  }\n"
         "  ^ err_box{ code: 7 }\n"
         "}\n"
-        "$ r = safe_div(10, 2)\n"
-        "$ w = wrap(|)\n"
+        "$ _ = safe_div(10, 2)\n"
+        "$ _ = wrap(|)\n"
         "^ 0\n";
 
     xo_hotswap_stats_t st = {0};

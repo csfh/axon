@@ -107,7 +107,7 @@ $ keep = (runs, file) {
         }
         ^ glob.from_text(text, .fold, warn)
       }
-      ! e {
+      ! _ {
         ^ glob.none()
       }
     }
@@ -235,7 +235,7 @@ $ keep = (runs, file) {
     | fs.list(dir.real) {
       $ entries {
         ~ dots = util.strs()
-        * (name, kind): entries {
+        * (name, _): entries {
           ? name[0] == 46 {
             ~ dots[] = name
           }
@@ -410,7 +410,7 @@ $ visit_all = (w, paths, start) {
     }
     $ sorted = util.sort(kept.files)
     * i: 0..sorted.len - 1 {
-      $ (key, path, named) = sorted[util.pick(w.reverse, sorted.len - 1 - i, i)]
+      $ (_, path, named) = sorted[util.pick(w.reverse, sorted.len - 1 - i, i)]
       ~ sink = sink.add([(path, named)])
     }
   }
@@ -478,7 +478,7 @@ $ global_file = () {
     ~ config = home + '/.config'
   }
   ~ path = config + '/git/ignore'
-  & done = {
+  & _ = {
     $ setting = regex.compile('^\s*excludesfile\s*=\s*"?\s*(.+?)\s*"?\s*$', 'im')
     * file: [home + '/.gitconfig', config + '/git/config'] {
       | fs.read(file) {
@@ -488,7 +488,7 @@ $ global_file = () {
             ~ path = str.cut(text, m[2], m[3])
           }
         }
-        ! e {
+        ! _ {
         }
       }
     }

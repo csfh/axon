@@ -20,7 +20,7 @@ instance 0 <main>() -> unit
   #91 number: i64
   #92 number: i64
   #93 named_struct: segment
-  #95 bind_item: i64 $ sym 6 total slot 0:2
+  #95 bind_item: i64
   #97 ident: segment sym 5 s
   #98 field: point
   #100 field: fn#7

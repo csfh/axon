@@ -11,8 +11,10 @@ instance 0 <main>() -> unit
   #44 function: fn#44
   #62 bind_item: fn#64 $ sym 3 w slot 0:3
   #64 function: fn#64
-  #72 bind_item: a $ sym 10 u slot 0:4
-  #89 number: i64
-  #90 named_struct: a
-  #91 named_struct: b
-  #92 named_struct: a
+  #72 bind_item: fn#64
+  #74 ident: fn#64 sym 3 w
+  #76 bind_item: a
+  #93 number: i64
+  #94 named_struct: a
+  #95 named_struct: b
+  #96 named_struct: a

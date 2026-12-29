@@ -23,6 +23,11 @@ static const char *message_of(arena_t *arena, str_t src) {
     return diags.len == 0 ? "" : diags.len == 1 ? diags.items[0].message : "several";
 }
 
+/* The one that `text` uses. */
+static const char *module_of(const char *text) {
+    return strstr(text, "collection.") != nullptr ? "collection" : "list";
+}
+
 static void test_calls_that_fit(void) {
     arena_t *arena = arena_create(64 * 1024);
     REQUIRE(arena != nullptr);
@@ -41,7 +46,7 @@ static void test_calls_that_fit(void) {
     };
     for (size_t i = 0; i < sizeof calls / sizeof calls[0]; i++) {
         char src[256];
-        int n = snprintf(src, sizeof src, "/ std/list\n/ std/collection\n%s\n", calls[i]);
+        int n = snprintf(src, sizeof src, "/ std/%s\n%s\n", module_of(calls[i]), calls[i]);
         REQUIRE(n > 0 && (size_t)n < sizeof src);
         CHECK(strcmp(message_of(arena, str_from_cstr(src)), "") == 0);
     }
@@ -73,7 +78,7 @@ static void test_calls_that_do_not_fit(void) {
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         char src[256];
-        int n = snprintf(src, sizeof src, "/ std/list\n/ std/collection\n%s\n", cases[i][0]);
+        int n = snprintf(src, sizeof src, "/ std/%s\n%s\n", module_of(cases[i][0]), cases[i][0]);
         REQUIRE(n > 0 && (size_t)n < sizeof src);
         CHECK(strcmp(message_of(arena, str_from_cstr(src)), cases[i][1]) == 0);
     }

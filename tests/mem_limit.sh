@@ -65,7 +65,7 @@ EOF
 str_xo="$tmp_dir/str_grow.xo"
 cat >"$str_xo" <<'EOF'
 ~ s = 'abcd'
-* i: 1..20 {
+* _: 1..20 {
   ~ s = s + s
 }
 EOF
@@ -74,7 +74,7 @@ EOF
 str_rep_xo="$tmp_dir/str_repeat.xo"
 cat >"$str_rep_xo" <<'EOF'
 / std/str
-$ big = str.repeat('abcd', 800000)
+$ _ = str.repeat('abcd', 800000)
 EOF
 
 # 3. Bounded region allocation growth (~3 MiB in one region): trips --mem-limit 1M.
@@ -89,7 +89,7 @@ $ hold = () {
   }
   ^ acc
 }
-$ n = hold()
+$ _ = hold()
 EOF
 
 # 4. Live-byte churn: >12 MiB cumulative allocations, <256 KiB live at once.
@@ -118,7 +118,7 @@ $ dive = (n, k) {
   $ a = dive(n - 1, k + 1)
   ^ dive(0 - a, a)
 }
-$ r = dive(2000000, 1)
+$ _ = dive(2000000, 1)
 EOF
 
 # 6. Memory limit exceeded inside a spawned task.
@@ -131,7 +131,7 @@ cat >"$task_mem_xo" <<'EOF'
   }
   ^ xs[0]
 }
-- r = h
+- _ = h
 EOF
 
 # 7. Stack overflow inside a spawned worker task (release + AOT).
@@ -145,7 +145,7 @@ $ dive = (n, k) {
   ^ dive(0 - a, a)
 }
 + h = dive(2000000, 1)
-- r = h
+- _ = h
 EOF
 
 for entry in "debug:$DEBUG_BIN" "release:$REL_BIN"; do

@@ -132,7 +132,7 @@ static void test_only_proofs_are_cached(void) {
 }
 
 static void test_uncalled_contracts_are_unknown(void) {
-    REQUIRE(write_source("$ unused = (n) [? n > 0] {\n  ^ n\n}\n"));
+    REQUIRE(write_source("$ unused = (n) [? n > 0] {\n  ^ n\n}\n$ _ = unused\n"));
     REQUIRE(fake_solver(solver, "echo unsat"));
     char *argv[] = {source};
     CHECK(verify(1, argv) == 1);

@@ -51,9 +51,9 @@ static void test_types_that_hold_lists_or_floats(void) {
     fixture_compile(&f, "% P {\n  ~ x\n  ~ w\n}\n"
                         "$ apply = (cb) {\n  ^ cb()\n}\n"
                         "$ make_one = () {\n  ^ 1\n}\n"
-                        "$ p = P { x: [1], w: 1.5 }\n"
-                        "$ s = ['a']\n"
-                        "$ n = apply(make_one)\n");
+                        "$ _ = P { x: [1], w: 1.5 }\n"
+                        "$ _ = ['a']\n"
+                        "$ _ = apply(make_one)\n");
     REQUIRE(f.ok);
     CHECK(!smt_type_has_list(&f.ir, TYPE_I64));
     CHECK(!smt_type_has_float(&f.ir, TYPE_I64));

@@ -200,7 +200,7 @@ static void test_doubt_follows_lists_that_may_be_one(void) {
                                  "  ? a.len == 1 && a[0] == 1 && b.len == 1,\n"
                                  "  ^ . == 1\n"
                                  "] {\n"
-                                 "  $ n = set(b)\n"
+                                 "  $ _ = set(b)\n"
                                  "  ^ a[0]\n"
                                  "}\n"
                                  "f([1], [1])\n",
@@ -262,7 +262,7 @@ static bool asks_again(const char *f_body) {
     snprintf(src, sizeof src,
              "$ mk = () [\n  ^ .len == 1\n] {\n  ^ [0]\n}\n"
              "$ give = (v) [\n  ^ . == 0\n] {\n  ^ 0\n}\n"
-             "$ f = () [\n  ^ . == 1\n] {\n  ~ a = [1]\n%s}\nf()\n",
+             "$ f = () [\n  ^ . == 1\n] {\n  ~ a = [1]\n%s}\nf()\nmk()\ngive([1])\n",
              f_body);
     return has_apart(src);
 }
@@ -270,60 +270,60 @@ static bool asks_again(const char *f_body) {
 /* Only a list that surely was given to no one before a call is kept apart. */
 static void test_returned_lists_are_kept_apart(void) {
     CHECK(!asks_again("  ^ a[0]\n"));
-    CHECK(asks_again("  ~ b = mk()\n  ^ a[0]\n"));
-    CHECK(asks_again("  ~ b = mk()\n  $ n = give(a)\n  ^ a[0]\n"));
-    CHECK(!asks_again("  $ n = give(a)\n  ~ b = mk()\n  ^ a[0]\n"));
-    CHECK(!asks_again("  ~ c = a\n  $ n = give(c)\n  ~ b = mk()\n  ^ a[0]\n"));
+    CHECK(asks_again("  $ _ = mk()\n  ^ a[0]\n"));
+    CHECK(asks_again("  $ _ = mk()\n  $ _ = give(a)\n  ^ a[0]\n"));
+    CHECK(!asks_again("  $ _ = give(a)\n  $ _ = mk()\n  ^ a[0]\n"));
+    CHECK(!asks_again("  ~ c = a\n  $ _ = give(c)\n  $ _ = mk()\n  ^ a[0]\n"));
     /* In a loop, what comes after the call also comes before the next one. */
-    CHECK(asks_again("  * i: 0..1 {\n    ~ b = mk()\n  }\n  ~ b = mk()\n  ^ a[0]\n"));
-    CHECK(!asks_again("  * i: 0..1 {\n    ~ b = mk()\n    $ n = give(a)\n  }\n"
+    CHECK(asks_again("  * _: 0..1 {\n    $ _ = mk()\n  }\n  $ _ = mk()\n  ^ a[0]\n"));
+    CHECK(!asks_again("  * _: 0..1 {\n    $ _ = mk()\n    $ _ = give(a)\n  }\n"
                       "  ^ a[0]\n"));
-    CHECK(!asks_again("  * i: 0..1 {\n    $ n = give(a)\n  }\n  ~ b = mk()\n"
+    CHECK(!asks_again("  * _: 0..1 {\n    $ _ = give(a)\n  }\n  $ _ = mk()\n"
                       "  ^ a[0]\n"));
 
     /* Parameter lists: kept apart unless a parameter that may hold one is shared,
      * or the callee may reach an outer list through captures or a function value. */
     CHECK(has_apart("$ mk = () [\n  ^ .len == 1\n] {\n  ^ [0]\n}\n"
                     "$ f = (xs) [\n  ? xs.len > 0,\n  ^ . == 1\n] {\n"
-                    "  ~ b = mk()\n  ^ xs[0]\n}\nf([1])\n"));
+                    "  $ _ = mk()\n  ^ xs[0]\n}\nf([1])\n"));
     CHECK(!has_apart("$ mk = () [\n  ^ .len == 1\n] {\n  ^ [0]\n}\n"
                      "$ give = (v) [\n  ^ . == 0\n] {\n  ^ 0\n}\n"
                      "$ f = (xs) [\n  ? xs.len > 0,\n  ^ . == 1\n] {\n"
-                     "  $ n = give(xs)\n  ~ b = mk()\n  ^ xs[0]\n}\nf([1])\n"));
+                     "  $ _ = give(xs)\n  $ _ = mk()\n  ^ xs[0]\n}\nf([1])\n"));
     CHECK(!has_apart("$ same = (v) [\n  ^ .len == v.len\n] {\n  ^ v\n}\n"
                      "$ f = (xs, ys) [\n  ? xs.len > 0 && ys.len > 0,\n  ^ . == 1\n] {\n"
-                     "  ~ b = same(ys)\n  ^ xs[0]\n}\nf([1], [1])\n"));
+                     "  $ _ = same(ys)\n  ^ xs[0]\n}\nf([1], [1])\n"));
     CHECK(!has_apart("$ outer = () {\n"
                      "  ~ shared = [1]\n"
                      "  $ sneaky = () [\n    ^ .len == 1\n  ] {\n    ^ shared\n  }\n"
                      "  $ f = (xs) [\n    ? xs.len > 0,\n    ^ . == 1\n  ] {\n"
-                     "    ~ b = sneaky()\n    ^ xs[0]\n  }\n"
+                     "    $ _ = sneaky()\n    ^ xs[0]\n  }\n"
                      "  ^ f(shared)\n}\nouter()\n"));
 
     /* Lists returned by earlier fresh calls, directly or inside a shape. */
     CHECK(has_apart("$ mk = () [\n  ^ .len == 1\n] {\n  ^ [0]\n}\n"
                     "$ f = () [\n  ^ . == 1\n] {\n"
-                    "  ~ b = mk()\n  ~ c = mk()\n  ^ b[0]\n}\nf()\n"));
+                    "  ~ b = mk()\n  $ _ = mk()\n  ^ b[0]\n}\nf()\n"));
     CHECK(!has_apart("$ mk = () [\n  ^ .len == 1\n] {\n  ^ [0]\n}\n"
                      "$ give = (v) [\n  ^ . == 0\n] {\n  ^ 0\n}\n"
                      "$ f = () [\n  ^ . == 1\n] {\n"
-                     "  ~ b = mk()\n  $ n = give(b)\n  ~ c = mk()\n  ^ b[0]\n}\nf()\n"));
+                     "  ~ b = mk()\n  $ _ = give(b)\n  $ _ = mk()\n  ^ b[0]\n}\nf()\n"));
     CHECK(!has_apart("$ same = (v) [\n  ^ .len == v.len\n] {\n  ^ v\n}\n"
                      "$ give = (v) [\n  ^ . == 0\n] {\n  ^ 0\n}\n"
                      "$ f = () [\n  ^ . == 1\n] {\n"
-                     "  ~ a = [1]\n  $ n = give(a)\n"
-                     "  ~ b = same(a)\n  ~ c = same(a)\n  ^ b[0]\n}\nf()\n"));
+                     "  ~ a = [1]\n  $ _ = give(a)\n"
+                     "  ~ b = same(a)\n  $ _ = same(a)\n  ^ b[0]\n}\nf()\n"));
     CHECK(has_apart("% Box {\n  ~ xs\n}\n"
                     "$ box = () [\n  ^ .xs.len == 1\n] {\n  ^ Box { xs: [0] }\n}\n"
                     "$ f = () [\n  ^ . == 1\n] {\n"
-                    "  $ b1 = box()\n  ~ xs1 = b1.xs\n  $ b2 = box()\n"
+                    "  $ b1 = box()\n  ~ xs1 = b1.xs\n  $ _ = box()\n"
                     "  ^ xs1[0]\n}\nf()\n"));
     CHECK(!has_apart("% Box {\n  ~ xs\n}\n"
                      "$ box = () [\n  ^ .xs.len == 1\n] {\n  ^ Box { xs: [0] }\n}\n"
                      "$ give = (v) [\n  ^ . == 0\n] {\n  ^ 0\n}\n"
                      "$ f = () [\n  ^ . == 1\n] {\n"
-                     "  $ b1 = box()\n  ~ xs1 = b1.xs\n  $ n = give(xs1)\n"
-                     "  $ b2 = box()\n  ^ xs1[0]\n}\nf()\n"));
+                     "  $ b1 = box()\n  ~ xs1 = b1.xs\n  $ _ = give(xs1)\n"
+                     "  $ _ = box()\n  ^ xs1[0]\n}\nf()\n"));
 }
 
 int main(void) {

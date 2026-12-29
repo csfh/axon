@@ -1,0 +1,116 @@
+shape info
+  $ field kind: str (default)
+  $ field size: i64 (default)
+  $ field device: i64 (default)
+  $ field modified: i64 (default)
+  $ field accessed: i64 (default)
+  $ field created: i64 (default)
+instance 0 <main>() -> unit
+  #12 bind_item: i64 # sym 66 LIMIT slot 39:28
+  #14 number: i64
+  #16 bind_item: fn#18 $ sym 63 never slot 39:25
+  #18 function: fn#18
+  #24 bind_item: fn#26 $ sym 64 calls_itself slot 39:26
+  #26 function: fn#26
+  #34 bind_item: str $ sym 69 text slot 39:29
+  #36 string: str
+  #38 bind_item: i64 ~ sym 70 count slot 39:30
+  #40 number: i64
+  #42 bind_item: i64 assign sym 70 count slot 39:30
+  #44 number: i64
+  #46 tuple_pat: (i64, i64)
+  #47 ident: i64 param sym 71 a slot 39:31
+  #48 ident: i64 param sym 72 b slot 39:32
+  #49 bind_item: (i64, i64)
+  #50 tuple: (i64, i64)
+  #51 number: i64
+  #52 number: i64
+  #55 field: fn#118
+  #57 call: unit -> instance 1
+  #58 ident: i64 sym 71 a
+  #60 ident: i64 param sym 73 i slot 42:33
+  #61 number: i64
+  #62 number: i64
+  #63 binary: i64
+  #66 bind_item: fn#68 $ sym 65 f slot 39:27
+  #68 function: fn#68
+  #83 ident: fn#68 sym 65 f
+  #84 call: result(unit, str) -> instance 2
+  #85 number: i64
+  #87 ident: unit param sym 76 ok slot 45:34
+  #90 ident: str param sym 77 e slot 46:35
+  #92 effect: result(unit, str) $ sym 78 stopped slot 39:36
+  #96 ident: fn#68 sym 65 f
+  #97 call: result(unit, str) -> instance 2
+  #98 number: i64
+  #99 spawn: task(unit, str) $ sym 79 task slot 39:37
+  #101 ident: fn#68 sym 65 f
+  #102 call: result(unit, str) -> instance 2
+  #103 number: i64
+  #104 join: result(unit, str) $ sym 80 joined slot 39:38
+  #107 spawn: task(unit, str)
+  #108 ident: fn#68 sym 65 f
+  #109 call: result(unit, str) -> instance 2
+  #110 number: i64
+  #116 bind_item: fn#118 $ sym 1 print slot 0:0
+  #118 function: fn#118
+  #128 bind_item: fn#130 $ sym 2 write slot 0:1
+  #130 function: fn#130
+  #145 bind_item: fn#147 $ sym 3 write_range slot 0:2
+  #147 function: fn#147
+  #162 bind_item: fn#164 $ sym 4 hold slot 0:3
+  #164 function: fn#164
+  #172 bind_item: fn#174 $ sym 5 held slot 0:4
+  #174 function: fn#174
+  #182 bind_item: fn#184 $ sym 6 eprint slot 0:5
+  #184 function: fn#184
+  #203 bind_item: fn#205 $ sym 7 read slot 0:6
+  #205 function: fn#205
+  #213 bind_item: fn#215 $ sym 8 read_lines slot 0:7
+  #215 function: fn#215
+  #223 bind_item: fn#225 $ sym 9 is_stdin_tty slot 0:8
+  #225 function: fn#225
+  #236 bind_item: fn#238 $ sym 10 is_stdout_tty slot 0:9
+  #238 function: fn#238
+  #264 bind_item: fn#266 $ sym 18 read slot 11:10
+  #266 function: fn#266
+  #278 bind_item: fn#280 $ sym 19 read_upto slot 11:11
+  #280 function: fn#280
+  #292 bind_item: fn#294 $ sym 20 map slot 11:12
+  #294 function: fn#294
+  #304 bind_item: fn#306 $ sym 21 kind_name slot 11:13
+  #306 function: fn#306
+  #341 bind_item: fn#343 $ sym 22 kind slot 11:14
+  #343 function: fn#343
+  #355 bind_item: fn#357 $ sym 23 real slot 11:15
+  #357 function: fn#357
+  #367 bind_item: fn#369 $ sym 24 list slot 11:16
+  #369 function: fn#369
+  #468 bind_item: fn#470 $ sym 25 stat slot 11:17
+  #470 function: fn#470
+  #526 bind_item: fn#528 $ sym 26 write slot 11:18
+  #528 function: fn#528
+  #540 bind_item: fn#542 $ sym 27 append slot 11:19
+  #542 function: fn#542
+  #554 bind_item: fn#556 $ sym 28 make_dir slot 11:20
+  #556 function: fn#556
+  #566 bind_item: fn#568 $ sym 29 rename slot 11:21
+  #568 function: fn#568
+  #580 bind_item: fn#582 $ sym 30 copy slot 11:22
+  #582 function: fn#582
+  #594 bind_item: fn#596 $ sym 31 remove slot 11:23
+  #596 function: fn#596
+  #606 bind_item: fn#608 $ sym 32 remove_all slot 11:24
+  #608 function: fn#608
+instance 1 print(i64) -> unit
+  #119 ident: i64 param sym 11 x slot 1:0
+  #125 call: unit
+  #126 ident: i64 sym 11 x
+instance 2 f(i64) -> result(unit, str)
+  #69 ident: i64 param sym 74 x slot 43:0
+  #72 ident: i64 sym 74 x
+  #73 number: i64
+  #74 binary: bool
+  #77 string: str
+  #79 bind_item: i64 $ sym 75 inner slot 43:1
+  #81 ident: i64 sym 74 x

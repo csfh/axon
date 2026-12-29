@@ -181,7 +181,7 @@ static void test_literals(void) {
         arena_t *arena = arena_create(4096);
         REQUIRE(arena != nullptr);
         diag_array_t diags = {0};
-        ast_t ast = parse_text(arena, "$ a = 128\n$ b = 1.5\n$ c = <f64> 0x1_0000_0000_0000_0000\n",
+        ast_t ast = parse_text(arena, "$ _ = 128\n$ _ = 1.5\n$ _ = <f64> 0x1_0000_0000_0000_0000\n",
                                &diags);
         node_id_t n128 = nth_kind(&ast, AST_NUMBER, 0);
         node_id_t n15 = nth_kind(&ast, AST_NUMBER, 1);
@@ -212,7 +212,7 @@ static void test_literals(void) {
         arena_t *arena = arena_create(4096);
         REQUIRE(arena != nullptr);
         diag_array_t diags = {0};
-        ast_t ast = parse_text(arena, "$ a = 18446744073709551615\n$ b = 200\n", &diags);
+        ast_t ast = parse_text(arena, "$ _ = 18446744073709551615\n$ _ = 200\n", &diags);
         node_id_t big = nth_kind(&ast, AST_NUMBER, 0);
         node_id_t small = nth_kind(&ast, AST_NUMBER, 1);
         CHECK(type_literal_range_deferred(&ast, big, false));
@@ -356,9 +356,9 @@ static void check_assign_to_base(const char *text, const char *expect, bool clea
 }
 
 static void test_assign_ident_target(void) {
-    check_assign_to_base("~ x = 1\n~ x.f = 2\n", "", true);
+    check_assign_to_base("~ x = 1\n~ x.f = 2\n$ _ = x\n", "", true);
     check_assign_to_base("$ x = 1\n~ x.f = 2\n", "cannot assign to 'x': it is immutable", false);
-    check_assign_to_base("~ x = 1\n~ x.f = |\n", "cannot assign bool to 'x' of type i64", false);
+    check_assign_to_base("~ x = 1\n~ x.f = |\n$ _ = x\n", "cannot assign bool to 'x' of type i64", false);
     /* Captures are by value: assigning an outer binding is rejected. */
     check_assign_to_base("~ x = 1\n$ f = () {\n  ~ x.f = 2\n}\nf()\n",
                          "cannot assign to 'x' here: it is captured by value from an enclosing function", false);
@@ -376,8 +376,8 @@ static void test_duplicate_diag_merged(void) {
                            "$ f = (x) {\n"
                            "  ^ <i8> 1 + <i16> 1\n"
                            "}\n"
-                           "$ a = f(1)\n"
-                           "$ b = f(|)\n",
+                           "$ _ = f(1)\n"
+                           "$ _ = f(|)\n",
                            &diags);
     check_t check = check_file(arena, &ast, &diags);
     REQUIRE(!check.oom);
@@ -481,8 +481,8 @@ static void test_constant_at_max_depth(void) {
     }
     pos += (size_t)snprintf(src + pos, cap - pos,
                             "$ f%d = (n) {\n  ^ K\n}\n"
-                            "$ a = f0(1)\n"
-                            "$ b = K + 1\n",
+                            "$ _ = f0(1)\n"
+                            "$ _ = K + 1\n",
                             N);
     diag_array_t diags = {0};
     ast_t ast = parse_text(arena, src, &diags);
@@ -599,7 +599,7 @@ static void test_check_null_diags_and_oom_ast(void) {
     arena_t *arena = arena_create(4096);
     REQUIRE(arena != nullptr);
     diag_array_t diags = {0};
-    ast_t ast = parse_text(arena, "$ x = 1 + |\n", &diags);
+    ast_t ast = parse_text(arena, "$ _ = 1 + |\n", &diags);
     check_t silent = check_file(arena, &ast, nullptr);
     CHECK(!silent.oom);
     CHECK(silent.notes.len == 0);
@@ -734,7 +734,7 @@ static void test_check_regressions(void) {
                                "$ apply = (fn, x) {\n"
                                "  ^ fn(x)\n"
                                "}\n"
-                               "$ r = apply((x) {\n"
+                               "$ _ = apply((x) {\n"
                                "  ^ x + 2.5\n"
                                "}, 1)\n",
                                &diags);
@@ -749,10 +749,10 @@ static void test_check_regressions(void) {
         arena_t *arena = arena_create(4096);
         REQUIRE(arena != nullptr);
         diag_array_t diags = {0};
-        ast_t bad = parse_text(arena, "$ x = 1 + |\n", &diags);
+        ast_t bad = parse_text(arena, "$ _ = 1 + |\n", &diags);
         check_t c_bad = check_file(arena, &bad, nullptr);
         CHECK(!c_bad.oom && c_bad.has_errors);
-        ast_t ok = parse_text(arena, "$ x = 1 === 1\n$ y = 1 !== 2\n", &diags);
+        ast_t ok = parse_text(arena, "$ _ = 1 === 1\n$ _ = 1 !== 2\n", &diags);
         check_t c_ok = check_file(arena, &ok, nullptr);
         CHECK(!c_ok.oom && !c_ok.has_errors);
         arena_destroy(arena);

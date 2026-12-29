@@ -4,11 +4,11 @@ instance 0 <main>() -> unit
   #50 true: bool
   #53 bind_item: fn#55 $ sym 6 fact slot 6:1
   #55 function: fn#55
-  #74 bind_item: i64 $ sym 8 r slot 6:2
+  #74 bind_item: i64
   #76 ident: fn#55 sym 6 fact
   #77 call: i64 -> instance 1
   #78 number: i64
-  #80 bind_item: bool $ sym 9 p slot 0:3
+  #80 bind_item: bool
   #82 ident: fn#4 sym 0 parity
   #83 call: bool -> instance 2
   #84 number: i64

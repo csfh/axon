@@ -70,11 +70,6 @@ io.print(rs)
 io.print(us)
 
 ; Union holding a closure variant with RC capture
-$ mk_add = (n) {
-  ^ (x) {
-    ^ x + n
-  }
-}
 $ c = make_msg('clo', '1')
 $ fb = fn_box{ f: (x) {
   ^ "{c}={x}"

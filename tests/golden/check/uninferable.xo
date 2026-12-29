@@ -23,5 +23,5 @@ $ spin = (n) {
 $ turn = (n) {
   ^ spin(n) + 1
 }
-$ y = turn(1)
+$ _ = turn(1)
 ^ x

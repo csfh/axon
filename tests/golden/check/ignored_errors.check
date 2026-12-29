@@ -43,8 +43,8 @@ instance 0 <main>() -> unit
   #81 ident: fn#9 sym 45 f
   #82 call: result(unit, str) -> instance 1
   #83 number: i64
-  #85 ident: unit param sym 52 x slot 35:18
-  #88 ident: str param sym 53 e slot 36:19
+  #85 false: unit
+  #88 false: str
   #95 bind_item: fn#97 $ sym 1 read slot 0:0
   #97 function: fn#97
   #109 bind_item: fn#111 $ sym 2 read_upto slot 0:1

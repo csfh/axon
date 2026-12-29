@@ -15,7 +15,7 @@ $ outer_list = [outer, "keep:{2}"]
 io.print('before')
 & {
   $ inner = "inner:{3}"
-  $ inner_list = [inner, "drop:{4}"]
+  $ _ = [inner, "drop:{4}"]
   $ v = fail_msg(0)
   io.print("after fail: {v}")
 }

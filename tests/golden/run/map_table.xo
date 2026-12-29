@@ -152,7 +152,7 @@ $ crowded = () {
   }
   ~ least = 1024
   ~ step = 1
-  * shift: 0..53 {
+  * _: 0..53 {
     $ used = map.make()
     * i: 0..699 {
       used.put(m.bucket_index(i * step), |)

@@ -82,7 +82,7 @@ static void test_walks(void) {
 /* Along a row, there is nothing to look up again. */
 static void test_other_ways(void) {
     CHECK(made(NEST("0..n - 1", "~ t = t + a[j][k]", ""), 0, 0));
-    CHECK(made(NEST("0..n - 1", "~ t = t + a[k][k]", ""), 0, 0));
+    CHECK(made(NEST("0..n - 1", "~ t = t + a[k][k] + j", ""), 0, 0));
     CHECK(made(NEST("0..n - 1", "~ t = t + a[xs[k]][j]", ""), 0, 0));
     CHECK(made("  * k: 0..n - 1 {\n    ~ t = t + a[k][0]\n  }\n", 0, 0));
     CHECK(made(NEST("0..xs[j]", "~ t = t + a[k][j]", ""), 0, 0));

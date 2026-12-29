@@ -1,19 +1,19 @@
 instance 0 <main>() -> unit
   #2 bind_item: fn#4 $ sym 0 id slot 0:0
   #4 function: fn#4
-  #10 bind_item: i64 $ sym 2 a slot 0:1
+  #10 bind_item: i64
   #12 ident: fn#4 sym 0 id
   #13 call: i64 -> instance 1
   #14 number: i64
-  #16 bind_item: f64 $ sym 3 b slot 0:2
+  #16 bind_item: f64
   #18 ident: fn#4 sym 0 id
   #19 call: f64 -> instance 2
   #20 number: f64
-  #22 bind_item: bool $ sym 4 c slot 0:3
+  #22 bind_item: bool
   #24 ident: fn#4 sym 0 id
   #25 call: bool -> instance 3
   #26 true: bool
-  #28 bind_item: i64 $ sym 5 d slot 0:4
+  #28 bind_item: i64
   #30 ident: fn#4 sym 0 id
   #31 call: i64 -> instance 1
   #32 number: i64

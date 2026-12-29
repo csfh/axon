@@ -20,7 +20,7 @@ $ fib_memo = (n) {
   }
   ~ memo = [0]
   ~ memo = []
-  * i: 0..n {
+  * _: 0..n {
     ~ memo[] = -1
   }
   ^ fib_memo_rec(n, memo)

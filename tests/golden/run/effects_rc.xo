@@ -25,7 +25,7 @@ $ make_packet = (tag, n) {
 $ build_escaped = (n) {
   & out = {
     $ local_s = "local:{n}"
-    $ local_xs = ["x:{n}", "y:{n}"]
+    $ _ = ["x:{n}", "y:{n}"]
     $ p = make_packet(local_s, n)
     ^ p
   }

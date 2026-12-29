@@ -122,7 +122,7 @@ for wrap in 'f0(1)' '(f0(1))' '((f0(1)))'; do
             printf '$ f%d = (n) {\n  ^ f%d(n)\n}\n' "$i" "$((i + 1))"
             i=$((i + 1))
         done
-        printf '$ f2500 = (n) {\n  ^ n\n}\n$ r = %s\n' "$wrap"
+        printf '$ f2500 = (n) {\n  ^ n\n}\n$ _ = %s\n' "$wrap"
     } >"$tmp_src"
     "$BIN" check "$tmp_src" >"$tmp_out" 2>"$tmp_err"
     rc=$?

@@ -352,6 +352,7 @@ void sc_resolve_expr(resolver_t *r, node_id_t id) {
             lookup_t lk = sc_lookup(r, bname, &bsym);
             if ((lk == LOOKUP_FOUND || lk == LOOKUP_OUTER) &&
                 r->out->symbols.items[bsym].kind == BIND_MODULE) {
+                r->out->symbols.items[bsym].used = true;
                 uint32_t tmod = r->out->symbols.items[bsym].mod_id;
                 str_t mname = sc_ident_name(r->ast, node->b);
                 if (tmod < r->mods->modules.len && r->mods->modules.items[tmod].is_virtual_runtime) {
@@ -373,6 +374,7 @@ void sc_resolve_expr(resolver_t *r, node_id_t id) {
                         break;
                     }
                     r->out->symbol_of[id] = exp->sym;
+                    r->out->symbols.items[exp->sym].used = true;
                     r->out->flags[id] |= RESOLVE_F_MOD_REF;
                 } else {
                     REPORT(r, node->b, "module '%.*s' does not export '%.*s'",
@@ -407,6 +409,7 @@ void sc_resolve_expr(resolver_t *r, node_id_t id) {
                 lookup_t lk = sc_lookup(r, bname, &bsym);
                 if ((lk == LOOKUP_FOUND || lk == LOOKUP_OUTER) &&
                     r->out->symbols.items[bsym].kind == BIND_MODULE) {
+                    r->out->symbols.items[bsym].used = true;
                     uint32_t tmod = r->out->symbols.items[bsym].mod_id;
                     str_t mname = sc_ident_name(r->ast, callee->b);
                     if (tmod < r->mods->modules.len &&
@@ -507,6 +510,7 @@ void sc_resolve_expr(resolver_t *r, node_id_t id) {
                                    STR_ARG(bname), STR_ARG(mname));
                         } else {
                             r->out->symbol_of[node->a] = exp->sym;
+                            r->out->symbols.items[exp->sym].used = true;
                             r->out->flags[node->a] |= RESOLVE_F_MOD_REF;
                         }
                     } else {

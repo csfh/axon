@@ -300,6 +300,7 @@ cat <<'EOF' >"$mod_dir/math.xo"
     ~ y = 0
 }
 $ secret = 99
+$ _ = secret
 $ add = (a, b) {
     ^ a + b
 }

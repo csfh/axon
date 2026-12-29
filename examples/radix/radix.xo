@@ -19,7 +19,7 @@ $ sort_by_key = (xs, key) {
       ~ bias = 128
     }
     ~ at = [0]
-    * i: 1..255 {
+    * _: 1..255 {
       ~ at[] = 0
     }
     * x: from {

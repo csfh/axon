@@ -96,7 +96,7 @@ $ racy_list_task = () [
 ] {
   ~ xs = [1, 2, 3]
   + h = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
   $ before = xs[0]
@@ -119,7 +119,7 @@ $ nested_child_fail = () [
     $ v {
       ^ v
     }
-    ! e {
+    ! _ {
       ^ 0
     }
   }
@@ -147,7 +147,7 @@ $ sibling_writes_list = () [
     ^ xs[0]
   }
   + h2 = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
   - r = h1
@@ -192,7 +192,7 @@ $ spawner_writes_over_live_task = () [
 ] {
   ~ xs = [0, 0, 0]
   + h1 = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
   ~ xs[0] = 1
@@ -207,7 +207,7 @@ $ second_task_reads_live_writer = () [
 ] {
   ~ xs = [0, 0, 0]
   + h1 = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
   ~ xs[0] = 1
@@ -225,7 +225,7 @@ $ push_race_live_task = () [
 ] {
   ~ xs = [0, 0, 0]
   + h1 = {
-    $ ok = push_val(xs, 99)
+    $ _ = push_val(xs, 99)
     ^ 0
   }
   ~ xs[] = 1
@@ -240,7 +240,7 @@ $ toctou_live_writer = () [
 ] {
   ~ xs = [0, 0, 0]
   + h1 = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
   ? xs[0] == 1 {
@@ -257,7 +257,7 @@ $ spawn_writer_inner = (xs) [
   ? xs.len > 0
 ] {
   + {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
   }
 }
 
@@ -295,7 +295,7 @@ $ write_after_writer_join_ok = () [
 ] {
   ~ xs = [0, 0, 0]
   + h1 = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
   - h1
@@ -310,7 +310,7 @@ $ disjoint_list_live_writer_ok = () [
   ~ xs = [0, 0, 0]
   ~ ys = [0, 0, 0]
   + h1 = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
   ~ ys[0] = 1
@@ -327,7 +327,7 @@ $ spawn_in_loop_race = () [
   ~ i = 0
   * i < 2 {
     + {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
     }
     ~ i = i + 1
   }
@@ -358,7 +358,7 @@ $ spawn_in_loop_joined_ok = () [
   ~ i = 0
   * i < 2 {
     + h = {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
     }
     - h
     ~ i = i + 1
@@ -376,7 +376,7 @@ $ spawn_in_loop_jb_ok = () [
     ~ i = 0
     * i < 2 {
       + {
-        $ ok = set0(xs, 99)
+        $ _ = set0(xs, 99)
       }
       ~ i = i + 1
     }
@@ -411,7 +411,7 @@ $ modular_post_small_race = () [
 ] {
   ~ xs = [0, 0, 0]
   + h1 = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
   $ v = set_and_read(xs)
@@ -424,7 +424,7 @@ $ modular_post_rec_race = () [
 ] {
   ~ xs = [0, 0, 0]
   + h1 = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
   $ v = rec_set_and_read(xs, 2)
@@ -435,10 +435,10 @@ $ modular_post_rec_race = () [
 $ modular_no_post_caller_race = () {
   ~ xs = [0, 0, 0]
   + h1 = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
-  $ v = set_and_read(xs)
+  $ _ = set_and_read(xs)
   - h1
 }
 
@@ -448,7 +448,7 @@ $ modular_post_disjoint_ok = () [
   ~ xs = [0, 0, 0]
   ~ ys = [0, 0, 0]
   + h1 = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
   $ v = set_and_read(ys)
@@ -459,7 +459,7 @@ $ modular_post_disjoint_ok = () [
 ; Handle returned from a helper and joined by the caller.
 $ spawn_writer_handle = (xs) {
   + h = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
   ^ h
@@ -495,7 +495,7 @@ $ zero_trip_loop_ok = () [
   ~ i = 0
   * i < 0 {
     + {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
     }
     ~ i = i + 1
   }
@@ -512,7 +512,7 @@ $ zero_trip_param_ok = (n) [
   ~ i = 0
   * i < n {
     + {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
     }
     ~ i = i + 1
   }
@@ -528,7 +528,7 @@ $ zero_trip_modular_ok = () [
   ~ i = 0
   * i < 0 {
     + {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
     }
     ~ i = i + 1
   }
@@ -542,7 +542,7 @@ $ disjoint_branch_spawn_ok = (flag) [
   ~ xs = [0, 0, 0]
   ? flag {
     + {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
     }
   }
   ? !flag {
@@ -557,7 +557,7 @@ $ disjoint_branch_join_ok = (flag) [
 ] {
   ~ xs = [0, 0, 0]
   + h = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
   ? flag {
@@ -579,7 +579,7 @@ $ param_loop_may_run_race = (n) [
   ~ i = 0
   * i < n {
     + {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
     }
     ~ i = i + 1
   }
@@ -594,7 +594,7 @@ $ cond_spawn_modular_race = (flag) [
   ~ xs = [0, 0, 0]
   ? flag {
     + {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
     }
   }
   $ v = set_and_read(xs)
@@ -605,7 +605,7 @@ $ spawn_and_false = (xs) [
   ? xs.len > 0
 ] {
   + {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
   }
   ^ _
 }
@@ -629,13 +629,13 @@ $ concurrent_pusher_list_loop_race = () [
   ~ xs = [0, 0, 0]
   ~ ys = [1]
   + p = {
-    $ ok = push_val(ys, 2)
+    $ _ = push_val(ys, 2)
     ^ 0
   }
   ~ i = 0
   * i < ys.len - 1 {
     + {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
     }
     ~ i = i + 1
   }
@@ -660,7 +660,7 @@ $ cond_spawn_join_same_path_ok = (flag) [
   ~ h = h0
   ? flag {
     + h1 = {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
       ^ 0
     }
     ~ h = h1
@@ -683,7 +683,7 @@ $ cond_spawn_then_join_always_ok = (flag) [
   ~ h = h0
   ? flag {
     + h1 = {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
       ^ 0
     }
     ~ h = h1
@@ -699,7 +699,7 @@ $ list_handle_joined_ok = () [
 ] {
   ~ xs = [0, 0, 0]
   + h = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
   ~ hs = [h]
@@ -714,7 +714,7 @@ $ shape_handle_joined_ok = () [
 ] {
   ~ xs = [0, 0, 0]
   + h1 = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
   $ b = HandleBox { h: h1 }
@@ -734,7 +734,7 @@ $ cond_spawn_join_wrong_path_race = (flag) [
   ~ h = h0
   ? flag {
     + h1 = {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
       ^ 0
     }
     ~ h = h1
@@ -755,7 +755,7 @@ $ reassigned_handle_dropped_race = (flag) [
     ^ 0
   }
   + h1 = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
   ~ h = h1
@@ -776,7 +776,7 @@ $ list_handle_partial_join_race = () [
     ^ 0
   }
   + h1 = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
   ~ hs = [h0, h1]
@@ -791,7 +791,7 @@ $ mk_writer_task = (xs) [
   ? xs.len > 0
 ] {
   + h = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
   ^ h
@@ -801,10 +801,10 @@ $ mk_writer_leaks_extra = (xs) [
   ? xs.len > 0
 ] {
   + {
-    $ ok = set0(xs, 88)
+    $ _ = set0(xs, 88)
   }
   + h = {
-    $ ok = set0(xs, 99)
+    $ _ = set0(xs, 99)
     ^ 0
   }
   ^ h
@@ -821,7 +821,7 @@ $ loop_named_joined_after_ok = () [
   ~ i = 0
   * i < 3 {
     + h1 = {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
       ^ 0
     }
     - h
@@ -839,14 +839,14 @@ $ loop_named_h0_writer_ok = () [
 ] {
   ~ xs = [0, 0, 0]
   + h0 = {
-    $ ok = set0(xs, 77)
+    $ _ = set0(xs, 77)
     ^ 0
   }
   ~ h = h0
   ~ i = 0
   * i < 3 {
     + h1 = {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
       ^ 0
     }
     - h
@@ -890,7 +890,7 @@ $ loop_handles_list_joined_ok = () [
   ~ i = 0
   * i < 3 {
     + h1 = {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
       ^ 0
     }
     ~ hs[] = h1
@@ -916,7 +916,7 @@ $ loop_named_overwrite_no_join_race = () [
   ~ i = 0
   * i < 2 {
     + h1 = {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
       ^ 0
     }
     ~ h = h1
@@ -939,7 +939,7 @@ $ loop_named_cond_join_in_loop_race = (flag) [
   ~ i = 0
   * i < 2 {
     + h1 = {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
       ^ 0
     }
     ? flag {
@@ -965,7 +965,7 @@ $ loop_named_cond_join_after_race = (flag) [
   ~ i = 0
   * i < 2 {
     + h1 = {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
       ^ 0
     }
     - h
@@ -991,7 +991,7 @@ $ loop_named_missing_join_after_race = () [
   ~ i = 0
   * i < 2 {
     + h1 = {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
       ^ 0
     }
     - h
@@ -1034,7 +1034,7 @@ $ loop_list_overwritten_before_join_race = () [
   ~ i = 0
   * i < 2 {
     + h1 = {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
       ^ 0
     }
     ~ hs[] = h1
@@ -1062,7 +1062,7 @@ $ loop_list_cond_join_race = (flag) [
   ~ i = 0
   * i < 2 {
     + h1 = {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
       ^ 0
     }
     ~ hs[] = h1
@@ -1089,7 +1089,7 @@ $ loop_list_break_join_race = (flag) [
   ~ i = 0
   * i < 2 {
     + h1 = {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
       ^ 0
     }
     ~ hs[] = h1
@@ -1117,7 +1117,7 @@ $ loop_list_cond_push_race = (flag) [
   ~ i = 0
   * i < 2 {
     + h1 = {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
       ^ 0
     }
     ? flag {
@@ -1144,7 +1144,7 @@ $ loop_list_partial_bound_race = () [
   ~ i = 0
   * i < 2 {
     + h1 = {
-      $ ok = set0(xs, 99)
+      $ _ = set0(xs, 99)
       ^ 0
     }
     ~ hs[] = h1
@@ -1160,61 +1160,61 @@ $ loop_list_partial_bound_race = () [
   ^ v
 }
 
-$ a = positive_work(5)
-$ b = call_task_post(5)
-$ c = fallible_task(3)
-$ d = join_block_ok(2)
-$ e = racy_list_task()
-$ f = nested_child_fail()
-$ g = spawner_writes_before_join()
-$ h = sibling_writes_list()
-$ i = inner_bounds_race()
-$ j = write_after_join_ok()
-$ k = spawner_writes_over_live_task()
-$ l = second_task_reads_live_writer()
-$ m = push_race_live_task()
-$ n = toctou_live_writer()
-$ o = two_deep_helper_live_writer()
-$ p = two_deep_helper_joined_ok()
-$ q = write_after_writer_join_ok()
-$ r = disjoint_list_live_writer_ok()
-$ s = spawn_in_loop_race()
-$ t = spawn_in_loop_helper_race()
-$ u = spawn_in_loop_joined_ok()
-$ v = spawn_in_loop_jb_ok()
-$ w = modular_post_small_race()
-$ x = modular_post_rec_race()
+$ _ = positive_work(5)
+$ _ = call_task_post(5)
+$ _ = fallible_task(3)
+$ _ = join_block_ok(2)
+$ _ = racy_list_task()
+$ _ = nested_child_fail()
+$ _ = spawner_writes_before_join()
+$ _ = sibling_writes_list()
+$ _ = inner_bounds_race()
+$ _ = write_after_join_ok()
+$ _ = spawner_writes_over_live_task()
+$ _ = second_task_reads_live_writer()
+$ _ = push_race_live_task()
+$ _ = toctou_live_writer()
+$ _ = two_deep_helper_live_writer()
+$ _ = two_deep_helper_joined_ok()
+$ _ = write_after_writer_join_ok()
+$ _ = disjoint_list_live_writer_ok()
+$ _ = spawn_in_loop_race()
+$ _ = spawn_in_loop_helper_race()
+$ _ = spawn_in_loop_joined_ok()
+$ _ = spawn_in_loop_jb_ok()
+$ _ = modular_post_small_race()
+$ _ = modular_post_rec_race()
 modular_no_post_caller_race()
-$ y = modular_post_disjoint_ok()
-$ z = ret_handle_joined_ok()
-$ z2 = ret_handle_race()
-$ z3 = zero_trip_loop_ok()
-$ z4 = zero_trip_param_ok(0)
-$ z5 = zero_trip_modular_ok()
-$ z6 = disjoint_branch_spawn_ok(_)
-$ z7 = disjoint_branch_join_ok(|)
-$ z8 = param_loop_may_run_race(1)
-$ z9 = cond_spawn_modular_race(|)
-$ z10 = header_side_effect_spawn_race()
-$ z11 = concurrent_pusher_list_loop_race()
-$ z12 = cond_spawn_join_same_path_ok(|)
-$ z13 = cond_spawn_then_join_always_ok(|)
-$ z14 = list_handle_joined_ok()
-$ z15 = shape_handle_joined_ok()
-$ z16 = cond_spawn_join_wrong_path_race(|)
-$ z17 = reassigned_handle_dropped_race(|)
-$ z18 = list_handle_partial_join_race()
-$ z19 = loop_named_joined_after_ok()
-$ z20 = loop_named_h0_writer_ok()
-$ z21 = loop_ret_handle_joined_ok()
-$ z22 = loop_handles_list_joined_ok()
-$ z23 = loop_named_overwrite_no_join_race()
-$ z24 = loop_named_cond_join_in_loop_race(|)
-$ z25 = loop_named_cond_join_after_race(|)
-$ z26 = loop_named_missing_join_after_race()
-$ z27 = loop_ret_helper_leaks_extra_race()
-$ z28 = loop_list_overwritten_before_join_race()
-$ z29 = loop_list_cond_join_race(|)
-$ z30 = loop_list_break_join_race(|)
-$ z31 = loop_list_cond_push_race(|)
-$ z32 = loop_list_partial_bound_race()
+$ _ = modular_post_disjoint_ok()
+$ _ = ret_handle_joined_ok()
+$ _ = ret_handle_race()
+$ _ = zero_trip_loop_ok()
+$ _ = zero_trip_param_ok(0)
+$ _ = zero_trip_modular_ok()
+$ _ = disjoint_branch_spawn_ok(_)
+$ _ = disjoint_branch_join_ok(|)
+$ _ = param_loop_may_run_race(1)
+$ _ = cond_spawn_modular_race(|)
+$ _ = header_side_effect_spawn_race()
+$ _ = concurrent_pusher_list_loop_race()
+$ _ = cond_spawn_join_same_path_ok(|)
+$ _ = cond_spawn_then_join_always_ok(|)
+$ _ = list_handle_joined_ok()
+$ _ = shape_handle_joined_ok()
+$ _ = cond_spawn_join_wrong_path_race(|)
+$ _ = reassigned_handle_dropped_race(|)
+$ _ = list_handle_partial_join_race()
+$ _ = loop_named_joined_after_ok()
+$ _ = loop_named_h0_writer_ok()
+$ _ = loop_ret_handle_joined_ok()
+$ _ = loop_handles_list_joined_ok()
+$ _ = loop_named_overwrite_no_join_race()
+$ _ = loop_named_cond_join_in_loop_race(|)
+$ _ = loop_named_cond_join_after_race(|)
+$ _ = loop_named_missing_join_after_race()
+$ _ = loop_ret_helper_leaks_extra_race()
+$ _ = loop_list_overwritten_before_join_race()
+$ _ = loop_list_cond_join_race(|)
+$ _ = loop_list_break_join_race(|)
+$ _ = loop_list_cond_push_race(|)
+$ _ = loop_list_partial_bound_race()

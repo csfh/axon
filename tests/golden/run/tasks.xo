@@ -46,7 +46,7 @@ $ spawn_multi_err = (k) {
 
 $ spawn_helper = (x) {
   + {
-    $ y = x + 1
+    $ _ = x + 1
   }
 }
 
@@ -230,7 +230,7 @@ io.print(jb_err_order)
 ; 7. Nested spawns: detached child inside a task failing wraps as `task failed: ...`.
 + h_nested_ok = {
   + {
-    $ k = 1 + 2
+    $ _ = 1 + 2
   }
   ^ 77
 }
@@ -277,7 +277,7 @@ io.print(nested_jb)
 
 ; 8. Dropping and detaching handles (scope end, reassign, list, shape).
 ? | {
-  + h_drop_scope = {
+  + {
     $ s = "scoped {base}"
     ^ s
   }
@@ -301,14 +301,14 @@ io.print(re2_val)
   ^ "b"
 }
 ? | {
-  $ drop_list = [h_in_list1, h_in_list2]
+  $ _ = [h_in_list1, h_in_list2]
 }
 
 + h_in_box = {
   ^ [9, 8]
 }
 ? | {
-  $ drop_box = box{ h: h_in_box }
+  $ _ = box{ h: h_in_box }
 }
 
 ; 9. Tasks returning closures and RC lists/strings (LSan verified).
@@ -383,7 +383,7 @@ $ early_ret_before_join = (flag) {
     ? flag {
       ^ 1
     }
-    - res = h
+    - _ = h
     ^ 42
   }
   ^ r
@@ -400,7 +400,7 @@ $ else_join_fail = (flag) {
   - r = {
     + h = boom_msg("else_kaboom")
     ? flag {
-      $ noop = 1
+      $ _ = 1
     }
     : {
       - h
@@ -461,7 +461,7 @@ $ make_spawn_cb = (which) {
     }
   }
   ^ () {
-    $ x = 1
+    $ _ = 1
   }
 }
 
@@ -513,7 +513,7 @@ $ make_param_spawn_cb = (which) {
     }
   }
   ^ (msg) {
-    $ s = msg
+    $ _ = msg
   }
 }
 $ param_cb = make_param_spawn_cb(|)

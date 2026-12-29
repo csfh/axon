@@ -81,7 +81,7 @@ $ slice_or_empty = (s, start, end) {
     $ part {
       ^ part
     }
-    ! e {
+    ! _ {
       ^ ''
     }
   }
@@ -201,7 +201,7 @@ $ cut = (s, start, end) {
     $ part {
       ^ part
     }
-    ! e {
+    ! _ {
       ^ ''
     }
   }
@@ -213,7 +213,7 @@ $ of_byte = (b) {
     $ s {
       ^ s
     }
-    ! e {
+    ! _ {
       ^ ''
     }
   }

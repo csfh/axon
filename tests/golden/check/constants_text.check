@@ -129,9 +129,33 @@ instance 0 <main>() -> unit
   #289 binary: bool
   #291 bind_item: fn#293 $ sym 0 f slot 0:0
   #293 function: fn#293
-  #306 bind_item: i64 $ sym 25 used slot 0:24
+  #306 bind_item: i64
   #308 ident: fn#293 sym 0 f
   #309 call: i64 -> instance 1
+  #311 bind_item: [i64]
+  #313 list: [i64]
+  #314 ident: i64 sym 6 BYTES_LEN
+  #315 ident: i64 sym 7 DEEP_LEN
+  #316 ident: i64 sym 8 GIVEN_LEN
+  #317 ident: i64 sym 9 OBJECT_LEN
+  #318 ident: i64 sym 10 DEEP_OBJECT_LEN
+  #319 ident: i64 sym 11 INSIDE
+  #320 ident: i64 sym 20 ON_BAD
+  #321 ident: i64 sym 22 SUM
+  #323 bind_item: <error>
+  #325 tuple: <error>
+  #326 ident: i32 sym 12 CAST
+  #327 ident: pt sym 13 IN_SHAPE
+  #328 ident: { a: { b: i64 } } sym 14 IN_OBJECT
+  #329 ident: str sym 15 SHAPE_PLUS
+  #330 ident: bytes sym 16 BYTES_PLUS
+  #331 ident: str sym 17 OBJECT_PLUS
+  #332 ident: str sym 18 MIXED_PLUS
+  #333 ident: <error> sym 19 LOCATOR_PLUS
+  #335 bind_item: (str, bool)
+  #337 tuple: (str, bool)
+  #338 ident: str sym 21 NAME
+  #339 ident: bool sym 23 SAME
 instance 1 f() -> i64
   #296 bind_item: i64 # sym 24 INNER slot 1:0
   #298 ident: pt sym 1 P

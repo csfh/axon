@@ -45,7 +45,6 @@ EOF
 
 cat >"$tmp_dir/server.xo" <<'EOF'
 / std/http
-/ std/io
 / std/os
 / std/time
 
@@ -101,12 +100,12 @@ show(http.get("{base}/a/../b%20c?d"))
 
 ; Connections that say nothing take no thread from those that do.
 ~ quiet = [net.connect(address)]
-* i: 1..99 {
+* _: 1..99 {
   ~ quiet[] = net.connect(address)
 }
 $ start = time.now_ms()
 - {
-  * i: 1..32 {
+  * _: 1..32 {
     + http.get("{base}/slow")
   }
 }

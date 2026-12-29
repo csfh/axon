@@ -17,6 +17,6 @@ $ greet = (s) {
 }
 $ p = person{}
 $ msg = greet(GREETING)
-$ same = p.name == "ada"
+$ _ = p.name == "ada"
 io.print(msg)
 io.print(p)

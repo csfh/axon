@@ -84,8 +84,9 @@ static counts_t count(const char *text) {
 static counts_t count_loop(const char *line) {
     char text[512];
     snprintf(text, sizeof text,
-             "$ f = (xs, a, k, n) {\n  ~ t = 0\n  * i: 0..n - 1 {\n    %s\n  }\n  ^ t\n}\n"
-             "^ f([1, 2], [[1], [2]], 0, 1)\n", line);
+             "$ f = (xs, a, k, n) {\n  ~ t = 0\n  * %s: 0..n - 1 {\n    %s\n  }\n  ^ t\n}\n"
+             "^ f([1, 2], [[1], [2]], 0, 1)\n",
+             strchr(line, 'i') != nullptr ? "i" : "_", line);
     return count(text);
 }
 

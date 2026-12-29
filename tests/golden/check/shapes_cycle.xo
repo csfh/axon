@@ -14,11 +14,12 @@ $ make_b = (a_val) {
 }
 $ trigger = (x) {
   $ y = make_a(x)
-  $ z = make_b(y)
+  $ _ = make_b(y)
   ^ y
 }
 $ w = (x) {
   ^ trigger(x)
 }
-$ u = a{ b: b{ a: a{ b: 0 } } }
+$ _ = w
+$ _ = a{ b: b{ a: a{ b: 0 } } }
 

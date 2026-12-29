@@ -15,31 +15,31 @@ instance 0 <main>() -> unit
   #154 function: fn#154
   #199 bind_item: fn#201 $ sym 7 unwrap_clo_eff slot 0:7
   #201 function: fn#201
-  #233 bind_item: i64 $ sym 45 a slot 0:8
+  #233 bind_item: i64
   #235 ident: fn#91 sym 4 call_res
   #236 call: i64 -> instance 20
   #237 ident: fn#22 sym 1 make_eff
   #238 call: result(fn(i64) -> i64, str) -> instance 1
   #239 number: i64
-  #241 bind_item: i64 $ sym 46 b slot 0:9
+  #241 bind_item: i64
   #243 ident: fn#91 sym 4 call_res
   #244 call: i64 -> instance 20
   #245 ident: fn#77 sym 3 forward_res
   #246 call: result(fn(i64) -> i64, str) -> instance 5
   #247 number: i64
-  #249 bind_item: i64 $ sym 47 c slot 0:10
+  #249 bind_item: i64
   #251 ident: fn#91 sym 4 call_res
   #252 call: i64 -> instance 20
   #253 ident: fn#112 sym 5 make_ord_two
   #254 call: result(fn(i64) -> i64, str) -> instance 9
   #255 number: i64
-  #257 bind_item: i64 $ sym 48 d slot 0:11
+  #257 bind_item: i64
   #259 ident: fn#91 sym 4 call_res
   #260 call: i64 -> instance 20
   #261 ident: fn#154 sym 6 make_eff_two
   #262 call: result(fn(i64) -> i64, str) -> instance 13
   #263 number: i64
-  #265 bind_item: i64 $ sym 49 e slot 0:12
+  #265 bind_item: i64
   #267 ident: fn#91 sym 4 call_res
   #268 call: i64 -> instance 20
   #269 ident: fn#201 sym 7 unwrap_clo_eff
@@ -74,7 +74,7 @@ instance 3 call_res(result(fn(i64) -> i64, str)) -> i64
   #100 ident: fn(i64) -> i64 sym 23 f
   #101 call: i64
   #102 number: i64
-  #104 ident: str param sym 24 e slot 12:2
+  #104 false: str
   #107 number: i64
   #108 unary: i64
 instance 4 f(i64) -> i64
@@ -105,7 +105,7 @@ instance 7 call_res(result(fn(i64) -> i64, str)) -> i64
   #100 ident: fn(i64) -> i64 sym 23 f
   #101 call: i64
   #102 number: i64
-  #104 ident: str param sym 24 e slot 12:2
+  #104 false: str
   #107 number: i64
   #108 unary: i64
 instance 8 f(i64) -> i64
@@ -135,7 +135,7 @@ instance 10 call_res(result(fn(i64) -> i64, str)) -> i64
   #100 ident: fn(i64) -> i64 sym 23 f
   #101 call: i64
   #102 number: i64
-  #104 ident: str param sym 24 e slot 12:2
+  #104 false: str
   #107 number: i64
   #108 unary: i64
 instance 11 f(i64) -> i64
@@ -173,7 +173,7 @@ instance 14 call_res(result(fn(i64) -> i64, str)) -> i64
   #100 ident: fn(i64) -> i64 sym 23 f
   #101 call: i64
   #102 number: i64
-  #104 ident: str param sym 24 e slot 12:2
+  #104 false: str
   #107 number: i64
   #108 unary: i64
 instance 15 f(i64) -> i64
@@ -207,7 +207,7 @@ instance 18 call_res(result(fn(i64) -> i64, str)) -> i64
   #100 ident: fn(i64) -> i64 sym 23 f
   #101 call: i64
   #102 number: i64
-  #104 ident: str param sym 24 e slot 12:2
+  #104 false: str
   #107 number: i64
   #108 unary: i64
 instance 19 h(i64) -> i64
@@ -222,6 +222,6 @@ instance 20 call_res(result(fn(i64) -> i64, str)) -> i64
   #100 ident: fn(i64) -> i64 sym 23 f
   #101 call: i64
   #102 number: i64
-  #104 ident: str param sym 24 e slot 12:2
+  #104 false: str
   #107 number: i64
   #108 unary: i64

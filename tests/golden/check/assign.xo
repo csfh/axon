@@ -13,5 +13,5 @@ $ halve = (n) {
   ~ n = n / 2
   ^ n
 }
-$ h = halve(total)
+$ _ = halve(total)
 ^ total

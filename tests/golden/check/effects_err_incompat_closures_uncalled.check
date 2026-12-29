@@ -6,7 +6,7 @@ instance 0 <main>() -> unit
   #62 ident: fn#27 sym 19 mk
   #63 call: <error> -> instance 1
   #64 number: i64
-  #66 ident: <error> param sym 27 f slot 19:12
+  #66 false: <error>
   #70 field: fn#90
   #72 call: unit -> instance 3
   #73 string: str

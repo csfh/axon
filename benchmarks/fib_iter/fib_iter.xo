@@ -13,7 +13,7 @@ $ fib_iter = (n) {
   }
   ~ prev = 0
   ~ curr = 1
-  * i: 2..n {
+  * _: 2..n {
     $ next = prev + curr
     ~ prev = curr
     ~ curr = next
@@ -22,7 +22,7 @@ $ fib_iter = (n) {
 }
 
 ~ acc = 0
-* r: 1..ROUNDS {
+* _: 1..ROUNDS {
   $ n = 40 + (acc % 36)
   ~ acc = (acc + fib_iter(n)) % MOD
 }

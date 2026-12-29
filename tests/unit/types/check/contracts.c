@@ -23,7 +23,7 @@ static void test_clauses_are_bool(void) {
     expect("$ f = (x) [^ . + 1] {\n  ^ x\n}\nf(1)\n", "a '^' postcondition must be bool");
     expect("$ f = (x) [! .] {\n  ? x < 0 {\n    ! 'no'\n  }\n  ^ x\n}\nf(1)\n",
            "a '!' postcondition must be bool, found str");
-    expect("% P [? .x] {\n  ~ x\n}\n$ p = P { x: 1 }\n", "a shape invariant must be bool");
+    expect("% P [? .x] {\n  ~ x\n}\n$ _ = P { x: 1 }\n", "a shape invariant must be bool");
     expect("~ s = 0\n* s < 3 [? s] {\n  ~ s = s + 1\n}\n", "a loop invariant must be bool");
 }
 

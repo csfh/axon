@@ -172,6 +172,7 @@ static void collect_module_exports(resolver_t *r, const xo_module_t *mod) {
                 }
                 exp->is_shape = false;
                 exp->sym = sym_id;
+                r->out->symbols.items[sym_id].used = true;
             }
             if (!map_put(&r->mod_exports[mod->id], name, exp)) {
                 sc_set_oom(r);
@@ -383,6 +384,7 @@ resolve_t resolve_modules(arena_t *arena, const struct module_graph_t *mods,
     }
 
     sc_propagate_fn_captures(&r);
+    sc_report_unused(&r);
     out.fns.items[0].nslots = main_fn.nslots;
     out.fns.items[0].falls_off = sc_walked_completes(&r, 0);
     bool main_opt = sc_report_script_option_shape(&r, &main_fn, out.fns.items[0].falls_off);
@@ -442,6 +444,7 @@ resolve_t resolve_file(arena_t *arena, const ast_t *ast, diag_array_t *diags) {
         sc_pop_scope(&r, file);
     }
     sc_propagate_fn_captures(&r);
+    sc_report_unused(&r);
     out.fns.items[0].nslots = main_fn.nslots;
     out.fns.items[0].falls_off = sc_walked_completes(&r, 0);
     bool main_opt = sc_report_script_option_shape(&r, &main_fn, out.fns.items[0].falls_off);

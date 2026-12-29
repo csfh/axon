@@ -5,5 +5,5 @@ $ make_adder = (n) {
   }
 }
 $ f = make_adder(5)
-$ ok = f(1)
+$ _ = f(1)
 ^ f(|)

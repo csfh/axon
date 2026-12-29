@@ -255,14 +255,17 @@ lookup_t sc_lookup(const resolver_t *r, str_t name, symbol_id_t *out) {
  * function or constant the body could use; see "Namespaces"), that is
  * reported at `name_node`, and the new binding is still made (hiding the
  * old one in this scope) so its uses check against what was written there
- * instead of cascading from the old binding's type.
+ * instead of cascading from the old binding's type. `_` in place of a name gets a symbol
+ * that nothing can find.
  */
 symbol_id_t sc_declare_sym(resolver_t *r, node_id_t name_node, node_id_t decl,
                                bind_kind_t kind, node_id_t fn_value, bool *outer_shadow) {
-    str_t name = sc_ident_name(r->ast, name_node);
+    const ast_node_t *name_at = ast_get(r->ast, name_node);
+    bool ignored = name_at != nullptr && name_at->kind == AST_FALSE;
+    str_t name = ignored ? STR("_") : sc_ident_name(r->ast, name_node);
     symbol_id_t old = SYMBOL_NONE;
-    lookup_t found = sc_lookup(r, name, &old);
-    if (r->scope->file && sc_find_shape_in_mod(r, name) != SHAPE_NONE) {
+    lookup_t found = ignored ? LOOKUP_MISSING : sc_lookup(r, name, &old);
+    if (!ignored && r->scope->file && sc_find_shape_in_mod(r, name) != SHAPE_NONE) {
         REPORT(r, name_node, "'%.*s' is already declared as a shape", STR_ARG(name));
     } else if (found == LOOKUP_FOUND) {
         REPORT(r, name_node, "'%.*s' is already declared (names cannot be shadowed)",
@@ -290,9 +293,10 @@ symbol_id_t sc_declare_sym(resolver_t *r, node_id_t name_node, node_id_t decl,
         .kind = kind,
         .mod_id = UINT32_MAX,
         .global = r->scope->file,
+        .used = ignored,
     };
     if (!array_push(r->arena, &r->out->symbols, symbol) ||
-        !map_put(&r->scope->names, name, (void *)(uintptr_t)id)) {
+        (!ignored && !map_put(&r->scope->names, name, (void *)(uintptr_t)id))) {
         sc_set_oom(r);
         return SYMBOL_NONE;
     }
@@ -549,6 +553,10 @@ void sc_resolve_use(resolver_t *r, node_id_t id) {
                    STR_ARG(name), STR_ARG(name));
         } else {
             r->out->symbol_of[id] = symbol;
+            /* A function that only calls itself is not used. */
+            if (sym->fn_value == NODE_NONE || sym->fn_value != r->fn->fn) {
+                r->out->symbols.items[symbol].used = true;
+            }
             if (sym->fn_value != NODE_NONE && sym->fn_value != r->fn->fn && r->fn->fn != 0) {
                 fn_ref_t ref = {.caller_fn = r->fn->fn, .callee_fn = sym->fn_value};
                 if (!array_push(r->arena, &r->fn_refs, ref)) {
@@ -567,6 +575,7 @@ void sc_resolve_use(resolver_t *r, node_id_t id) {
                    STR_ARG(name), r->contract == CONTRACT_SHAPE ? "shape" : "function");
             break;
         }
+        r->out->symbols.items[symbol].used = true;
         symbol_id_t local_sym = sc_capture_symbol(r, symbol);
         if (local_sym != SYMBOL_NONE) {
             r->out->symbol_of[id] = local_sym;
@@ -600,6 +609,7 @@ void sc_resolve_assign_to(resolver_t *r, node_id_t at, node_id_t record, symbol_
         return;
     }
     r->out->symbol_of[record] = symbol;
+    r->out->symbols.items[symbol].assigned = true;
     r->out->flags[record] |= RESOLVE_F_ASSIGN;
 }
 

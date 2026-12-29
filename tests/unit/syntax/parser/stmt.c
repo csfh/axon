@@ -51,8 +51,13 @@ static void test_ignored_values(void) {
     check_first("$ a = 1, _ = 2, (b, _) = c, _ = 3\n", "");
     check_first("$ _\n", "ignoring a value with '_' requires '='");
     check_first("$ _, a = 1\n", "ignoring a value with '_' requires '='");
+    check_first("* _: 1..3 {\n}\n* _ {\n}\n", "");
+    check_first("| x {\n  $ _ {\n  }\n  ! _ {\n  }\n}\n| y {\n  | {\n  }\n  _ {\n  }\n}\n", "");
+    check_first("& _ = {\n}\n- _ = {\n}\n- _ = t\n", "");
+    check_first("+ _ = f()\n", "spawn expression must be a call");
     static const char *const others[] = {
         "~ _ = 1\n", "# _ = 1\n", "~ a = 1, _ = 2\n", "# A = 1, _ = 2\n", "~ (a, b) = c, _ = 2\n",
+        "| x {\n  % _ {\n  }\n}\n",
     };
     for (size_t i = 0; i < sizeof others / sizeof others[0]; i++) {
         check_first(others[i], "expected identifier");

@@ -14,6 +14,11 @@
 #include "syntax/parser.h"
 #include "types/types.h"
 
+/* True for a name, and for the `_` of what nobody needs. */
+static bool names_or_ignores(const ast_node_t *node) {
+    return node != nullptr && (node->kind == AST_IDENT || node->kind == AST_FALSE);
+}
+
 static void resolve_tuple_pat_decls(resolver_t *r, node_id_t pat_id, bind_kind_t kind) {
     const ast_node_t *pat = ast_get(r->ast, pat_id);
     if (pat == nullptr || pat->kind != AST_TUPLE_PAT) {
@@ -309,7 +314,7 @@ static void resolve_stmt(resolver_t *r, node_id_t id) {
         r->fn->effect_depth--;
         if (is_bound) {
             const ast_node_t *name_node = ast_get(r->ast, node->a);
-            if (name_node != nullptr && name_node->kind == AST_IDENT) {
+            if (names_or_ignores(name_node)) {
                 (void)sc_declare(r, node->a, id, BIND_DOLLAR, NODE_NONE);
             }
         }
@@ -349,7 +354,7 @@ static void resolve_stmt(resolver_t *r, node_id_t id) {
         }
         if (node->a != NODE_NONE) {
             const ast_node_t *name_node = ast_get(r->ast, node->a);
-            if (name_node != nullptr && name_node->kind == AST_IDENT) {
+            if (names_or_ignores(name_node)) {
                 (void)sc_declare(r, node->a, id, BIND_DOLLAR, NODE_NONE);
             }
         }
@@ -399,7 +404,7 @@ static void resolve_stmt(resolver_t *r, node_id_t id) {
         }
         if (is_bound) {
             const ast_node_t *name_node = ast_get(r->ast, node->a);
-            if (name_node != nullptr && name_node->kind == AST_IDENT) {
+            if (names_or_ignores(name_node)) {
                 (void)sc_declare(r, node->a, id, BIND_DOLLAR, NODE_NONE);
             }
         }
@@ -488,7 +493,7 @@ static void resolve_stmt(resolver_t *r, node_id_t id) {
                 const ast_node_t *var_node = ast_get(r->ast, node->a);
                 if (var_node != nullptr && var_node->kind == AST_TUPLE_PAT) {
                     resolve_tuple_pat_decls(r, node->a, BIND_DOLLAR);
-                } else if (var_node != nullptr && var_node->kind == AST_IDENT) {
+                } else if (names_or_ignores(var_node)) {
                     (void)sc_declare(r, node->a, node->a, BIND_DOLLAR, NODE_NONE);
                 }
                 sc_resolve_stmts(r, node->c);
@@ -585,7 +590,7 @@ static void resolve_stmt(resolver_t *r, node_id_t id) {
                     scope_t *bscope = sc_push_scope(r, arm->b, false);
                     if (bscope != nullptr) {
                         const ast_node_t *bind_n = ast_get(r->ast, arm->a);
-                        if (bind_n != nullptr && bind_n->kind == AST_IDENT) {
+                        if (names_or_ignores(bind_n)) {
                             (void)sc_declare(r, arm->a, arm->a, BIND_DOLLAR, NODE_NONE);
                         }
                         sc_resolve_stmts(r, arm->b);
@@ -602,7 +607,7 @@ static void resolve_stmt(resolver_t *r, node_id_t id) {
                 scope_t *bscope = sc_push_scope(r, arm->b, false);
                 if (bscope != nullptr) {
                     const ast_node_t *bind_n = ast_get(r->ast, arm->a);
-                    if (bind_n != nullptr && bind_n->kind == AST_IDENT) {
+                    if (names_or_ignores(bind_n)) {
                         (void)sc_declare(r, arm->a, arm->a, BIND_DOLLAR, NODE_NONE);
                     }
                     sc_resolve_stmts(r, arm->b);

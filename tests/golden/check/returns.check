@@ -11,26 +11,26 @@ instance 0 <main>() -> unit
   #76 function: fn#76
   #84 bind_item: fn#86 $ sym 5 mixed slot 0:5
   #86 function: fn#86
-  #99 bind_item: option(i64) $ sym 13 a slot 0:6
+  #99 bind_item: option(i64)
   #101 ident: fn#4 sym 0 missing
   #102 call: option(i64) -> instance 1
   #103 number: i64
-  #105 bind_item: option(i64) $ sym 14 b slot 0:7
+  #105 bind_item: option(i64)
   #107 ident: fn#17 sym 1 chain
   #108 call: option(i64) -> instance 2
   #109 number: i64
-  #111 bind_item: i64 $ sym 15 c slot 0:8
+  #111 bind_item: i64
   #113 ident: fn#37 sym 2 full
   #114 call: i64 -> instance 3
   #115 number: i64
-  #117 bind_item: i64 $ sym 16 d slot 0:9
+  #117 bind_item: i64
   #119 ident: fn#61 sym 3 forever
   #120 call: i64 -> instance 4
   #121 number: i64
   #123 ident: fn#76 sym 4 none
   #124 call: unit -> instance 5
   #125 number: i64
-  #127 bind_item: bool $ sym 17 g slot 0:10
+  #127 bind_item: bool
   #129 ident: fn#86 sym 5 mixed
   #130 call: bool -> instance 6
   #131 number: i64
@@ -69,11 +69,11 @@ instance 4 forever(i64) -> i64
   #72 ident: i64 sym 9 n
 instance 5 none(i64) -> unit
   #77 ident: i64 param sym 10 n slot 13:0
-  #80 bind_item: i64 ~ sym 11 x slot 13:1
+  #80 bind_item: i64
   #82 ident: i64 sym 10 n
 instance 6 mixed(i64) -> bool
-  #87 ident: i64 param sym 12 n slot 14:0
-  #90 ident: i64 sym 12 n
+  #87 ident: i64 param sym 11 n slot 14:0
+  #90 ident: i64 sym 11 n
   #91 number: i64
   #92 binary: bool
   #95 number: i64

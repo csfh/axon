@@ -224,7 +224,7 @@ instance 7 pretty(button) -> str
   #494 ident: button sym 48 x
   #496 ident: <error> param sym 49 text slot 21:1
   #499 ident: <error> sym 49 text
-  #501 ident: <error> param sym 50 e slot 22:2
+  #501 false: <error>
   #504 string: str
 instance 8 write(button) -> <error>
   #465 ident: button param sym 47 x slot 19:0

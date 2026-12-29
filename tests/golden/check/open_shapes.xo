@@ -12,5 +12,5 @@
   }
 }
 
-$ p = pair{ a: 1, b: 'x', n: 1 }.swap()
-$ q = pair{ a: |, b: 1, n: <i32> 2 }
+$ _ = pair{ a: 1, b: 'x', n: 1 }.swap()
+$ _ = pair{ a: |, b: 1, n: <i32> 2 }

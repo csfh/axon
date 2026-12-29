@@ -11,8 +11,8 @@
 }
 
 $ xs = [1, 2, 3]
-$ first = xs[0]
-$ n = xs.len
+$ _ = xs[0]
+$ _ = xs.len
 $ nested = [[1, 2], [], [3]]
 $ take_list = (ys) {
   ^ ys.len
@@ -28,11 +28,11 @@ $ re = ret_empty(|)
 $ b1 = box{ items: [1, 2], tag: 'ok' }
 $ b2 = box{ items: [] }
 $ pts = [pt{ x: 1, y: 2 }, pt{ x: 3, y: 4 }]
-$ eq1 = xs == [1, 2, 3]
-$ eq2 = nested != [[1]]
-$ eq3 = xs === [1, 2, 3]
-$ eq4 = xs !== [1, 2]
-$ empty_cmp = [] == [1, 2]
+$ _ = xs == [1, 2, 3]
+$ _ = nested != [[1]]
+$ _ = xs === [1, 2, 3]
+$ _ = xs !== [1, 2]
+$ _ = [] == [1, 2]
 ~ ys = [1, 2]
 ~ ys = []
 ^ b1.items[0] + pts[1].y + r1 + re.len + b2.items.len + ys.len

@@ -31,7 +31,7 @@ $ joined = (a, b, k) [
 
 $ positive = (n) {
   ~ yes = |
-  * i: 0..0 {
+  * _: 0..0 {
     ~ yes = n > 0
   }
   ^ yes

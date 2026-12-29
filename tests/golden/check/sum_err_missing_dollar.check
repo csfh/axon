@@ -7,7 +7,7 @@ instance 0 <main>() -> <error>
   #24 number: i64
   #25 number: i64
   #27 ident: result(i64, str) sym 3 r
-  #29 ident: str param sym 4 e slot 3:2
+  #29 false: str
   #32 number: i64
 instance 1 div(i64, i64) -> result(i64, str)
   #5 ident: i64 param sym 1 a slot 1:0

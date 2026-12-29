@@ -2,9 +2,9 @@
 / std/net
 
 | net.connect(80) {
-  $ conn {
+  $ _ {
   }
-  ! e {
+  ! _ {
   }
 }
 | net.connect('localhost:80') {
@@ -13,7 +13,7 @@
     conn.timeout(5)
     conn.accept()
   }
-  ! e {
+  ! _ {
   }
 }
 net.connect('localhost:80').read()

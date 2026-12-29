@@ -6,7 +6,7 @@ fn 0 <main>() -> unit
   slot 4 scope 0 task(i64, never) $ h2
   slot 5 scope 0 i64 $ v1
   slot 6 scope 0 i64 $ v2
-  slot 7 scope 0 i64 $ jb
+  slot 7 scope 0 i64 $ _
   slot 8 scope 0 i64 ~
   block 0 (entry):
     scope.enter 0

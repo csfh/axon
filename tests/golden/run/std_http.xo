@@ -53,7 +53,7 @@ $ body_for = (asked, address) {
 $ serve = (server, n) {
   & r = {
     $ conn = server.accept()
-    * i: 1..n {
+    * _: 1..n {
       $ asked = read_request(conn)
       $ body = body_for(asked, server.address())
       conn.write("HTTP/1.1 {answer(asked)}\r\nContent-Length: {body.len}\r\n\r\n{body}")

@@ -121,7 +121,7 @@ $ palette = (specs) {
       styles.put(parts[0], s)
     }
     ~ codes = util.strs()
-    * (name, s): styles.entries() {
+    * (_, s): styles.entries() {
       ~ codes[] = s.codes()
     }
     ^ codes

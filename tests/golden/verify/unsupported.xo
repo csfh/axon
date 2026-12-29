@@ -36,6 +36,7 @@ $ chatty = (n) [^ . == n] {
 $ unused = (n) [? n > 0] {
   ^ n
 }
+$ _ = unused
 
 $ id = (v) {
   ^ v

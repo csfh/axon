@@ -35,12 +35,12 @@ $ area = (s) {
 
 $ r = div(6, 2)
 $ u = pick(|)
-$ a = area(u)
+$ _ = area(u)
 | r {
   $ v {
     ^ v
   }
-  ! e {
+  ! _ {
     ^ 0
   }
 }

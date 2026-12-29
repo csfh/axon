@@ -18,12 +18,12 @@ $ order_ok = (a, b, c) [
 $ safe_byte_ok = (s, i) [
   ? i >= 0 && i < s.len
 ] {
-  $ b = s[i]
+  $ _ = s[i]
   ^ 0
 }
 
 $ oob_byte_fail = (s, i) {
-  $ b = s[i]
+  $ _ = s[i]
   ^ 0
 }
 
@@ -34,7 +34,7 @@ $ parse_unknown = (s) [
     $ v {
       ^ v
     }
-    ! e {
+    ! _ {
       ^ 0
     }
   }

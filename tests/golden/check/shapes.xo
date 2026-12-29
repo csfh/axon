@@ -25,4 +25,4 @@
 
 $ p = point{ x: 1, y: 2 }
 $ s = segment{ a: p, b: p.move(3, 4) }
-$ total = s.b.sum()
+$ _ = s.b.sum()

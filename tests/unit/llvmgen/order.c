@@ -20,7 +20,7 @@ static void ir_of(const char *list, char *buf, size_t size) {
     arena_t *arena = arena_create(128 * 1024);
     REQUIRE(arena != nullptr);
     char src[256];
-    int n = snprintf(src, sizeof src, "/ std/list\n$ out = list.sort(%s)\n", list);
+    int n = snprintf(src, sizeof src, "/ std/list\n$ _ = list.sort(%s)\n", list);
     REQUIRE(n > 0 && (size_t)n < sizeof src);
     module_graph_t mods = loader_load(arena, "test.xo", str_from_cstr(src), "check");
     REQUIRE(mods.ok);

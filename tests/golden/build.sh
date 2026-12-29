@@ -152,6 +152,7 @@ for name in \
     std_http \
     effect_none_loop \
     ignored \
+    underscore \
     columns \
     closure_result \
     results \
@@ -262,7 +263,7 @@ for case in \
   }
   ^ t
 }
-\$ r = f([1, 2, 3], 1000000000000)
+\$ _ = f([1, 2, 3], 1000000000000)
 ^ 0" \
     "trap_wrapped_base|\$ f = (xs, k, n) {
   ~ t = 0
@@ -271,7 +272,7 @@ for case in \
   }
   ^ t
 }
-\$ r = f([1, 2, 3], -2, 3)
+\$ _ = f([1, 2, 3], -2, 3)
 ^ 0" \
     "trap_wrapped_negative|\$ f = (xs, k, n) {
   ~ t = 0
@@ -280,7 +281,7 @@ for case in \
   }
   ^ t
 }
-\$ r = f([1, 2, 3], 1, 3)
+\$ _ = f([1, 2, 3], 1, 3)
 ^ 0" \
     "trap_wrapped_zero|\$ f = (xs, n, m) {
   ~ t = 0
@@ -289,7 +290,7 @@ for case in \
   }
   ^ t
 }
-\$ r = f([1, 2, 3], 3, 0)
+\$ _ = f([1, 2, 3], 3, 0)
 ^ 0" \
     "trap_column_short_row|\$ make = (n) {
   ~ m = [[0]]
@@ -315,7 +316,7 @@ for case in \
 }
 ~ a = make(80)
 ~ a[30] = [1, 2, 3]
-\$ r = f(a, 80, 0)
+\$ _ = f(a, 80, 0)
 ^ 0" \
     "trap_column_right|\$ make = (n) {
   ~ m = [[0]]
@@ -340,7 +341,7 @@ for case in \
   ^ t
 }
 ~ a = make(80)
-\$ r = f(a, 80, 1)
+\$ _ = f(a, 80, 1)
 ^ 0" \
     "trap_column_left|\$ make = (n) {
   ~ m = [[0]]
@@ -365,7 +366,7 @@ for case in \
   ^ t
 }
 ~ a = make(80)
-\$ r = f(a, 80, 1)
+\$ _ = f(a, 80, 1)
 ^ 0" \
     "trap_column_below|\$ make = (n) {
   ~ m = [[0]]
@@ -390,7 +391,7 @@ for case in \
   ^ t
 }
 ~ a = make(80)
-\$ r = f(a, 80, 0)
+\$ _ = f(a, 80, 0)
 ^ 0" \
     "trap_column_above|\$ make = (n) {
   ~ m = [[0]]
@@ -415,7 +416,7 @@ for case in \
   ^ t
 }
 ~ a = make(80)
-\$ r = f(a, 80, -1)
+\$ _ = f(a, 80, -1)
 ^ 0" \
     "trap_str_oob|\$ s = 'abc'
 ^ s[3]" \
@@ -445,7 +446,7 @@ done
 # Top-level `^` never auto-prints; it infers the process exit code:
 # unit -> 0, int -> value (low 8 bits), anything else -> 1 (with RC release).
 for case in \
-    "exit_implicit_unit|0||\$ x = 1" \
+    "exit_implicit_unit|0||\$ _ = 1" \
     "exit_bare_return|0||^" \
     "exit_int_0|0||^ 0" \
     "exit_int_42|42||^ 42" \
@@ -521,6 +522,7 @@ for name in \
     std_http \
     effect_none_loop \
     ignored \
+    underscore \
     columns \
     shapes_eq_const \
     assign_paths \

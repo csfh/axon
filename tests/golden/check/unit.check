@@ -16,13 +16,13 @@ instance 0 <main>() -> unit
   #65 ident: fn#44 sym 3 pass
   #66 call: unit -> instance 3
   #67 number: i64
-  #69 bind_item: <error> $ sym 10 u slot 0:4
+  #69 bind_item: <error> $ sym 8 u slot 0:4
   #71 ident: fn#4 sym 0 noop
   #72 call: unit -> instance 1
   #73 number: i64
-  #75 bind_item: i64 ~ sym 11 w slot 0:5
+  #75 bind_item: i64 ~ sym 9 w slot 0:5
   #77 number: i64
-  #79 bind_item: i64 assign sym 11 w slot 0:5
+  #79 bind_item: i64 assign sym 9 w slot 0:5
   #81 ident: fn#14 sym 1 early
   #82 call: unit -> instance 2
   #83 number: i64
@@ -31,31 +31,37 @@ instance 0 <main>() -> unit
   #87 ident: fn#4 sym 0 noop
   #88 call: unit -> instance 1
   #89 number: i64
-  #91 ident: fn#30 sym 2 both
-  #92 call: option(i64) -> instance 4
-  #93 number: i64
+  #91 ident: fn#4 sym 0 noop
+  #92 call: <error>
+  #93 ident: <error> sym 8 u
+  #95 ident: fn#4 sym 0 noop
+  #96 call: unit -> instance 1
+  #97 ident: i64 sym 9 w
+  #99 ident: fn#30 sym 2 both
+  #100 call: option(i64) -> instance 4
+  #101 number: i64
 instance 1 noop(i64) -> unit
   #5 ident: i64 param sym 4 n slot 1:0
-  #8 bind_item: i64 ~ sym 5 x slot 1:1
+  #8 bind_item: i64
   #10 ident: i64 sym 4 n
 instance 2 early(i64) -> unit
-  #15 ident: i64 param sym 6 n slot 2:0
-  #18 ident: i64 sym 6 n
+  #15 ident: i64 param sym 5 n slot 2:0
+  #18 ident: i64 sym 5 n
   #19 number: i64
   #20 binary: bool
-  #24 bind_item: i64 ~ sym 7 y slot 2:1
-  #26 ident: i64 sym 6 n
+  #24 bind_item: i64
+  #26 ident: i64 sym 5 n
 instance 3 pass(i64) -> unit
-  #45 ident: i64 param sym 9 n slot 6:0
-  #48 ident: i64 sym 9 n
+  #45 ident: i64 param sym 7 n slot 6:0
+  #48 ident: i64 sym 7 n
   #49 number: i64
   #50 binary: bool
   #53 ident: fn#4 sym 0 noop
   #54 call: unit -> instance 1
-  #55 ident: i64 sym 9 n
+  #55 ident: i64 sym 7 n
 instance 4 both(i64) -> option(i64)
-  #31 ident: i64 param sym 8 n slot 4:0
-  #34 ident: i64 sym 8 n
+  #31 ident: i64 param sym 6 n slot 4:0
+  #34 ident: i64 sym 6 n
   #35 number: i64
   #36 binary: bool
   #40 number: i64

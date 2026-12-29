@@ -6,13 +6,13 @@
 ; though the value is unit, so `pass`, which can also reach its end, is
 ; option-shaped too.
 $ noop = (n) {
-  ~ x = n
+  $ _ = n
 }
 $ early = (n) {
   ? n > 0 {
     ^
   }
-  ~ y = n
+  $ _ = n
 }
 $ both = (n) {
   ? n > 0 {
@@ -32,4 +32,6 @@ $ u = noop(1)
 ~ w = 1
 ~ w = early(2)
 noop(noop(3))
+noop(u)
+noop(w)
 both(1)

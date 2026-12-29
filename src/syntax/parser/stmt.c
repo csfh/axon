@@ -278,8 +278,9 @@ static node_id_t parse_tilde(parser_t *p, uint32_t start) {
  */
 static node_id_t parse_task(parser_t *p, ast_kind_t kind, uint32_t start) {
     node_id_t task = ps_add_node(p, kind, start), body;
-    if (is(p, TOK_IDENT) && peek_n(p, 1) == TOK_EQ) {
-        ps_set_a(p, task, ps_take_ident(p));
+    if ((is(p, TOK_IDENT) || (is(p, TOK_FALSE) && kind != AST_SPAWN)) &&
+        peek_n(p, 1) == TOK_EQ) {
+        ps_set_a(p, task, parse_pat_elem(p));
         ps_advance(p);
     }
     uint32_t close = is(p, TOK_LPAREN) ? ps_skip_nl_from(p, p->pos + 1) : p->pos;
@@ -334,7 +335,7 @@ void ps_check_separator(parser_t *p) {
 }
 
 /*
- * arm = ( leadDollar | leadBang | leadPercent ), ident, block
+ * arm = ( leadDollar | leadBang ), ( ident | "_" ), block | leadPercent, ident, block
  *     | leadColon, block | leadPipe, block | "_", block
  *     | condExprs, block ;
  * condExprs = condExpr, { ",", nl, condExpr } ;
@@ -355,7 +356,7 @@ static node_id_t parse_arm(parser_t *p) {
             return ps_parse_led(p, kind == TOK_COLON ? AST_ARM_COLON : AST_ARM_PIPE, start, ps_parse_block);
         }
         arm = ps_parse_led(p, kind == TOK_DOLLAR ? AST_ARM_DOLLAR : kind == TOK_BANG ? AST_ARM_BANG : AST_ARM_PERCENT,
-                        start, ps_parse_name);
+                        start, kind == TOK_PERCENT ? ps_parse_name : parse_pat_elem);
         ps_set_b(p, arm, ps_parse_block(p));
         return arm;
     }
@@ -477,15 +478,16 @@ node_id_t ps_parse_statement(parser_t *p) {
         }
         return id;
     case TOK_STAR:
-        /* loop = leadStar, ( ( ident | tuplePat ), ":", nl, condExpr | [ condExpr ] ), [ nl, invariantList ], nl, block ; */
+        /* loop = leadStar, ( ( ident | "_" | tuplePat ), ":", nl, condExpr | [ condExpr ] ),
+                  [ nl, invariantList ], nl, block ; */
         id = ps_add_node(p, AST_LOOP, start);
         if (!here(p, TOK_LBRACE) && !ps_at_contract_list(p, CLAUSE_LOOP)) {
             if (is(p, TOK_LPAREN) && looks_like_tuple_pat_before(p, TOK_COLON)) {
                 ps_set_a(p, id, parse_tuple_pat(p));
                 ps_advance(p);
                 ps_skip_nl(p);
-            } else if (is(p, TOK_IDENT) && peek_n(p, 1) == TOK_COLON) {
-                ps_set_a(p, id, ps_take_ident(p));
+            } else if ((is(p, TOK_IDENT) || is(p, TOK_FALSE)) && peek_n(p, 1) == TOK_COLON) {
+                ps_set_a(p, id, parse_pat_elem(p));
                 ps_advance(p);
                 ps_skip_nl(p);
             }

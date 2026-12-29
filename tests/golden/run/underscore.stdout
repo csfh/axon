@@ -1,0 +1,19 @@
+x 9
+y 9
+fine
+checked 0
+even
+failed
+wrong 1
+odd
+checked 0
+nothing can fail here
+after the inner one
+after the inner one
+1
+after
+1
+after the inner one
+checked 0
+err("wrong 5")
+[1, 2]

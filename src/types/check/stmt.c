@@ -691,6 +691,12 @@ static void check_tuple_pat_types(checker_t *k, node_id_t pat_id, type_id_t val_
     ck_set_type(k, pat_id, val_ty);
 }
 
+/* True when `name` is `_`: also nothing may be ignored. */
+static bool ignores(const checker_t *k, node_id_t name) {
+    const ast_node_t *node = ast_get(k->c->ast, name);
+    return node != nullptr && node->kind == AST_FALSE;
+}
+
 /*
  * Checks an expression that is a statement. An error that it can give would be lost without
  * a word. `none` may be ignored, as with `m.remove(k)`.
@@ -1301,7 +1307,7 @@ static void check_effect(checker_t *k, node_id_t id, const ast_node_t *node) {
             ck_saw_unknown(k);
         }
     }
-    if (bound_ty == TYPE_UNIT) {
+    if (bound_ty == TYPE_UNIT && !ignores(k, node->a)) {
         str_t name = ast_node_text(k->c->ast, node->a);
         REPORT(k, id, "cannot bind a value of type unit to '%.*s'", STR_ARG(name));
         bound_ty = TYPE_ERROR;
@@ -1548,7 +1554,7 @@ static void check_join(checker_t *k, node_id_t id, const ast_node_t *node) {
                 ck_saw_unknown(k);
             }
         }
-        if (bound_ty == TYPE_UNIT) {
+        if (bound_ty == TYPE_UNIT && !ignores(k, node->a)) {
             str_t name = ast_node_text(k->c->ast, node->a);
             REPORT(k, id, "cannot bind a value of type unit to '%.*s'", STR_ARG(name));
             bound_ty = TYPE_ERROR;
@@ -1659,7 +1665,7 @@ static void check_join(checker_t *k, node_id_t id, const ast_node_t *node) {
                 wraps_result = true;
             }
         }
-        if (bound_ty == TYPE_UNIT) {
+        if (bound_ty == TYPE_UNIT && !ignores(k, node->a)) {
             str_t name = ast_node_text(k->c->ast, node->a);
             REPORT(k, id, "cannot bind a value of type unit to '%.*s'", STR_ARG(name));
             bound_ty = TYPE_ERROR;

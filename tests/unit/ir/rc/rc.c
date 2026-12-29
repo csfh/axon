@@ -44,6 +44,7 @@ static void test_tuple_get_rc(void) {
                     "  ^ (\"left-{n}\", \"right-{n}\")\n"
                     "}\n"
                     "$ x = mkpair(42).0\n"
+                    "$ _ = x\n"
                     "^ 0\n");
     diag_array_t diags = {0};
     token_array_t toks = lex_file(arena, src, &diags);
@@ -148,7 +149,7 @@ static void test_moves(void) {
     CHECK(count_ops(twice, IR_RETAIN, false) == 1);
     CHECK(count_ops(twice, IR_RELEASE_SLOT, true) == 2);
     /* In a loop the read happens again. There are two copies of it: see bounds/push.c. */
-    const char *loop = "$ f = (n) {\n  $ s = \"a{n}\"\n  ~ l = ['']\n  * i: 0..n {\n"
+    const char *loop = "$ f = (n) {\n  $ s = \"a{n}\"\n  ~ l = ['']\n  * _: 0..n {\n"
                        "    ~ l[] = s\n  }\n  ^ l\n}\n^ f(3).len\n";
     CHECK(count_ops(loop, IR_RETAIN, false) == 2);
 }

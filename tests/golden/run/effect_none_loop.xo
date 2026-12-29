@@ -36,7 +36,7 @@ io.print([unbound(0), unbound(3)])
 
 $ only_fails = (n) {
   & r = {
-    $ x = next(n)
+    $ _ = next(n)
     ! 'always'
   }
   ^ r
@@ -46,7 +46,7 @@ io.print([only_fails(1), only_fails(2), only_fails(5)])
 $ joined = (n) {
   - r = {
     & {
-      $ x = next(n)
+      $ _ = next(n)
       ! 'always'
     }
   }
@@ -56,11 +56,11 @@ io.print([joined(1), joined(2), joined(5)])
 
 $ joined_value = (n) {
   - r = {
-    + child = {
+    + {
       ^ 1
     }
     & {
-      $ x = next(n)
+      $ _ = next(n)
       ! 'always'
     }
   }

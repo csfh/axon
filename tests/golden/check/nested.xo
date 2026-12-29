@@ -23,6 +23,6 @@ $ parity = (n) {
     }
     ^ k * fact(k - 1)
   }
-  $ r = fact(5)
+  $ _ = fact(5)
 }
-$ p = parity(4)
+$ _ = parity(4)

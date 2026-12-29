@@ -53,4 +53,8 @@ $ f = () {
   # INNER = P.name.len
   ^ INNER
 }
-$ used = f()
+$ _ = f()
+
+$ _ = [BYTES_LEN, DEEP_LEN, GIVEN_LEN, OBJECT_LEN, DEEP_OBJECT_LEN, INSIDE, ON_BAD, SUM]
+$ _ = (CAST, IN_SHAPE, IN_OBJECT, SHAPE_PLUS, BYTES_PLUS, OBJECT_PLUS, MIXED_PLUS, LOCATOR_PLUS)
+$ _ = (NAME, SAME)

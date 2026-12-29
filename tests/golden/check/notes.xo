@@ -6,12 +6,12 @@ $ add = (a, b) {
 $ wrap = (x) {
   ^ add(x, 2.5)
 }
-$ one = add(1, 2)
-$ two = wrap(1)
+$ _ = add(1, 2)
+$ _ = wrap(1)
 
 ; Calls with the same argument types share one instance, so this call
 ; adds no note: the note above names the first of them.
-$ three = add(1, 2.5)
+$ _ = add(1, 2.5)
 
 ; Two instances that report the same error at the same place show it
 ; once, with the notes of the first.
@@ -21,8 +21,8 @@ $ pick = (a, b) {
   }
   ^ a
 }
-$ p1 = pick(<i8> 1, 2)
-$ p2 = pick(<i16> 1, 2)
+$ _ = pick(<i8> 1, 2)
+$ _ = pick(<i16> 1, 2)
 
 ; An error the resolve pass reports, here a function that can never
 ; return, belongs to the function, not to one specialization: no notes.
@@ -32,4 +32,4 @@ $ loop = (n) {
 $ start = (n) {
   ^ loop(n)
 }
-$ l = start(1)
+$ _ = start(1)

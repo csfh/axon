@@ -12,7 +12,7 @@ instance 0 <main>() -> unit
   #48 ident: fn#24 sym 18 greet
   #49 call: str -> instance 1
   #50 ident: str sym 19 GREETING
-  #52 bind_item: bool $ sym 23 same slot 11:14
+  #52 bind_item: bool
   #54 ident: person sym 21 p
   #55 field: str
   #57 string: str

@@ -5,7 +5,7 @@ instance 0 <main>() -> <error>
   #18 ident: fn#4 sym 0 make_adder
   #19 call: fn(i64) -> i64 -> instance 1
   #20 number: i64
-  #22 bind_item: <error> $ sym 5 ok slot 0:2
+  #22 bind_item: <error>
   #24 ident: fn(i64) -> i64 sym 4 f
   #25 call: <error>
   #26 number: i64

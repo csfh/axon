@@ -532,6 +532,22 @@ The rules it enforces:
   `Ok` or `Err` when multiple types occur). An unbound block propagates failure
   to the nearest enclosing effect block, as a `!` (or bare `^` for `option`) of
   the enclosing function, or to stderr with exit status 1 at the top level.
+- A name that nothing uses is a compile error: a value, a function, a constant, a
+  module, a loop variable, and what a match or a tuple gives. So is a value that is
+  only ever replaced (`src/types/scope/unused.c`). Parameters may stay unused, since
+  callers decide how many there are, and what a module exports counts as used. `_`
+  stands where a name must be and nobody needs it:
+
+  ```
+  * _: 1..3 { ... }              ; three times
+  * (name, _): pairs { ... }
+  | find(x) {
+    $ _ { ... }                  ; there is one, whichever it is
+    : { ... }
+  }
+  & _ = { ... }                  ; stops at an error, and the program goes on
+  - _ = task                     ; waits, and ignores what it gives
+  ```
 - An error that nothing looks at is a compile error: a call that can fail cannot
   be a statement on its own outside an effect block. `$ _ = f()` ignores what
   `f` gives, whatever it is. In an effect block it still stops at an error, as

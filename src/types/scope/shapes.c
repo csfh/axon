@@ -28,6 +28,7 @@ void sc_resolve_named_struct(resolver_t *r, node_id_t id, const ast_node_t *node
         symbol_id_t msym = SYMBOL_NONE;
         if (sc_lookup(r, mname, &msym) != LOOKUP_MISSING &&
             r->out->symbols.items[msym].kind == BIND_MODULE) {
+            r->out->symbols.items[msym].used = true;
             uint32_t tmod = r->out->symbols.items[msym].mod_id;
             void *raw = nullptr;
             if (tmod < r->mods->modules.len &&
@@ -424,6 +425,8 @@ void sc_resolve_field_assign(resolver_t *r, const ast_node_t *node) {
                 break;
             }
             r->out->symbol_of[root_id] = symbol;
+            /* Others may see the change: lists and maps are references. */
+            r->out->symbols.items[symbol].used = true;
             /*
              * Lists are primitive types: binding a list with `$` makes both the
              * binding and its elements immutable, so `~ xs[0] = v` and `~ xs[] = v`

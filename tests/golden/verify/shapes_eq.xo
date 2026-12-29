@@ -13,4 +13,4 @@ $ same_point = (a, b) [
 }
 
 $ p = point{ x: 3, y: 4 }
-$ r = same_point(p, point{ x: 3, y: 4 })
+$ _ = same_point(p, point{ x: 3, y: 4 })

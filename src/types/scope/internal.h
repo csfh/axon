@@ -341,6 +341,9 @@ enum : uint8_t {
 
 symbol_id_t sc_capture_symbol(resolver_t *r, symbol_id_t target_sym);
 void sc_propagate_fn_captures(resolver_t *r);
+
+/* Reports every name that nothing uses. After the walk, and only if nothing else is wrong. */
+void sc_report_unused(resolver_t *r);
 bool sc_in_namespace(const resolver_t *r, str_t name, symbol_id_t *out);
 symbol_id_t sc_declare_sym(resolver_t *r, node_id_t name_node, node_id_t decl,
                            bind_kind_t kind, node_id_t block, bool *redeclared);

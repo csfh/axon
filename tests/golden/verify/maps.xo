@@ -42,9 +42,9 @@ $ remove_seed_ok = () [
 ] {
   $ m = map.make()
   | m.seed(1, 2) {
-    $ ok_m {
+    $ _ {
     }
-    ! err_s {
+    ! _ {
       ^ _
     }
   }
@@ -186,7 +186,7 @@ $ race_seed_map_unknown = () [
 ] {
   $ m = map.make()
   + h = {
-    $ sd = m.seed(11, 22)
+    $ _ = m.seed(11, 22)
     ^ 0
   }
   $ n = m.len()
@@ -201,7 +201,7 @@ $ spawner_seed_race_map_unknown = () [
   + h = {
     ^ m.len()
   }
-  $ sd = m.seed(11, 22)
+  $ _ = m.seed(11, 22)
   - n = h
   ^ n
 }

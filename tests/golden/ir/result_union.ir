@@ -5,10 +5,9 @@ fn 0 <main>() -> i64
   slot 2 scope 0 fn#61 $ area
   slot 3 scope 0 result(i64, str) $ r
   slot 4 scope 0 union(circle, rect) $ u
-  slot 5 scope 0 f64 $ a
-  slot 6 scope 8 i64 $ v
-  slot 7 scope 9 str $ e
-  slot 8 scope 0 result(i64, str) ~
+  slot 5 scope 8 i64 $ v
+  slot 6 scope 9 str $ _
+  slot 7 scope 0 result(i64, str) ~
   block 0 (entry):
     scope.enter 0
     %0 = const.int i64 6
@@ -20,20 +19,19 @@ fn 0 <main>() -> i64
     store slot 4, %4
     %5 = load union(circle, rect) slot 4
     %6 = call fn 3(%5)
-    store slot 5, %6
     %7 = load result(i64, str) slot 3
-    store slot 8, %7
-    %8 = load result(i64, str) slot 8
+    store slot 7, %7
+    %8 = load result(i64, str) slot 7
     %9 = union.tag result(i64, str) %8
     %10 = const.int ui8 0
     %11 = binop == ui8 %9, %10
     cond_br %11, block 1, block 2
   block 1 (match.ok):
     scope.enter 8
-    %12 = load result(i64, str) slot 8
+    %12 = load result(i64, str) slot 7
     %13 = union.unwrap i64 #0 %12
-    store slot 6, %13
-    %14 = load i64 slot 6
+    store slot 5, %13
+    %14 = load i64 slot 5
     scope.exit 8
     scope.exit 0
     ret %14
@@ -41,9 +39,9 @@ fn 0 <main>() -> i64
     br block 3
   block 3 (match.err):
     scope.enter 9
-    %15 = load result(i64, str) slot 8
+    %15 = load result(i64, str) slot 7
     %16 = union.unwrap str #1 %15
-    store slot 7, %16
+    store slot 6, %16
     %17 = const.int i64 0
     scope.exit 9
     scope.exit 0
