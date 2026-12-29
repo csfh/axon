@@ -1,0 +1,304 @@
+/*
+ * ir/tasks/report.c - Errors for tasks that change lists and maps from outside.
+ */
+
+#include "ir/tasks/internal.h"
+
+#include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "modules/loader.h"
+
+/* The longest name of what is changed that a message says in full. */
+static constexpr size_t MAX_NAME = 64;
+
+/* An instruction that a task runs, or that starts it. */
+typedef struct step_t {
+    uint32_t fn;
+    uint32_t inst;
+    ir_val_t boxes; /* what has the list or map that is changed */
+    uint32_t box;   /* its type, by number */
+} step_t;
+
+typedef array_t(step_t) step_array_t;
+
+typedef struct report_t {
+    arena_t *arena;
+    const ir_module_t *mod;
+    check_t *check;
+    diag_array_t *diags;
+    tasks_t tasks;
+} report_t;
+
+static const ir_inst_t *inst_of(const report_t *r, step_t step) {
+    return &r->mod->fns.items[step.fn].insts.items[step.inst];
+}
+
+/* What changes the list or map in the instruction `in`, which does so itself. */
+static ir_val_t changed_by(const ir_inst_t *in) {
+    switch (in->op) {
+    case IR_LIST_SET:
+        return in->list_set.list;
+    case IR_MAP_PUT:
+    case IR_MAP_REMOVE:
+    case IR_MAP_SEED:
+        return in->map_op.map;
+    default:
+        return in->binop.lhs;
+    }
+}
+
+/* The way from the instruction that starts a task to what changes something. */
+static bool find_steps(report_t *r, flow_t *f, uint32_t spawn, const change_t *change,
+                       step_array_t *steps) {
+    uint32_t fn = f->fn->id;
+    uint32_t inst = spawn;
+    uint32_t callee = f->fn->insts.items[spawn].spawn.target;
+    for (;;) {
+        /* `flow_input` only needs to know the function. */
+        flow_t at = {.t = f->t, .fn = &r->mod->fns.items[fn]};
+        ir_val_t boxes = flow_input(&at, &at.fn->insts.items[inst], callee, change->obj / 2);
+        step_t call = {.fn = fn, .inst = inst, .boxes = boxes, .box = change->box};
+        if (!array_push(r->arena, steps, call)) {
+            return false;
+        }
+        fn = callee;
+        inst = change->inst;
+        callee = change->callee;
+        if (callee == UINT32_MAX) {
+            step_t last = {.fn = fn,
+                           .inst = inst,
+                           .boxes = changed_by(&r->mod->fns.items[fn].insts.items[inst]),
+                           .box = change->box};
+            return array_push(r->arena, steps, last);
+        }
+        change = &f->t->fns[callee].changes.items[change->next];
+    }
+}
+
+/* True if `node` is in a file of the program, not of the standard library. */
+static bool is_own(const report_t *r, node_id_t node) {
+    const module_graph_t *mods = r->check->names.mods;
+    if (node == NODE_NONE || mods == nullptr) {
+        return node != NODE_NONE;
+    }
+    for (size_t i = 0; i < mods->file_spans.len; i++) {
+        const mod_src_span_t *span = &mods->file_spans.items[i];
+        if (node >= span->node_lo && node < span->node_hi) {
+            return span->mod_id >= mods->modules.len || !mods->modules.items[span->mod_id].is_std;
+        }
+    }
+    return true;
+}
+
+/* The name of a field of a shape, or an empty one. */
+static str_t field_name(const ir_module_t *mod, shape_id_t id, uint32_t index) {
+    if (id < mod->shapes->len) {
+        const shape_member_array_t *members = &mod->shapes->items[id].members;
+        for (size_t i = 0; i < members->len; i++) {
+            if (members->items[i].kind == MEMBER_FIELD && members->items[i].field_index == index) {
+                return members->items[i].name;
+            }
+        }
+    }
+    return (str_t){0};
+}
+
+/* Writes how the source calls the value `v` to `out`, or returns false if it has no name. */
+static bool name_value(const ir_module_t *mod, const ir_fn_t *fn, ir_val_t v, char *out,
+                       size_t size, uint32_t depth) {
+    const ir_inst_t *in = nullptr;
+    for (size_t i = 0; i < fn->insts.len && in == nullptr; i++) {
+        in = fn->insts.items[i].result == v ? &fn->insts.items[i] : nullptr;
+    }
+    if (v >= fn->nvalues || in == nullptr || depth > 4) {
+        return false;
+    }
+    int wrote = -1;
+    size_t len = 0;
+    switch (in->op) {
+    case IR_LOAD_SLOT: {
+        const ir_slot_t *slot = &fn->slots.items[in->slot_op.slot];
+        if (slot->name.len == 0) {
+            return false;
+        }
+        wrote = snprintf(out, size, "%.*s", (int)slot->name.len, slot->name.ptr);
+        break;
+    }
+    case IR_FIELD_GET: {
+        str_t field = field_name(mod, in->field_get.shape, in->field_get.field_index);
+        if (field.len == 0 ||
+            !name_value(mod, fn, in->field_get.base, out, size, depth + 1)) {
+            return false;
+        }
+        /* The receiver of a method is '.', and its field '.name'. */
+        len = strcmp(out, ".") == 0 ? 0 : strlen(out);
+        wrote = snprintf(out + len, size - len, ".%.*s", (int)field.len, field.ptr);
+        break;
+    }
+    case IR_LIST_GET:
+        if (!name_value(mod, fn, in->binop.lhs, out, size, depth + 1)) {
+            return false;
+        }
+        len = strlen(out);
+        wrote = snprintf(out + len, size - len, "[..]");
+        break;
+    default:
+        return false;
+    }
+    return wrote > 0 && (size_t)wrote < size - len;
+}
+
+/* Adds a note under the last error. */
+static bool add_note(report_t *r, node_id_t node, const char *message) {
+    diag_array_t one = {0};
+    return types_report(r->arena, &one, r->check->ast, node, "%s", message) &&
+           array_push(r->arena, &r->check->notes,
+                      ((check_note_t){.diag = r->diags->len - 1, .note = one.items[0]}));
+}
+
+/* Adds the note that `fn` is called at `node`. */
+static bool add_call_note(report_t *r, node_id_t node, uint32_t fn_id) {
+    const ir_fn_t *fn = &r->mod->fns.items[fn_id];
+    char text[160];
+    if (fn->name.len > 0) {
+        snprintf(text, sizeof text, "in %.*s, called here", (int)fn->name.len, fn->name.ptr);
+    } else {
+        snprintf(text, sizeof text, "in <fn#%" PRIu32 ">, called here", fn->node);
+    }
+    return add_note(r, node, text);
+}
+
+/* Reports the change at the end of `steps`, once for each place. */
+static bool report_steps(report_t *r, const step_array_t *steps) {
+    /* The place is the last one that is not in the standard library. */
+    size_t at = steps->len - 1;
+    while (at > 0 && !is_own(r, inst_of(r, steps->items[at])->node)) {
+        at--;
+    }
+    step_t step = steps->items[at];
+    node_id_t node = inst_of(r, step)->node;
+    char name[MAX_NAME + 8] = "'";
+    if (name_value(r->mod, &r->mod->fns.items[step.fn], step.boxes, name + 1, MAX_NAME, 0)) {
+        strcat(name, "'");
+    } else {
+        bool is_map = false;
+        for (type_id_t id = 0; id < r->mod->types->types.len; id++) {
+            if (r->tasks.box_of[id] == step.box) {
+                is_map = type_get(r->mod->types, id)->kind == TYPE_KIND_MAP;
+            }
+        }
+        strcpy(name, is_map ? "this map" : "this list");
+    }
+    size_t before = r->diags->len;
+    if (!types_report(r->arena, r->diags, r->check->ast, node,
+                      "a task cannot change %s, because others may use it at the same time; "
+                      "keep it in sync.from(..)",
+                      name)) {
+        return false;
+    }
+    const diag_t *diag = &r->diags->items[before];
+    for (size_t i = 0; i < before; i++) {
+        const diag_t *other = &r->diags->items[i];
+        if (other->offset == diag->offset && strcmp(other->message, diag->message) == 0) {
+            r->diags->len = before;
+            return true;
+        }
+    }
+    /* From there to where the task is started. */
+    uint32_t notes = 0;
+    for (size_t i = at; i-- > 0;) {
+        const ir_inst_t *in = inst_of(r, steps->items[i]);
+        uint32_t next = steps->items[i + 1].fn;
+        /* What only passes on arguments is not in the source. */
+        if (r->mod->fns.items[steps->items[i].fn].is_task_call_wrapper ||
+            notes >= CHECK_MAX_NOTES) {
+            continue;
+        }
+        notes++;
+        if (!(in->op == IR_SPAWN ? add_note(r, in->node, "in a task, started here")
+                                 : add_call_note(r, in->node, next))) {
+            return false;
+        }
+    }
+    /* And if that is in the standard library, on to where the program calls it. */
+    const fn_instance_t *inst = check_instance(r->check, steps->items[0].fn);
+    node_id_t started = inst_of(r, steps->items[0])->node;
+    while (inst != nullptr && !is_own(r, started) && inst->caller != INSTANCE_NONE &&
+           notes < CHECK_MAX_NOTES) {
+        started = inst->called_at;
+        if (is_own(r, started)) {
+            return add_call_note(r, started, inst->id);
+        }
+        inst = check_instance(r->check, inst->caller);
+    }
+    return true;
+}
+
+/* Reports what the tasks change that `fn_id` starts. */
+static bool report_fn(report_t *r, arena_t *scratch, uint32_t fn_id) {
+    const ir_fn_t *fn = &r->mod->fns.items[fn_id];
+    bool starts = false;
+    for (size_t i = 0; i < fn->insts.len && !starts; i++) {
+        starts = fn->insts.items[i].op == IR_SPAWN;
+    }
+    flow_t f;
+    arena_reset(scratch);
+    if (!starts) {
+        return true;
+    }
+    if (!flow_run(&f, &r->tasks, scratch, fn_id)) {
+        return false;
+    }
+    for (uint32_t i = 0; i < fn->insts.len; i++) {
+        const ir_inst_t *in = &fn->insts.items[i];
+        if (in->op != IR_SPAWN || in->spawn.target >= r->mod->fns.len) {
+            continue;
+        }
+        const change_array_t *changes = &r->tasks.fns[in->spawn.target].changes;
+        for (size_t c = 0; c < changes->len; c++) {
+            const change_t *change = &changes->items[c];
+            const objset_t *given = flow_given(&f, in, in->spawn.target, change->obj);
+            bool outside = false;
+            for (uint32_t k = 0; k < given->len && !outside; k++) {
+                outside = flow_may_be(&f, given->items[k], change->box) &&
+                          bitset_test(f.shared, given->items[k]);
+            }
+            step_array_t steps = {0};
+            if (outside && (!find_steps(r, &f, i, change, &steps) || !report_steps(r, &steps))) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+static bool starts_tasks(const ir_module_t *mod) {
+    for (size_t f = 0; f < mod->fns.len; f++) {
+        const ir_fn_t *fn = &mod->fns.items[f];
+        for (size_t i = 0; i < fn->insts.len; i++) {
+            if (fn->insts.items[i].op == IR_SPAWN) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool ir_check_tasks(arena_t *arena, const ir_module_t *mod, check_t *check, diag_array_t *diags) {
+    if (!starts_tasks(mod)) {
+        return true;
+    }
+    report_t r = {.arena = arena, .mod = mod, .check = check, .diags = diags};
+    arena_t *scratch = arena_create(256 * 1024);
+    bool ok = scratch != nullptr && tasks_begin(&r.tasks, arena, mod) &&
+              tasks_summarize(&r.tasks);
+    for (uint32_t i = 0; i < r.tasks.norder && ok; i++) {
+        ok = report_fn(&r, scratch, r.tasks.order[i]);
+    }
+    if (scratch != nullptr) {
+        arena_destroy(scratch);
+    }
+    return ok;
+}

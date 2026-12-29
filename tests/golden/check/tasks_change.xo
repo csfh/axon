@@ -1,0 +1,54 @@
+; Tasks that change lists and maps from outside.
+/ std/io
+/ std/collections/map
+
+; A map that several tasks count in.
+$ hits = map.make()
+$ count = (path) {
+  hits.put(path, 1)
+}
+- {
+  + count('a')
+  + count('b')
+}
+
+; A list in a shape, through a method.
+% bag(items) {
+  ~ items
+}
+@ bag {
+  $ add = (v) {
+    ~ .items[] = v
+  }
+}
+$ filled = bag{ items: [1] }
++ adding = {
+  $ _ = filled.add(2)
+}
+- adding
+
+; A list within a new one, and an entry of a map.
+$ first = (rows) {
+  ~ rows[0][] = 1
+}
+$ row = [0]
++ growing = first([row])
+- growing
++ removing = {
+  $ _ = hits.remove('a')
+}
+- removing
+
+; These are fine: what it reads, makes itself, or gets for itself.
+$ total = (xs) {
+  ~ seen = [0]
+  * x: xs {
+    ~ seen[] = x
+  }
+  ^ seen.len
+}
++ reading = total(row)
++ own = first([[1], [2]])
+- n = reading
+- own
+io.print("{n} {hits.len()} {filled.items.len}")

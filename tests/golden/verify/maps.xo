@@ -1,4 +1,3 @@
-; SMT verification tests for maps, tuples, and options.
 
 / std/collections/map
 
@@ -71,129 +70,6 @@ $ card_spurious_unknown = (m) [
   ^ m.has('b')
 }
 
-$ race_map_unknown = () [
-  ^ . == 1
-] {
-  $ m = map.make()
-  m.put('k', 0)
-  + h = {
-    m.put('k', 99)
-    ^ 0
-  }
-  m.put('k', 1)
-  ~ res = 0
-  | m.get('k') {
-    $ v {
-      ~ res = v
-    }
-    : {
-    }
-  }
-  - h
-  ^ res
-}
-
-$ put_and_read_one = (m) [
-  ^ . == 1
-] {
-  m.put('k', 1)
-  | m.get('k') {
-    $ v {
-      ^ v
-    }
-    : {
-      ^ 0
-    }
-  }
-}
-
-$ modular_race_map_unknown = () [
-  ^ . == 1
-] {
-  $ m = map.make()
-  + h = {
-    m.put('k', 99)
-    ^ 0
-  }
-  $ v = put_and_read_one(m)
-  - h
-  ^ v
-}
-
-$ loop_slot_map_joined_ok = () [
-  ^ . == 1
-] {
-  $ m = map.make()
-  + h0 = {
-    ^ 0
-  }
-  ~ h = h0
-  ~ i = 0
-  * i < 2 {
-    - h
-    + h1 = {
-      m.put('k', 99)
-      ^ 0
-    }
-    ~ h = h1
-    ~ i = i + 1
-  }
-  - h
-  m.put('k', 1)
-  | m.get('k') {
-    $ v {
-      ^ v
-    }
-    : {
-      ^ 0
-    }
-  }
-}
-
-$ loop_list_map_joined_ok = () [
-  ^ . == 1
-] {
-  $ m = map.make()
-  + h0 = {
-    ^ 0
-  }
-  ~ hs = [h0]
-  ~ i = 0
-  * i < 2 {
-    + h1 = {
-      m.put('k', 99)
-      ^ 0
-    }
-    ~ hs[] = h1
-    ~ i = i + 1
-  }
-  * t: hs {
-    - t
-  }
-  m.put('k', 1)
-  | m.get('k') {
-    $ v {
-      ^ v
-    }
-    : {
-      ^ 0
-    }
-  }
-}
-
-$ race_seed_map_unknown = () [
-  ^ . == 0
-] {
-  $ m = map.make()
-  + h = {
-    $ _ = m.seed(11, 22)
-    ^ 0
-  }
-  $ n = m.len()
-  - h
-  ^ n
-}
-
 $ spawner_seed_race_map_unknown = () [
   ^ . == 0
 ] {
@@ -215,9 +91,4 @@ entry_map_fail(em)
 $ cm = map.make()
 cm.put('a', 1)
 card_spurious_unknown(cm)
-race_map_unknown()
-modular_race_map_unknown()
-loop_slot_map_joined_ok()
-loop_list_map_joined_ok()
-race_seed_map_unknown()
 spawner_seed_race_map_unknown()

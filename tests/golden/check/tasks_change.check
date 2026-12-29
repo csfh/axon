@@ -1,0 +1,132 @@
+shape bag
+  ~ field items: open
+  $ method add
+shape bag([i64])
+  ~ field items: [i64]
+  $ method add
+instance 0 <main>() -> unit
+  #14 bind_item: map(str, i64) $ sym 29 hits slot 15:15
+  #17 field: fn#329
+  #19 call: map(str, i64)
+  #21 bind_item: fn#23 $ sym 26 count slot 15:12
+  #23 function: fn#23
+  #35 spawn: task(unit, never)
+  #36 ident: fn#23 sym 26 count
+  #37 call: unit -> instance 1
+  #38 string: str
+  #39 spawn: task(unit, never)
+  #40 ident: fn#23 sym 26 count
+  #41 call: unit -> instance 1
+  #42 string: str
+  #65 bind_item: bag([i64]) $ sym 34 filled slot 15:16
+  #72 list: [i64]
+  #73 number: i64
+  #74 named_struct: bag([i64])
+  #75 spawn: task(unit, never) $ sym 36 adding slot 15:17 -> instance 2
+  #86 join: unit
+  #87 ident: task(unit, never) sym 36 adding
+  #89 bind_item: fn#91 $ sym 27 first slot 15:13
+  #91 function: fn#91
+  #101 bind_item: [i64] $ sym 38 row slot 15:18
+  #103 list: [i64]
+  #104 number: i64
+  #105 spawn: task(unit, never) $ sym 39 growing slot 15:19
+  #107 ident: fn#91 sym 27 first
+  #108 call: unit -> instance 4
+  #109 list: [[i64]]
+  #110 ident: [i64] sym 38 row
+  #111 join: unit
+  #112 ident: task(unit, never) sym 39 growing
+  #113 spawn: task(unit, never) $ sym 41 removing slot 15:20 -> instance 5
+  #124 join: unit
+  #125 ident: task(unit, never) sym 41 removing
+  #127 bind_item: fn#129 $ sym 28 total slot 15:14
+  #129 function: fn#129
+  #149 spawn: task(i64, never) $ sym 45 reading slot 15:21
+  #151 ident: fn#129 sym 28 total
+  #152 call: i64 -> instance 6
+  #153 ident: [i64] sym 38 row
+  #154 spawn: task(unit, never) $ sym 46 own slot 15:22
+  #156 ident: fn#91 sym 27 first
+  #157 call: unit -> instance 4
+  #158 list: [[i64]]
+  #159 list: [i64]
+  #160 number: i64
+  #161 list: [i64]
+  #162 number: i64
+  #163 join: i64 $ sym 47 n slot 15:23
+  #165 ident: task(i64, never) sym 45 reading
+  #166 join: unit
+  #167 ident: task(unit, never) sym 46 own
+  #170 field: fn#181
+  #172 call: unit -> instance 7
+  #173 string: str
+  #179 bind_item: fn#181 $ sym 1 print slot 0:0
+  #181 function: fn#181
+  #191 bind_item: fn#193 $ sym 2 write slot 0:1
+  #193 function: fn#193
+  #208 bind_item: fn#210 $ sym 3 write_range slot 0:2
+  #210 function: fn#210
+  #225 bind_item: fn#227 $ sym 4 hold slot 0:3
+  #227 function: fn#227
+  #235 bind_item: fn#237 $ sym 5 held slot 0:4
+  #237 function: fn#237
+  #245 bind_item: fn#247 $ sym 6 eprint slot 0:5
+  #247 function: fn#247
+  #266 bind_item: fn#268 $ sym 7 read slot 0:6
+  #268 function: fn#268
+  #276 bind_item: fn#278 $ sym 8 read_lines slot 0:7
+  #278 function: fn#278
+  #286 bind_item: fn#288 $ sym 9 is_stdin_tty slot 0:8
+  #288 function: fn#288
+  #299 bind_item: fn#301 $ sym 10 is_stdout_tty slot 0:9
+  #301 function: fn#301
+  #327 bind_item: fn#329 $ sym 18 make slot 11:10
+  #329 function: fn#329
+  #337 bind_item: fn#339 $ sym 19 from_indexed slot 11:11
+  #339 function: fn#339
+instance 1 count(str) -> unit
+  #24 ident: str param sym 30 path slot 16:0
+  #27 ident: map(str, i64) sym 31 hits
+  #30 call: map(str, i64)
+  #31 ident: str sym 30 path
+  #32 number: i64
+instance 2 <task#75>() -> unit
+  #79 bind_item: bag([i64])
+  #81 ident: bag([i64]) sym 35 filled
+  #82 field: fn#56
+  #84 call: bag([i64]) -> instance 3
+  #85 number: i64
+instance 3 bag.add(bag([i64]), i64) -> bag([i64])
+  #57 ident: i64 param sym 33 v slot 18:1
+  #60 receiver: [i64]
+  #62 index: i64
+  #63 ident: i64 sym 33 v
+instance 4 first([[i64]]) -> unit
+  #92 ident: [[i64]] param sym 37 rows slot 20:0
+  #95 ident: [[i64]] sym 37 rows
+  #96 index: [i64]
+  #97 number: i64
+  #98 index: i64
+  #99 number: i64
+instance 5 <task#113>() -> unit
+  #117 bind_item: option(i64)
+  #119 ident: map(str, i64) sym 40 hits
+  #122 call: option(i64)
+  #123 string: str
+instance 6 total([i64]) -> i64
+  #130 ident: [i64] param sym 42 xs slot 22:0
+  #133 bind_item: [i64] ~ sym 43 seen slot 22:1
+  #135 list: [i64]
+  #136 number: i64
+  #138 ident: i64 param sym 44 x slot 23:2
+  #139 ident: [i64] sym 42 xs
+  #142 ident: [i64] sym 43 seen
+  #143 index: i64
+  #144 ident: i64 sym 44 x
+  #146 ident: [i64] sym 43 seen
+  #147 field: i64
+instance 7 print(str) -> unit
+  #182 ident: str param sym 11 x slot 1:0
+  #188 call: unit
+  #189 ident: str sym 11 x

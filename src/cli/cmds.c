@@ -22,6 +22,7 @@
 #include "ir/ir.h"
 #include "ir/lower.h"
 #include "ir/region.h"
+#include "ir/tasks.h"
 #include "llvmgen/hotswap.h"
 #include "llvmgen/llvmgen.h"
 #include "modules/loader.h"
@@ -200,6 +201,15 @@ int xo_cli_cmd_check(int argc, char **argv) {
         xo_cli_print_diags_mods(arena, argv[0], &mods, &diags, nullptr);
         arena_destroy(arena);
         return 1;
+    }
+    if (diags.len == 0 && !check.has_errors && status == 0) {
+        /* What tasks change is only known once it is lowered. */
+        ir_module_t ir = ir_lower(arena, &check);
+        if (ir.oom || (ir.ok && !ir_check_tasks(arena, &ir, &check, &diags))) {
+            fprintf(stderr, "xo check: out of memory\n");
+            arena_destroy(arena);
+            return 1;
+        }
     }
     if (!xo_cli_print_diags_mods(arena, argv[0], &mods, &diags, &check.notes)) {
         fprintf(stderr, "xo check: out of memory\n");

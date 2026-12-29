@@ -24,6 +24,7 @@
 #include "ir/ir.h"
 #include "ir/lower.h"
 #include "ir/region.h"
+#include "ir/tasks.h"
 #include "llvmgen/hotswap.h"
 #include "llvmgen/llvmgen.h"
 #include "modules/loader.h"
@@ -100,6 +101,14 @@ static int lower_program(arena_t *arena, const char *command, const char *path,
             fprintf(stderr, "xo %s: %s\n", command,
                     out_ir->error != nullptr ? out_ir->error : "IR lowering error");
         }
+        return 1;
+    }
+    if (!ir_check_tasks(arena, out_ir, checked, &diags) ||
+        !xo_cli_print_diags_mods(arena, path, &mods, &diags, &checked->notes)) {
+        fprintf(stderr, "xo %s: out of memory\n", command);
+        return 1;
+    }
+    if (diags.len > 0) {
         return 1;
     }
     if (prof != nullptr) {

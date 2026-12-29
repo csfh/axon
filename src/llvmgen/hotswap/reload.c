@@ -15,6 +15,7 @@
 #include "cache/cache.h"
 #include "ir/lower.h"
 #include "ir/region.h"
+#include "ir/tasks.h"
 #include "types/check.h"
 #include "xo_rt.h"
 
@@ -83,6 +84,18 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
     if (!ir.ok) {
         hs_set_err_buf(err_buf, err_cap, ir.oom ? "out of memory lowering IR"
                                              : (ir.error != nullptr ? ir.error : "IR lowering error"));
+        arena_destroy(arena);
+        return false;
+    }
+    if (!ir_check_tasks(arena, &ir, &check, &diags)) {
+        hs_set_err_buf(err_buf, err_cap, "out of memory checking tasks");
+        arena_destroy(arena);
+        return false;
+    }
+    if (diags.len > 0) {
+        const diag_t *d = &diags.items[0];
+        snprintf(err_buf, err_cap, "%s:%" PRIu32 ":%" PRIu32 ": %s",
+                 module_path_for_diag(&mods, d, hs->entry_path), d->line, d->col, d->message);
         arena_destroy(arena);
         return false;
     }

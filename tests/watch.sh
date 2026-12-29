@@ -580,6 +580,51 @@ else
     fail "watch_versions_keep_their_code: out=$(sort -u "$tmp_out") err=$(cat "$tmp_err")"
 fi
 
+# ---- An edit after which a task changes a list from outside ----
+
+change_prog="$tmp_dir/change_live.xo"
+write_change_prog() {
+    cat <<EOF >"$change_prog.new"
+/ std/io
+/ std/time
+
+\$ look = (xs) {
+  $1
+}
+\$ xs = [1, 2]
+* {
+  + task = look(xs)
+  - n = task
+  io.print("change {n}")
+  time.sleep_ms(20)
+}
+EOF
+    mv "$change_prog.new" "$change_prog"
+}
+write_change_prog '^ xs.len'
+XO_CACHE_DIR="$tmp_cache" "$BIN" run --watch "$change_prog" >"$tmp_out" 2>"$tmp_err" &
+cpid=$!
+waited=0
+while [ "$waited" -lt 100 ] && ! grep -q '^change 2$' "$tmp_out" 2>/dev/null; do
+    sleep 0.05
+    waited=$((waited + 1))
+done
+write_change_prog '~ xs[] = 3
+  ^ xs.len'
+waited=0
+while [ "$waited" -lt 100 ] && ! grep -q "change_live.xo:5:3: a task cannot change 'xs'" "$tmp_err"; do
+    sleep 0.05
+    waited=$((waited + 1))
+done
+kill -TERM "$cpid" 2>/dev/null
+wait "$cpid"
+if grep -q "change_live.xo:5:3: a task cannot change 'xs'" "$tmp_err" &&
+    ! grep -qv '^change 2$' "$tmp_out"; then
+    pass watch_refuses_task_changes
+else
+    fail "watch_refuses_task_changes: out=$(sort -u "$tmp_out") err=$(cat "$tmp_err")"
+fi
+
 if [ "$failures" -ne 0 ]; then
     printf '%d watch test(s) failed\n' "$failures" >&2
     exit 1

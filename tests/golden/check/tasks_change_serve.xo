@@ -1,0 +1,19 @@
+; A web server answers each request in a task.
+/ std/collections/map
+/ std/http
+/ std/io
+
+$ hits = map.make()
+$ count = (path) {
+  hits.put(path, 1)
+  ^ hits.len()
+}
+$ served = http.serve('127.0.0.1:0', (req) {
+  ^ http.reply(200, "{count(req.path)}")
+})
+| served {
+  $ _ {}
+  ! e {
+    io.print(e)
+  }
+}

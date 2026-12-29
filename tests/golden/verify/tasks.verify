@@ -1,111 +1,18 @@
-ok      main: 5 obligations
+ok      main: 4 obligations
 ok      positive_work(i64): 1 obligation
 ok      call_task_post(i64): 2 obligations
 ok      inc_pos(i64): 1 obligation
 ok      fallible_task(i64): 2 obligations
 ok      join_block_ok(i64): 3 obligations
 ok      checked_div(i64, i64): 5 obligations
-unknown racy_list_task()
-  tasks.xo:95: postcondition of 'racy_list_task': ^ . == 1, at tasks.xo:104: cannot be proven; it depends on a list concurrently written by a task
-ok      set0([i64], i64): 2 obligations
 unknown nested_child_fail()
-  tasks.xo:109: postcondition of 'nested_child_fail': ^ . == 1, at tasks.xo:123: cannot be proven; it depends on the result of a task
-  tasks.xo:109: postcondition of 'nested_child_fail': ^ . == 1, at tasks.xo:120: cannot be proven; it depends on the result of a task
+  tasks.xo:86: postcondition of 'nested_child_fail': ^ . == 1, at tasks.xo:100: cannot be proven; it depends on the result of a task
+  tasks.xo:86: postcondition of 'nested_child_fail': ^ . == 1, at tasks.xo:97: cannot be proven; it depends on the result of a task
 unknown spawner_writes_before_join()
-  tasks.xo:130: postcondition of 'spawner_writes_before_join': ^ . == 1, at tasks.xo:138: cannot be proven; it depends on a list concurrently written while a task runs
-unknown sibling_writes_list()
-  tasks.xo:143: postcondition of 'sibling_writes_list': ^ . == 1, at tasks.xo:155: cannot be proven; it depends on a list concurrently written while a task runs
+  tasks.xo:107: postcondition of 'spawner_writes_before_join': ^ . == 1, at tasks.xo:115: cannot be proven; it depends on a list concurrently written while a task runs
 unknown inner_bounds_race()
-  tasks.xo:162: index is in bounds: cannot be proven; it depends on a list concurrently written while a task runs
+  tasks.xo:122: index is in bounds: cannot be proven; it depends on a list concurrently written while a task runs
 ok      write_after_join_ok(): 3 obligations
-unknown spawner_writes_over_live_task()
-  tasks.xo:191: postcondition of 'spawner_writes_over_live_task': ^ . == 1, at tasks.xo:201: cannot be proven; it depends on a list concurrently written by a task
-unknown second_task_reads_live_writer()
-  tasks.xo:206: postcondition of 'second_task_reads_live_writer': ^ . == 1, at tasks.xo:219: cannot be proven; it depends on a list concurrently written by a task
-unknown push_race_live_task()
-  tasks.xo:224: postcondition of 'push_race_live_task': ^ . == 4, at tasks.xo:234: cannot be proven; it depends on a list concurrently written by a task
-ok      push_val([i64], i64): 1 obligation
-unknown toctou_live_writer()
-  tasks.xo:239: postcondition of 'toctou_live_writer': ^ . == 1, at tasks.xo:249: cannot be proven; it depends on a list concurrently written by a task
-unknown two_deep_helper_live_writer()
-  tasks.xo:271: postcondition of 'two_deep_helper_live_writer': ^ . == 1, at tasks.xo:277: cannot be proven; it depends on a list concurrently written by a task
-ok      spawn_writer_outer([i64]): 1 obligation
-ok      spawn_writer_inner([i64]): 1 obligation
-ok      two_deep_helper_joined_ok(): 4 obligations
-ok      write_after_writer_join_ok(): 4 obligations
-ok      disjoint_list_live_writer_ok(): 4 obligations
-unknown spawn_in_loop_race()
-  tasks.xo:324: postcondition of 'spawn_in_loop_race': ^ . == 1, at tasks.xo:336: cannot be proven; it depends on a list concurrently written by a task
-unknown spawn_in_loop_helper_race()
-  tasks.xo:340: postcondition of 'spawn_in_loop_helper_race': ^ . == 1, at tasks.xo:350: cannot be proven; it depends on a list concurrently written by a task
-ok      spawn_in_loop_joined_ok(): 4 obligations
-ok      spawn_in_loop_jb_ok(): 4 obligations
-unknown modular_post_small_race()
-  tasks.xo:417: a call of 'set_and_read': it calls a function that reads a list concurrently written by a task
-  tasks.xo:410: postcondition of 'modular_post_small_race': ^ . == 1, at tasks.xo:419: cannot be proven; it depends on a list concurrently written by a task
-ok      set_and_read([i64]): 3 obligations
-unknown modular_post_rec_race()
-  tasks.xo:430: a call of 'rec_set_and_read': it calls a function that reads a list concurrently written by a task
-  tasks.xo:423: postcondition of 'modular_post_rec_race': ^ . == 1, at tasks.xo:432: cannot be proven; it depends on a list concurrently written by a task
-ok      rec_set_and_read([i64], i64): 5 obligations
-unknown modular_no_post_caller_race()
-  tasks.xo:441: a call of 'set_and_read': it calls a function that reads a list concurrently written by a task
-ok      modular_post_disjoint_ok(): 3 obligations
-ok      ret_handle_joined_ok(): 3 obligations
-unknown spawn_writer_handle([i64])
-  tasks.xo:86: precondition of 'set0': ? xs.len > 0, called at tasks.xo:462: cannot be proven; the counterexample did not fail when run
-unknown ret_handle_race()
-  tasks.xo:480: postcondition of 'ret_handle_race': ^ . == 1, at tasks.xo:487: cannot be proven; it depends on a list concurrently written by a task
-ok      zero_trip_loop_ok(): 4 obligations
-ok      zero_trip_param_ok(i64): 4 obligations
-ok      zero_trip_modular_ok(): 4 obligations
-ok      disjoint_branch_spawn_ok(bool): 5 obligations
-ok      disjoint_branch_join_ok(bool): 5 obligations
-unknown param_loop_may_run_race(i64)
-  tasks.xo:576: postcondition of 'param_loop_may_run_race': ^ . == 1, at tasks.xo:588: cannot be proven; it depends on a list concurrently written by a task
-unknown cond_spawn_modular_race(bool)
-  tasks.xo:600: a call of 'set_and_read': cannot be proven; it calls a function that reads a list concurrently written by a task
-  tasks.xo:592: postcondition of 'cond_spawn_modular_race': ^ . == 1, at tasks.xo:601: cannot be proven; it depends on a list concurrently written by a task
-unknown header_side_effect_spawn_race()
-  tasks.xo:614: postcondition of 'header_side_effect_spawn_race': ^ . == 1, at tasks.xo:623: cannot be proven; it depends on a list concurrently written by a task
-ok      spawn_and_false([i64]): 1 obligation
-unknown concurrent_pusher_list_loop_race()
-  tasks.xo:627: postcondition of 'concurrent_pusher_list_loop_race': ^ . == 1, at tasks.xo:645: cannot be proven; it depends on a list concurrently written by a task
-ok      cond_spawn_join_same_path_ok(bool): 4 obligations
-ok      cond_spawn_then_join_always_ok(bool): 4 obligations
-ok      list_handle_joined_ok(): 5 obligations
-ok      shape_handle_joined_ok(): 4 obligations
-unknown cond_spawn_join_wrong_path_race(bool)
-  tasks.xo:728: postcondition of 'cond_spawn_join_wrong_path_race': ^ . == 1, at tasks.xo:747: cannot be proven; it depends on a list concurrently written by a task
-unknown reassigned_handle_dropped_race(bool)
-  tasks.xo:751: postcondition of 'reassigned_handle_dropped_race': ^ . == 1, at tasks.xo:768: cannot be proven; it depends on a list concurrently written by a task
-unknown list_handle_partial_join_race()
-  tasks.xo:772: postcondition of 'list_handle_partial_join_race': ^ . == 1, at tasks.xo:786: cannot be proven; it depends on a list concurrently written by a task
-ok      loop_named_joined_after_ok(): 4 obligations
-ok      loop_named_h0_writer_ok(): 5 obligations
-ok      loop_ret_handle_joined_ok(): 4 obligations
-ok      mk_writer_task([i64]): 1 obligation
-ok      loop_handles_list_joined_ok(): 5 obligations
-unknown loop_named_overwrite_no_join_race()
-  tasks.xo:909: postcondition of 'loop_named_overwrite_no_join_race': ^ . == 1, at tasks.xo:928: cannot be proven; it depends on a list concurrently written by a task
-unknown loop_named_cond_join_in_loop_race(bool)
-  tasks.xo:932: postcondition of 'loop_named_cond_join_in_loop_race': ^ . == 1, at tasks.xo:954: cannot be proven; it depends on a list concurrently written by a task
-unknown loop_named_cond_join_after_race(bool)
-  tasks.xo:958: postcondition of 'loop_named_cond_join_after_race': ^ . == 1, at tasks.xo:980: cannot be proven; it depends on a list concurrently written by a task
-unknown loop_named_missing_join_after_race()
-  tasks.xo:984: postcondition of 'loop_named_missing_join_after_race': ^ . == 1, at tasks.xo:1003: cannot be proven; it depends on a list concurrently written by a task
-unknown loop_ret_helper_leaks_extra_race()
-  tasks.xo:1007: postcondition of 'loop_ret_helper_leaks_extra_race': ^ . == 1, at tasks.xo:1023: cannot be proven; it depends on a list concurrently written by a task
-ok      mk_writer_leaks_extra([i64]): 2 obligations
-unknown loop_list_overwritten_before_join_race()
-  tasks.xo:1027: postcondition of 'loop_list_overwritten_before_join_race': ^ . == 1, at tasks.xo:1051: cannot be proven; it depends on a list concurrently written by a task
-unknown loop_list_cond_join_race(bool)
-  tasks.xo:1055: postcondition of 'loop_list_cond_join_race': ^ . == 1, at tasks.xo:1078: cannot be proven; it depends on a list concurrently written by a task
-unknown loop_list_break_join_race(bool)
-  tasks.xo:1082: postcondition of 'loop_list_break_join_race': ^ . == 1, at tasks.xo:1106: cannot be proven; it depends on a list concurrently written by a task
-unknown loop_list_cond_push_race(bool)
-  tasks.xo:1110: postcondition of 'loop_list_cond_push_race': ^ . == 1, at tasks.xo:1133: cannot be proven; it depends on a list concurrently written by a task
-unknown loop_list_partial_bound_race()
-  tasks.xo:1137: postcondition of 'loop_list_partial_bound_race': ^ . == 1, at tasks.xo:1160: cannot be proven; it depends on a list concurrently written by a task
-  tasks.xo:1155: index is in bounds: cannot be proven; it depends on a value a loop changes, which no invariant describes
-37 ok, 0 failed, 34 unknown
+ok      handed_over(): 2 obligations
+ok      set_first([i64], i64): 3 obligations
+10 ok, 0 failed, 3 unknown
