@@ -1,0 +1,98 @@
+; Functions take each other's place, wherever they come from.
+/ std/io
+% op {
+  $ pair
+}
+$ dbl = (x) {
+  ^ x * 2
+}
+$ add = (n) {
+  ^ (x) {
+    ^ x + n
+  }
+}
+$ pick = (c, a, b) {
+  ? c {
+    ^ a
+  }
+  ^ b
+}
+$ named = (n, f) {
+  ^ (n, f)
+}
+
+; Tuples that have a name already, or come from a call or a field.
+$ a = ("dbl", dbl)
+$ b = ("add", add(3))
+$ c = op{ pair: ("inc", add(1)) }
+~ ops = [a, b, named("nine", add(9))]
+~ ops[] = c.pair
+* (name, f): ops {
+  io.print("{name} {f(5)}")
+}
+
+; Tuples in tuples.
+~ nested = [(1, ("d", dbl))]
+~ nested[] = (2, b)
+* (n, (name, f)): nested {
+  io.print("{n} {name} {f(6)}")
+}
+
+; From calls: in a branch, a list, a string and a task.
+~ f = pick(1 > 2, dbl, add(4))
+io.print(f(1))
+? f(1) == 5 {
+  ~ f = dbl
+}
+io.print(f(1))
+$ fs = [pick(1 < 2, dbl, add(4)), add(2)]
+io.print("{fs[0](7)} {fs[1](7)}")
+$ run = (f, x) {
+  ^ f(x)
+}
++ t = run(fs[1], 40)
+- got = t
+io.print("{got} {run(pick(1 < 2, add(5), dbl), 1)}")
+
+; Functions that are kept themselves, and are given functions.
+$ once = (f, x) {
+  ^ f(x)
+}
+$ again = (f, x) {
+  ^ f(f(x))
+}
+* do: [once, again] {
+  io.print("{do(dbl, 3)} {do(add(10), 3)} {do(fs[0], 1)}")
+}
+
+; Two types of tuples from one function.
+$ (_, g) = named(1, dbl)
+$ (_, h) = named("s", (x) {
+  ^ "{x}!"
+})
+io.print("{g(8)} {h(8)} {h('s')}")
+
+; A field that gets its functions in two other functions.
+% slot {
+  ~ run
+}
+$ text = (n) {
+  ^ (x) {
+    ^ "{n}<{x}>"
+  }
+}
+* show: [text("a")] {
+  io.print("{show(1)} {show('s')}")
+}
+$ first = (n) {
+  $ grow = (x) {
+    ^ x + n
+  }
+  ^ slot{ run: grow }
+}
+$ second = () {
+  ^ slot{ run: dbl }
+}
+$ p = first(2)
+$ q = second()
+io.print("{p.run(3)} {q.run(3)}")

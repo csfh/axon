@@ -248,8 +248,7 @@ static probe_t emit_probe(table_fn_t *t, bool want_free_slot) {
 
 static void release(table_fn_t *t, type_id_t ty, LLVMValueRef entry, uint64_t off) {
     gen_t *g = t->g;
-    if (!lg_type_is_rc_cap_raw(g->ir->types, g->ir->shapes, g->ir->shape_field_types,
-                               g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes, ty, 0)) {
+    if (!lg_type_is_rc_cap_raw(g->ir->types, g->ir->shapes, g->ir->shape_field_types, ty, 0)) {
         return;
     }
     LLVMValueRef val =
@@ -257,7 +256,7 @@ static void release(table_fn_t *t, type_id_t ty, LLVMValueRef entry, uint64_t of
                          : LLVMBuildLoad2(g->builder, lg_llvm_type_of(g, ty),
                                           byte_ptr(g, entry, off), "dropped");
     lg_emit_rc_op_raw(g->ctx, g->mod, g->builder, g->ir->types, g->ir->shapes,
-                      g->ir->shape_field_types, g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes, ty,
+                      g->ir->shape_field_types, ty,
                       val, false);
 }
 

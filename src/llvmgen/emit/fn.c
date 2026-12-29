@@ -563,8 +563,6 @@ llvmgen_result_t llvmgen_emit(arena_t *arena, const ir_module_t *ir, const char 
     res.types = ir->types;
     res.shapes_ir = ir->shapes;
     res.shape_field_types = ir->shape_field_types;
-    res.cap_fn_nodes = ir->cap_fn_nodes;
-    res.n_cap_fn_nodes = ir->n_cap_fn_nodes;
     res.shapes = g.shape_descs;
     res.nshapes = g.nshape_descs;
     res.ok = true;

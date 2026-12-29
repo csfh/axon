@@ -93,10 +93,10 @@ instance 0 <main>() -> unit
   #76 call: <error>
   #78 field: fn#850
   #80 call: <error>
-  #81 list: [(i64, fn#19)]
-  #82 tuple: (i64, fn#19)
+  #81 list: [(i64, fn(i64) -> i64)]
+  #82 tuple: (i64, fn(i64) -> i64)
   #83 number: i64
-  #84 ident: fn#19 sym 86 inc
+  #84 ident: fn(i64) -> i64 sym 86 inc
   #85 tuple: (i64, fn#19)
   #86 number: i64
   #87 ident: fn#19 sym 86 inc
@@ -137,10 +137,10 @@ instance 0 <main>() -> unit
   #148 call: <error>
   #150 field: fn#867
   #152 call: <error>
-  #153 list: [(i64, fn#19)]
-  #154 tuple: (i64, fn#19)
+  #153 list: [(i64, fn(i64) -> i64)]
+  #154 tuple: (i64, fn(i64) -> i64)
   #155 number: i64
-  #156 ident: fn#19 sym 86 inc
+  #156 ident: fn(i64) -> i64 sym 86 inc
   #159 field: fn#661
   #161 call: <error>
   #163 field: fn#867
@@ -375,13 +375,13 @@ instance 0 <main>() -> unit
   #585 field: fn#661
   #587 call: <error>
   #588 ident: fn#574 sym 89 in_order
-  #589 call: <error> -> instance 16
+  #589 call: <error> -> instance 22
   #590 list: [fn(i64) -> i64]
   #591 ident: fn(i64) -> i64 sym 86 inc
   #594 field: fn#661
   #596 call: <error>
   #598 field: fn#901
-  #600 call: collection([[fn(i64) -> i64]]) -> instance 17
+  #600 call: collection([[fn(i64) -> i64]]) -> instance 23
   #601 list: [[fn(i64) -> i64]]
   #602 list: [fn(i64) -> i64]
   #603 ident: fn(i64) -> i64 sym 86 inc
@@ -664,3 +664,12 @@ instance 21 len([i64]) -> i64
   #812 ident: [i64] param sym 76 xs slot 48:0
   #815 ident: [i64] sym 76 xs
   #816 field: i64
+instance 22 in_order([fn(i64) -> i64]) -> <error>
+  #575 ident: [fn(i64) -> i64] param sym 108 xs slot 60:0
+  #579 field: fn#867
+  #581 call: <error>
+  #582 ident: [fn(i64) -> i64] sym 108 xs
+instance 23 from([[fn(i64) -> i64]]) -> collection([[fn(i64) -> i64]])
+  #902 ident: [[fn(i64) -> i64]] param sym 22 xs slot 12:0
+  #910 ident: [[fn(i64) -> i64]] sym 22 xs
+  #911 named_struct: collection([[fn(i64) -> i64]])

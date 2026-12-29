@@ -73,6 +73,7 @@ type_id_t ck_check_interp_string(checker_t *k, node_id_t id) {
         uint32_t saved_count = inst->count;
         type_id_t *saved_types = inst->types;
         instance_id_t *saved_targets = inst->targets;
+        fn_conv_array_t saved_convs = inst->convs;
         diag_array_t saved_diags = inst->diags;
         bool saved_in_hole = k->in_hole;
 
@@ -100,6 +101,7 @@ type_id_t ck_check_interp_string(checker_t *k, node_id_t id) {
         inst->count = (uint32_t)hn;
         inst->types = ht->types;
         inst->targets = ht->targets;
+        inst->convs = (fn_conv_array_t){0};
         inst->diags = hole_diags;
 
         type_id_t hty = ck_check_expr(k, p->hole_expr);
@@ -134,6 +136,8 @@ type_id_t ck_check_interp_string(checker_t *k, node_id_t id) {
         inst->count = saved_count;
         inst->types = saved_types;
         inst->targets = saved_targets;
+        ht->convs = inst->convs;
+        inst->convs = saved_convs;
         inst->diags = saved_diags;
         k->in_hole = saved_in_hole;
 

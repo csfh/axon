@@ -1,0 +1,3 @@
+tests/golden/check/closures_err_types.xo:12:10: error: mismatched function argument type: str, expected i64
+tests/golden/check/closures_err_types.xo:13:15: error: function returns i64, expected str
+tests/golden/check/closures_err_types.xo:16:10: error: incompatible function return types: i64 and str

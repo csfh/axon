@@ -157,8 +157,8 @@ static type_id_t check_deciding_value(checker_t *k, str_t name, node_id_t value,
                STR_ARG(name));
         return TYPE_ERROR;
     }
-    if (type_fn_node(&k->c->types, type) != NODE_NONE) {
-        type = ck_wrap_escaping_closure(k, value, type, hint);
+    if (ck_has_known_fn(&k->c->types, type)) {
+        type = ck_keep_fns(k, value, type, hint);
     }
     if (type == TYPE_UNKNOWN) {
         ck_saw_unknown(k);
@@ -210,21 +210,23 @@ type_id_t ck_check_field_value(checker_t *k, shape_id_t sid, const shape_member_
     if (vty == TYPE_ERROR) {
         return TYPE_ERROR;
     }
-    if (ck_is_callable_type(&k->c->types, vty)) {
-        if (type_fn_node(&k->c->types, vty) != NODE_NONE) {
-            type_id_t wrapped = ck_wrap_escaping_closure(k, val_id, vty, ft);
-            if (wrapped == TYPE_ERROR) {
-                if (ft == TYPE_UNKNOWN) {
-                    set_field_type(k, sid, fi, TYPE_ERROR);
-                }
-                return TYPE_ERROR;
+    if (ck_has_known_fn(&k->c->types, vty)) {
+        vty = ck_keep_fns_in(k, mem->decl, val_id, vty, ft);
+        if (vty == TYPE_ERROR) {
+            if (ft == TYPE_UNKNOWN) {
+                set_field_type(k, sid, fi, TYPE_ERROR);
             }
-            if (wrapped == TYPE_UNKNOWN) {
-                ck_saw_unknown(k);
-                return TYPE_UNKNOWN;
-            }
-            vty = wrapped;
+            return TYPE_ERROR;
         }
+        if (vty == TYPE_UNKNOWN) {
+            ck_saw_unknown(k);
+            return TYPE_UNKNOWN;
+        }
+    }
+    if (ck_replaces_fn(k, val_id, mem->decl, ft, vty)) {
+        return TYPE_ERROR;
+    }
+    if (ck_is_callable_type(&k->c->types, vty)) {
         if (ft == TYPE_UNKNOWN) {
             set_field_type(k, sid, fi, vty);
             k->field_progress = true;

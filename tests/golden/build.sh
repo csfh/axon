@@ -148,6 +148,8 @@ for name in \
     closures_captured \
     closures_versions \
     closures_recursive \
+    closures_types \
+    closures_places \
     std_fs_write \
     std_math \
     std_json \
@@ -521,6 +523,8 @@ for name in \
     closures_captured \
     closures_versions \
     closures_recursive \
+    closures_types \
+    closures_places \
     std_fs_write \
     std_math \
     std_json \

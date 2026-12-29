@@ -56,6 +56,16 @@ void ck_check_assign_types(checker_t *k, node_id_t at, symbol_id_t symbol, type_
     if (type_is_sentinel(target) || type_is_sentinel(value) || target == value) {
         return;
     }
+    const ast_node_t *assign = ast_get(k->c->ast, at);
+    if (type_is_tuple(&k->c->types, target) && type_is_tuple(&k->c->types, value) &&
+        assign != nullptr && assign->b != NODE_NONE &&
+        (ck_has_known_fn(&k->c->types, target) || ck_has_known_fn(&k->c->types, value))) {
+        value = ck_keep_fns(k, assign->b, value, target);
+        target = ck_kept_type(k, at, target, value);
+        if (type_is_sentinel(target) || type_is_sentinel(value)) {
+            return;
+        }
+    }
     type_id_t sunified = ck_unify_shape_types(k, at, target, value);
     if (sunified != TYPE_NONE && sunified != TYPE_ERROR) {
         const symbol_t *sym = &k->c->names.symbols.items[symbol];
@@ -91,7 +101,7 @@ void ck_check_assign_types(checker_t *k, node_id_t at, symbol_id_t symbol, type_
                 const ast_node_t *stmt = ast_get(k->c->ast, at);
                 node_id_t rhs = stmt != nullptr ? stmt->b : NODE_NONE;
                 if (rhs != NODE_NONE) {
-                    (void)ck_coerce_expr_to_closure(k, rhs, value, unwrapped);
+                    (void)ck_keep_fns(k, rhs, value, unwrapped);
                 }
             }
             return;
@@ -326,6 +336,14 @@ static void check_block_branch(checker_t *k, node_id_t block_id) {
     k->joined_syms.len = saved_len;
 }
 
+/* Makes the function that the checked expression `expr` is one of the type `closure`. */
+static void keep_checked(checker_t *k, node_id_t expr, type_id_t closure) {
+    type_id_t type = check_type_of(k->c, k->inst->id, expr);
+    if (type_fn_node(&k->c->types, type) != NODE_NONE) {
+        (void)ck_keep_fns(k, expr, type, closure);
+    }
+}
+
 static void add_exit_to_list(checker_t *k, effect_exit_array_t *list, bool *saw_err,
                              bool *saw_unk, node_id_t at_id, node_id_t expr_id,
                              type_id_t ty) {
@@ -349,14 +367,16 @@ static void add_exit_to_list(checker_t *k, effect_exit_array_t *list, bool *saw_
     type_id_t hint = TYPE_NONE;
     for (size_t i = 0; i < list->len; i++) {
         type_id_t uw = ck_unwrap_pending(k, list->items[i].type);
-        if (type_is_closure(&k->c->types, uw)) {
+        if (type_is_closure(&k->c->types, uw) ||
+            (type_is_tuple(&k->c->types, uw) && type_is_tuple(&k->c->types, ty))) {
             hint = uw;
             break;
         }
     }
-    if (type_fn_node(&k->c->types, ty) != NODE_NONE &&
-        ck_fn_has_captures(k, type_fn_node(&k->c->types, ty))) {
-        ty = ck_wrap_escaping_closure(k, expr_id != NODE_NONE ? expr_id : at_id, ty, hint);
+    if (type_is_tuple(&k->c->types, ty) ||
+        (type_fn_node(&k->c->types, ty) != NODE_NONE &&
+         ck_fn_has_captures(k, type_fn_node(&k->c->types, ty)))) {
+        ty = ck_keep_fns(k, expr_id != NODE_NONE ? expr_id : at_id, ty, hint);
         if (ty == TYPE_ERROR) {
             *saw_err = true;
             return;
@@ -366,6 +386,7 @@ static void add_exit_to_list(checker_t *k, effect_exit_array_t *list, bool *saw_
             ck_saw_unknown(k);
             return;
         }
+        ty = ck_unwrap_pending(k, ty);
     }
     if (ck_type_has_pending(&k->c->types, ty)) {
         ck_saw_unknown(k);
@@ -375,10 +396,7 @@ static void add_exit_to_list(checker_t *k, effect_exit_array_t *list, bool *saw_
         if (existing == ty) {
             list->items[i].type = existing;
             if (type_is_closure(&k->c->types, existing) && expr_id != NODE_NONE) {
-                type_id_t raw = check_type_of(k->c, k->inst->id, expr_id);
-                if (type_fn_node(&k->c->types, raw) != NODE_NONE) {
-                    ck_record_coerced_target(k, expr_id, raw, existing);
-                }
+                keep_checked(k, expr_id, existing);
             }
             if (type_fn_node(&k->c->types, existing) != NODE_NONE &&
                 expr_id != NODE_NONE && expr_id != list->items[i].expr) {
@@ -408,17 +426,11 @@ static void add_exit_to_list(checker_t *k, effect_exit_array_t *list, bool *saw_
                     }
                     list->items[j].type = unified;
                     if (list->items[j].expr != NODE_NONE) {
-                        type_id_t raw = check_type_of(k->c, k->inst->id, list->items[j].expr);
-                        if (type_fn_node(&k->c->types, raw) != NODE_NONE) {
-                            ck_record_coerced_target(k, list->items[j].expr, raw, unified);
-                        }
+                        keep_checked(k, list->items[j].expr, unified);
                     }
                 }
                 if (expr_id != NODE_NONE) {
-                    type_id_t raw = check_type_of(k->c, k->inst->id, expr_id);
-                    if (type_fn_node(&k->c->types, raw) != NODE_NONE) {
-                        ck_record_coerced_target(k, expr_id, raw, unified);
-                    }
+                    keep_checked(k, expr_id, unified);
                 }
             } else {
                 if (ck_type_has_pending(&k->c->types, unified)) {
@@ -472,7 +484,7 @@ type_id_t ck_join_exit_types(checker_t *k, const effect_exit_array_t *list, bool
         if (ty == TYPE_ERROR) {
             return TYPE_ERROR;
         }
-        if (type_is_fn_pending(&k->c->types, ty) || type_is_map_pending(&k->c->types, ty)) {
+        if (ck_type_has_pending(&k->c->types, ty)) {
             *saw_pending = true;
             ck_saw_unknown(k);
             return TYPE_UNKNOWN;
@@ -691,6 +703,19 @@ static void check_tuple_pat_types(checker_t *k, node_id_t pat_id, type_id_t val_
     ck_set_type(k, pat_id, val_ty);
 }
 
+/* Whether the tuple pattern `pat` gives a value to a binding that is there already. */
+static bool assigns(const checker_t *k, node_id_t pat) {
+    node_list_t elems = ast_kids(k->c->ast, pat);
+    for (uint32_t i = 0; i < elems.len; i++) {
+        const ast_node_t *elem = ast_get(k->c->ast, elems.items[i]);
+        if ((k->c->names.flags[elems.items[i]] & RESOLVE_F_ASSIGN) != 0 ||
+            (elem != nullptr && elem->kind == AST_TUPLE_PAT && assigns(k, elems.items[i]))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /* True when `name` is `_`: also nothing may be ignored. */
 static bool ignores(const checker_t *k, node_id_t name) {
     const ast_node_t *node = ast_get(k->c->ast, name);
@@ -736,6 +761,9 @@ static void check_bind_item(checker_t *k, ast_kind_t stmt_kind, node_id_t id) {
         }
         type_id_t rhs_ty = item->b != NODE_NONE ? ck_check_effect_rhs(k, item->b, TYPE_NONE)
                                                 : TYPE_ERROR;
+        if (assigns(k, item->a)) {
+            rhs_ty = ck_keep_fns(k, item->b, rhs_ty, TYPE_NONE);
+        }
         check_tuple_pat_types(k, item->a, rhs_ty);
         ck_set_type(k, id, rhs_ty);
         return;
@@ -774,9 +802,14 @@ static void check_bind_item(checker_t *k, ast_kind_t stmt_kind, node_id_t id) {
     if (shint != TYPE_NONE && ck_is_callable_type(&k->c->types, type) &&
         ck_is_callable_type(&k->c->types, shint)) {
         if (type_is_closure(&k->c->types, shint)) {
-            type = ck_coerce_expr_to_closure(k, item->b, type, shint);
+            type = ck_keep_fns(k, item->b, type, shint);
         } else {
             type = ck_unify_callable(k, item->b, shint, type);
+        }
+    } else if (type_is_tuple(&k->c->types, shint) && type_is_tuple(&k->c->types, type)) {
+        type = ck_keep_fns(k, item->b, type, shint);
+        if (ck_type_has_pending(&k->c->types, type)) {
+            ck_saw_unknown(k);
         }
     } else if (shint != TYPE_NONE && type_is_union(&k->c->types, shint)) {
         type_id_t sunified = ck_unify_shape_types(k, item->b, shint, type);
@@ -824,12 +857,29 @@ static void fold_return_slot(checker_t *k, node_id_t id, node_id_t expr, type_id
         ck_saw_unknown(k);
         return;
     }
-    /* A capturing closure escaping via `^` or `!` must be erased to TYPE_KIND_CLOSURE. */
-    if (!ck_is_main(inst) && type_fn_node(&k->c->types, type) != NODE_NONE &&
-        ck_fn_has_captures(k, type_fn_node(&k->c->types, type))) {
-        type_id_t slot_uw = ck_unwrap_pending(k, *slot);
-        type_id_t hint = type_is_closure(&k->c->types, slot_uw) ? slot_uw : TYPE_NONE;
-        type = ck_wrap_escaping_closure(k, expr != NODE_NONE ? expr : id, type, hint);
+    /*
+     * A function that captures something, or that is in a result, an option or a tuple next to
+     * another one, is a kept one for the caller.
+     */
+    type_id_t held = ck_unwrap_pending(k, *slot);
+    bool named = ck_has_known_fn(&k->c->types, type);
+    bool joins = held != type && type_is_tuple(&k->c->types, held) &&
+                 type_is_tuple(&k->c->types, type) &&
+                 (named || ck_has_known_fn(&k->c->types, held));
+    if (!ck_is_main(inst) &&
+        (joins || (named && (inst->has_err_return || inst->is_option)) ||
+         (type_fn_node(&k->c->types, type) != NODE_NONE &&
+          ck_fn_has_captures(k, type_fn_node(&k->c->types, type))))) {
+        type = ck_keep_fns(k, expr != NODE_NONE ? expr : id, type, held);
+        if (joins && !type_is_sentinel(type)) {
+            held = ck_kept_type(k, id, held, type);
+            if (type_is_sentinel(held)) {
+                type = held;
+            } else if (held != *slot) {
+                *slot = held;
+                ck_saw_unknown(k);
+            }
+        }
         if (type == TYPE_ERROR) {
             inst->returned_error = true;
             return;
@@ -854,10 +904,7 @@ static void fold_return_slot(checker_t *k, node_id_t id, node_id_t expr, type_id
                 ck_saw_unknown(k);
             }
             if (type_is_closure(&k->c->types, uw_ret) && expr != NODE_NONE) {
-                type_id_t raw = check_type_of(k->c, inst->id, expr);
-                if (type_fn_node(&k->c->types, raw) != NODE_NONE) {
-                    ck_record_coerced_target(k, expr, raw, uw_ret);
-                }
+                keep_checked(k, expr, uw_ret);
             }
             return;
         }
@@ -894,7 +941,7 @@ static void fold_return_slot(checker_t *k, node_id_t id, node_id_t expr, type_id
                     ck_saw_unknown(k);
                 }
                 if (type_is_closure(&k->c->types, unified) && expr != NODE_NONE) {
-                    (void)ck_coerce_expr_to_closure(k, expr, type, unified);
+                    (void)ck_keep_fns(k, expr, type, unified);
                 }
             }
             return;
@@ -920,10 +967,7 @@ static void fold_return_slot(checker_t *k, node_id_t id, node_id_t expr, type_id
                    ck_tname(k, type, a), who, ck_tname(k, *slot, b));
         }
     } else if (type_is_closure(&k->c->types, *slot) && expr != NODE_NONE) {
-        type_id_t raw = check_type_of(k->c, inst->id, expr);
-        if (type_fn_node(&k->c->types, raw) != NODE_NONE) {
-            ck_record_coerced_target(k, expr, raw, *slot);
-        }
+        keep_checked(k, expr, *slot);
     }
 }
 

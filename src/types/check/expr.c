@@ -370,6 +370,133 @@ static type_id_t not_json(const checker_t *k, type_id_t ty, type_id_t value,
     return TYPE_NONE;
 }
 
+/* Reports that `name` takes `nparams` arguments when the call `id` gives another number. */
+static bool check_nargs(checker_t *k, node_id_t id, str_t name, uint32_t nparams, uint32_t nargs) {
+    if (nargs != nparams) {
+        REPORT(k, id, "'%.*s' takes %" PRIu32 " argument%s, but %" PRIu32 " %s given",
+               STR_ARG(name), nparams, nparams == 1 ? "" : "s", nargs, nargs == 1 ? "was" : "were");
+    }
+    return nargs == nparams;
+}
+
+/* ck_call_value() for a kept function: of a type that is known, or not yet. */
+static type_id_t call_kept(checker_t *k, node_id_t id, str_t name, type_id_t callee, size_t base) {
+    const type_table_t *types = &k->c->types;
+    node_list_t args = ast_kids(k->c->ast, id);
+    const closure_sig_t *sig = type_closure_sig(types, callee);
+    if (sig != nullptr && !check_nargs(k, id, name, sig->nparams, args.len)) {
+        return TYPE_ERROR;
+    }
+    bool takes_kept = sig == nullptr && ck_takes_kept(k, callee);
+    bool any_error = false;
+    bool any_unknown = false;
+    for (uint32_t i = 0; i < args.len; i++) {
+        type_id_t type = k->arg_types.items[base + i];
+        type_id_t want = sig != nullptr ? sig->params[i] : ck_pending_arg(k, callee, i);
+        if (sig != nullptr && ck_int_literal(k, args.items[i]) != NODE_NONE && type_is_int(want)) {
+            type = ck_check_literal_as(k, args.items[i], want);
+        } else if (type != want &&
+                   (takes_kept || (sig != nullptr && (type_is_closure(types, want) ||
+                                                      type_is_tuple(types, want))))) {
+            type = ck_keep_fns(k, args.items[i], type, want);
+        }
+        k->arg_types.items[base + i] = type;
+        any_error = any_error || type == TYPE_ERROR;
+        any_unknown = any_unknown || type == TYPE_UNKNOWN;
+        if (sig != nullptr && !type_is_sentinel(type) && type != want) {
+            char a[32];
+            char b[32];
+            REPORT(k, args.items[i], "argument %" PRIu32 " to '%.*s' has type %s, expected %s",
+                   i + 1, STR_ARG(name), ck_tname(k, type, a), ck_tname(k, want, b));
+            any_error = true;
+            ck_note_other_arg(k, callee, want, type);
+        }
+    }
+    if (any_error) {
+        return TYPE_ERROR;
+    }
+    if (any_unknown) {
+        ck_saw_unknown(k);
+    }
+    if (sig == nullptr) {
+        /* Observed argument types decide the type of a pending group. */
+        return any_unknown ? TYPE_UNKNOWN
+                           : ck_call_pending_group(k, id, callee, k->arg_types.items + base,
+                                                   args.len);
+    }
+    if (!k->in_spawn_call) {
+        ck_propagate_closure_spawns(k, callee);
+    }
+    return sig->ret;
+}
+
+type_id_t ck_call_value(checker_t *k, node_id_t id, str_t name, type_id_t callee, size_t base,
+                        type_id_t hint) {
+    if (type_is_closure(&k->c->types, callee) || type_is_fn_pending(&k->c->types, callee)) {
+        return call_kept(k, id, name, callee, base);
+    }
+    node_id_t fn = type_fn_node(&k->c->types, callee);
+    if (fn == NODE_NONE) {
+        char a[32];
+        REPORT(k, ast_get(k->c->ast, id)->a, "'%.*s' is not a function; it has type %s",
+               STR_ARG(name), ck_tname(k, callee, a));
+        return TYPE_ERROR;
+    }
+    uint32_t fi = k->c->names.fn_index[fn];
+    if (fi == UINT32_MAX) {
+        return TYPE_ERROR;
+    }
+    node_list_t args = ast_kids(k->c->ast, id);
+    const fn_info_t *info = &k->c->names.fns.items[fi];
+    if (!check_nargs(k, id, name, info->nparams, args.len)) {
+        return TYPE_ERROR;
+    }
+    uint32_t nrecv = info->is_method ? 1 : 0;
+    bool any_error = false;
+    bool any_unknown = false;
+    for (uint32_t i = 0; i < args.len; i++) {
+        type_id_t type = k->arg_types.items[base + nrecv + i];
+        if (type == TYPE_UNIT) {
+            /* A parameter is a binding, and a unit value cannot be bound. */
+            REPORT(k, args.items[i], "cannot pass a value of type unit to '%.*s'", STR_ARG(name));
+        }
+        any_error = any_error || type == TYPE_ERROR || type == TYPE_UNIT;
+        any_unknown = any_unknown || type == TYPE_UNKNOWN;
+    }
+    if (any_error) {
+        return TYPE_ERROR;
+    }
+    if (any_unknown) {
+        /*
+         * Specialize only on concrete types; the re-check will get here. A
+         * function whose return type is not supported returns TYPE_ERROR for
+         * all of them (see new_instance()), so that is known already.
+         */
+        ck_saw_unknown(k);
+        return info->return_unsupported ? TYPE_ERROR : TYPE_UNKNOWN;
+    }
+    if (info->is_map_make && args.len == 0) {
+        return ck_map_make_pending(k, id, hint);
+    }
+    fn_instance_t *callee_inst =
+        ck_specialize(k, id, callee, k->arg_types.items + base, nrecv + args.len);
+    if (callee_inst == nullptr) {
+        return TYPE_ERROR;
+    }
+    fn_instance_t *inst = k->inst;
+    if (id >= inst->lo && id - inst->lo < inst->count) {
+        inst->targets[id - inst->lo] = callee_inst->id;
+    }
+    if (!k->in_spawn_call) {
+        ck_propagate_callee_spawns(k, callee_inst);
+    }
+    type_id_t ret = ck_unwrap_pending(k, callee_inst->return_type);
+    if (ret == TYPE_UNKNOWN || ck_type_has_pending(&k->c->types, ret)) {
+        ck_saw_unknown(k);
+    }
+    return ret;
+}
+
 /* `runtime.json_text(x, value)`: x as JSON. The message is for who calls `std/json`. */
 static type_id_t check_json_text(checker_t *k, node_list_t args) {
     if (args.len != 2) {
@@ -587,146 +714,17 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
         return TYPE_ERROR;
     }
     k->arg_types.len = base + args.len;
-    bool any_error = false;
-    bool any_unknown = false;
     for (uint32_t i = 0; i < args.len; i++) {
         /* A call in the argument may grow the stack, so index it afresh. */
         type_id_t type = ck_check_arg(k, args.items[i]);
         k->arg_types.items[base + i] = type;
-        any_error = any_error || type == TYPE_ERROR;
-        any_unknown = any_unknown || type == TYPE_UNKNOWN;
-    }
-    /* No more checks run before ck_specialize() reads it. */
-    const type_id_t *types = args.len > 0 ? k->arg_types.items + base : nullptr;
-    if (callee == TYPE_ERROR) {
-        return TYPE_ERROR;
     }
     if (callee == TYPE_UNKNOWN) {
         ck_saw_unknown(k);
-        return TYPE_UNKNOWN;
     }
-    str_t name = ast_node_text(k->c->ast, node->a);
-    /* Erased closure call: `TYPE_KIND_CLOSURE` (`fn(T1, ...) -> R`). */
-    if (type_is_closure(&k->c->types, callee)) {
-        const closure_sig_t *cs = type_closure_sig(&k->c->types, callee);
-        if (cs == nullptr) {
-            return TYPE_ERROR;
-        }
-        if (args.len != cs->nparams) {
-            REPORT(k, id, "'%.*s' takes %" PRIu32 " argument%s, but %" PRIu32 " %s given",
-                   STR_ARG(name), cs->nparams, cs->nparams == 1 ? "" : "s", args.len,
-                   args.len == 1 ? "was" : "were");
-            return TYPE_ERROR;
-        }
-        for (uint32_t i = 0; i < args.len; i++) {
-            type_id_t pt = cs->params[i];
-            type_id_t at = types[i];
-            if (ck_int_literal(k, args.items[i]) != NODE_NONE && type_is_int(pt)) {
-                at = ck_check_literal_as(k, args.items[i], pt);
-                k->arg_types.items[base + i] = at;
-            } else if (type_is_closure(&k->c->types, pt) &&
-                       (type_fn_node(&k->c->types, at) != NODE_NONE ||
-                        type_is_fn_pending(&k->c->types, at))) {
-                at = ck_coerce_expr_to_closure(k, args.items[i], at, pt);
-                k->arg_types.items[base + i] = at;
-            }
-            if (at == TYPE_ERROR) {
-                any_error = true;
-            } else if (at == TYPE_UNKNOWN) {
-                any_unknown = true;
-            } else if (at != pt) {
-                char ab[32];
-                char pb[32];
-                REPORT(k, args.items[i],
-                       "argument %" PRIu32 " to '%.*s' has type %s, expected %s",
-                       i + 1, STR_ARG(name), ck_tname(k, at, ab), ck_tname(k, pt, pb));
-                any_error = true;
-            }
-        }
-        if (any_error) {
-            return TYPE_ERROR;
-        }
-        if (any_unknown) {
-            ck_saw_unknown(k);
-        }
-        if (!k->in_spawn_call) {
-            ck_propagate_closure_spawns(k, callee);
-        }
-        return cs->ret;
-    }
-    /* Pending callable group: feed observed concrete argument types into it. */
-    if (type_is_fn_pending(&k->c->types, callee)) {
-        if (any_error) {
-            return TYPE_ERROR;
-        }
-        if (any_unknown) {
-            ck_saw_unknown(k);
-            return TYPE_UNKNOWN;
-        }
-        return ck_call_pending_group(k, id, callee, types, args.len);
-    }
-    node_id_t fn = type_fn_node(&k->c->types, callee);
-    if (fn == NODE_NONE) {
-        char a[32];
-        REPORT(k, node->a, "'%.*s' is not a function; it has type %s", STR_ARG(name),
-               ck_tname(k, callee, a));
-        return TYPE_ERROR;
-    }
-    uint32_t fi = k->c->names.fn_index[fn];
-    if (fi == UINT32_MAX) {
-        return TYPE_ERROR;
-    }
-    const fn_info_t *info = &k->c->names.fns.items[fi];
-    if (args.len != info->nparams) {
-        REPORT(k, id, "'%.*s' takes %" PRIu32 " argument%s, but %" PRIu32 " %s given",
-               STR_ARG(name), info->nparams, info->nparams == 1 ? "" : "s", args.len,
-               args.len == 1 ? "was" : "were");
-        return TYPE_ERROR;
-    }
-    for (uint32_t i = 0; i < args.len; i++) {
-        if (types[i] == TYPE_UNIT) {
-            /* A parameter is a binding, and a unit value cannot be bound. */
-            REPORT(k, args.items[i], "cannot pass a value of type unit to '%.*s'", STR_ARG(name));
-            any_error = true;
-        }
-    }
-    if (any_error) {
-        return TYPE_ERROR;
-    }
-    if (any_unknown) {
-        if (info->return_unsupported) {
-            /*
-             * Every specialization of this function returns TYPE_ERROR (see
-             * new_instance()), so the result is known without the argument
-             * types. The re-check with concrete types still specializes, so
-             * the callee's own diagnostics are not lost.
-             */
-            ck_saw_unknown(k);
-            return TYPE_ERROR;
-        }
-        /* Specialize only on concrete types; the re-check will get here. */
-        ck_saw_unknown(k);
-        return TYPE_UNKNOWN;
-    }
-    if (info->is_map_make && args.len == 0) {
-        return ck_map_make_pending(k, id, hint);
-    }
-    fn_instance_t *callee_inst = ck_specialize(k, id, callee, types, args.len);
-    if (callee_inst == nullptr) {
-        return TYPE_ERROR;
-    }
-    fn_instance_t *inst = k->inst;
-    if (id >= inst->lo && id - inst->lo < inst->count) {
-        inst->targets[id - inst->lo] = callee_inst->id;
-    }
-    if (!k->in_spawn_call) {
-        ck_propagate_callee_spawns(k, callee_inst);
-    }
-    type_id_t ret = ck_unwrap_pending(k, callee_inst->return_type);
-    if (ret == TYPE_UNKNOWN || ck_type_has_pending(&k->c->types, ret)) {
-        ck_saw_unknown(k);
-    }
-    return ret;
+    return type_is_sentinel(callee)
+               ? callee
+               : ck_call_value(k, id, ast_node_text(k->c->ast, node->a), callee, base, hint);
 }
 
 /*

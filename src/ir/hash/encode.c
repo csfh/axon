@@ -171,7 +171,7 @@ static void hash_type(xo_blake3_t *h, const ir_module_t *mod, type_id_t tid, uin
     }
     if (t != nullptr && t->kind == TYPE_KIND_FN) {
         xo_blake3_u8(h, 'F');
-        xo_blake3_u32(h, 0); /* fn placeholder has opaque ptr ABI */
+        xo_blake3_u32(h, type_fn_captures(mod->types, tid)); /* a closure, else an opaque ptr */
         return;
     }
     xo_blake3_u8(h, 'P');

@@ -1,0 +1,108 @@
+; Functions that are kept and called with several types of arguments.
+/ std/io
+/ std/collections/map
+% row {
+  ~ show
+  $ size
+}
+$ text = (name) {
+  ^ (x) {
+    ^ "{name}<{x}>"
+  }
+}
+$ around = (f, n) {
+  $ out = (x) {
+    ^ "{n}({f(x)})"
+  }
+  ^ out
+}
+$ up = (x) {
+  ^ "up {x}"
+}
+
+; In a list, a field, a tuple, a map and a variable.
+$ fs = [text("a"), text("b")]
+* f: fs {
+  io.print("{f(1)} {f('s')} {f(2.5)}")
+}
+$ r = row{ show: text("c"), size: 3 }
+io.print("{r.show(1)} {r.show('s')} {r.size}")
+$ (n, g) = (4, text("d"))
+io.print("{n} {g(1)} {g('s')}")
+$ m = map.make()
+m.put("k", text("e"))
+* (k, f): m.entries() {
+  io.print("{k} {f(1)} {f('s')}")
+}
+~ last = text("0")
+* i: 1..3 {
+  ~ last = text("n{i}")
+}
+io.print("{last(1)} {last('s')}")
+
+; Around each other, which is no recursion.
+$ deep = around(around(around(text("x"), 1), 2), 3)
+io.print("{deep(5)} {deep('s')}")
+
+; From a result, and through a function that puts it in a list.
+$ find = (n) {
+  ? n < 0 {
+    ! "no such text"
+  }
+  ^ text("r{n}")
+}
+$ show = (n) {
+  $ found = find(n)
+  | found {
+    $ f {
+      io.print("{f(1)} {f('s')}")
+    }
+    ! e {
+      io.print(e)
+    }
+  }
+}
+show(1)
+show(-1)
+$ keep = (f) {
+  $ l = [f]
+  ^ l[0]
+}
+$ kept = keep(text("k"))
+io.print("{kept(1)} {kept('s')}")
+
+; The same function where others are, too: with one type there, and with two elsewhere.
+$ one = [up]
+$ first = one[0]
+io.print("{first(1)} {first('s')}")
+$ both = [text("t"), first]
+* f: both {
+  io.print(f("z"))
+}
+$ again = [first, text("t")]
+* f: again {
+  io.print(f(7))
+}
+
+; One list in a function, for functions of two kinds.
+$ pair = (f, g) {
+  ^ [f, g]
+}
+$ add = (n) {
+  ^ (x) {
+    ^ x + n
+  }
+}
+$ twice = (x) {
+  ^ x * 2
+}
+* f: pair(add(3), twice) {
+  io.print(f(10))
+}
+* f: pair(text("p"), up) {
+  io.print(f("q"))
+}
+
+; A function that nothing calls can be kept.
+$ unused = [up]
+io.print(unused.len)

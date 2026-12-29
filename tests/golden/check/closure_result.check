@@ -138,16 +138,16 @@ instance 10 call_res(result(fn(i64) -> i64, str)) -> i64
   #104 false: str
   #107 number: i64
   #108 unary: i64
-instance 11 f(i64) -> i64
-  #143 ident: i64 param sym 29 x slot 17:0
-  #146 ident: i64 sym 29 x
-  #147 ident: i64 sym 30 n
-  #148 binary: i64
-instance 12 g(i64) -> i64
+instance 11 g(i64) -> i64
   #131 ident: i64 param sym 28 x slot 16:0
   #134 ident: i64 sym 28 x
   #135 number: i64
   #136 binary: i64
+instance 12 f(i64) -> i64
+  #143 ident: i64 param sym 29 x slot 17:0
+  #146 ident: i64 sym 29 x
+  #147 ident: i64 sym 30 n
+  #148 binary: i64
 instance 13 make_eff_two(i64) -> result(fn(i64) -> i64, str)
   #155 ident: i64 param sym 31 n slot 18:0
   #157 effect: result(fn(i64) -> i64, str) $ sym 38 out slot 18:4

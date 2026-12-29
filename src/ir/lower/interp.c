@@ -33,6 +33,7 @@ ir_val_t lw_lower_interp_string(lower_t *l, node_id_t id) {
         const uint16_t *saved_flags = l->hole_flags;
         const type_id_t *saved_types = l->hole_types;
         const instance_id_t *saved_targets = l->hole_targets;
+        const fn_conv_array_t *saved_convs = l->hole_convs;
         uint32_t saved_count = l->hole_count;
 
         l->hole_ast = &p->hole_ast;
@@ -41,6 +42,7 @@ ir_val_t lw_lower_interp_string(lower_t *l, node_id_t id) {
         l->hole_flags = p->flags;
         l->hole_types = ht->types;
         l->hole_targets = ht->targets;
+        l->hole_convs = &ht->convs;
         l->hole_count = ht->count;
 
         ir_val_t hv = lw_lower_expr(l, p->hole_expr);
@@ -51,6 +53,7 @@ ir_val_t lw_lower_interp_string(lower_t *l, node_id_t id) {
         l->hole_flags = saved_flags;
         l->hole_types = saved_types;
         l->hole_targets = saved_targets;
+        l->hole_convs = saved_convs;
         l->hole_count = saved_count;
 
         parts[i] = (ir_str_part_t){

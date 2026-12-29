@@ -66,10 +66,27 @@ typedef enum : uint8_t {
     INST_DONE,     /* checked; return_type is final once check_file() returns */
 } inst_state_t;
 
+/*
+ * An expression whose value is converted once it is there, as the functions in
+ * it become kept ones; see ck_keep_fns(). The type of `node` is the new one.
+ */
+typedef struct fn_conv_t {
+    node_id_t node;
+
+    /* The type of the value before. */
+    type_id_t from;
+
+    /* What a kept function calls, for each function in the value from left to right. */
+    const instance_id_t *targets;
+} fn_conv_t;
+
+typedef array_t(fn_conv_t) fn_conv_array_t;
+
 /* Per-instance inferred types and call targets for one interpolated string piece. */
 typedef struct interp_hole_types_t {
     type_id_t *types;
     instance_id_t *targets;
+    fn_conv_array_t convs;
     uint32_t count;
     type_id_t expr_type;
 } interp_hole_types_t;
@@ -152,6 +169,9 @@ typedef struct fn_instance_t {
 
     /* Per covered node: for AST_CALL, the instance called; else INSTANCE_NONE. */
     instance_id_t *targets;
+
+    /* The expressions whose values are converted, outside of strings. */
+    fn_conv_array_t convs;
 
     /* Per covered node: CHECK_F_* flags. */
     uint8_t *node_flags;

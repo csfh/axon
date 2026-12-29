@@ -480,6 +480,9 @@ bool type_is_sentinel(type_id_t id);
  */
 node_id_t type_fn_node(const type_table_t *table, type_id_t id);
 
+/* Whether `id` is the type of a function that captures: its values have an environment. */
+bool type_fn_captures(const type_table_t *table, type_id_t id);
+
 /*
  * The type a width tag names: i8, i16, i32, i64, ui8, ui16, ui32, ui64,
  * byte (ui8), f32, or f64. TYPE_NONE for any other name.

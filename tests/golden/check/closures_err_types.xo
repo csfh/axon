@@ -1,0 +1,16 @@
+; Several functions that share a place have one type.
+/ std/io
+$ text = (x) {
+  ^ "<{x}>"
+}
+$ quoted = (x) {
+  ^ "'{x}'"
+}
+$ fs = [text, quoted]
+$ f = fs[0]
+io.print(f(1))
+io.print(f("s"))
+$ gs = [text, (x) {
+  ^ x + 1
+}]
+io.print(gs[0](1))

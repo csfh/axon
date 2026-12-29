@@ -298,8 +298,6 @@ bool llvmgen_emit_glue_object(arena_t *arena, const ir_module_t *mod_ir,
         .types = mod_ir->types,
         .shapes_ir = mod_ir->shapes,
         .shape_field_types = mod_ir->shape_field_types,
-        .cap_fn_nodes = mod_ir->cap_fn_nodes,
-        .n_cap_fn_nodes = mod_ir->n_cap_fn_nodes,
         .shapes = g.shape_descs,
         .nshapes = g.nshape_descs,
         .ok = true,
@@ -464,10 +462,9 @@ bool lg_emit_main_value_printer(arena_t *arena, llvmgen_result_t *res,
     }
     /* Release any RC-owned memory returned from `<main>` so runs are leak-free. */
     if (lg_type_is_rc_cap_raw(res->types, res->shapes_ir, res->shape_field_types,
-                              res->cap_fn_nodes, res->n_cap_fn_nodes,
                               res->main_return_type, 0)) {
         lg_emit_rc_op_raw(res->ctx, res->mod, builder, res->types, res->shapes_ir,
-                          res->shape_field_types, res->cap_fn_nodes, res->n_cap_fn_nodes,
+                          res->shape_field_types,
                           res->main_return_type, val, false);
     }
     if (returns_i32) {

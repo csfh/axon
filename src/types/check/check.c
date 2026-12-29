@@ -76,8 +76,8 @@ static bool init_shape_fields(checker_t *k) {
                                "field '%.*s' of shape '%.*s' cannot have type unit",
                                STR_ARG(mem->name), STR_ARG(shape->name));
                 ty = TYPE_ERROR;
-            } else if (type_fn_node(&c->types, ty) != NODE_NONE) {
-                ty = ck_wrap_escaping_closure(k, mem->default_expr, ty, TYPE_NONE);
+            } else if (ck_has_known_fn(&c->types, ty)) {
+                ty = ck_keep_fns(k, mem->default_expr, ty, TYPE_NONE);
             }
             if (type_is_sentinel(ty)) {
                 ty = TYPE_ERROR;
@@ -278,8 +278,9 @@ static void settle_versions(checker_t *k) {
     }
 }
 
-static check_t check_common(arena_t *arena, const ast_t *ast,
-                            const struct module_graph_t *mods, diag_array_t *diags) {
+/* One check of everything; `uses` is `checker_t.uses`. */
+static check_t check_once(arena_t *arena, const ast_t *ast, const struct module_graph_t *mods,
+                          diag_array_t *diags, fn_uses_t *uses) {
     check_t c = {.ast = ast, .arena = arena};
     if (arena == nullptr || ast == nullptr || ast->oom || ast->nodes.len == 0) {
         c.oom = true;
@@ -301,7 +302,7 @@ static check_t check_common(arena_t *arena, const ast_t *ast,
     }
     c.has_errors = c.names.has_errors;
 
-    checker_t k = {.c = &c, .result_type = TYPE_NONE};
+    checker_t k = {.c = &c, .result_type = TYPE_NONE, .uses = uses};
     map_init(&k.anon_shapes, arena);
     map_init(&k.shape_versions, arena);
     str_t key = {0};
@@ -350,6 +351,37 @@ static check_t check_common(arena_t *arena, const ast_t *ast,
         }
     }
     return c;
+}
+
+/*
+ * Checks everything, and again while that finds functions that cannot be kept
+ * ones like all others. Of checks that all fail, the one with the fewest
+ * messages counts, as the others also have what follows from such functions.
+ */
+static check_t check_common(arena_t *arena, const ast_t *ast, const struct module_graph_t *mods,
+                            diag_array_t *diags) {
+    enum { MAX_CHECKS = 16 };
+    fn_uses_t uses = {0};
+    diag_array_t best_diags = {0};
+    check_t best = check_once(arena, ast, mods, &best_diags, &uses);
+    size_t found = 0;
+    for (int i = 1; i < MAX_CHECKS && best.has_errors && !best.oom; i++) {
+        size_t now = uses.direct.len + uses.mixed.len + uses.takes_kept.len;
+        if (now == found) {
+            break;
+        }
+        found = now;
+        diag_array_t next_diags = {0};
+        check_t next = check_once(arena, ast, mods, &next_diags, &uses);
+        if (next.oom || !next.has_errors || next_diags.len < best_diags.len) {
+            best = next;
+            best_diags = next_diags;
+        }
+    }
+    for (size_t i = 0; diags != nullptr && i < best_diags.len; i++) {
+        best.oom = !array_push(arena, diags, best_diags.items[i]) || best.oom;
+    }
+    return best;
 }
 
 check_t check_file(arena_t *arena, const ast_t *ast, diag_array_t *diags) {

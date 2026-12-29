@@ -3,12 +3,12 @@ tests/golden/check/std_list_errors.xo:53:37: note: in inc(str), called here
 tests/golden/check/std_list_errors.xo:11:5: error: operator '<' needs numeric operands, found (i64, i64)
 tests/golden/check/std_list_errors.xo:50:44: note: in less((i64, i64), (i64, i64)), called here
 tests/golden/check/std_list_errors.xo:22:24: error: operator '==' needs integer, float, bool, or str operands, found fn(i64) -> i64
-tests/golden/check/std_list_errors.xo:23:24: error: operator '==' is not supported on (i64, fn#19) (contains non-comparable variant)
+tests/golden/check/std_list_errors.xo:23:24: error: operator '==' is not supported on (i64, fn(i64) -> i64) (contains non-comparable variant)
 tests/golden/check/std_list_errors.xo:25:24: error: cannot compare task handles
 tests/golden/check/std_list_errors.xo:27:29: error: argument 2 to 'list.contains' has type str, expected i64
 tests/golden/check/std_list_errors.xo:28:29: error: argument 2 to 'list.contains' has type i32, expected i64
 tests/golden/check/std_list_errors.xo:31:20: error: list.sort cannot order elements of type fn(i64) -> i64: functions and tasks have no order
-tests/golden/check/std_list_errors.xo:32:20: error: list.sort cannot order elements of type (i64, fn#19): functions and tasks have no order
+tests/golden/check/std_list_errors.xo:32:20: error: list.sort cannot order elements of type (i64, fn(i64) -> i64): functions and tasks have no order
 tests/golden/check/std_list_errors.xo:33:20: error: list.sort cannot order elements of type [fn(i64) -> i64]: functions and tasks have no order
 tests/golden/check/std_list_errors.xo:34:20: error: list.sort cannot order elements of type { f: fn(i64) -> i64 }: functions and tasks have no order
 tests/golden/check/std_list_errors.xo:36:20: error: list.sort cannot order elements of type task(i64, never): functions and tasks have no order

@@ -21,6 +21,20 @@ typedef struct fn_group_member_t {
     instance_id_t resolved_inst;
 } fn_group_member_t;
 
+typedef array_t(node_id_t) node_id_array_t;
+
+/*
+ * Where functions become kept ones: the part `part` (from left to right) of the
+ * value of `node` in `ast`, the file's tree or that of a piece of a string, as
+ * the instance `inst` has it.
+ */
+typedef struct fn_site_t {
+    instance_id_t inst;
+    const ast_t *ast;
+    node_id_t node;
+    uint32_t part;
+} fn_site_t;
+
 /*
  * Checker-internal group of `TYPE_KIND_FN` values that must unify into a
  * single concrete `TYPE_KIND_CLOSURE` (e.g., list elements, `if`/`match`
@@ -34,14 +48,59 @@ typedef struct fn_group_t {
     bool arity_mismatch;
     /* Members whose return type is not known do not count: they wait for this group. */
     bool settle;
+    /* It is called with several types of arguments, or never; see fn_uses_t. */
+    bool no_type;
     type_id_t *args;
     type_id_t resolved_closure;
     uint32_t merged_into;
-    node_id_t first_at;
+    fn_site_t site;
+    /* The node for messages about it, in the file's tree. */
+    node_id_t at;
     array_t(fn_group_member_t) members;
 } fn_group_t;
 
 typedef array_t(fn_group_t) fn_group_array_t;
+
+/* A fn_site_t in all instances, as any check of the file has it: `at` is `fn_group_t.at`. */
+typedef struct fn_place_t {
+    node_id_t at;
+    node_id_t node;
+    uint32_t part;
+} fn_place_t;
+
+typedef array_t(fn_place_t) fn_place_array_t;
+
+/*
+ * The function `type` stays what it is at `place`, as the instance `inst` has
+ * it. `holder` when it is put into something that others put functions in, too:
+ * the declaration of a field, or map_group_t.call_at.
+ */
+typedef struct direct_fn_t {
+    fn_place_t place;
+    instance_id_t inst;
+    node_id_t holder;
+    type_id_t type;
+} direct_fn_t;
+
+typedef array_t(direct_fn_t) direct_fn_array_t;
+
+/*
+ * Where functions cannot be kept ones like all others: a kept one has one
+ * type, with one type for each argument.
+ */
+typedef struct fn_uses_t {
+    /*
+     * What is kept there is called with several types of arguments, or never.
+     * It stays what it is.
+     */
+    fn_place_array_t direct;
+
+    /* Different functions are kept there, so they cannot stay what they are. */
+    fn_place_array_t mixed;
+
+    /* Several functions are passed to a kept one: they are kept ones, too. */
+    node_id_array_t takes_kept;
+} fn_uses_t;
 
 /* Per `closure_id` tracking of coerced instances and their unjoined spawned errors. */
 typedef struct closure_spawn_info_t {
@@ -155,6 +214,15 @@ typedef struct checker_t {
     /* Pending callable unification groups (resolved to TYPE_KIND_CLOSURE before return). */
     fn_group_array_t fn_groups;
 
+    /* What an earlier check of the whole file found out; added to for the next one. */
+    fn_uses_t *uses;
+
+    /* The functions that are not kept ones because of `uses->direct`. */
+    direct_fn_array_t directs;
+
+    /* The types of kept functions that would need other types of arguments, too. */
+    type_id_array_t other_args;
+
     /* Pending map specialization groups (resolved to TYPE_KIND_MAP before return). */
     struct map_group_t *map_groups_items;
     size_t map_groups_len;
@@ -255,14 +323,17 @@ void ck_set_oom(checker_t *k);
 
 /*
  * Reports at `node` into the diagnostics that survive re-checks, about
- * instance `from` (NULL for none), whose call chain the notes show.
+ * instance `from` (NULL for none), whose call chain the notes show. For a node
+ * of a string's piece that is the string.
  */
 #define REPORT_PERSIST(k, from, node, ...)                                             \
     do {                                                                               \
         const fn_instance_t *from_ = (from);                                           \
         instance_id_t from_id_ = from_ == nullptr ? INSTANCE_NONE : from_->id;         \
         (k)->c->has_errors = true;                                                     \
-        if (!types_report((k)->c->arena, &(k)->persist, (k)->c->ast, (node), __VA_ARGS__) || \
+        if (!types_report((k)->c->arena, &(k)->persist,                                \
+                          (k)->in_hole ? (k)->main_ast : (k)->c->ast,                  \
+                          (k)->in_hole ? (k)->hole_at : (node), __VA_ARGS__) ||        \
             !array_push((k)->c->arena, &(k)->persist_from, from_id_)) {                \
             ck_set_oom(k);                                                                \
         }                                                                              \
@@ -301,24 +372,49 @@ type_id_t ck_fn_type(checker_t *k, node_id_t fn_node);
 bool ck_fn_has_captures(const checker_t *k, node_id_t fn_node);
 bool ck_type_has_pending(const type_table_t *types, type_id_t ty);
 type_id_t ck_unwrap_pending(checker_t *k, type_id_t ty);
-type_id_t ck_coerce_fn_to_closure(checker_t *k, node_id_t at, type_id_t fn_ty,
-                                  type_id_t target_closure);
-type_id_t ck_coerce_expr_to_closure(checker_t *k, node_id_t expr, type_id_t expr_ty,
-                                    type_id_t target_closure);
 type_id_t ck_unify_callable(checker_t *k, node_id_t at, type_id_t a, type_id_t b);
-type_id_t ck_wrap_escaping_closure(checker_t *k, node_id_t expr, type_id_t ty,
-                                   type_id_t hint);
+/* For the next check: a kept function of the type `closure` takes a `want`, but gets a `type`. */
+void ck_note_other_arg(checker_t *k, type_id_t closure, type_id_t want, type_id_t type);
+/* The type for argument `index` of the kept functions `callee`: what they had, or TYPE_NONE. */
+type_id_t ck_pending_arg(const checker_t *k, type_id_t callee, uint32_t index);
+/* Whether the functions that are passed to the kept functions `callee` are kept ones, too. */
+bool ck_takes_kept(const checker_t *k, type_id_t callee);
 /*
- * Checks `arg` of a call. A function that captured an earlier version of
- * itself, as when a recursive function wraps the one it was given, is passed
- * as a closure: else each turn of the recursion would have a type of its own.
+ * The type that the call `id` of a value of the type `callee` gives. Messages
+ * call it `name`. The types of the arguments are in k->arg_types from `base`
+ * on, for a method after that of the receiver.
+ */
+type_id_t ck_call_value(checker_t *k, node_id_t id, str_t name, type_id_t callee, size_t base,
+                        type_id_t hint);
+/* Whether `type` says which function a value is, or one in the value, when it is a tuple. */
+bool ck_has_known_fn(const type_table_t *types, type_id_t type);
+/*
+ * The type of `expr`, which is `type`, with kept functions in place of those
+ * that it names, so that other functions can take their place: the ones in
+ * `want`, if that is a type with such. The value is converted where `expr` is
+ * evaluated. The type has pending parts while it is not known what is called.
+ */
+type_id_t ck_keep_fns(checker_t *k, node_id_t expr, type_id_t type, type_id_t want);
+/* The same for the type of a value that is not at hand at `at`: nothing is converted. */
+type_id_t ck_kept_type(checker_t *k, node_id_t at, type_id_t type, type_id_t want);
+/* ck_keep_fns() for a value that is put into `holder`; see direct_fn_t. */
+type_id_t ck_keep_fns_in(checker_t *k, node_id_t holder, node_id_t expr, type_id_t type,
+                         type_id_t want);
+/*
+ * Whether a value of `type`, for the `holder` of a value of the type `held`,
+ * takes the place of a function that stayed what it is: an error, and not so in
+ * the next check. What is there already, in any instance, was not converted.
+ */
+bool ck_replaces_fn(checker_t *k, node_id_t at, node_id_t holder, type_id_t held, type_id_t type);
+/*
+ * Checks `arg` of a call. In a recursion, a function that captured an earlier
+ * version of itself, as when each turn wraps the one that it was given, is
+ * passed as a closure: else each turn would have a type of its own.
  */
 type_id_t ck_check_arg(checker_t *k, node_id_t arg);
 
 type_id_t ck_call_pending_group(checker_t *k, node_id_t at, type_id_t callee,
                                 const type_id_t *args, uint32_t nargs);
-void ck_record_coerced_target(checker_t *k, node_id_t expr, type_id_t fn_ty,
-                              type_id_t closure_ty);
 void ck_register_closure_member(checker_t *k, type_id_t closure_ty, instance_id_t member_id);
 void ck_sync_closure_spawns(checker_t *k);
 void ck_propagate_closure_spawns(checker_t *k, type_id_t closure_ty);

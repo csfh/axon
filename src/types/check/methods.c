@@ -262,8 +262,11 @@ type_id_t ck_check_method_call_at(checker_t *k, node_id_t id, const ast_node_t *
                STR_ARG(shape->name), STR_ARG(mname));
         return TYPE_ERROR;
     }
+    char full[128];
+    snprintf(full, sizeof full, "%.*s.%.*s", STR_ARG(shape->name), STR_ARG(mname));
+    str_t name = str_from_cstr(full);
     if (mem->kind != MEMBER_METHOD) {
-        /* Allow calling a field holding a function/closure value (`h.cb(args)`). */
+        /* A field can hold a function (`h.cb(args)`), which does not get the receiver. */
         type_id_t ft = ck_field_type(k, sid, mem->field_index);
         if (ft == TYPE_UNKNOWN) {
             ck_set_type(k, node->a, TYPE_UNKNOWN);
@@ -272,119 +275,18 @@ type_id_t ck_check_method_call_at(checker_t *k, node_id_t id, const ast_node_t *
         }
         if (ck_is_callable_type(&k->c->types, ft)) {
             ck_set_type(k, node->a, ft);
-            const type_id_t *types = args.len > 0 ? k->arg_types.items + base + 1 : nullptr;
-            if (type_is_closure(&k->c->types, ft)) {
-                const closure_sig_t *cs = type_closure_sig(&k->c->types, ft);
-                if (cs == nullptr) {
-                    return TYPE_ERROR;
-                }
-                if (args.len != cs->nparams) {
-                    REPORT(k, id, "'%.*s.%.*s' takes %" PRIu32 " argument%s, but %" PRIu32 " %s given",
-                           STR_ARG(shape->name), STR_ARG(mname), cs->nparams,
-                           cs->nparams == 1 ? "" : "s", args.len,
-                           args.len == 1 ? "was" : "were");
-                    return TYPE_ERROR;
-                }
-                for (uint32_t i = 0; i < args.len; i++) {
-                    type_id_t pt = cs->params[i];
-                    type_id_t at = types[i];
-                    if (ck_int_literal(k, args.items[i]) != NODE_NONE && type_is_int(pt)) {
-                        at = ck_check_literal_as(k, args.items[i], pt);
-                        k->arg_types.items[base + 1 + i] = at;
-                    }
-                    if (at == TYPE_ERROR) {
-                        any_error = true;
-                    } else if (at == TYPE_UNKNOWN) {
-                        any_unknown = true;
-                    } else if (at != pt) {
-                        char ab[32];
-                        char pb[32];
-                        REPORT(k, args.items[i],
-                               "argument %" PRIu32 " to '%.*s.%.*s' has type %s, expected %s",
-                               i + 1, STR_ARG(shape->name), STR_ARG(mname),
-                               ck_tname(k, at, ab), ck_tname(k, pt, pb));
-                        any_error = true;
-                    }
-                }
-                if (any_error) {
-                    return TYPE_ERROR;
-                }
-                if (any_unknown) {
-                    ck_saw_unknown(k);
-                }
-                if (!k->in_spawn_call) {
-                    ck_propagate_closure_spawns(k, ft);
-                }
-                return cs->ret;
-            }
-            if (type_is_fn_pending(&k->c->types, ft)) {
-                if (any_error) {
-                    return TYPE_ERROR;
-                }
-                if (any_unknown) {
-                    ck_saw_unknown(k);
-                    return TYPE_UNKNOWN;
-                }
-                return ck_call_pending_group(k, id, ft, types, args.len);
-            }
+            return ck_call_value(k, id, name, ft, base + 1, TYPE_NONE);
         }
         REPORT(k, name_node, "'%.*s' of shape '%.*s' is a field, not a method",
                STR_ARG(mname), STR_ARG(shape->name));
         return TYPE_ERROR;
     }
-    node_id_t fn = mem->fn_node;
-    type_id_t fn_ty = ck_fn_type(k, fn);
+    type_id_t fn_ty = ck_fn_type(k, mem->fn_node);
     if (type_is_sentinel(fn_ty)) {
         return fn_ty;
     }
     ck_set_type(k, node->a, fn_ty);
-
-    uint32_t fi = k->c->names.fn_index[fn];
-    if (fi == UINT32_MAX) {
-        return TYPE_ERROR;
-    }
-    const fn_info_t *info = &k->c->names.fns.items[fi];
-    if (args.len != info->nparams) {
-        REPORT(k, id, "'%.*s.%.*s' takes %" PRIu32 " argument%s, but %" PRIu32 " %s given",
-               STR_ARG(shape->name), STR_ARG(mname), info->nparams, info->nparams == 1 ? "" : "s",
-               args.len, args.len == 1 ? "was" : "were");
-        return TYPE_ERROR;
-    }
-    for (uint32_t i = 0; i < args.len; i++) {
-        if (k->arg_types.items[base + 1 + i] == TYPE_UNIT) {
-            REPORT(k, args.items[i], "cannot pass a value of type unit to '%.*s.%.*s'",
-                   STR_ARG(shape->name), STR_ARG(mname));
-            any_error = true;
-        }
-    }
-    if (any_error) {
-        return TYPE_ERROR;
-    }
-    if (any_unknown) {
-        if (info->return_unsupported) {
-            ck_saw_unknown(k);
-            return TYPE_ERROR;
-        }
-        ck_saw_unknown(k);
-        return TYPE_UNKNOWN;
-    }
-    fn_instance_t *callee_inst =
-        ck_specialize(k, id, fn_ty, k->arg_types.items + base, 1 + args.len);
-    if (callee_inst == nullptr) {
-        return TYPE_ERROR;
-    }
-    fn_instance_t *inst = k->inst;
-    if (id >= inst->lo && id - inst->lo < inst->count) {
-        inst->targets[id - inst->lo] = callee_inst->id;
-    }
-    if (!k->in_spawn_call) {
-        ck_propagate_callee_spawns(k, callee_inst);
-    }
-    type_id_t ret = ck_unwrap_pending(k, callee_inst->return_type);
-    if (ret == TYPE_UNKNOWN || ck_type_has_pending(&k->c->types, ret)) {
-        ck_saw_unknown(k);
-    }
-    return ret;
+    return ck_call_value(k, id, name, fn_ty, base, TYPE_NONE);
 }
 
 /*
@@ -549,23 +451,11 @@ void ck_check_field_assign(checker_t *k, const ast_node_t *node) {
         cur_ty = ck_unwrap_pending(k, cur_ty);
         type_id_t val_ty = ck_check_effect_assigned(k, node->b, cur_ty);
         val_ty = ck_unwrap_pending(k, val_ty);
-        if (type_is_closure(&k->c->types, cur_ty) &&
-            (type_fn_node(&k->c->types, val_ty) != NODE_NONE ||
-             type_is_fn_pending(&k->c->types, val_ty))) {
-            val_ty = ck_coerce_expr_to_closure(k, node->b, val_ty, cur_ty);
-        } else if (ck_is_callable_type(&k->c->types, cur_ty) &&
-                   ck_is_callable_type(&k->c->types, val_ty) &&
-                   cur_ty != val_ty) {
-            type_id_t unified = ck_unify_callable(k, node->b, cur_ty, val_ty);
-            if (unified == TYPE_ERROR) {
-                val_ty = TYPE_ERROR;
-            } else if (unified == TYPE_UNKNOWN) {
-                val_ty = TYPE_UNKNOWN;
-            } else {
-                val_ty = cur_ty;
-                if (type_is_closure(&k->c->types, unified)) {
-                    ck_saw_unknown(k);
-                }
+        if (ck_is_callable_type(&k->c->types, cur_ty) || type_is_tuple(&k->c->types, cur_ty)) {
+            val_ty = ck_unwrap_pending(k, ck_keep_fns(k, node->b, val_ty, cur_ty));
+            cur_ty = ck_unwrap_pending(k, cur_ty);
+            if (ck_type_has_pending(&k->c->types, val_ty)) {
+                ck_saw_unknown(k);
             }
         }
         if (type_is_tuple(&k->c->types, cur_ty) && type_is_tuple(&k->c->types, val_ty)) {

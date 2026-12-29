@@ -69,3 +69,56 @@ $ fib = (n, k) {
   })
 }
 io.print(fib(12, start))
+
+; What each turn wraps comes in a tuple, a list, a variable, or from a call.
+$ in_tuple = (p, n) {
+  $ (k, f) = p
+  ? n == 0 {
+    ^ f(k)
+  }
+  ^ in_tuple((k + 1, (x) {
+    ^ f(x) + n
+  }), n - 1)
+}
+$ one = (x) {
+  ^ x + 1
+}
+io.print(in_tuple((5, one), 3))
+$ in_list = (fs, n) {
+  $ f = fs[0]
+  ? n == 0 {
+    ^ f(1)
+  }
+  ^ in_list([(x) {
+    ^ f(x) * 2
+  }, f], n - 1)
+}
+io.print(in_list([one], 3))
+$ in_name = (f, n) {
+  ? n == 0 {
+    ^ f(0)
+  }
+  ~ g = (x) {
+    ^ f(x) + n
+  }
+  ? n == 2 {
+    ~ g = (x) {
+      ^ f(x) * 10
+    }
+  }
+  ^ in_name(g, n - 1)
+}
+io.print(in_name(one, 4))
+$ doubled = (f) {
+  ^ (x) {
+    ^ f(f(x))
+  }
+}
+$ power = (f, n) {
+  ? n == 0 {
+    ^ f
+  }
+  ^ power(doubled(f), n - 1)
+}
+$ often = power(one, 5)
+io.print(often(0))

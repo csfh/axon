@@ -778,6 +778,10 @@ node_id_t type_fn_node(const type_table_t *table, type_id_t id) {
     return type_fn_sig(table, id).node;
 }
 
+bool type_fn_captures(const type_table_t *table, type_id_t id) {
+    return type_fn_sig(table, id).ncaps > 0;
+}
+
 type_id_t type_from_width_name(str_t name) {
     static const struct {
         const char *name;

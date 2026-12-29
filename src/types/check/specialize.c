@@ -63,6 +63,7 @@ static void check_pass(checker_t *k, fn_instance_t *inst) {
 
     ck_fill_u32(inst->types, inst->count, TYPE_NONE);
     ck_fill_u32(inst->targets, inst->count, INSTANCE_NONE);
+    inst->convs.len = 0;
     memset(inst->node_flags, 0, inst->count);
     if (inst->join_err_types != nullptr) {
         ck_fill_u32(inst->join_err_types, inst->count, TYPE_NONE);
@@ -113,11 +114,12 @@ static void check_pass(checker_t *k, fn_instance_t *inst) {
                                       ? ck_unwrap_pending(k, inst->slot_hints[slot])
                                       : TYPE_NONE;
                 if (shint != TYPE_NONE && shint != pty) {
-                    if (type_is_closure(&k->c->types, shint) &&
-                        (type_fn_node(&k->c->types, pty) != NODE_NONE ||
-                         type_is_fn_pending(&k->c->types, pty))) {
+                    if ((type_is_closure(&k->c->types, shint) &&
+                         (type_fn_node(&k->c->types, pty) != NODE_NONE ||
+                          type_is_fn_pending(&k->c->types, pty))) ||
+                        (type_is_tuple(&k->c->types, shint) && type_is_tuple(&k->c->types, pty))) {
                         type_id_t coerced =
-                            ck_coerce_expr_to_closure(k, params.items[i], pty, shint);
+                            ck_keep_fns(k, params.items[i], pty, shint);
                         if (coerced == shint) {
                             slot_ty = shint;
                         }

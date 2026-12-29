@@ -559,7 +559,20 @@ const ast_t *lw_cur_ast(const lower_t *l) {
     return l->hole_ast != nullptr ? l->hole_ast : l->check->ast;
 }
 
+const fn_conv_t *lw_conv_of(const lower_t *l, node_id_t id) {
+    const fn_conv_array_t *convs = l->hole_ast != nullptr ? l->hole_convs : &l->inst->convs;
+    for (size_t i = 0; i < convs->len; i++) {
+        if (convs->items[i].node == id) {
+            return &convs->items[i];
+        }
+    }
+    return nullptr;
+}
+
 type_id_t lw_cur_type_of(const lower_t *l, node_id_t id) {
+    if (l->conv != nullptr && l->conv->node == id) {
+        return l->conv->from;
+    }
     if (l->hole_ast != nullptr) {
         return id < l->hole_count ? l->hole_types[id] : TYPE_NONE;
     }

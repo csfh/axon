@@ -107,6 +107,10 @@ typedef struct lower_t {
     const uint16_t *hole_flags;
     const type_id_t *hole_types;
     const instance_id_t *hole_targets;
+    const fn_conv_array_t *hole_convs;
+
+    /* How the value of the expression that is lowered right now is converted, or NULL. */
+    const fn_conv_t *conv;
     uint32_t hole_count;
 
     blk_build_array_t blocks;
@@ -200,6 +204,10 @@ ir_val_t lw_lower_callee_env(lower_t *l, node_id_t callee, instance_id_t target)
 ir_val_t lw_emit_closure_new_for(lower_t *l, instance_id_t target, type_id_t ty);
 /* The closure in `slot` as a value of the erased type `ty`, which calls `target`. */
 ir_val_t lw_emit_closure_as(lower_t *l, ir_slot_id_t slot, instance_id_t target, type_id_t ty);
+/* How the value of `id` is converted, or NULL. */
+const fn_conv_t *lw_conv_of(const lower_t *l, node_id_t id);
+/* The value `val` of the type `conv->from` as one of the type `to`. */
+ir_val_t lw_convert(lower_t *l, ir_val_t val, const fn_conv_t *conv, type_id_t to);
 ir_val_t lw_lower_expr(lower_t *l, node_id_t id);
 ir_val_t lw_lower_effect_rhs(lower_t *l, node_id_t expr_id, type_id_t *out_ty, bool need_val);
 void lw_lower_block(lower_t *l, node_id_t block_id);

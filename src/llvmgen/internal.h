@@ -145,12 +145,10 @@ bool lg_emit_main_value_printer(arena_t *arena, llvmgen_result_t *res,
                                 const char *target_fn_name, const char *fn_name,
                                 bool returns_i32, bool print_it);
 bool lg_type_is_rc_cap_raw(const type_table_t *types, const shape_info_array_t *shapes,
-                          type_id_t *const *sft, const node_id_t *cap_fn_nodes,
-                          uint32_t n_cap_fn_nodes, type_id_t tid, uint32_t depth);
+                          type_id_t *const *sft, type_id_t tid, uint32_t depth);
 void lg_emit_rc_op_raw(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef builder,
                        const type_table_t *types, const shape_info_array_t *shapes,
-                       type_id_t *const *sft, const node_id_t *cap_fn_nodes,
-                       uint32_t n_cap_fn_nodes, type_id_t ty, LLVMValueRef val,
+                       type_id_t *const *sft, type_id_t ty, LLVMValueRef val,
                        bool is_retain);
 /* Sets up LLVM for this machine, once. Any thread may call it. */
 void lg_init_native_target(void);

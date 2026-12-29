@@ -20,19 +20,6 @@ bool ir_type_needs_heap(const ir_module_t *mod, type_id_t tid) {
     return mod != nullptr && type_is_list(mod->types, tid);
 }
 
-static bool is_capturing_fn_type(const ir_module_t *mod, type_id_t tid) {
-    node_id_t fn_node = type_fn_node(mod->types, tid);
-    if (fn_node == NODE_NONE || mod->cap_fn_nodes == nullptr) {
-        return false;
-    }
-    for (uint32_t i = 0; i < mod->n_cap_fn_nodes; i++) {
-        if (mod->cap_fn_nodes[i] == fn_node) {
-            return true;
-        }
-    }
-    return false;
-}
-
 static bool rc_capable_rec(const ir_module_t *mod, type_id_t tid, uint32_t depth) {
     if (mod == nullptr || depth > 64) {
         return false;
@@ -40,7 +27,7 @@ static bool rc_capable_rec(const ir_module_t *mod, type_id_t tid, uint32_t depth
     if (type_is_str_like(tid) || type_is_list(mod->types, tid) ||
         type_is_map(mod->types, tid) ||
         type_is_closure(mod->types, tid) || type_is_task(mod->types, tid) ||
-        is_capturing_fn_type(mod, tid)) {
+        type_fn_captures(mod->types, tid)) {
         return true;
     }
     if (type_is_shape(mod->types, tid)) {

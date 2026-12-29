@@ -1,0 +1,69 @@
+instance 0 <main>() -> unit
+  #7 bind_item: fn#9 $ sym 18 text slot 11:10
+  #9 function: fn#9
+  #15 bind_item: fn#17 $ sym 19 quoted slot 11:11
+  #17 function: fn#17
+  #23 bind_item: <error> $ sym 22 fs slot 11:12
+  #25 list: <error>
+  #26 ident: fn#9 sym 18 text
+  #27 ident: fn#17 sym 19 quoted
+  #29 bind_item: <error> $ sym 23 f slot 11:13
+  #31 ident: <error> sym 22 fs
+  #32 index: <error>
+  #33 number: i64
+  #36 field: fn#79
+  #38 call: <error>
+  #39 ident: <error> sym 23 f
+  #40 call: <error>
+  #41 number: i64
+  #44 field: fn#79
+  #46 call: <error>
+  #47 ident: <error> sym 23 f
+  #48 call: <error>
+  #49 string: str
+  #51 bind_item: [fn(i64) -> str] $ sym 25 gs slot 11:14
+  #53 list: [fn(i64) -> str]
+  #54 ident: fn(i64) -> str sym 18 text
+  #55 function: fn#55
+  #64 field: fn#79
+  #66 call: unit -> instance 3
+  #67 ident: [fn(i64) -> str] sym 25 gs
+  #68 index: fn(i64) -> str
+  #69 number: i64
+  #70 call: str
+  #71 number: i64
+  #77 bind_item: fn#79 $ sym 1 print slot 0:0
+  #79 function: fn#79
+  #89 bind_item: fn#91 $ sym 2 write slot 0:1
+  #91 function: fn#91
+  #106 bind_item: fn#108 $ sym 3 write_range slot 0:2
+  #108 function: fn#108
+  #123 bind_item: fn#125 $ sym 4 hold slot 0:3
+  #125 function: fn#125
+  #133 bind_item: fn#135 $ sym 5 held slot 0:4
+  #135 function: fn#135
+  #143 bind_item: fn#145 $ sym 6 eprint slot 0:5
+  #145 function: fn#145
+  #164 bind_item: fn#166 $ sym 7 read slot 0:6
+  #166 function: fn#166
+  #174 bind_item: fn#176 $ sym 8 read_lines slot 0:7
+  #176 function: fn#176
+  #184 bind_item: fn#186 $ sym 9 is_stdin_tty slot 0:8
+  #186 function: fn#186
+  #197 bind_item: fn#199 $ sym 10 is_stdout_tty slot 0:9
+  #199 function: fn#199
+instance 1 text(i64) -> str
+  #10 ident: i64 param sym 20 x slot 12:0
+  #13 string: str
+instance 2 quoted(i64) -> str
+  #18 ident: i64 param sym 21 x slot 13:0
+  #21 string: str
+instance 3 print(str) -> unit
+  #80 ident: str param sym 11 x slot 1:0
+  #86 call: unit
+  #87 ident: str sym 11 x
+instance 4 <fn#55>(i64) -> i64
+  #56 ident: i64 param sym 24 x slot 14:0
+  #59 ident: i64 sym 24 x
+  #60 number: i64
+  #61 binary: i64

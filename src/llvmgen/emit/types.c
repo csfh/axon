@@ -346,6 +346,9 @@ LLVMTypeRef lg_llvm_type_of_raw(LLVMContextRef ctx, const type_table_t *types,
         return LLVMInt64TypeInContext(ctx);
     default: {
         const type_t *t = type_get(types, id);
+        if (type_fn_captures(types, id)) {
+            return lg_llvm_closure_type(ctx);
+        }
         if (t != nullptr && (t->kind == TYPE_KIND_FN || t->kind == TYPE_KIND_LIST ||
                              t->kind == TYPE_KIND_MAP || t->kind == TYPE_KIND_TASK)) {
             /* Lists, maps, task handles, and non-capturing function placeholders use opaque ptr ABI. */
@@ -397,14 +400,6 @@ LLVMTypeRef lg_llvm_type_of_raw(LLVMContextRef ctx, const type_table_t *types,
 }
 
 LLVMTypeRef lg_llvm_type_of(gen_t *g, type_id_t id) {
-    node_id_t fn_node = type_fn_node(g->ir->types, id);
-    if (fn_node != NODE_NONE && g->ir->cap_fn_nodes != nullptr) {
-        for (uint32_t i = 0; i < g->ir->n_cap_fn_nodes; i++) {
-            if (g->ir->cap_fn_nodes[i] == fn_node) {
-                return lg_llvm_closure_type(g->ctx);
-            }
-        }
-    }
     LLVMTypeRef t = lg_llvm_type_of_raw(g->ctx, g->ir->types, g->ir->shapes, id);
     if (t == nullptr) {
         lg_fail(g, "cannot lower type id %" PRIu32, id);
@@ -581,36 +576,20 @@ LLVMValueRef lg_get_str_const(gen_t *g, uint32_t str_id) {
 
 /* ---- Recursive RC retain/release helpers (raw, reusable in main wrapper & drop fns) ---- */
 
-static bool is_capturing_fn_type_raw(const type_table_t *types,
-                                     const node_id_t *cap_fn_nodes,
-                                     uint32_t n_cap_fn_nodes, type_id_t tid) {
-    node_id_t fn_node = type_fn_node(types, tid);
-    if (fn_node == NODE_NONE || cap_fn_nodes == nullptr) {
-        return false;
-    }
-    for (uint32_t i = 0; i < n_cap_fn_nodes; i++) {
-        if (cap_fn_nodes[i] == fn_node) {
-            return true;
-        }
-    }
-    return false;
-}
-
 bool lg_type_is_rc_cap_raw(const type_table_t *types, const shape_info_array_t *shapes,
-                           type_id_t *const *sft, const node_id_t *cap_fn_nodes,
-                           uint32_t n_cap_fn_nodes, type_id_t tid, uint32_t depth) {
+                           type_id_t *const *sft, type_id_t tid, uint32_t depth) {
     if (depth > 64) {
         return false;
     }
     if (type_is_str_like(tid) || type_is_list(types, tid) || type_is_map(types, tid) ||
         type_is_closure(types, tid) || type_is_task(types, tid) ||
-        is_capturing_fn_type_raw(types, cap_fn_nodes, n_cap_fn_nodes, tid)) {
+        type_fn_captures(types, tid)) {
         return true;
     }
     if (type_is_tuple(types, tid)) {
         const tuple_sig_t *ts = type_tuple_sig(types, tid);
         for (uint32_t i = 0; ts != nullptr && i < ts->nelems; i++) {
-            if (lg_type_is_rc_cap_raw(types, shapes, sft, cap_fn_nodes, n_cap_fn_nodes,
+            if (lg_type_is_rc_cap_raw(types, shapes, sft,
                                       ts->elems[i], depth + 1)) {
                 return true;
             }
@@ -622,7 +601,7 @@ bool lg_type_is_rc_cap_raw(const type_table_t *types, const shape_info_array_t *
         if (sid < shapes->len && sft[sid] != nullptr) {
             const shape_info_t *sh = &shapes->items[sid];
             for (uint32_t f = 0; f < sh->nfields; f++) {
-                if (lg_type_is_rc_cap_raw(types, shapes, sft, cap_fn_nodes, n_cap_fn_nodes,
+                if (lg_type_is_rc_cap_raw(types, shapes, sft,
                                           sft[sid][f], depth + 1)) {
                     return true;
                 }
@@ -632,7 +611,7 @@ bool lg_type_is_rc_cap_raw(const type_table_t *types, const shape_info_array_t *
     if (type_is_sum(types, tid)) {
         uint32_t nv = type_sum_variant_count(types, tid);
         for (uint32_t v = 0; v < nv; v++) {
-            if (lg_type_is_rc_cap_raw(types, shapes, sft, cap_fn_nodes, n_cap_fn_nodes,
+            if (lg_type_is_rc_cap_raw(types, shapes, sft,
                                       type_sum_variant_type(types, tid, v), depth + 1)) {
                 return true;
             }
@@ -644,8 +623,7 @@ bool lg_type_is_rc_cap_raw(const type_table_t *types, const shape_info_array_t *
 /* Emits internal `xo.union.{retain,release}.<tid>` switching on active tag. */
 static LLVMValueRef get_sum_rc_fn(LLVMContextRef ctx, LLVMModuleRef mod,
                                   const type_table_t *types, const shape_info_array_t *shapes,
-                                  type_id_t *const *sft, const node_id_t *cap_fn_nodes,
-                                  uint32_t n_cap_fn_nodes, type_id_t sum_ty, bool is_retain) {
+                                  type_id_t *const *sft, type_id_t sum_ty, bool is_retain) {
     char fname[64];
     snprintf(fname, sizeof fname, "xo.union.%s.%" PRIu32,
              is_retain ? "retain" : "release", sum_ty);
@@ -675,7 +653,7 @@ static LLVMValueRef get_sum_rc_fn(LLVMContextRef ctx, LLVMModuleRef mod,
     uint32_t nrc = 0;
     for (uint32_t v = 0; v < nv; v++) {
         type_id_t vty = type_sum_variant_type(types, sum_ty, v);
-        if (lg_type_is_rc_cap_raw(types, shapes, sft, cap_fn_nodes, n_cap_fn_nodes, vty, 0)) {
+        if (lg_type_is_rc_cap_raw(types, shapes, sft, vty, 0)) {
             nrc++;
         }
     }
@@ -683,7 +661,7 @@ static LLVMValueRef get_sum_rc_fn(LLVMContextRef ctx, LLVMModuleRef mod,
     LLVMTypeRef i8_ty = LLVMInt8TypeInContext(ctx);
     for (uint32_t v = 0; v < nv; v++) {
         type_id_t vty = type_sum_variant_type(types, sum_ty, v);
-        if (!lg_type_is_rc_cap_raw(types, shapes, sft, cap_fn_nodes, n_cap_fn_nodes, vty, 0)) {
+        if (!lg_type_is_rc_cap_raw(types, shapes, sft, vty, 0)) {
             continue;
         }
         LLVMBasicBlockRef vbb = LLVMAppendBasicBlockInContext(ctx, fn, "vrc");
@@ -691,7 +669,7 @@ static LLVMValueRef get_sum_rc_fn(LLVMContextRef ctx, LLVMModuleRef mod,
         LLVMPositionBuilderAtEnd(b, vbb);
         LLVMTypeRef vllvm = lg_llvm_type_of_raw(ctx, types, shapes, vty);
         LLVMValueRef pval = LLVMBuildLoad2(b, vllvm, pay_ptr, "pval");
-        lg_emit_rc_op_raw(ctx, mod, b, types, shapes, sft, cap_fn_nodes, n_cap_fn_nodes,
+        lg_emit_rc_op_raw(ctx, mod, b, types, shapes, sft,
                           vty, pval, is_retain);
         LLVMBuildBr(b, done);
     }
@@ -703,8 +681,7 @@ static LLVMValueRef get_sum_rc_fn(LLVMContextRef ctx, LLVMModuleRef mod,
 
 void lg_emit_rc_op_raw(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef builder,
                        const type_table_t *types, const shape_info_array_t *shapes,
-                       type_id_t *const *sft, const node_id_t *cap_fn_nodes,
-                       uint32_t n_cap_fn_nodes, type_id_t ty, LLVMValueRef val,
+                       type_id_t *const *sft, type_id_t ty, LLVMValueRef val,
                        bool is_retain) {
     const char *fn_name = is_retain ? "xo_rc_retain" : "xo_rc_release";
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
@@ -716,7 +693,7 @@ void lg_emit_rc_op_raw(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef bui
         return;
     }
     if (type_is_closure(types, ty) ||
-        is_capturing_fn_type_raw(types, cap_fn_nodes, n_cap_fn_nodes, ty)) {
+        type_fn_captures(types, ty)) {
         LLVMValueRef env = LLVMBuildExtractValue(builder, val, 1, "cenv");
         LLVMTypeRef fn_ty = nullptr;
         LLVMValueRef fn = lg_get_rt_helper(mod, ctx, fn_name, &ptr_ty, 1, &fn_ty);
@@ -776,17 +753,15 @@ void lg_emit_rc_op_raw(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef bui
         const tuple_sig_t *ts = type_tuple_sig(types, ty);
         for (uint32_t i = 0; ts != nullptr && i < ts->nelems; i++) {
             type_id_t ety = ts->elems[i];
-            if (lg_type_is_rc_cap_raw(types, shapes, sft, cap_fn_nodes, n_cap_fn_nodes, ety, 0)) {
+            if (lg_type_is_rc_cap_raw(types, shapes, sft, ety, 0)) {
                 LLVMValueRef ev = LLVMBuildExtractValue(builder, val, i, "rctup");
-                lg_emit_rc_op_raw(ctx, mod, builder, types, shapes, sft, cap_fn_nodes,
-                                  n_cap_fn_nodes, ety, ev, is_retain);
+                lg_emit_rc_op_raw(ctx, mod, builder, types, shapes, sft, ety, ev, is_retain);
             }
         }
         return;
     }
     if (type_is_sum(types, ty)) {
-        LLVMValueRef rcfn = get_sum_rc_fn(ctx, mod, types, shapes, sft, cap_fn_nodes,
-                                          n_cap_fn_nodes, ty, is_retain);
+        LLVMValueRef rcfn = get_sum_rc_fn(ctx, mod, types, shapes, sft, ty, is_retain);
         if (rcfn != nullptr) {
             LLVMBuildCall2(builder, LLVMGlobalGetValueType(rcfn), rcfn, &val, 1, "");
         }
@@ -798,10 +773,9 @@ void lg_emit_rc_op_raw(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef bui
             const shape_info_t *sh = &shapes->items[sid];
             for (uint32_t f = 0; f < sh->nfields; f++) {
                 type_id_t fty = sft[sid][f];
-                if (lg_type_is_rc_cap_raw(types, shapes, sft, cap_fn_nodes, n_cap_fn_nodes, fty, 0)) {
+                if (lg_type_is_rc_cap_raw(types, shapes, sft, fty, 0)) {
                     LLVMValueRef fv = LLVMBuildExtractValue(builder, val, f, "rcfld");
-                    lg_emit_rc_op_raw(ctx, mod, builder, types, shapes, sft, cap_fn_nodes,
-                                      n_cap_fn_nodes, fty, fv, is_retain);
+                    lg_emit_rc_op_raw(ctx, mod, builder, types, shapes, sft, fty, fv, is_retain);
                 }
             }
         }
@@ -812,8 +786,7 @@ void lg_emit_rc_op_raw(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef bui
 LLVMValueRef lg_get_list_drop_fn(gen_t *g, type_id_t list_ty) {
     type_id_t elem_ty = type_list_elem(g->ir->types, list_ty);
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
-    if (!lg_type_is_rc_cap_raw(g->ir->types, g->ir->shapes, g->ir->shape_field_types,
-                               g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes, elem_ty, 0)) {
+    if (!lg_type_is_rc_cap_raw(g->ir->types, g->ir->shapes, g->ir->shape_field_types, elem_ty, 0)) {
         LLVMTypeRef fn_ty = nullptr;
         return lg_get_rt_helper(g->mod, g->ctx, "xo_list_drop_plain", &ptr_ty, 1, &fn_ty);
     }
@@ -856,8 +829,8 @@ LLVMValueRef lg_get_list_drop_fn(gen_t *g, type_id_t list_ty) {
     LLVMPositionBuilderAtEnd(b, body);
     LLVMValueRef ep = LLVMBuildGEP2(b, elem_llvm_ty, data, &cur_i, 1, "ep");
     LLVMValueRef ev = LLVMBuildLoad2(b, elem_llvm_ty, ep, "ev");
-    lg_emit_rc_op_raw(g->ctx, g->mod, b, g->ir->types, g->ir->shapes, g->ir->shape_field_types,
-                      g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes, elem_ty, ev, false);
+    lg_emit_rc_op_raw(g->ctx, g->mod, b, g->ir->types, g->ir->shapes,
+                      g->ir->shape_field_types, elem_ty, ev, false);
     LLVMValueRef next_i = LLVMBuildAdd(b, cur_i, LLVMConstInt(i64_ty, 1, 0), "ni");
     LLVMBuildStore(b, next_i, idx_slot);
     LLVMBuildBr(b, cond);
@@ -902,8 +875,7 @@ LLVMValueRef lg_get_env_drop_fn(gen_t *g, uint32_t target_id) {
     bool any_rc = false;
     for (uint32_t c = 0; c < target->ncaptures; c++) {
         type_id_t cty = target->slots.items[target->captures[c]].type;
-        if (lg_type_is_rc_cap_raw(g->ir->types, g->ir->shapes, g->ir->shape_field_types,
-                                  g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes, cty, 0)) {
+        if (lg_type_is_rc_cap_raw(g->ir->types, g->ir->shapes, g->ir->shape_field_types, cty, 0)) {
             any_rc = true;
             break;
         }
@@ -933,15 +905,14 @@ LLVMValueRef lg_get_env_drop_fn(gen_t *g, uint32_t target_id) {
     LLVMValueRef env_ptr = LLVMGetParam(dfn, 0);
     for (uint32_t c = 0; c < target->ncaptures; c++) {
         type_id_t cty = target->slots.items[target->captures[c]].type;
-        if (!lg_type_is_rc_cap_raw(g->ir->types, g->ir->shapes, g->ir->shape_field_types,
-                                   g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes, cty, 0)) {
+        if (!lg_type_is_rc_cap_raw(g->ir->types, g->ir->shapes, g->ir->shape_field_types, cty, 0)) {
             continue;
         }
         LLVMTypeRef fty = lg_llvm_type_of(g, cty);
         LLVMValueRef fp = LLVMBuildStructGEP2(b, env_ty, env_ptr, c, "ecp");
         LLVMValueRef fv = LLVMBuildLoad2(b, fty, fp, "ecv");
-        lg_emit_rc_op_raw(g->ctx, g->mod, b, g->ir->types, g->ir->shapes, g->ir->shape_field_types,
-                          g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes, cty, fv, false);
+        lg_emit_rc_op_raw(g->ctx, g->mod, b, g->ir->types, g->ir->shapes,
+                          g->ir->shape_field_types, cty, fv, false);
     }
     LLVMBuildRetVoid(b);
     LLVMDisposeBuilder(b);
@@ -1019,11 +990,9 @@ LLVMValueRef lg_get_closure_thunk(gen_t *g, uint32_t target_id, type_id_t closur
         type_id_t pty = target->slots.items[target->params[p]].type;
         bool borrowed = target->param_borrowed != nullptr && target->param_borrowed[p];
         if (!borrowed && lg_type_is_rc_cap_raw(g->ir->types, g->ir->shapes,
-                                               g->ir->shape_field_types, g->ir->cap_fn_nodes,
-                                               g->ir->n_cap_fn_nodes, pty, 0)) {
+                                               g->ir->shape_field_types, pty, 0)) {
             lg_emit_rc_op_raw(g->ctx, g->mod, b, g->ir->types, g->ir->shapes,
-                              g->ir->shape_field_types, g->ir->cap_fn_nodes,
-                              g->ir->n_cap_fn_nodes, pty, av, true);
+                              g->ir->shape_field_types, pty, av, true);
         }
         if (lg_passes_address(g, pty)) {
             LLVMValueRef at = LLVMBuildAlloca(b, lg_llvm_type_of(g, pty), "arg");
@@ -1244,8 +1213,7 @@ uint64_t lg_type_max_leaf_size(gen_t *g, type_id_t ty) {
 LLVMValueRef lg_get_val_drop_fn(gen_t *g, type_id_t ty) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
     if (ty == TYPE_NONE || ty == TYPE_UNIT || ty == TYPE_NEVER ||
-        !lg_type_is_rc_cap_raw(g->ir->types, g->ir->shapes, g->ir->shape_field_types,
-                               g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes, ty, 0)) {
+        !lg_type_is_rc_cap_raw(g->ir->types, g->ir->shapes, g->ir->shape_field_types, ty, 0)) {
         return LLVMConstNull(ptr_ty);
     }
     char dname[48];
@@ -1267,8 +1235,8 @@ LLVMValueRef lg_get_val_drop_fn(gen_t *g, type_id_t ty) {
     LLVMPositionBuilderAtEnd(b, entry);
     LLVMValueRef ptr = LLVMGetParam(dfn, 0);
     LLVMValueRef v = LLVMBuildLoad2(b, val_ty, ptr, "dv");
-    lg_emit_rc_op_raw(g->ctx, g->mod, b, g->ir->types, g->ir->shapes, g->ir->shape_field_types,
-                      g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes, ty, v, false);
+    lg_emit_rc_op_raw(g->ctx, g->mod, b, g->ir->types, g->ir->shapes,
+                      g->ir->shape_field_types, ty, v, false);
     LLVMBuildRetVoid(b);
     LLVMDisposeBuilder(b);
     return dfn;
@@ -1282,8 +1250,7 @@ LLVMValueRef lg_get_val_drop_fn(gen_t *g, type_id_t ty) {
 LLVMValueRef lg_get_val_retain_fn(gen_t *g, type_id_t ty) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
     if (ty == TYPE_NONE || ty == TYPE_UNIT || ty == TYPE_NEVER ||
-        !lg_type_is_rc_cap_raw(g->ir->types, g->ir->shapes, g->ir->shape_field_types,
-                               g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes, ty, 0)) {
+        !lg_type_is_rc_cap_raw(g->ir->types, g->ir->shapes, g->ir->shape_field_types, ty, 0)) {
         return LLVMConstNull(ptr_ty);
     }
     char rname[48];
@@ -1305,8 +1272,8 @@ LLVMValueRef lg_get_val_retain_fn(gen_t *g, type_id_t ty) {
     LLVMPositionBuilderAtEnd(b, entry);
     LLVMValueRef ptr = LLVMGetParam(rfn, 0);
     LLVMValueRef v = LLVMBuildLoad2(b, val_ty, ptr, "rv");
-    lg_emit_rc_op_raw(g->ctx, g->mod, b, g->ir->types, g->ir->shapes, g->ir->shape_field_types,
-                      g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes, ty, v, true);
+    lg_emit_rc_op_raw(g->ctx, g->mod, b, g->ir->types, g->ir->shapes,
+                      g->ir->shape_field_types, ty, v, true);
     LLVMBuildRetVoid(b);
     LLVMDisposeBuilder(b);
     return rfn;
@@ -1318,10 +1285,10 @@ LLVMValueRef lg_get_map_drop_fn(gen_t *g, type_id_t map_ty) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
     bool key_rc = ms != nullptr &&
                   lg_type_is_rc_cap_raw(g->ir->types, g->ir->shapes, g->ir->shape_field_types,
-                                        g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes, ms->key, 0);
+                                        ms->key, 0);
     bool val_rc = ms != nullptr &&
                   lg_type_is_rc_cap_raw(g->ir->types, g->ir->shapes, g->ir->shape_field_types,
-                                        g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes, ms->val, 0);
+                                        ms->val, 0);
     if (!key_rc && !val_rc) {
         LLVMTypeRef fn_ty = nullptr;
         return lg_get_rt_helper(g->mod, g->ctx, "xo_map_drop_plain", &ptr_ty, 1, &fn_ty);
@@ -1380,16 +1347,16 @@ LLVMValueRef lg_get_map_drop_fn(gen_t *g, type_id_t map_ty) {
         LLVMValueRef koff = LLVMBuildAdd(b, base_off, LLVMConstInt(i64_ty, ml.key_off, 0), "koff");
         LLVMValueRef kptr = LLVMBuildGEP2(b, i8_ty, entries, &koff, 1, "kptr");
         LLVMValueRef kv = LLVMBuildLoad2(b, klt, kptr, "kv");
-        lg_emit_rc_op_raw(g->ctx, g->mod, b, g->ir->types, g->ir->shapes, g->ir->shape_field_types,
-                          g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes, ms->key, kv, false);
+        lg_emit_rc_op_raw(g->ctx, g->mod, b, g->ir->types, g->ir->shapes,
+                          g->ir->shape_field_types, ms->key, kv, false);
     }
     if (val_rc) {
         LLVMTypeRef vlt = lg_llvm_type_of(g, ms->val);
         LLVMValueRef voff = LLVMBuildAdd(b, base_off, LLVMConstInt(i64_ty, ml.val_off, 0), "voff");
         LLVMValueRef vptr = LLVMBuildGEP2(b, i8_ty, entries, &voff, 1, "vptr");
         LLVMValueRef vv = LLVMBuildLoad2(b, vlt, vptr, "vv");
-        lg_emit_rc_op_raw(g->ctx, g->mod, b, g->ir->types, g->ir->shapes, g->ir->shape_field_types,
-                          g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes, ms->val, vv, false);
+        lg_emit_rc_op_raw(g->ctx, g->mod, b, g->ir->types, g->ir->shapes,
+                          g->ir->shape_field_types, ms->val, vv, false);
     }
     LLVMBuildBr(b, step);
 
@@ -1767,10 +1734,9 @@ LLVMValueRef lg_get_task_runner(gen_t *g, uint32_t target_id) {
         LLVMPositionBuilderAtEnd(b, cfail_bb);
         if (ok_ty != TYPE_UNIT && ok_val != nullptr &&
             lg_type_is_rc_cap_raw(g->ir->types, g->ir->shapes, g->ir->shape_field_types,
-                                  g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes, ok_ty, 0)) {
+                                  ok_ty, 0)) {
             lg_emit_rc_op_raw(g->ctx, g->mod, b, g->ir->types, g->ir->shapes,
-                              g->ir->shape_field_types, g->ir->cap_fn_nodes,
-                              g->ir->n_cap_fn_nodes, ok_ty, ok_val, false);
+                              g->ir->shape_field_types, ok_ty, ok_val, false);
         }
         LLVMBuildRetVoid(b);
 

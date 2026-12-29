@@ -178,10 +178,6 @@ typedef struct ir_module_t {
     const shape_info_array_t *shapes;
     type_id_t *const *shape_field_types;
 
-    /* AST_FUNCTION node ids that have >0 captures (use `{ ptr, ptr }` ABI even when TYPE_KIND_FN). */
-    const node_id_t *cap_fn_nodes;
-    uint32_t n_cap_fn_nodes;
-
     /* Deduplicated string constant pool in first-appearance order. */
     ir_str_array_t strings;
     map_t str_map;

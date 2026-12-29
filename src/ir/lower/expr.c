@@ -135,12 +135,30 @@ ir_val_t lw_emit_closure_new_for(lower_t *l, instance_id_t target, type_id_t ty)
     return lw_emit_inst(l, in, true);
 }
 
-ir_val_t lw_emit_closure_as(lower_t *l, ir_slot_id_t slot, instance_id_t target, type_id_t ty) {
-    if (target >= l->check->instances.len) {
-        lw_fail(l, "missing closure target for slot %" PRIu32 " in instance %" PRIu32, slot,
-                l->inst->id);
+/* The tuple of the type `ty` with the parts `vals`. */
+static ir_val_t emit_tuple(lower_t *l, const ir_val_t *vals, uint32_t nvals, type_id_t ty) {
+    if (l->oom || l->error != nullptr) {
         return IR_VAL_NONE;
     }
+    uint32_t arg_start = (uint32_t)l->fn->args.len;
+    for (uint32_t i = 0; i < nvals; i++) {
+        if (!array_push(l->arena, &l->fn->args, vals[i])) {
+            l->oom = true;
+            return IR_VAL_NONE;
+        }
+    }
+    ir_inst_t in = {
+        .op = IR_TUPLE_INIT,
+        .tok_op = TOK_EOF,
+        .type = ty,
+        .aux_type = TYPE_NONE,
+        .struct_init = {.shape = SHAPE_NONE, .arg_start = arg_start, .arg_count = nvals},
+    };
+    return lw_emit_inst(l, in, true);
+}
+
+/* The function `val` as a kept one of the type `ty` that calls `target`. */
+static ir_val_t emit_kept_fn(lower_t *l, ir_val_t val, instance_id_t target, type_id_t ty) {
     const fn_instance_t *tinst = l->check->instances.items[target];
     if (l->check->names.fns.items[tinst->fn_info].captures.len == 0) {
         return lw_emit_const_fn(l, ty, target);
@@ -151,11 +169,63 @@ ir_val_t lw_emit_closure_as(lower_t *l, ir_slot_id_t slot, instance_id_t target,
         .type = ty,
         .aux_type = TYPE_NONE,
         .closure_as = {
-            .val = lw_emit_load_slot(l, slot, l->fn->slots.items[slot].type),
+            .val = val,
             .target = target,
         },
     };
     return lw_emit_inst(l, in, true);
+}
+
+ir_val_t lw_emit_closure_as(lower_t *l, ir_slot_id_t slot, instance_id_t target, type_id_t ty) {
+    if (target >= l->check->instances.len) {
+        lw_fail(l, "missing closure target for slot %" PRIu32 " in instance %" PRIu32, slot,
+                l->inst->id);
+        return IR_VAL_NONE;
+    }
+    const fn_instance_t *tinst = l->check->instances.items[target];
+    if (l->check->names.fns.items[tinst->fn_info].captures.len == 0) {
+        return lw_emit_const_fn(l, ty, target);
+    }
+    return emit_kept_fn(l, lw_emit_load_slot(l, slot, l->fn->slots.items[slot].type), target, ty);
+}
+
+/* lw_convert() for a part of the value, whose functions call `**targets` and those after it. */
+static ir_val_t convert_part(lower_t *l, ir_val_t val, type_id_t from, type_id_t to,
+                             const instance_id_t **targets) {
+    if (from == to) {
+        return val;
+    }
+    if (is_fn_type(l, from)) {
+        return emit_kept_fn(l, val, *(*targets)++, to);
+    }
+    const tuple_sig_t *parts = type_tuple_sig(&l->check->types, from);
+    const tuple_sig_t *kept = type_tuple_sig(&l->check->types, to);
+    if (parts == nullptr || kept == nullptr || parts->nelems != kept->nelems) {
+        lw_fail(l, "cannot convert type %" PRIu32 " to %" PRIu32, from, to);
+        return IR_VAL_NONE;
+    }
+    ir_val_t *vals = arena_alloc(l->arena, parts->nelems * sizeof *vals);
+    if (vals == nullptr) {
+        l->oom = true;
+        return IR_VAL_NONE;
+    }
+    for (uint32_t i = 0; i < parts->nelems; i++) {
+        ir_inst_t get = {
+            .op = IR_TUPLE_GET,
+            .tok_op = TOK_EOF,
+            .type = parts->elems[i],
+            .aux_type = from,
+            .field_get = {.base = val, .shape = SHAPE_NONE, .field_index = i},
+        };
+        vals[i] = convert_part(l, lw_emit_inst(l, get, true), parts->elems[i], kept->elems[i],
+                               targets);
+    }
+    return emit_tuple(l, vals, parts->nelems, to);
+}
+
+ir_val_t lw_convert(lower_t *l, ir_val_t val, const fn_conv_t *conv, type_id_t to) {
+    const instance_id_t *targets = conv->targets;
+    return convert_part(l, val, conv->from, to, &targets);
 }
 
 /* False for `~ f = (...) { ... }`: such a binding stores nothing in its slot. */
@@ -227,7 +297,8 @@ static ir_val_t lower_fn_value(lower_t *l, node_id_t id, type_id_t ty) {
 ir_val_t lw_lower_callee_env(lower_t *l, node_id_t callee, instance_id_t target) {
     const ast_node_t *node = ast_get(lw_cur_ast(l), callee);
     bool in_module = (lw_cur_flags_of(l, callee) & RESOLVE_F_MOD_REF) != 0;
-    bool is_method = (node->kind == AST_FIELD && !in_module) || node->kind == AST_RECEIVER;
+    uint32_t info = l->check->instances.items[target]->fn_info;
+    bool is_method = l->check->names.fns.items[info].is_method;
     bool is_name = false;
     if (node->kind == AST_IDENT || in_module) {
         const symbol_t *sym = &l->check->names.symbols.items[lw_cur_symbol_of(l, callee)];
@@ -315,7 +386,14 @@ ir_val_t lw_lower_expr(lower_t *l, node_id_t id) {
     if (l->hole_ast == nullptr) {
         l->node = id;
     }
+    const fn_conv_t *outer_conv = l->conv;
+    const fn_conv_t *conv = lw_conv_of(l, id);
+    l->conv = conv;
     ir_val_t v = lower_expr(l, id);
+    l->conv = outer_conv;
+    if (conv != nullptr && !l->oom && l->error == nullptr) {
+        v = lw_convert(l, v, conv, lw_cur_type_of(l, id));
+    }
     l->node = outer;
     return v;
 }
@@ -1006,10 +1084,7 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
             }
         }
         const ast_node_t *callee = ast_get(ast, node->a);
-        bool is_method = callee != nullptr &&
-                         ((callee->kind == AST_FIELD &&
-                           (lw_cur_flags_of(l, node->a) & RESOLVE_F_MOD_REF) == 0) ||
-                          (callee->kind == AST_RECEIVER && callee->a != NODE_NONE));
+        bool is_method = tinfo->is_method;
         node_list_t arg_nodes = ast_kids(ast, id);
         uint32_t total = arg_nodes.len + (is_method ? 1u : 0u);
         ir_val_t *vals = total > 0 ? arena_alloc(l->arena, total * sizeof *vals) : nullptr;
@@ -1064,24 +1139,7 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
         for (uint32_t i = 0; i < elems.len; i++) {
             vals[i] = lw_lower_expr(l, elems.items[i]);
         }
-        if (l->oom || l->error != nullptr) {
-            return IR_VAL_NONE;
-        }
-        uint32_t arg_start = (uint32_t)l->fn->args.len;
-        for (uint32_t i = 0; i < elems.len; i++) {
-            if (!array_push(l->arena, &l->fn->args, vals[i])) {
-                l->oom = true;
-                return IR_VAL_NONE;
-            }
-        }
-        ir_inst_t in = {
-            .op = IR_TUPLE_INIT,
-            .tok_op = TOK_EOF,
-            .type = ty,
-            .aux_type = TYPE_NONE,
-            .struct_init = {.shape = SHAPE_NONE, .arg_start = arg_start, .arg_count = elems.len},
-        };
-        return lw_emit_inst(l, in, true);
+        return emit_tuple(l, vals, elems.len, ty);
     }
     case AST_TUPLE_INDEX: {
         type_id_t base_ty = lw_cur_type_of(l, node->a);

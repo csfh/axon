@@ -1142,10 +1142,7 @@ static ir_val_t lower_spawn_call(lower_t *l, node_id_t spawn_id, node_id_t call_
             }
 
             const ast_node_t *callee = ast_get(ast, call_node->a);
-            bool is_method = callee != nullptr &&
-                             ((callee->kind == AST_FIELD &&
-                               (lw_cur_flags_of(l, call_node->a) & RESOLVE_F_MOD_REF) == 0) ||
-                              (callee->kind == AST_RECEIVER && callee->a != NODE_NONE));
+            bool is_method = tinfo->is_method;
             if (is_method) {
                 ir_val_t rv = IR_VAL_NONE;
                 type_id_t rty = TYPE_NONE;

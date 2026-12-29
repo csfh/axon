@@ -243,6 +243,7 @@ static void lower_fn(lower_t *l, const fn_instance_t *inst, ir_fn_t *fn) {
                 local_slot < inst->nslots ? inst->slot_types[local_slot] : abi_ty;
             if (abi_ty != local_ty &&
                 (type_is_closure(&l->check->types, local_ty) ||
+                 type_is_tuple(&l->check->types, local_ty) ||
                  type_is_union(&l->check->types, local_ty))) {
                 ir_slot_t abi_sl = {
                     .type = abi_ty,
@@ -320,6 +321,14 @@ static void lower_fn(lower_t *l, const fn_instance_t *inst, ir_fn_t *fn) {
             ir_val_t cv =
                 lw_emit_closure_as(l, wp.abi_slot, lw_cur_call_target(l, wp.pnode), wp.local_ty);
             lw_emit_store_slot(l, wp.local_slot, cv);
+        } else if (type_is_tuple(&l->check->types, wp.local_ty)) {
+            const fn_conv_t *conv = lw_conv_of(l, wp.pnode);
+            if (conv == nullptr) {
+                lw_fail(l, "missing conversion of parameter #%" PRIu32, wp.pnode);
+                return;
+            }
+            ir_val_t raw = lw_emit_load_slot(l, wp.abi_slot, wp.abi_ty);
+            lw_emit_store_slot(l, wp.local_slot, lw_convert(l, raw, conv, wp.local_ty));
         } else if (type_is_union(&l->check->types, wp.local_ty)) {
             ir_val_t raw = lw_emit_load_slot(l, wp.abi_slot, wp.abi_ty);
             ir_val_t wrapped = lw_maybe_wrap_sum(l, raw, wp.abi_ty, wp.local_ty);
@@ -468,28 +477,6 @@ ir_module_t ir_lower(arena_t *arena, const check_t *check) {
     mod.shapes = shapes_copy;
     mod.shape_field_types = check->shape_field_types;
     map_init(&mod.str_map, arena);
-
-    uint32_t ncap_fns = 0;
-    for (size_t i = 0; i < check->names.fns.len; i++) {
-        if (check->names.fns.items[i].captures.len > 0) {
-            ncap_fns++;
-        }
-    }
-    if (ncap_fns > 0) {
-        node_id_t *cap_nodes = arena_alloc(arena, ncap_fns * sizeof *cap_nodes);
-        if (cap_nodes == nullptr) {
-            mod.oom = true;
-            return mod;
-        }
-        uint32_t k = 0;
-        for (size_t i = 0; i < check->names.fns.len; i++) {
-            if (check->names.fns.items[i].captures.len > 0) {
-                cap_nodes[k++] = check->names.fns.items[i].node;
-            }
-        }
-        mod.cap_fn_nodes = cap_nodes;
-        mod.n_cap_fn_nodes = ncap_fns;
-    }
 
     size_t ninst = check->instances.len;
     if (!array_reserve(arena, &mod.fns, ninst)) {

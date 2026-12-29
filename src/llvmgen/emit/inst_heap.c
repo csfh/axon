@@ -312,7 +312,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
             LLVMValueRef old = LLVMBuildLoad2(g->builder, elem_ty, ep, "oldel");
             llvmgen_set_elem_tbaa(old, elem_ty, &g->list_tbaa);
             lg_emit_rc_op_raw(g->ctx, g->mod, g->builder, g->ir->types, g->ir->shapes,
-                              g->ir->shape_field_types, g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes,
+                              g->ir->shape_field_types,
                               in->aux_type, old, false);
         }
         LLVMValueRef st = LLVMBuildStore(g->builder, g->vals[in->list_set.val], ep);
@@ -673,7 +673,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
         slice_val = LLVMBuildInsertValue(g->builder, slice_val, nlen, 1, "sl1");
         slice_val = LLVMBuildInsertValue(g->builder, slice_val, sowner, 2, "sl2");
         lg_emit_rc_op_raw(g->ctx, g->mod, g->builder, g->ir->types, g->ir->shapes,
-                          g->ir->shape_field_types, g->ir->cap_fn_nodes, g->ir->n_cap_fn_nodes,
+                          g->ir->shape_field_types,
                           TYPE_STR, slice_val, true);
         LLVMBuildStore(g->builder, LLVMConstNull(res_ty), rslot);
         LLVMBuildStore(g->builder, LLVMConstInt(i8_ty, 0, 0),
