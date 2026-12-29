@@ -13,7 +13,7 @@ fi
 tmp_build=$(mktemp -d)
 trap 'rm -rf "$tmp_build"' EXIT
 
-PYTHONPATH=benchmarks python3 -B -m unittest benchmarks/test_run.py
+PYTHONPATH=benchmarks python3 -B -m unittest benchmarks/test_run.py benchmarks/test_run_http.py
 
 # Verify all discovered benchmarks build and run cleanly with xo-aot and
 # match C/Python reference output when gcc or clang is available.
@@ -29,3 +29,12 @@ python3 benchmarks/run.py \
     --build-dir "$tmp_build" \
     --check-only \
     --impl "$impls"
+
+# The servers for http.serve, but not those that need packages from the internet.
+if [ "$impls" != "xo-aot" ] && [ "$(uname)" = Linux ]; then
+    python3 -B benchmarks/run_http.py \
+        --xo "$BIN" \
+        --build-dir "$tmp_build" \
+        --check-only \
+        --server xo,c
+fi

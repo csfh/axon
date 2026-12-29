@@ -761,6 +761,7 @@ make debug       # -g -O0 with ASan and UBSan: build/debug/xo and build/runtime/
 make test        # unit tests, CLI smoke tests, and lexer, parser, checker, IR, run/llvm, build and verify golden tests
 make bench       # cross-language benchmark suite (xo vs C/Rust/Go/JS/Python)
 make bench-check # build all benchmarks and verify byte-for-byte stdout parity
+make bench-http  # compare http.serve with the web servers of other languages
 make clean       # remove build/
 ```
 
@@ -775,6 +776,7 @@ just debug         # make debug
 just test          # make test
 just bench         # make bench (forwards extra args to benchmarks/run.py)
 just bench-check   # make bench-check
+just bench-http    # make bench-http (forwards extra args to benchmarks/run_http.py)
 just clean         # make clean
 just run version   # build, then run build/xo with the given arguments
 ```
@@ -800,7 +802,7 @@ runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_li
 tests/unit/    unit tests mirroring every `.c` file under `src/` and `runtime/` (`tests/unit/<dir>/<name>.c`)
 tests/golden/  golden test suites and fixtures (`lex`, `parse`, `fmt`, `check`, `ir`, `emit`, `run`, `verify`, `*.sh`)
 tests/         shared harness (`test.h`, `run_suites.sh`) and CLI/cache/watch/mem_limit/verify integration tests (`{cli,cache,watch,mem_limit,verify,ripgrep}.sh`); the verify ones that need a solver are skipped without `z3`
-benchmarks/    scaled cross-language benchmarks modeled on `examples/` and the `run.py` comparison harness
+benchmarks/    scaled cross-language benchmarks modeled on `examples/` and the `run.py` comparison harness, and `run_http.py` for web servers
 NORTHSTAR.md   design direction and language grammar
 ```
 

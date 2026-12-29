@@ -6,6 +6,7 @@
 #                    tests/golden/*.sh, in parallel
 #   make bench       build release xo and run benchmarks/run.py
 #   make bench-check build and verify stdout parity across all benchmarks
+#   make bench-http  compare http.serve with other web servers (benchmarks/run_http.py)
 #   make clean       remove build/
 #
 # Release, debug, and test-hooked objects live in separate trees (build/obj,
@@ -100,7 +101,7 @@ ifneq ($(filter clean,$(MAKECMDGOALS)),)
 .NOTPARALLEL:
 endif
 
-.PHONY: all debug test bench bench-check clean FORCE
+.PHONY: all debug test bench bench-check bench-http clean FORCE
 # Keep intermediate test objects around so dependency tracking can reuse them.
 .SECONDARY: $(TEST_OBJS) $(TEST_LIB_OBJS)
 
@@ -192,6 +193,9 @@ bench: $(BUILD)/xo $(RT_OBJ)
 
 bench-check: $(BUILD)/xo $(RT_OBJ)
 	python3 benchmarks/run.py --check-only
+
+bench-http: $(BUILD)/xo $(RT_OBJ)
+	python3 benchmarks/run_http.py
 
 clean:
 	rm -rf $(BUILD)

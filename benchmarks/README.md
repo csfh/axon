@@ -57,8 +57,38 @@ python3 benchmarks/run.py --check-only                    # fast build + stdout 
 | `sort` | `list.sort` | The sort each language comes with, on 1,000,000 integers of 52 bits, 6 times |
 | `maps` | `examples/maps.xo` | 100,000 integer map inserts, overwrites, lookups, and removals |
 
+## Web servers
+
+```sh
+make bench-http                                             # all servers, about a minute
+python3 benchmarks/run_http.py --server xo,rust,go          # some of them
+python3 benchmarks/run_http.py --connections 1000 --rounds 5
+python3 benchmarks/run_http.py --check-only                 # build, and compare the answers
+taskset -c 8-15,24-31 python3 benchmarks/run_http.py        # only on these processors
+```
+
+`run_http.py` compares `http.serve` with axum (Rust), `net/http` (Go), `Bun.serve`, and
+`node:http`. Each server in `http/` answers `GET /hello` with `{"hello":"world"}` as JSON and
+all else with 404, written as one would in that language. Linux only.
+
+- **Load:** `http/load.c` keeps 96 connections open, and each asks again as soon as it has its
+  answer. So the times in the table are those of a server that has all it can do. A wrong
+  answer ends the benchmark.
+- **Cores:** the server gets a quarter of the processor cores (`--server-cores`) and the load
+  tool the others. Both run on the same computer, so the network has no part in this. Whatever
+  else runs on these cores lowers the numbers: `taskset` picks quiet ones.
+- **Rounds:** each round goes through all servers, and the median of a server's rounds counts.
+- **Compilers:** xo builds for the processor at hand, so C and Rust do that here, too.
+- **Processes:** Bun and Node answer with one process, on about one processor. Several of them
+  would get more done.
+- **`c`** is no real server, as it knows only two answers. It shows how much of the time the
+  system itself takes.
+
+The first build of the Rust server needs the internet for its packages.
+
 ## Adding a benchmark
 
 Create `benchmarks/<name>/` containing `<name>.xo`, `<name>.c`, `<name>.rs`,
 `<name>.go`, `<name>.js`, and `<name>.py`. `benchmarks/run.py` discovers new
-directories automatically when `<name>.xo` is present.
+directories automatically when `<name>.xo` is present. (`http/` has none, as servers
+have a runner of their own.)

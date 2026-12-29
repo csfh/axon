@@ -28,6 +28,11 @@ bench *args: build
 bench-check *args: build
     python3 benchmarks/run.py --check-only "$@"
 
+# Compare http.serve with other web servers
+[positional-arguments]
+bench-http *args: build
+    python3 benchmarks/run_http.py "$@"
+
 # Remove build artifacts
 clean:
     make clean

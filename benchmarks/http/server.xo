@@ -1,0 +1,12 @@
+; Answers GET /hello with JSON. Every server here takes the port to listen at.
+/ std/http
+/ std/os
+
+& {
+  http.serve("127.0.0.1:{os.args()[0]}", (req) {
+    ? req.path == "/hello" {
+      ^ http.json({ hello: "world" })
+    }
+    ^ http.reply(404, "not found")
+  })
+}
