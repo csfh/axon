@@ -474,6 +474,15 @@ bool region_solve_points_to(fn_ctx_t *ctx, const call_summary_t *summaries, regi
                                 }
                             }
                         }
+                        /* What it captured is stored in its environment. */
+                        for (uint32_t a = 0; a < nalloc && in->call.env < fn->nvalues &&
+                                             region_captures_escape(mod, summaries, g);
+                             a++) {
+                            if (bitset_test(&pts_val[in->call.env * nw], a)) {
+                                changed |= promote_all_to_rc(&stored_pts[a * nw], nalloc,
+                                                             place_kind, place_ls);
+                            }
+                        }
                     }
                     if (in->result < fn->nvalues && ir_type_is_rc_capable(mod, in->type) &&
                         !is_rc_val[in->result]) {

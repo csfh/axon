@@ -9,7 +9,10 @@
 #include "ir/region.h"
 
 typedef struct call_summary_t {
-    /* Per function: param_escapes[f][p] is true when param p may escape callee f. */
+    /*
+     * Per function: param_escapes[f][p] is true when param p may escape callee f. What it
+     * captured comes after the parameters.
+     */
     bool **param_escapes;
     /* Per function: Tarjan SCC id and whether that SCC is part of a cycle. */
     uint32_t *scc_id;
@@ -55,6 +58,9 @@ typedef struct region_pts_t {
     bool *is_rc_val;
     bool *is_rc_slot;
 } region_pts_t;
+
+/* True if something that function `f` captured may escape it. */
+bool region_captures_escape(const ir_module_t *mod, const call_summary_t *s, uint32_t f);
 
 bool region_compute_call_summaries(arena_t *arena, const ir_module_t *mod,
                                    call_summary_t *out);

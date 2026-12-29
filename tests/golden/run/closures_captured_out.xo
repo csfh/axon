@@ -1,0 +1,45 @@
+; Functions that return what they captured, or pass it to one that keeps it.
+/ std/io
+$ make = () {
+  ~ xs = [[5, 2]]
+  $ get = (p) {
+    ^ xs
+  }
+  $ _ = get(0)
+  ^ get(1)
+}
+$ text = (n) {
+  $ s = "number {n}"
+  $ get = () {
+    ^ s
+  }
+  ^ get()
+}
+$ push = (all, one) {
+  ~ all[] = one
+}
+$ put = (all) {
+  ~ own = [7, 8]
+  $ add = () {
+    push(all, own)
+  }
+  add()
+}
+$ deep = () {
+  ~ xs = [3, 4]
+  $ inner = () {
+    ^ xs
+  }
+  $ outer = () {
+    ^ inner()
+  }
+  ^ outer()
+}
+~ kept = [make()[0]]
+* i: 1..3 {
+  ~ kept[] = make()[0]
+  put(kept)
+  ~ kept[] = deep()
+  io.print(text(i))
+}
+io.print("{kept}")

@@ -71,7 +71,7 @@ static bool mark_taint_escaping(const ir_fn_t *fn, const uint64_t *vt, size_t nw
         return false;
     }
     bool changed = false;
-    for (uint32_t p = 0; p < fn->nparams; p++) {
+    for (uint32_t p = 0; p < fn->nparams + fn->ncaptures; p++) {
         if (bitset_test(&vt[v * nw], p) && !escapes[p]) {
             escapes[p] = true;
             changed = true;
@@ -89,6 +89,16 @@ static bool mark_taint_escaping(const ir_fn_t *fn, const uint64_t *vt, size_t nw
  * and never passed to a callee parameter that escapes (or to a function in the
  * same recursive call-graph SCC, which starts from "escapes" for soundness).
  */
+bool region_captures_escape(const ir_module_t *mod, const call_summary_t *s, uint32_t f) {
+    const ir_fn_t *fn = &mod->fns.items[f];
+    for (uint32_t c = 0; c < fn->ncaptures; c++) {
+        if (s->param_escapes[f][fn->nparams + c]) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool region_compute_call_summaries(arena_t *arena, const ir_module_t *mod,
                                    call_summary_t *out) {
     size_t nfns = mod->fns.len;
@@ -117,8 +127,9 @@ bool region_compute_call_summaries(arena_t *arena, const ir_module_t *mod,
     for (size_t f = 0; f < nfns; f++) {
         tj.index[f] = UINT32_MAX;
         const ir_fn_t *fn = &mod->fns.items[f];
-        if (fn->nparams > 0) {
-            out->param_escapes[f] = arena_alloc_zeroed(arena, fn->nparams * sizeof(bool));
+        uint32_t inputs = fn->nparams + fn->ncaptures;
+        if (inputs > 0) {
+            out->param_escapes[f] = arena_alloc_zeroed(arena, inputs * sizeof(bool));
             if (out->param_escapes[f] == nullptr) {
                 return false;
             }
@@ -142,10 +153,10 @@ bool region_compute_call_summaries(arena_t *arena, const ir_module_t *mod,
     }
     for (size_t f = 0; f < nfns; f++) {
         const ir_fn_t *fn = &mod->fns.items[f];
-        if (fn->nparams == 0) {
+        if (fn->nparams + fn->ncaptures == 0) {
             continue;
         }
-        size_t nw = bitset_words(fn->nparams);
+        size_t nw = bitset_words(fn->nparams + fn->ncaptures);
         nwords[f] = nw;
         size_t nv = fn->nvalues > 0 ? fn->nvalues : 1;
         size_t ns = fn->slots.len > 0 ? fn->slots.len : 1;
@@ -154,8 +165,8 @@ bool region_compute_call_summaries(arena_t *arena, const ir_module_t *mod,
         if (val_taint[f] == nullptr || slot_taint[f] == nullptr) {
             return false;
         }
-        for (uint32_t p = 0; p < fn->nparams; p++) {
-            ir_slot_id_t sl = fn->params[p];
+        for (uint32_t p = 0; p < fn->nparams + fn->ncaptures; p++) {
+            ir_slot_id_t sl = p < fn->nparams ? fn->params[p] : fn->captures[p - fn->nparams];
             if (sl < fn->slots.len) {
                 bitset_set(&slot_taint[f][sl * nw], p);
             }
@@ -167,7 +178,7 @@ bool region_compute_call_summaries(arena_t *arena, const ir_module_t *mod,
         changed = false;
         for (size_t f = 0; f < nfns; f++) {
             const ir_fn_t *fn = &mod->fns.items[f];
-            if (fn->nparams == 0) {
+            if (fn->nparams + fn->ncaptures == 0) {
                 continue;
             }
             size_t nw = nwords[f];
@@ -336,6 +347,11 @@ bool region_compute_call_summaries(arena_t *arena, const ir_module_t *mod,
                                     changed |= mark_taint_escaping(fn, vt, nw, av,
                                                                    out->param_escapes[f]);
                                 }
+                            }
+                            if (in->call.env < fn->nvalues &&
+                                (same_rec || region_captures_escape(mod, out, g))) {
+                                changed |= mark_taint_escaping(fn, vt, nw, in->call.env,
+                                                               out->param_escapes[f]);
                             }
                             break;
                         }
