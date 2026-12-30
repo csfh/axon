@@ -1,0 +1,16 @@
+; The same with a contract that the library may break: that and the recursion
+; are both told of the function that calls it.
+
+/ std/io
+/ std/collection
+
+$ depth = (n) [
+  ? n >= 0
+] {
+  ? n == 0 {
+    ^ 0
+  }
+  ^ 1 + collection.from([n - 1]).map(depth).items.len
+}
+
+io.print(depth(3))

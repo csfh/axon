@@ -1,0 +1,10 @@
+unknown paths(i64)
+  std_recursion.xo:7: recursion without a contract is not supported
+unknown fn(i64)
+  std_recursion.xo:11: recursion without a contract is not supported
+unknown collection.map(fn)
+  collection.xo:149: recursion without a contract is not supported
+unknown mapped([i64], fn)
+  collection.xo:37: recursion without a contract is not supported
+ok      fn(i64, i64): 0 obligations
+1 ok, 0 failed, 4 unknown

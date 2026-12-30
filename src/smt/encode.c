@@ -1369,8 +1369,13 @@ smt_script_t *smt_encode_function(smt_program_t *prog, uint32_t id) {
     if (unsupported != nullptr) {
         const char *what = fn->node != NODE_NONE ? prog->source_line(prog->source_ctx, fn->node)
                                                  : "the file";
-        smt_obligation_t ob = {.what = what, .broken = what, .pos = e->body.len, .pc = "true",
-                               .goal = "false", .unsupported = unsupported};
+        smt_obligation_t ob = {.what = what,
+                               .broken = what,
+                               .pos = e->body.len,
+                               .pc = "true",
+                               .goal = "false",
+                               .unsupported = unsupported,
+                               .site = {.kind = SMT_SITE_NONE, .fn_id = id, .clause = UINT32_MAX}};
         if (!array_push(arena, &script->obligations, ob)) {
             return nullptr;
         }

@@ -1,0 +1,8 @@
+ok      main: 1 obligation
+ok      depth(i64): 0 obligations
+unknown collection.map(fn)
+  collection.xo:149: recursion without a contract is not supported
+unknown mapped([i64], fn)
+  std_recursion_contract.xo:8: precondition of 'depth': ? n >= 0, called at collection.xo:39: cannot be proven; the library calls it with any value
+  collection.xo:37: recursion without a contract is not supported
+2 ok, 0 failed, 2 unknown

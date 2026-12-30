@@ -1,0 +1,18 @@
+; A function that calls itself through the library, in a program without any
+; contract: the library functions in between are told as well.
+
+/ std/io
+/ std/collection
+
+$ paths = (n) {
+  ? n <= 0 {
+    ^ 1
+  }
+  ^ collection.from([n - 1, n - 2]).map((m) {
+    ^ paths(m)
+  }).reduce(0, (total, x) {
+    ^ total + x
+  })
+}
+
+io.print(paths(5))
