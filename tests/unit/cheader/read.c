@@ -117,11 +117,14 @@ static void test_functions(void) {
     CHECK(sum != nullptr && strcmp(sum->symbol, "things_add") == 0);
     const c_fn_t *open = function(h, "open");
     REQUIRE(open != nullptr && open->nparams == 3);
-    CHECK(open->params[0].is_text && open->params[0].to_const);
-    CHECK(strcmp(type_text(open->params[2]), "things_box **") == 0 && !open->params[2].to_const);
+    CHECK(open->params[0].is_text && c_is_const(table, open->params[0].type));
+    CHECK(strcmp(type_text(open->params[2]), "things_box **") == 0);
+    CHECK(!c_is_const(table, open->params[2].type));
     CHECK(function(h, "name")->ret.is_text);
     CHECK(function(h, "uname")->ret.is_text);
-    CHECK(!function(h, "data")->ret.is_text && function(h, "data")->ret.to_const);
+    CHECK(!function(h, "data")->ret.is_text);
+    CHECK(strcmp(type_text(function(h, "data")->ret), "const ui8 *") == 0);
+    CHECK(c_is_const(table, function(h, "data")->ret.type));
     CHECK(!function(h, "make_text")->ret.is_text);
     CHECK(strcmp(type_text(function(h, "make_text")->ret), "char *") == 0);
     CHECK(strcmp(type_text(function(h, "all")->params[5]), "bool *") == 0);

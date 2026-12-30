@@ -3,7 +3,7 @@ tests/golden/check/c_structs_errors.xo:8:27: error: duplicate field 'x' in 'thin
 tests/golden/check/c_structs_errors.xo:9:24: error: field 'x' of the C struct 'things_point' has type f32, got i64: cast it with <f32>
 tests/golden/check/c_structs_errors.xo:10:26: error: literal '300' is out of range for i8
 tests/golden/check/c_structs_errors.xo:10:35: error: field 'at' of the C struct 'things_rect' has type things_point, got things_key_event
-tests/golden/check/c_structs_errors.xo:11:31: error: field 'who' of the C struct 'things_move_event' is a char *, which only points to a text: make a copy that stays there for C, such as with strdup, and free it later
+tests/golden/check/c_structs_errors.xo:11:31: error: field 'who' of the C struct 'things_move_event' is a const char *, which only points to a text: make a copy that stays there for C, such as with strdup, and free it later
 tests/golden/check/c_structs_errors.xo:12:31: error: the only number that can stand for a pointer is 0, which is NULL
 tests/golden/check/c_structs_errors.xo:13:21: error: xo cannot write to a C union yet, and 'type' is in one
 tests/golden/check/c_structs_errors.xo:14:14: error: 'things_picture' cannot be a value, because some of its fields are only bits of a number
@@ -16,7 +16,7 @@ tests/golden/check/c_structs_errors.xo:23:9: error: the C struct 'things_point' 
 tests/golden/check/c_structs_errors.xo:24:13: error: field 'x' of the C struct 'things_point' has type f32, got str
 tests/golden/check/c_structs_errors.xo:25:13: error: field 'x' of the C struct 'things_point' has type f32, got i64: cast it with <f32>
 tests/golden/check/c_structs_errors.xo:26:13: error: 'things.move' takes a pointer to things_rect as argument 1, but 'point' is things_point
-tests/golden/check/c_structs_errors.xo:27:22: error: 'things.area' takes things_point * as argument 1, got things_point: put it in a variable 'x' and pass '&x'
+tests/golden/check/c_structs_errors.xo:27:22: error: 'things.area' takes const things_point * as argument 1, got things_point: put it in a variable 'x' and pass '&x'
 tests/golden/check/c_structs_errors.xo:28:19: error: 'things_length_of' takes a struct that is not behind a pointer ('things_point'), which xo cannot pass yet
 tests/golden/check/c_structs_errors.xo:29:18: error: the C struct 'things_point' has no field 'z'
 tests/golden/check/c_structs_errors.xo:32:16: error: 'things_tight' cannot be a value, because its layout is unusual
@@ -24,15 +24,15 @@ tests/golden/check/c_structs_errors.xo:36:9: error: xo cannot write to a C union
 tests/golden/check/c_structs_errors.xo:37:9: error: xo cannot write to a C union yet, and 'key' is in one
 tests/golden/check/c_structs_errors.xo:38:25: error: xo cannot use the field 'space' of the C union 'things_event': it has the C type 'unsigned char[64]'
 tests/golden/check/c_structs_errors.xo:39:10: error: operator '==' is not supported on things_event (contains non-comparable variant)
-tests/golden/check/c_structs_errors.xo:41:12: error: cannot interpolate a value of type char *
-tests/golden/check/c_structs_errors.xo:41:24: error: cannot interpolate a value of type (i64, char *)
+tests/golden/check/c_structs_errors.xo:41:12: error: cannot interpolate a value of type const char *
+tests/golden/check/c_structs_errors.xo:41:24: error: cannot interpolate a value of type (i64, const char *)
 tests/golden/check/c_structs_errors.xo:43:34: error: xo cannot write to a C union yet, and 'radius' is in one
 tests/golden/check/c_structs_errors.xo:43:45: error: xo cannot write to 'green' yet: it is in a part of the C struct 'things_shape' that has no name
 tests/golden/check/c_structs_errors.xo:44:9: error: xo cannot write to a C union yet, and 'w' is in one
 tests/golden/check/c_structs_errors.xo:45:9: error: xo cannot write to 'red' yet: it is in a part of the C struct 'things_shape' that has no name
 tests/golden/check/c_structs_errors.xo:46:31: error: the C struct 'things_shape' has no field 'blue'
-tests/golden/check/c_structs_errors.xo:50:5: error: xo cannot write through a C pointer yet
-tests/golden/check/c_structs_errors.xo:51:5: error: xo cannot write through a C pointer yet
+tests/golden/check/c_structs_errors.xo:50:5: error: cannot write through a const things_picture *: the C header says that what is there must not change
+tests/golden/check/c_structs_errors.xo:51:5: error: cannot write through a const ui8 *: the C header says that what is there must not change
 tests/golden/check/c_structs_errors.xo:52:22: error: xo cannot use the field 'sizes' of the C struct 'things_picture': it has the C type 'int[4]'
 tests/golden/check/c_structs_errors.xo:52:38: error: xo cannot use the field 'odd' of the C struct 'things_picture': it has only some bits of a number
 tests/golden/check/c_structs_errors.xo:52:52: error: the C struct 'things_picture' has no field 'nope'

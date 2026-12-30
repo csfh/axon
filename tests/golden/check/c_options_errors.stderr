@@ -1,7 +1,7 @@
 tests/golden/check/c_options_errors.xo:6:14: error: a pointer that C returned is an option, and 'none' if it is NULL: match it with '|'
 tests/golden/check/c_options_errors.xo:9:24: error: a pointer that C returned is an option, and 'none' if it is NULL: match it with '|'
-tests/golden/check/c_options_errors.xo:10:30: error: cannot access field 'w' on value of type option(things_picture *)
-tests/golden/check/c_options_errors.xo:10:34: error: cannot index a value of type option(things_picture *)
+tests/golden/check/c_options_errors.xo:10:30: error: cannot access field 'w' on value of type option(const things_picture *)
+tests/golden/check/c_options_errors.xo:10:34: error: cannot index a value of type option(const things_picture *)
 tests/golden/check/c_options_errors.xo:11:13: error: 'things.free' takes void * as argument 1, got option(char *): it is 'none' if C returned NULL, so match it with '|' first
 tests/golden/check/c_options_errors.xo:12:14: error: 'things.close' takes things_box * as argument 1, got option(void *): it is 'none' if C returned NULL, so match it with '|' first
 tests/golden/check/c_options_errors.xo:15:3: error: this can fail, and nothing looks at the error: put it in '& { ... }', match it with '|', or ignore it with '$ _ = ...'

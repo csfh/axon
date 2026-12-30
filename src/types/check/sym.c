@@ -624,7 +624,8 @@ static type_id_t unify_versions(checker_t *k, node_id_t at, type_id_t a, type_id
  * Unifies two shape or shape-union types into their canonical flattened union
  * type. TYPE_NONE when they have none: one is no shape, or they are different
  * versions of an open shape, which no match arm could tell apart. Two tuples
- * or two lists have one when their parts can settle on the same types.
+ * or two lists have one when their parts can settle on the same types. Of two
+ * pointers of C to the same, it is the one with `const`.
  */
 type_id_t ck_unify_shape_types(checker_t *k, node_id_t at, type_id_t a, type_id_t b) {
     if (a == b) {
@@ -634,6 +635,10 @@ type_id_t ck_unify_shape_types(checker_t *k, node_id_t at, type_id_t a, type_id_
     if ((type_is_tuple(types, a) && type_is_tuple(types, b)) ||
         (type_is_list(types, a) && type_is_list(types, b))) {
         return unify_elems(k, at, a, b);
+    }
+    if (type_c_target(&k->c->types, a) == type_c_target(&k->c->types, b) &&
+        type_c_ptrs_meet(types, a, b)) {
+        return type_is_c_const(types, a) ? a : b;
     }
     if (!is_shape_or_shape_union(k, a) || !is_shape_or_shape_union(k, b)) {
         return TYPE_NONE;

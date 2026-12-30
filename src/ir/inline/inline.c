@@ -90,6 +90,7 @@ bool inline_analyze_leaf(arena_t *arena, const ir_fn_t *fn, leaf_info_t *out, bo
         case IR_RTCALL:
         case IR_CCALL:
         case IR_C_LOAD:
+        case IR_C_STORE:
         case IR_C_MEMBER:
         case IR_SYNC:
         case IR_RETAIN:
@@ -236,9 +237,13 @@ static bool compact_values(arena_t *arena, ir_fn_t *fn, bool *oom) {
                 }
                 break;
             case IR_C_LOAD:
-                in->c_load.ptr = RM(in->c_load.ptr);
-                if (in->c_load.index != IR_VAL_NONE) {
-                    in->c_load.index = RM(in->c_load.index);
+            case IR_C_STORE:
+                in->c_mem.ptr = RM(in->c_mem.ptr);
+                if (in->c_mem.index != IR_VAL_NONE) {
+                    in->c_mem.index = RM(in->c_mem.index);
+                }
+                if (in->c_mem.val != IR_VAL_NONE) {
+                    in->c_mem.val = RM(in->c_mem.val);
                 }
                 break;
             case IR_NOW_MS:

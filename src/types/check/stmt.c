@@ -810,7 +810,8 @@ static void check_bind_item(checker_t *k, ast_kind_t stmt_kind, node_id_t id) {
         if (ck_type_has_pending(&k->c->types, type)) {
             ck_saw_unknown(k);
         }
-    } else if (shint != TYPE_NONE && type_is_union(&k->c->types, shint)) {
+    } else if (shint != TYPE_NONE &&
+               (type_is_union(&k->c->types, shint) || type_is_c_ptr(&k->c->types, shint))) {
         type_id_t sunified = ck_unify_shape_types(k, item->b, shint, type);
         if (sunified == shint) {
             type = shint;

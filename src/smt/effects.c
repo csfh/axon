@@ -652,6 +652,7 @@ static bool shares(const ir_fn_t *fn, const bool *held, const ir_inst_t *in) {
     case IR_RTCALL:
     case IR_CCALL:
     case IR_C_LOAD:
+    case IR_C_STORE:
     case IR_C_MEMBER:
     case IR_SCOPE_ENTER:
     case IR_SCOPE_EXIT:

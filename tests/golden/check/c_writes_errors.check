@@ -1,0 +1,259 @@
+shape things_point
+  ~ field x: f32
+  ~ field y: f32
+shape things_canvas
+  ~ field w: i32
+  ~ field h: ui8
+  ~ field dirty: bool
+  ~ field scale: f64
+  ~ field pixels: ui16 *
+  ~ field palette: const ui8 *
+  ~ field next: things_canvas *
+  ~ field title: const char *
+  ~ field owner: void *
+  ~ field center: things_point
+  ~ field corners: things_point *
+  ~ field event: things_event
+  ~ field shape: things_shape
+  ~ field sizes: int[4]
+shape things_event
+  ~ field : things_event
+shape things_shape
+  ~ field kind: i32
+  ~ field : things_shape::(anonymous)
+  ~ field : things_shape::(anonymous)
+shape things_key_event
+  ~ field type: ui32
+  ~ field code: ui16
+  ~ field down: bool
+shape things_move_event
+  ~ field type: ui32
+  ~ field to: things_point
+  ~ field who: const char *
+shape things_shape::(anonymous)
+  ~ field : things_shape::(anonymous)
+shape things_shape::(anonymous)
+  ~ field red: i8
+  ~ field green: i8
+shape things_shape::(anonymous union)::(anonymous)
+  ~ field w: f32
+  ~ field h: f32
+shape shelf
+  $ field canvas: open
+shape shelf(things_canvas *)
+  $ field canvas: things_canvas *
+instance 0 <main>() -> unit
+  #12 bind_item: i64 $ sym 20 n slot 11:11
+  #14 number: i64
+  #18 bind_item: things_canvas * $ sym 22 fixed slot 12:13
+  #21 field: things_canvas *
+  #23 call: option(things_canvas *)
+  #24 number: i32
+  #26 ident: things_canvas * sym 22 fixed
+  #27 field: i32
+  #29 number: i32
+  #31 ident: things_canvas * sym 22 fixed
+  #32 field: ui16 *
+  #34 index: ui16
+  #35 number: i64
+  #36 number: ui16
+  #38 bind_item: things_canvas * ~ sym 23 canvas slot 12:14
+  #41 field: things_canvas *
+  #43 call: option(things_canvas *)
+  #44 number: i32
+  #46 ident: things_canvas * sym 23 canvas
+  #47 field: i32
+  #49 ident: i64 sym 20 n
+  #51 ident: things_canvas * sym 23 canvas
+  #52 field: i32
+  #54 number: f64
+  #56 ident: things_canvas * sym 23 canvas
+  #57 field: ui8
+  #59 number: <error>
+  #61 ident: things_canvas * sym 23 canvas
+  #62 field: ui16 *
+  #64 index: ui16
+  #65 number: i64
+  #66 ident: i64 sym 20 n
+  #68 ident: things_canvas * sym 23 canvas
+  #69 field: ui16 *
+  #71 index: ui16
+  #72 string: str
+  #73 number: ui16
+  #75 ident: things_canvas * sym 23 canvas
+  #76 field: ui16 *
+  #78 index: <error>
+  #79 number: i64
+  #81 ident: things_canvas * sym 23 canvas
+  #82 field: bool
+  #84 number: i64
+  #86 ident: things_canvas * sym 23 canvas
+  #87 field: <error>
+  #89 number: i64
+  #91 ident: things_canvas * sym 23 canvas
+  #92 field: <error>
+  #94 number: i64
+  #96 ident: things_canvas * sym 23 canvas
+  #97 field: <error>
+  #101 number: i64
+  #103 ident: things_canvas * sym 23 canvas
+  #104 field: i32
+  #106 field: <error>
+  #108 number: i64
+  #110 ident: things_canvas * sym 23 canvas
+  #111 field: i32
+  #113 index: <error>
+  #115 number: i64
+  #117 ident: things_canvas * sym 23 canvas
+  #118 field: things_point *
+  #120 field: f32
+  #122 number: f32
+  #124 ident: things_canvas * sym 23 canvas
+  #125 field: const char *
+  #127 string: str
+  #129 ident: things_canvas * sym 23 canvas
+  #130 field: const char *
+  #132 index: i8
+  #133 number: i64
+  #135 tagged: i8
+  #137 ident: things_canvas * sym 23 canvas
+  #138 field: const ui8 *
+  #140 index: ui8
+  #141 number: i64
+  #142 number: ui8
+  #144 ident: things_canvas * sym 23 canvas
+  #145 field: ui16 *
+  #147 ident: things_canvas * sym 23 canvas
+  #148 field: const ui8 *
+  #151 ident: things_canvas * sym 23 canvas
+  #152 field: void *
+  #154 ident: things_canvas * sym 23 canvas
+  #155 field: const ui8 *
+  #158 ident: things_canvas * sym 23 canvas
+  #159 field: things_canvas *
+  #161 ident: things_canvas * sym 23 canvas
+  #162 field: ui16 *
+  #165 ident: things_canvas * sym 23 canvas
+  #166 field: things_canvas *
+  #168 number: <error>
+  #170 ident: things_canvas * sym 23 canvas
+  #171 field: void *
+  #173 index: <error>
+  #174 number: i64
+  #175 number: i64
+  #177 ident: things_canvas * sym 23 canvas
+  #178 field: things_point
+  #180 number: i64
+  #182 ident: things_canvas * sym 23 canvas
+  #183 field: things_event
+  #185 field: <error>
+  #189 number: i64
+  #191 bind_item: const things_picture * ~ sym 24 picture slot 12:15
+  #194 field: const things_picture *
+  #196 call: option(const things_picture *)
+  #197 number: i32
+  #199 ident: const things_picture * sym 24 picture
+  #200 field: i32
+  #202 number: i32
+  #204 ident: const things_picture * sym 24 picture
+  #205 field: const ui8 *
+  #207 index: ui8
+  #208 number: i64
+  #209 number: ui8
+  #211 ident: const things_picture * sym 24 picture
+  #212 field: things_picture *
+  #214 field: i32
+  #216 number: i32
+  #218 ident: const things_picture * sym 24 picture
+  #219 field: things_picture *
+  #221 ident: const things_picture * sym 24 picture
+  #223 bind_item: const bool * ~ sym 25 keys slot 12:16
+  #226 field: const bool *
+  #228 call: option(const bool *)
+  #229 number: i32 *
+  #231 ident: const bool * sym 25 keys
+  #232 index: bool
+  #233 number: i64
+  #234 true: bool
+  #239 call: <error>
+  #240 ident: const things_picture * sym 24 picture
+  #245 call: <error>
+  #247 field: const things_picture *
+  #249 call: option(const things_picture *)
+  #250 number: i32
+  #252 bind_item: const things_picture * ~ sym 26 last slot 12:17
+  #254 ident: const things_picture * sym 24 picture
+  #255 field: things_picture *
+  #258 ident: const things_picture * sym 26 last
+  #259 field: i32
+  #261 number: i32
+  #263 bind_item: const things_picture * assign sym 26 last slot 12:17
+  #265 ident: const things_picture * sym 24 picture
+  #267 bind_item: things_box * ~ sym 27 box slot 12:18
+  #271 field: (i32, things_box *)
+  #273 call: i32
+  #274 string: str
+  #275 number: i32
+  #276 ident: things_box * sym 27 box
+  #277 unary: things_box **
+  #279 ident: things_box * sym 27 box
+  #280 field: <error>
+  #282 number: i64
+  #284 ident: things_box * sym 27 box
+  #285 index: <error>
+  #286 number: i64
+  #287 number: i64
+  #289 bind_item: fn#291 $ sym 21 widen slot 12:12
+  #291 function: fn#291
+  #299 ident: fn#291 sym 21 widen
+  #300 call: unit -> instance 1
+  #309 bind_item: fn#311 $ sym 19 put slot 11:10
+  #311 function: fn#311
+  #344 bind_item: things_canvas * $ sym 30 canvas slot 15:19
+  #347 field: things_canvas *
+  #349 call: option(things_canvas *)
+  #350 number: i32
+  #352 ident: fn#311 sym 19 put
+  #353 call: unit -> instance 2
+  #354 ident: things_canvas * sym 30 canvas
+  #360 bind_item: fn#362 $ sym 1 print slot 0:0
+  #362 function: fn#362
+  #372 bind_item: fn#374 $ sym 2 write slot 0:1
+  #374 function: fn#374
+  #389 bind_item: fn#391 $ sym 3 write_range slot 0:2
+  #391 function: fn#391
+  #406 bind_item: fn#408 $ sym 4 hold slot 0:3
+  #408 function: fn#408
+  #416 bind_item: fn#418 $ sym 5 held slot 0:4
+  #418 function: fn#418
+  #426 bind_item: fn#428 $ sym 6 eprint slot 0:5
+  #428 function: fn#428
+  #447 bind_item: fn#449 $ sym 7 read slot 0:6
+  #449 function: fn#449
+  #457 bind_item: fn#459 $ sym 8 read_lines slot 0:7
+  #459 function: fn#459
+  #467 bind_item: fn#469 $ sym 9 is_stdin_tty slot 0:8
+  #469 function: fn#469
+  #480 bind_item: fn#482 $ sym 10 is_stdout_tty slot 0:9
+  #482 function: fn#482
+instance 1 widen() -> unit
+  #294 ident: <error>
+  #297 number: i64
+instance 2 put(things_canvas *) -> unit
+  #312 ident: things_canvas * param sym 28 canvas slot 14:0
+  #315 bind_item: shelf(things_canvas *) ~ sym 29 s slot 14:1
+  #322 ident: things_canvas * sym 28 canvas
+  #323 named_struct: shelf(things_canvas *)
+  #325 ident: shelf(things_canvas *) sym 29 s
+  #326 field: things_canvas *
+  #328 field: i32
+  #330 number: i32
+  #333 field: fn#362
+  #335 call: unit -> instance 3
+  #336 ident: shelf(things_canvas *) sym 29 s
+  #337 field: things_canvas *
+  #339 field: i32
+instance 3 print(i32) -> unit
+  #363 ident: i32 param sym 11 x slot 1:0
+  #369 call: unit
+  #370 ident: i32 sym 11 x

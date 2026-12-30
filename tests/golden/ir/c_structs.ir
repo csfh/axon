@@ -1,25 +1,29 @@
 str 0 " "
 fn 0 <main>() -> unit
-  slot 0 scope 0 fn#70 $ print
-  slot 1 scope 0 fn#82 $ write
-  slot 2 scope 0 fn#99 $ write_range
-  slot 3 scope 0 fn#116 $ hold
-  slot 4 scope 0 fn#126 $ held
-  slot 5 scope 0 fn#136 $ eprint
-  slot 6 scope 0 fn#157 $ read
-  slot 7 scope 0 fn#167 $ read_lines
-  slot 8 scope 0 fn#177 $ is_stdin_tty
-  slot 9 scope 0 fn#190 $ is_stdout_tty
+  slot 0 scope 0 fn#96 $ print
+  slot 1 scope 0 fn#108 $ write
+  slot 2 scope 0 fn#125 $ write_range
+  slot 3 scope 0 fn#142 $ hold
+  slot 4 scope 0 fn#152 $ held
+  slot 5 scope 0 fn#162 $ eprint
+  slot 6 scope 0 fn#183 $ read
+  slot 7 scope 0 fn#193 $ read_lines
+  slot 8 scope 0 fn#203 $ is_stdin_tty
+  slot 9 scope 0 fn#216 $ is_stdout_tty
   slot 10 scope 11 things_point $ point
   slot 11 scope 11 things_event ~ event
-  slot 12 scope 13 things_picture * $ picture
-  slot 13 scope 13 bool * $ keys
-  slot 14 scope 13 option(things_picture *) ~
-  slot 15 scope 13 things_picture * ~
-  slot 16 scope 13 option(things_picture *) ~
-  slot 17 scope 13 option(bool *) ~
-  slot 18 scope 13 bool * ~
-  slot 19 scope 13 option(bool *) ~
+  slot 12 scope 13 const things_picture * $ picture
+  slot 13 scope 13 const bool * $ keys
+  slot 14 scope 14 things_canvas * ~ canvas
+  slot 15 scope 13 option(const things_picture *) ~
+  slot 16 scope 13 const things_picture * ~
+  slot 17 scope 13 option(const things_picture *) ~
+  slot 18 scope 13 option(const bool *) ~
+  slot 19 scope 13 const bool * ~
+  slot 20 scope 13 option(const bool *) ~
+  slot 21 scope 14 option(things_canvas *) ~
+  slot 22 scope 14 things_canvas * ~
+  slot 23 scope 14 option(things_canvas *) ~
   block 0 (entry):
     scope.enter 11
     %0 = const.float f32 2
@@ -40,9 +44,9 @@ fn 0 <main>() -> unit
     region.enter 13
     %14 = const.int i32 1
     %15 = ccall things_picture_of %14
-    %16 = const.int things_picture * 0
-    %17 = binop == things_picture * %15, %16
-    store slot 15, %15
+    %16 = const.int const things_picture * 0
+    %17 = binop == const things_picture * %15, %16
+    store slot 16, %15
     cond_br %17, block 5, block 6
   block 2 (if.then):
     scope.enter 12
@@ -58,35 +62,40 @@ fn 0 <main>() -> unit
   block 3 (if.next):
     br block 1
   block 4 (effect.end):
-    scope.exit 11
-    ret
+    scope.enter 14
+    %54 = const.int i32 2
+    %55 = ccall things_new_canvas %54
+    %56 = const.int things_canvas * 0
+    %57 = binop == things_canvas * %55, %56
+    store slot 22, %55
+    cond_br %57, block 16, block 17
   block 5 (c.null):
     %18 = const.unit
-    %19 = union.wrap option(things_picture *) #1 %18
-    store slot 14, %19
+    %19 = union.wrap option(const things_picture *) #1 %18
+    store slot 15, %19
     br block 7
   block 6 (c.some):
-    %20 = load things_picture * slot 15
-    %21 = union.wrap option(things_picture *) #0 %20
-    store slot 14, %21
+    %20 = load const things_picture * slot 16
+    %21 = union.wrap option(const things_picture *) #0 %20
+    store slot 15, %21
     br block 7
   block 7 (c.found):
-    %22 = load option(things_picture *) slot 14
-    store slot 16, %22
-    %23 = load option(things_picture *) slot 16
-    %24 = union.tag option(things_picture *) %23
+    %22 = load option(const things_picture *) slot 15
+    store slot 17, %22
+    %23 = load option(const things_picture *) slot 17
+    %24 = union.tag option(const things_picture *) %23
     %25 = const.int ui8 0
     %26 = binop == ui8 %24, %25
     cond_br %26, block 8, block 9
   block 8 (eff.some):
-    %27 = load option(things_picture *) slot 16
-    %28 = union.unwrap things_picture * #0 %27
+    %27 = load option(const things_picture *) slot 17
+    %28 = union.unwrap const things_picture * #0 %27
     store slot 12, %28
     %29 = const.int i32 * 0
     %30 = ccall things_keys %29
-    %31 = const.int bool * 0
-    %32 = binop == bool * %30, %31
-    store slot 18, %30
+    %31 = const.int const bool * 0
+    %32 = binop == const bool * %30, %31
+    store slot 19, %30
     cond_br %32, block 10, block 11
   block 9 (eff.none):
     region.exit 13
@@ -94,32 +103,32 @@ fn 0 <main>() -> unit
     br block 4
   block 10 (c.null):
     %33 = const.unit
-    %34 = union.wrap option(bool *) #1 %33
-    store slot 17, %34
+    %34 = union.wrap option(const bool *) #1 %33
+    store slot 18, %34
     br block 12
   block 11 (c.some):
-    %35 = load bool * slot 18
-    %36 = union.wrap option(bool *) #0 %35
-    store slot 17, %36
+    %35 = load const bool * slot 19
+    %36 = union.wrap option(const bool *) #0 %35
+    store slot 18, %36
     br block 12
   block 12 (c.found):
-    %37 = load option(bool *) slot 17
-    store slot 19, %37
-    %38 = load option(bool *) slot 19
-    %39 = union.tag option(bool *) %38
+    %37 = load option(const bool *) slot 18
+    store slot 20, %37
+    %38 = load option(const bool *) slot 20
+    %39 = union.tag option(const bool *) %38
     %40 = const.int ui8 0
     %41 = binop == ui8 %39, %40
     cond_br %41, block 13, block 14
   block 13 (eff.some):
-    %42 = load option(bool *) slot 19
-    %43 = union.unwrap bool * #0 %42
+    %42 = load option(const bool *) slot 20
+    %43 = union.unwrap const bool * #0 %42
     store slot 13, %43
     %44 = load things_point slot 10
     %45 = field.get things_point.y %44
-    %46 = load things_picture * slot 12
+    %46 = load const things_picture * slot 12
     %47 = c.load %46 + 44
     %48 = field.get things_point.y %47
-    %49 = load bool * slot 13
+    %49 = load const bool * slot 13
     %50 = const.int i64 3
     %51 = c.load %49[%50] + 0
     %52 = str.build(f32 %45, str 0, f32 %48, str 0, bool %51) region 13
@@ -131,6 +140,45 @@ fn 0 <main>() -> unit
     region.exit 13
     scope.exit 13
     br block 4
+  block 15 (effect.end):
+    scope.exit 11
+    ret
+  block 16 (c.null):
+    %58 = const.unit
+    %59 = union.wrap option(things_canvas *) #1 %58
+    store slot 21, %59
+    br block 18
+  block 17 (c.some):
+    %60 = load things_canvas * slot 22
+    %61 = union.wrap option(things_canvas *) #0 %60
+    store slot 21, %61
+    br block 18
+  block 18 (c.found):
+    %62 = load option(things_canvas *) slot 21
+    store slot 23, %62
+    %63 = load option(things_canvas *) slot 23
+    %64 = union.tag option(things_canvas *) %63
+    %65 = const.int ui8 0
+    %66 = binop == ui8 %64, %65
+    cond_br %66, block 19, block 20
+  block 19 (eff.some):
+    %67 = load option(things_canvas *) slot 23
+    %68 = union.unwrap things_canvas * #0 %67
+    store slot 14, %68
+    %69 = load things_canvas * slot 14
+    %70 = c.load %69 + 32
+    %71 = const.float f32 1
+    c.store %70 + 60, %71
+    %72 = load things_canvas * slot 14
+    %73 = c.load %72 + 16
+    %74 = const.int i64 1
+    %75 = const.int ui16 7
+    c.store %73[%74] + 0, %75
+    scope.exit 14
+    br block 15
+  block 20 (eff.none):
+    scope.exit 14
+    br block 15
 fn 1 print(str) -> unit
   slot 0 scope 1 str param x
   block 0 (entry):

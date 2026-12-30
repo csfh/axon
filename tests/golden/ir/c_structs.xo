@@ -12,3 +12,8 @@ $ point = things.point{ y: 2 }
   $ keys = things.keys(0)
   io.print("{point.y} {picture.center.y} {keys[3]}")
 }
+& {
+  ~ canvas = things.new_canvas(2)
+  ~ canvas.next.center.y = 1
+  ~ canvas.pixels[1] = 7
+}

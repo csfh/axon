@@ -48,7 +48,7 @@ static ir_val_t changed_by(const report_t *r, const ir_fn_t *fn, const ir_inst_t
             for (size_t k = 0; k < fn->insts.len; k++) {
                 const ir_inst_t *def = &fn->insts.items[k];
                 if (def->result == v && r->tasks.box_of[def->type] == box &&
-                    !r->mod->c->fns.items[in->ccall.fn].params[i].to_const) {
+                    !c_is_const(r->mod->c, r->mod->c->fns.items[in->ccall.fn].params[i].type)) {
                     return v;
                 }
             }

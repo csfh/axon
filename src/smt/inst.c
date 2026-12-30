@@ -1240,6 +1240,9 @@ void smt_exec(smt_frame_t *f, const ir_inst_t *in) {
     case IR_C_LOAD:
         opaque(f, in, "depends on what is at a C pointer");
         break;
+    case IR_C_STORE:
+        /* What is read there later is not known anyway. */
+        break;
     case IR_C_MEMBER:
         opaque(f, in, "depends on a C union");
         break;

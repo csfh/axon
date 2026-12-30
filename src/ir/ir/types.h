@@ -200,10 +200,12 @@ typedef enum : uint8_t {
      */
     IR_CCALL,
     /*
-     * Reads a value at an address that a C library gave: `c_load`. NULL stops the program. C may
+     * Reads a value at an address that a C library gave: `c_mem`. NULL stops the program. C may
      * change what is there in any call.
      */
     IR_C_LOAD,
+    /* Writes `c_mem.val` there. No list or variable of xo is at such an address. */
+    IR_C_STORE,
     /* A member of the C union `unop.operand`: its first bytes, as a value of the type `type`. */
     IR_C_MEMBER,
 } ir_op_t;

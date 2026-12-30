@@ -608,11 +608,20 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                     }
                     break;
                 case IR_C_LOAD:
-                    fprintf(out, "%%%" PRIu32 " = c.load %%%" PRIu32, in->result, in->c_load.ptr);
-                    if (in->c_load.index != IR_VAL_NONE) {
-                        fprintf(out, "[%%%" PRIu32 "]", in->c_load.index);
+                case IR_C_STORE:
+                    if (in->op == IR_C_LOAD) {
+                        fprintf(out, "%%%" PRIu32 " = c.load %%%" PRIu32, in->result,
+                                in->c_mem.ptr);
+                    } else {
+                        fprintf(out, "c.store %%%" PRIu32, in->c_mem.ptr);
                     }
-                    fprintf(out, " + %" PRIu32, in->c_load.offset);
+                    if (in->c_mem.index != IR_VAL_NONE) {
+                        fprintf(out, "[%%%" PRIu32 "]", in->c_mem.index);
+                    }
+                    fprintf(out, " + %" PRIu32, in->c_mem.offset);
+                    if (in->op == IR_C_STORE) {
+                        fprintf(out, ", %%%" PRIu32, in->c_mem.val);
+                    }
                     break;
                 case IR_C_MEMBER:
                     fprintf(out, "%%%" PRIu32 " = c.member %%%" PRIu32, in->result,

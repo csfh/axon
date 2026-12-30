@@ -306,9 +306,13 @@ bool bounds_clone_loop_unchecked(arena_t *arena, ir_fn_t *fn,
                 break;
             }
             case IR_C_LOAD:
-                in.c_load.ptr = RM(in.c_load.ptr);
-                if (in.c_load.index != IR_VAL_NONE) {
-                    in.c_load.index = RM(in.c_load.index);
+            case IR_C_STORE:
+                in.c_mem.ptr = RM(in.c_mem.ptr);
+                if (in.c_mem.index != IR_VAL_NONE) {
+                    in.c_mem.index = RM(in.c_mem.index);
+                }
+                if (in.c_mem.val != IR_VAL_NONE) {
+                    in.c_mem.val = RM(in.c_mem.val);
                 }
                 break;
             case IR_NOW_MS:

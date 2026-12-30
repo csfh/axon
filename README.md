@@ -743,8 +743,12 @@ sqlite3.close(db)
   One that a function returns is an option, `none` for NULL, so an effect block or a match
   takes it out: `$ keys = SDL.GetKeyboardState(0)`. Those that C writes with `&` or that are
   in a struct are not.
-- **Behind a pointer.** `surface.w` reads a field and `keys[3]` an element. NULL stops the
-  program with a message.
+- **Behind a pointer.** `frame.width` reads a field and `keys[3]` an element. What can be read
+  can also be written, unless the header says `const`. As with a list, the name then has to be
+  bound with `~`: `~ frame.width = 640`, `~ pixels[i] = 0`. NULL stops the program with a
+  message. A `void *` has no elements, because the header does not say what is there.
+- **`const`** is part of the type of a pointer, and it stays: a `const Frame *` cannot be
+  passed or stored where C may change what is there. The other way round is fine.
 - **Structs** work as shapes do: `SDL.FRect{ x: 10, w: 50 }`, `~ box.x = box.x + step`,
   lists of them. What a literal leaves out is zero. Of a union such as `SDL_Event`, every
   member can be read: `event.key.scancode`. Printed, a pointer in a struct is `pointer` or
@@ -777,7 +781,8 @@ it wrong values, and nothing warns you:
 
 - using a pointer after the library freed it, such as `db` after `sqlite3.close(db)`
 - an index or a length that is too large: `keys[i]`, `c.bytes(p, n)`, or the length that
-  goes with a list
+  goes with a list. A write with such an index, `~ pixels[i] = 0`, changes memory that
+  belongs to something else, so the crash can come much later.
 - a function that keeps a text or a `&x` after it returned. For `sqlite3.bind_text`, pass
   `sqlite3.TRANSIENT`, which makes SQLite copy the text.
 
@@ -793,7 +798,7 @@ from the main program.
   arguments
 - fields that are arrays or bit fields, and as a value a struct that is packed or has bit
   fields
-- writing through a pointer, to a union, or to a field in a part that has no name
+- in a variable or a list, writing to a union or to a field in a part that has no name
 - writing a struct as JSON that has a pointer, an array or a union in it
 
 `xo verify` knows nothing of what C returns or changes, nor of what is behind a pointer or

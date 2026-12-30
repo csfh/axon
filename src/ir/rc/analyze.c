@@ -162,9 +162,13 @@ bool rc_inst_uses(arena_t *arena, const ir_module_t *mod, const ir_fn_t *fn, con
         USE_ARGS(ccall, false)
         break;
     case IR_C_LOAD:
-        USE(in->c_load.ptr, false);
-        if (in->c_load.index != IR_VAL_NONE) {
-            USE(in->c_load.index, false);
+    case IR_C_STORE:
+        USE(in->c_mem.ptr, false);
+        if (in->c_mem.index != IR_VAL_NONE) {
+            USE(in->c_mem.index, false);
+        }
+        if (in->c_mem.val != IR_VAL_NONE) {
+            USE(in->c_mem.val, false);
         }
         break;
     case IR_FIELD_GET:

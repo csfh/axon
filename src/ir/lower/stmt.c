@@ -1932,6 +1932,10 @@ void lw_lower_stmts(lower_t *l, node_id_t container_id) {
         }
         case AST_ASSIGN: {
             const ast_node_t *target = ast_get(ast, node->a);
+            if (target != nullptr && lw_lower_c_store(l, node)) {
+                i++;
+                break;
+            }
             if (target != nullptr && target->kind == AST_INDEX) {
                 lw_lower_index_assign(l, node);
                 i++;

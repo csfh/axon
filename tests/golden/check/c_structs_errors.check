@@ -31,7 +31,7 @@ shape things_rect
 shape things_move_event
   ~ field type: ui32
   ~ field to: things_point
-  ~ field who: char *
+  ~ field who: const char *
 shape things_event
   ~ field : things_event
 shape value
@@ -166,6 +166,8 @@ instance 0 <main>() -> unit
   #262 ident: things_event sym 123 event
   #265 number: i64
   #267 ident: things_event sym 123 event
+  #268 field: things_key_event
+  #270 field: ui16
   #272 number: i64
   #275 field: fn#450
   #277 call: unit -> instance 1
@@ -193,14 +195,18 @@ instance 0 <main>() -> unit
   #328 field: fn#450
   #330 call: unit -> instance 1
   #331 string: str
-  #335 bind_item: things_picture * ~ sym 127 picture slot 84:51
-  #338 field: things_picture *
-  #340 call: option(things_picture *)
+  #335 bind_item: const things_picture * ~ sym 127 picture slot 84:51
+  #338 field: const things_picture *
+  #340 call: option(const things_picture *)
   #341 number: i32
-  #343 ident: things_picture * sym 127 picture
-  #346 number: i64
-  #348 ident: things_picture * sym 127 picture
-  #353 number: i64
+  #343 ident: const things_picture * sym 127 picture
+  #344 field: i32
+  #346 number: i32
+  #348 ident: const things_picture * sym 127 picture
+  #349 field: const ui8 *
+  #351 index: ui8
+  #352 number: i64
+  #353 number: ui8
   #356 field: fn#450
   #358 call: unit -> instance 1
   #359 string: str

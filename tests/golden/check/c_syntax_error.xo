@@ -1,0 +1,8 @@
+; After a syntax error no header is read, and only that error is shown.
+/ c/things
+
+~ x + = 1
+~ p = things.point{ x: 1 }
+~ box
+things.open(1, 2, &box)
+$ y = things.OK

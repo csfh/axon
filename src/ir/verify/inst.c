@@ -738,20 +738,30 @@ bool ir_verify_inst(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
         }
         break;
     case IR_C_LOAD:
-        if (!type_is_c_ptr(mod->types, in->aux_type) || in->c_load.align == 0 ||
-            (in->c_load.index != IR_VAL_NONE && !type_is_int(in->c_load.index_type))) {
-            ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32 " c.load is invalid",
-                             fn->id);
+    case IR_C_STORE: {
+        bool writes = in->op == IR_C_STORE;
+        const char *name = writes ? "c.store" : "c.load";
+        produces_val = !writes;
+        if (!type_is_c_ptr(mod->types, in->aux_type) || in->c_mem.align == 0 ||
+            (in->c_mem.index != IR_VAL_NONE && !type_is_int(in->c_mem.index_type)) ||
+            writes != (in->c_mem.val != IR_VAL_NONE) ||
+            (writes && type_is_c_const(mod->types, in->aux_type))) {
+            ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32 " %s is invalid", fn->id,
+                             name);
             ok = false;
         }
-        if (!ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->c_load.ptr, in->aux_type,
-                                     diags, "c.load") ||
-            (in->c_load.index != IR_VAL_NONE &&
-             !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->c_load.index,
-                                      in->c_load.index_type, diags, "c.load index"))) {
+        if (!ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->c_mem.ptr, in->aux_type,
+                                     diags, name) ||
+            (in->c_mem.index != IR_VAL_NONE &&
+             !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->c_mem.index,
+                                      in->c_mem.index_type, diags, name)) ||
+            (in->c_mem.val != IR_VAL_NONE &&
+             !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->c_mem.val, TYPE_NONE,
+                                      diags, name))) {
             ok = false;
         }
         break;
+    }
     case IR_C_MEMBER: {
         shape_id_t sid = type_shape_id(mod->types, in->aux_type);
         if (sid == SHAPE_NONE || !mod->shapes->items[sid].is_c ||

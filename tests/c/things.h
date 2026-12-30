@@ -172,6 +172,28 @@ typedef struct things_shape {
     };
 } things_shape;
 
+/* What a program may write to. */
+typedef struct things_canvas {
+    int w;
+    uint8_t h;
+    bool dirty;
+    double scale;
+    uint16_t *pixels;
+    const uint8_t *palette;
+    struct things_canvas *next;
+    const char *title;
+    void *owner;
+    things_point center;
+    things_point *corners; /* four */
+    things_event event;
+    things_shape shape;
+    int sizes[4];
+} things_canvas;
+
+typedef struct things_canvas_link {
+    things_canvas *to;
+} things_canvas_link;
+
 float things_area(const things_point *size);
 void things_move(things_rect *rect, float dx, float dy);
 void things_describe(const things_rect *rect, char *to, size_t len);
@@ -183,6 +205,11 @@ const bool *things_keys(int *len);
 int things_label(things_labeled *what);
 void things_tighten(things_tight *t);
 void things_make_shape(things_shape *out, int kind);
+/* Two canvases, the second of which is `next` of the first. The numbers in them are all 0. */
+things_canvas *things_new_canvas(int pixels);
+void things_free_canvas(things_canvas *canvas);
+/* What is in it and in `next`, a line for each. */
+const char *things_canvas_text(const things_canvas *canvas, int pixels);
 
 /* ---- What xo cannot call ---- */
 

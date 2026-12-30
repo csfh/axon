@@ -59,3 +59,26 @@ behind()
   $ picture = things.picture_of(1)
   same(picture)
 }
+
+; A write behind a pointer changes no list, and what is there then is still not known.
+$ list_kept = (canvas) [
+  ^ . == 1
+] {
+  $ xs = [1, 2]
+  ~ canvas.w = 5
+  ~ canvas.pixels[0] = 5
+  ^ xs[0]
+}
+
+$ write_read = (canvas) [
+  ^ . == 5
+] {
+  ~ canvas.w = 5
+  ^ canvas.w
+}
+
+& {
+  $ canvas = things.new_canvas(2)
+  list_kept(canvas)
+  write_read(canvas)
+}

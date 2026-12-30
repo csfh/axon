@@ -545,6 +545,12 @@ bool ck_c_const_fits(const checker_t *k, const struct c_const_t *value, type_id_
 type_id_t ck_c_const_type(checker_t *k, const struct c_const_t *value);
 /* Checks the literal `id` as the pointer type `type`: 0 is the pointer to nothing. */
 type_id_t ck_check_null(checker_t *k, node_id_t id, type_id_t type);
+/*
+ * Checks `value`, which an assignment writes behind the C pointer of type `ptr`. The way there are
+ * the `nsteps` nodes at `path`, fields and indexes, from the last one to the first.
+ */
+void ck_check_c_store(checker_t *k, const node_id_t *path, size_t nsteps, type_id_t ptr,
+                      node_id_t value);
 /* Whether `type` is a pointer of C, or an option of one, as C functions return it. */
 bool ck_may_be_null(const checker_t *k, type_id_t type);
 /* Whether `id` is made of integer literals and constants of C headers only. */
@@ -561,8 +567,8 @@ bool ck_reports_c_failure(checker_t *k, node_id_t id, type_id_t type);
 uint32_t ck_c_record(const checker_t *k, type_id_t type);
 /* The type of the field `name` of `record`, which `at` reads. */
 type_id_t ck_check_c_field(checker_t *k, node_id_t at, uint32_t record, str_t name);
-/* Whether a program can write to that field. If not, it says why. */
-bool ck_can_set_c_field(checker_t *k, node_id_t at, uint32_t record, str_t name);
+/* Why a program cannot write to that field of a value, or NULL. */
+const char *ck_c_field_not_set(checker_t *k, uint32_t record, str_t name);
 /* Checks `value` for the field `mem` of the C struct `shape`, which has the type `want`. */
 type_id_t ck_check_c_field_value(checker_t *k, const shape_info_t *shape,
                                  const shape_member_t *mem, type_id_t want, node_id_t value,

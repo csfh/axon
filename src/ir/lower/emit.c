@@ -164,9 +164,13 @@ static void carry_operands(lower_t *l, ir_inst_t *in) {
         }
         break;
     case IR_C_LOAD:
-        lw_carry_operand(l, &in->c_load.ptr);
-        if (in->c_load.index != IR_VAL_NONE) {
-            lw_carry_operand(l, &in->c_load.index);
+    case IR_C_STORE:
+        lw_carry_operand(l, &in->c_mem.ptr);
+        if (in->c_mem.index != IR_VAL_NONE) {
+            lw_carry_operand(l, &in->c_mem.index);
+        }
+        if (in->c_mem.val != IR_VAL_NONE) {
+            lw_carry_operand(l, &in->c_mem.val);
         }
         break;
     case IR_CCALL:

@@ -240,7 +240,8 @@ static type_id_t check_ref(checker_t *k, node_id_t id, const c_arg_t *arg) {
     }
     bool to_any = target->kind == C_PTR && types->c->types.items[target->of].kind == C_VOID;
     if (type == held || (held == TYPE_UNIT && is_c_value(k, type)) ||
-        (to_any && type_is_c_ptr(types, type))) {
+        (to_any && type_is_c_ptr(types, type)) ||
+        (type_is_c_const(types, arg->want) && type_c_ptr_fits(types, type, held))) {
         return arg->want;
     }
     char got[64];
@@ -445,8 +446,10 @@ static type_id_t check_arg(checker_t *k, node_id_t id, const c_arg_t *arg) {
         return type;
     }
     if (type_is_c_ptr(types, type)) {
-        return target->kind == C_VOID || type_c_target(types, type) == TYPE_UNIT
-                   ? type
+        return type_c_ptr_fits(types, type, arg->want) ? type
+               : type_c_ptrs_meet(types, type, arg->want)
+                   ? report_arg(k, id, arg, type,
+                                ": the function may change what is there, and 'const' forbids that")
                    : report_arg(k, id, arg, type, "");
     }
     if (ck_may_be_null(k, type)) {
@@ -464,7 +467,7 @@ static type_id_t check_arg(checker_t *k, node_id_t id, const c_arg_t *arg) {
                               ? ": put it in a variable 'x' and pass '&x'"
                               : "");
     }
-    if (!arg->use.to_const && !type_is_list(types, type)) {
+    if (!c_is_const(types->c, arg->use.type) && !type_is_list(types, type)) {
         REPORT(k, id,
                "'%.*s' may change what argument %" PRIu32 " points to, but %s never changes: pass "
                "a %s",
@@ -489,7 +492,8 @@ static type_id_t all_results(checker_t *k, node_id_t id, const c_fn_t *fn) {
     bool ok = ret == TYPE_UNIT || array_push(k->c->arena, &parts, ret);
     for (uint32_t i = 0; i < args.len; i++) {
         const ast_node_t *arg = ast_get(k->c->ast, args.items[i]);
-        if (arg->kind == AST_UNARY && arg->op == TOK_AMP && !fn->params[i].to_const) {
+        if (arg->kind == AST_UNARY && arg->op == TOK_AMP &&
+            !c_is_const(types->c, fn->params[i].type)) {
             ok = ok && array_push(k->c->arena, &parts, k->inst->types[arg->a - k->inst->lo]);
         }
     }
@@ -658,13 +662,9 @@ type_id_t ck_check_c_field(checker_t *k, node_id_t at, uint32_t record, str_t na
     return type;
 }
 
-bool ck_can_set_c_field(checker_t *k, node_id_t at, uint32_t record, str_t name) {
+const char *ck_c_field_not_set(checker_t *k, uint32_t record, str_t name) {
     c_path_t path;
-    const char *error = c_find_field(k->c->arena, c_table(k), record, name, true, &path);
-    if (error != nullptr) {
-        REPORT(k, at, "%s", error);
-    }
-    return error == nullptr;
+    return c_find_field(k->c->arena, c_table(k), record, name, true, &path);
 }
 
 type_id_t ck_check_c_index(checker_t *k, node_id_t id, type_id_t base) {
@@ -686,15 +686,23 @@ type_id_t ck_check_c_index(checker_t *k, node_id_t id, type_id_t base) {
     return type;
 }
 
-type_id_t ck_check_c_field_value(checker_t *k, const shape_info_t *shape,
-                                 const shape_member_t *mem, type_id_t want, node_id_t value,
-                                 bool is_assign) {
-    const type_table_t *types = &k->c->types;
-    if (type_is_c_bytes(types, want)) {
-        /* The resolver said that no program can set it. */
-        (void)ck_check_expr(k, value);
-        return TYPE_ERROR;
+/* What messages call the field `name` of the C struct `record`. */
+static const char *field_name(checker_t *k, str_t record, str_t name) {
+    size_t room = record.len + name.len + 40;
+    char *text = arena_alloc(k->c->arena, room);
+    if (text == nullptr) {
+        ck_set_oom(k);
+        return "a field";
     }
+    (void)snprintf(text, room, "field '%.*s' of the C struct '%.*s'", STR_ARG(name),
+                   STR_ARG(record));
+    return text;
+}
+
+/* Checks `value`, which goes to `what` of the C type `want`: a field or an element. */
+static type_id_t check_stored(checker_t *k, const char *what, type_id_t want, node_id_t value,
+                              bool is_assign) {
+    const type_table_t *types = &k->c->types;
     if (type_is_c_ptr(types, want) && ck_int_literal(k, value) != NODE_NONE) {
         return ck_check_null(k, value, want);
     }
@@ -705,12 +713,11 @@ type_id_t ck_check_c_field_value(checker_t *k, const shape_info_t *shape,
     if (type == TYPE_UNKNOWN) {
         ck_saw_unknown(k);
     }
-    /* A `void *` fits all, as in a call. */
-    bool fits = type == want || (type_is_c_ptr(types, type) && type_is_c_ptr(types, want) &&
-                                 (type_c_target(&k->c->types, want) == TYPE_UNIT ||
-                                  type_c_target(&k->c->types, type) == TYPE_UNIT));
-    if (type_is_sentinel(type) || fits) {
-        return type_is_sentinel(type) ? type : want;
+    if (type_is_sentinel(type)) {
+        return type;
+    }
+    if (type == want || type_c_ptr_fits(types, type, want)) {
+        return want;
     }
     char got[64];
     char wanted[64];
@@ -718,19 +725,31 @@ type_id_t ck_check_c_field_value(checker_t *k, const shape_info_t *shape,
     char hint[96] = "";
     if (type == TYPE_STR && type_is_c_ptr(types, want)) {
         REPORT(k, value,
-               "field '%.*s' of the C struct '%.*s' is a %s, which only points to a text: make a "
-               "copy that stays there for C, such as with strdup, and free it later",
-               STR_ARG(mem->name), STR_ARG(shape->name),
-               type_name(types, want, wanted, sizeof wanted));
+               "%s is a %s, which only points to a text: make a copy that stays there for C, such "
+               "as with strdup, and free it later",
+               what, type_name(types, want, wanted, sizeof wanted));
         return TYPE_ERROR;
     }
     if (type_is_numeric(type) && type_is_numeric(want)) {
         snprintf(hint, sizeof hint, ": cast it with <%s>", ck_tname(k, want, name));
+    } else if (type_c_ptrs_meet(types, type, want)) {
+        snprintf(hint, sizeof hint, ": what is there could then change, and 'const' forbids that");
     }
-    REPORT(k, value, "field '%.*s' of the C struct '%.*s' has type %s, got %s%s",
-           STR_ARG(mem->name), STR_ARG(shape->name), type_name(types, want, wanted, sizeof wanted),
-           type_name(types, type, got, sizeof got), hint);
+    REPORT(k, value, "%s has type %s, got %s%s", what,
+           type_name(types, want, wanted, sizeof wanted), type_name(types, type, got, sizeof got),
+           hint);
     return TYPE_ERROR;
+}
+
+type_id_t ck_check_c_field_value(checker_t *k, const shape_info_t *shape,
+                                 const shape_member_t *mem, type_id_t want, node_id_t value,
+                                 bool is_assign) {
+    if (type_is_c_bytes(&k->c->types, want)) {
+        /* The resolver said that no program can set it. */
+        (void)ck_check_expr(k, value);
+        return TYPE_ERROR;
+    }
+    return check_stored(k, field_name(k, shape->name, mem->name), want, value, is_assign);
 }
 
 bool ck_reports_c_failure(checker_t *k, node_id_t id, type_id_t type) {
@@ -747,4 +766,56 @@ bool ck_reports_c_failure(checker_t *k, node_id_t id, type_id_t type) {
     REPORT(k, id, "'%.*s' can fail here, because its text may have a zero byte in it: give what it "
                   "returns a name in '& { ... }' first, or match it with '|'", STR_ARG(name));
     return true;
+}
+
+void ck_check_c_store(checker_t *k, const node_id_t *path, size_t nsteps, type_id_t ptr,
+                      node_id_t value) {
+    const type_table_t *types = &k->c->types;
+    const char *what = "";
+    type_id_t type = ptr;
+    for (size_t i = nsteps; i-- > 0 && !type_is_sentinel(type);) {
+        const ast_node_t *step = ast_get(k->c->ast, path[i]);
+        uint32_t record = ck_c_record(k, type);
+        if (type_is_c_ptr(types, type)) {
+            ptr = type;
+        }
+        char name[64];
+        if (step->kind == AST_INDEX && step->b == NODE_NONE) {
+            REPORT(k, path[i], "cannot append at a C pointer: only C knows how much room is there");
+            type = TYPE_ERROR;
+        } else if (step->kind == AST_INDEX && type != ptr) {
+            REPORT(k, path[i], "cannot index a value of type %s",
+                   type_name(types, type, name, sizeof name));
+            type = TYPE_ERROR;
+        } else if (step->kind == AST_INDEX) {
+            type_id_t index = ck_check_expr(k, step->b);
+            if (!type_is_sentinel(index) && !type_is_int(index)) {
+                REPORT(k, step->b, "list index must be an integer, found %s",
+                       type_name(types, index, name, sizeof name));
+            }
+            type = ck_check_c_index(k, path[i], type);
+            what = "this element";
+        } else if (record == UINT32_MAX) {
+            REPORT(k, step->b, "cannot access field '%.*s' on value of type %s",
+                   STR_ARG(ast_node_text(k->c->ast, step->b)),
+                   type_name(types, type, name, sizeof name));
+            type = TYPE_ERROR;
+        } else {
+            str_t field = ast_node_text(k->c->ast, step->b);
+            type = ck_check_c_field(k, step->b, record, field);
+            what = field_name(k, c_table(k)->records.items[record].name, field);
+        }
+        ck_set_type(k, path[i], type);
+    }
+    if (type_is_sentinel(type)) {
+        (void)ck_check_expr(k, value);
+        return;
+    }
+    if (type_is_c_const(types, ptr)) {
+        char name[64];
+        REPORT(k, path[0],
+               "cannot write through a %s: the C header says that what is there must not change",
+               type_name(types, ptr, name, sizeof name));
+    }
+    (void)check_stored(k, what, type, value, true);
 }

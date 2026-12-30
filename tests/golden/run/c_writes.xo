@@ -1,0 +1,107 @@
+; Writing to what is at a pointer of C.
+/ std/c
+/ std/io
+/ c/string
+/ c/things
+
+$ show = (canvas) {
+  & {
+    $ text = things.canvas_text(canvas, 3)
+    io.print(text)
+  }
+}
+$ fill = (pixels, color, n) {
+  * i: 0..n - 1 {
+    ~ pixels[i] = color
+  }
+}
+% holder(canvas) {
+  ~ canvas
+  ~ count = 0
+}
+@ holder {
+  $ widen = (by) {
+    ~ .canvas.w = .canvas.w + by
+    ~ .count = .count + 1
+  }
+}
+
+& {
+  ~ canvas = things.new_canvas(3)
+  ; Numbers take the type of the field, and a constant does too.
+  ~ canvas.w = 640
+  ~ canvas.h = things.MANY
+  ~ canvas.dirty = |
+  ~ canvas.scale = 1.5
+  ~ canvas.pixels[0] = 65535
+  $ i = <ui8> 1
+  ~ canvas.pixels[i + 1] = canvas.pixels[0] - 1
+  ~ canvas.next.w = canvas.w / 2
+  ~ canvas.next.pixels[1] = 7
+  show(canvas)
+
+  ; Structs in it: whole, and their fields.
+  ~ canvas.center = things.point{ x: 1, y: 2 }
+  ~ canvas.next.center.y = canvas.center.y * 4
+  ~ canvas.corners[2] = canvas.center
+  ~ canvas.corners[3].x = -0.5
+  ~ canvas.event.key.code = 9
+  ~ canvas.event.type = 3
+  ~ canvas.shape.w = 2.5
+  ~ canvas.shape.green = -9
+  ~ canvas.next.shape = canvas.shape
+  show(canvas)
+
+  ; Pointers in it.
+  $ title = string.strdup('blue')
+  ~ canvas.title = title
+  ~ canvas.next.title = canvas.title
+  ~ canvas.palette = canvas.next.palette
+  ~ canvas.owner = canvas.next
+  ~ canvas.next.owner = 0
+  io.print(c.text(canvas.next.title))
+  show(canvas)
+  ~ canvas.title = 0
+  ~ canvas.next.title = 0
+  things.free(title)
+
+  ; Through another name, a parameter, a shape, a struct, and a list.
+  ~ last = canvas.next
+  ~ last.w = 1
+  ~ last.next = canvas
+  fill(canvas.pixels, <ui16> 5, 3)
+  ~ h = holder{ canvas: canvas }
+  ~ h = h.widen(<i32> 2)
+  ~ h.canvas.next.h = 200
+  ~ made = things.canvas_link{ to: canvas }
+  ~ made.to.scale = 0.25
+  ~ all = [canvas, last]
+  ~ all[1].scale = 8
+  ~ pixels = canvas.pixels
+  ~ pixels[1] = <ui16> h.count
+  show(canvas)
+
+  ; The place is found before the value, and written after it.
+  $ next_width = (canvas) {
+    ~ canvas.w = canvas.w + 1
+    ^ canvas.w * 2
+  }
+  ~ canvas.w = next_width(canvas)
+  io.print(canvas.w)
+  ~ at = 0
+  $ step = () {
+    ^ 1
+  }
+  ~ canvas.pixels[at] = canvas.pixels[at + step()] + 1
+  io.print("{canvas.pixels[0]} {canvas.pixels[1]}")
+
+  ; Over a list of them, up to the end.
+  ~ canvas.next.next = 0
+  ~ it = canvas
+  * it != 0 {
+    ~ it.w = it.w * 10
+    ~ it = it.next
+  }
+  io.print("{canvas.w} {canvas.next.w}")
+  things.free_canvas(canvas)
+}

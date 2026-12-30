@@ -1,0 +1,71 @@
+; Mistakes in writing to what is at a pointer of C.
+/ std/io
+/ c/things
+
+$ n = 3
+& {
+  $ fixed = things.new_canvas(1)
+  ~ fixed.w = 1
+  ~ fixed.pixels[0] = 1
+
+  ~ canvas = things.new_canvas(1)
+  ~ canvas.w = n
+  ~ canvas.w = 1.5
+  ~ canvas.h = 300
+  ~ canvas.pixels[0] = n
+  ~ canvas.pixels['a'] = 1
+  ~ canvas.pixels[] = 1
+  ~ canvas.dirty = 1
+  ~ canvas.nope = 1
+  ~ canvas.sizes = 1
+  ~ canvas.sizes[0] = 1
+  ~ canvas.w.x = 1
+  ~ canvas.w[0] = 1
+  ~ canvas.corners.x = 1
+  ~ canvas.title = 'blue'
+  ~ canvas.title[0] = <i8> 1
+  ~ canvas.palette[0] = 1
+  ~ canvas.pixels = canvas.palette
+  ~ canvas.owner = canvas.palette
+  ~ canvas.next = canvas.pixels
+  ~ canvas.next = 1
+  ~ canvas.owner[0] = 1
+  ~ canvas.center = 1
+  ~ canvas.event.space[0] = 1
+
+  ; What the header says must not change.
+  ~ picture = things.picture_of(1)
+  ~ picture.w = 3
+  ~ picture.pixels[0] = 3
+  ~ picture.next.w = 3
+  ~ picture.next = picture
+  ~ keys = things.keys(0)
+  ~ keys[3] = |
+  things.free(picture)
+  things.free_canvas(things.picture_of(1))
+  ~ last = picture.next
+  ~ last.w = 1
+  ~ last = picture
+  ~ box
+  things.open('a', 1, &box)
+  ~ box.value = 1
+  ~ box[0] = 1
+
+  ; A name from outside cannot change, and neither can what is behind it.
+  $ widen = () {
+    ~ canvas.w = 1
+  }
+  widen()
+}
+% shelf(canvas) {
+  $ canvas
+}
+$ put = (canvas) {
+  ~ s = shelf{ canvas: canvas }
+  ~ s.canvas.w = 1
+  io.print(s.canvas.w)
+}
+& {
+  $ canvas = things.new_canvas(1)
+  put(canvas)
+}

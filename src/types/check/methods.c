@@ -8,8 +8,6 @@
 #include <inttypes.h>
 #include <string.h>
 
-static const char READ_ONLY_C[] = "xo cannot write through a C pointer yet";
-
 /*
  * Checks a built-in method call on a `std/collections/map` value.
  *
@@ -363,9 +361,16 @@ void ck_check_field_assign(checker_t *k, const ast_node_t *node) {
         return;
     }
 
+    /* Why the value at hand has a field on the way that cannot be set, and where. */
+    const char *not_set = nullptr;
+    node_id_t not_set_at = NODE_NONE;
     for (size_t i = path.len; i-- > 0;) {
         node_id_t step_id = path.items[i];
         const ast_node_t *step = ast_get(k->c->ast, step_id);
+        if (type_is_c_ptr(&k->c->types, cur_ty)) {
+            ck_check_c_store(k, path.items, i + 1, cur_ty, node->b);
+            return;
+        }
         if (step->kind == AST_INDEX) {
             if (step->b != NODE_NONE) {
                 type_id_t idx = ck_check_expr(k, step->b);
@@ -392,11 +397,6 @@ void ck_check_field_assign(checker_t *k, const ast_node_t *node) {
                 (void)ck_check_expr(k, node->b);
                 return;
             }
-            if (type_is_c_ptr(&k->c->types, cur_ty)) {
-                REPORT(k, step_id, READ_ONLY_C);
-                (void)ck_check_expr(k, node->b);
-                return;
-            }
             if (!type_is_list(&k->c->types, cur_ty)) {
                 char a[32];
                 REPORT(k, step_id, "cannot index a value of type %s", ck_tname(k, cur_ty, a));
@@ -417,11 +417,6 @@ void ck_check_field_assign(checker_t *k, const ast_node_t *node) {
             (void)ck_check_expr(k, node->b);
             return;
         }
-        if (type_is_c_ptr(&k->c->types, cur_ty)) {
-            REPORT(k, step_id, READ_ONLY_C);
-            (void)ck_check_expr(k, node->b);
-            return;
-        }
         if (!type_is_shape(&k->c->types, cur_ty)) {
             char a[32];
             REPORT(k, step->b, "cannot access field '%.*s' on value of type %s",
@@ -431,11 +426,24 @@ void ck_check_field_assign(checker_t *k, const ast_node_t *node) {
         }
         shape_id_t sid = type_shape_id(&k->c->types, cur_ty);
         const shape_info_t *shape = &k->c->names.shapes.items[sid];
-        if (shape->is_c && !ck_can_set_c_field(k, step->b, shape->c_record, fname)) {
-            (void)ck_check_expr(k, node->b);
-            return;
-        }
         const shape_member_t *mem = resolve_find_member(&k->c->names, sid, fname);
+        if (shape->is_c) {
+            /* A pointer further on is only read, so the fields up to there need not be set. */
+            const char *why = ck_c_field_not_set(k, shape->c_record, fname);
+            if (not_set == nullptr && why != nullptr) {
+                not_set = why;
+                not_set_at = step->b;
+            }
+            if (why != nullptr) {
+                cur_ty = i > 0 ? ck_check_c_field(k, step->b, shape->c_record, fname) : TYPE_NONE;
+                if (cur_ty == TYPE_ERROR) {
+                    (void)ck_check_expr(k, node->b);
+                    return;
+                }
+                ck_set_type(k, step_id, cur_ty);
+                continue;
+            }
+        }
         if (mem == nullptr) {
             REPORT(k, step->b, "shape '%.*s' has no field '%.*s'", STR_ARG(shape->name),
                    STR_ARG(fname));
@@ -461,6 +469,11 @@ void ck_check_field_assign(checker_t *k, const ast_node_t *node) {
         ck_set_type(k, step_id, cur_ty);
     }
 
+    if (not_set != nullptr) {
+        REPORT(k, not_set_at, "%s", not_set);
+        (void)ck_check_expr(k, node->b);
+        return;
+    }
     if (last_is_index) {
         cur_ty = ck_unwrap_pending(k, cur_ty);
         type_id_t val_ty = ck_check_effect_assigned(k, node->b, cur_ty);

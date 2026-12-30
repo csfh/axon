@@ -170,19 +170,21 @@ static c_type_id_t intern(c_table_t *table, const char *key, c_type_t type) {
     return (c_type_id_t)(table->types.len - 1);
 }
 
-c_type_id_t c_pointer_to(c_table_t *table, c_type_id_t of) {
+bool c_is_const(const c_table_t *table, c_type_id_t type) {
+    return type != C_TYPE_NONE && table->types.items[type].is_const;
+}
+
+static c_type_id_t pointer_to(c_table_t *table, c_type_id_t of, bool is_const) {
     if (of == C_TYPE_NONE) {
         return C_TYPE_NONE;
     }
     const char *name = table->types.items[of].name;
     size_t len = strlen(name);
     bool stars = len > 0 && name[len - 1] == '*';
+    const char *shown = stars ? (is_const ? "%sconst *" : "%s*") : is_const ? "const %s *" : "%s *";
     c_type_t type = {
-        .kind = C_PTR,
-        .of = of,
-        .name = c_fmt(table, stars ? "%s*" : "%s *", name),
-    };
-    return intern(table, c_fmt(table, "*%" PRIu32, of), type);
+        .kind = C_PTR, .is_const = is_const, .of = of, .name = c_fmt(table, shown, name)};
+    return intern(table, c_fmt(table, is_const ? "*c%" PRIu32 : "*%" PRIu32, of), type);
 }
 
 /* The TYPE_* that is the same as the C type `type`, or TYPE_NONE. */
@@ -347,9 +349,12 @@ static c_type_id_t type_of(reader_t *r, cx_type_t type) {
     case CXT_ENUM:
         return type_of(r, r->cx->getEnumDeclIntegerType(r->cx->getTypeDeclaration(canon)));
     case CXT_NULLPTR:
-        return c_pointer_to(table, intern(table, "void", (c_type_t){.kind = C_VOID, .name = "void"}));
-    case CXT_POINTER:
-        return c_pointer_to(table, type_of(r, r->cx->getPointeeType(canon)));
+        return pointer_to(table, intern(table, "void", (c_type_t){.kind = C_VOID, .name = "void"}),
+                          false);
+    case CXT_POINTER: {
+        cx_type_t to = r->cx->getPointeeType(canon);
+        return pointer_to(table, type_of(r, to), r->cx->isConstQualifiedType(to) != 0);
+    }
     case CXT_FN_PROTO:
     case CXT_FN_NO_PROTO: {
         str_t name = take(r, r->cx->getTypeSpelling(canon));
@@ -370,14 +375,10 @@ static c_type_id_t type_of(reader_t *r, cx_type_t type) {
 static c_use_t use_of(reader_t *r, cx_type_t type) {
     cx_type_t canon = r->cx->getCanonicalType(type);
     c_use_t use = {.type = type_of(r, type)};
-    if (canon.kind != CXT_POINTER) {
+    if (canon.kind != CXT_POINTER || !c_is_const(r->table, use.type)) {
         return use;
     }
     cx_type_t to = r->cx->getPointeeType(canon);
-    use.to_const = r->cx->isConstQualifiedType(to) != 0;
-    if (!use.to_const) {
-        return use;
-    }
     use.is_text = to.kind == CXT_CHAR_S || to.kind == CXT_CHAR_U;
     if (to.kind == CXT_UCHAR) {
         cx_type_t written = r->cx->getPointeeType(type);

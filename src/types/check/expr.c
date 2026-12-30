@@ -166,7 +166,7 @@ type_id_t ck_check_binary(checker_t *k, node_id_t id, const ast_node_t *node) {
         /* The operands must match, so the known one is the result. */
         return left == TYPE_UNKNOWN ? right : left;
     }
-    if (left != right) {
+    if (left != right && !(cls == OPS_EQUALITY && type_c_ptrs_meet(&k->c->types, left, right))) {
         REPORT(k, id, "mismatched operand types for '%.*s': %s and %s (no implicit conversion)",
                STR_ARG(op), ck_tname(k, left, a), ck_tname(k, right, b));
         return failed;

@@ -2,18 +2,18 @@ shape things_point
   ~ field x: f32
   ~ field y: f32
 instance 0 <main>() -> unit
-  #12 bind_item: option(things_picture *) $ sym 21 picture slot 11:12
-  #15 field: things_picture *
-  #17 call: option(things_picture *)
+  #12 bind_item: option(const things_picture *) $ sym 21 picture slot 11:12
+  #15 field: const things_picture *
+  #17 call: option(const things_picture *)
   #18 number: i32
-  #20 ident: option(things_picture *) sym 21 picture
+  #20 ident: option(const things_picture *) sym 21 picture
   #21 number: <error>
   #22 binary: bool
   #26 field: fn#164
   #28 call: unit -> instance 1
   #29 string: str
   #31 bind_item: bool $ sym 22 missing slot 11:13
-  #33 ident: option(things_picture *) sym 21 picture
+  #33 ident: option(const things_picture *) sym 21 picture
   #34 number: <error>
   #35 binary: bool
   #38 field: fn#164

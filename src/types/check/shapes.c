@@ -276,7 +276,12 @@ type_id_t ck_check_field_value(checker_t *k, shape_id_t sid, const shape_member_
     }
     if (ft != TYPE_ERROR && ft != vty) {
         bool open = shape->open != nullptr && shape->open[fi];
-        type_id_t unified = open ? TYPE_NONE : ck_unify_shape_types(k, val_id, ft, vty);
+        type_id_t unified = TYPE_NONE;
+        if (type_c_ptr_fits(&k->c->types, vty, ft)) {
+            unified = ft;
+        } else if (!open) {
+            unified = ck_unify_shape_types(k, val_id, ft, vty);
+        }
         if (unified != TYPE_NONE && unified != TYPE_ERROR) {
             set_field_type(k, sid, fi, unified);
             if (unified != ft) {

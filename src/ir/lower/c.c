@@ -130,8 +130,9 @@ ir_val_t lw_lower_c_field(lower_t *l, ir_val_t base, type_id_t base_type, str_t 
     }
     if (sid == SHAPE_NONE) {
         ir_inst_t in = {.op = IR_C_LOAD, .tok_op = TOK_EOF, .type = type, .aux_type = base_type,
-                        .c_load = {.ptr = base, .index = IR_VAL_NONE, .index_type = TYPE_NONE,
-                                   .offset = path.offset, .align = path.align}};
+                        .c_mem = {.ptr = base, .index = IR_VAL_NONE, .index_type = TYPE_NONE,
+                                  .offset = path.offset, .align = path.align,
+                                  .val = IR_VAL_NONE}};
         return lw_emit_inst(l, in, true);
     }
     /* Through the parts without a name, one after the other. */
@@ -161,9 +162,63 @@ ir_val_t lw_lower_c_index(lower_t *l, ir_val_t base, type_id_t base_type, ir_val
     c_layout_of(table, table->types.items[type_get(&l->check->types, base_type)->c_type].of, &size,
                 &align);
     ir_inst_t in = {.op = IR_C_LOAD, .tok_op = TOK_EOF, .type = type, .aux_type = base_type,
-                    .c_load = {.ptr = base, .index = index, .index_type = index_type,
-                               .stride = size, .align = align}};
+                    .c_mem = {.ptr = base, .index = index, .index_type = index_type,
+                              .stride = size, .align = align, .val = IR_VAL_NONE}};
     return lw_emit_inst(l, in, true);
+}
+
+/*
+ * Finds the address in memory of C that the target `id` of an assignment names, for `in`: the last
+ * pointer on the way to it, and how far from there it is. Returns false if there is no pointer.
+ */
+static bool find_address(lower_t *l, node_id_t id, ir_inst_t *in) {
+    const type_table_t *types = &l->check->types;
+    const ast_node_t *at = ast_get(l->check->ast, id);
+    if (at->kind != AST_FIELD && at->kind != AST_INDEX) {
+        return false;
+    }
+    type_id_t base = check_type_of(l->check, l->inst->id, at->a);
+    if (type_is_c_ptr(types, base)) {
+        in->aux_type = base;
+        in->c_mem.ptr = lw_lower_expr(l, at->a);
+    } else if (at->kind == AST_INDEX || !find_address(l, at->a, in)) {
+        return false;
+    }
+    if (at->kind == AST_INDEX) {
+        in->c_mem.index = lw_lower_expr(l, at->b);
+        in->c_mem.index_type = check_type_of(l->check, l->inst->id, at->b);
+        c_layout_of(types->c, types->c->types.items[type_get(types, base)->c_type].of,
+                    &in->c_mem.stride, &in->c_mem.align);
+        return true;
+    }
+    c_path_t path;
+    const char *error = c_find_field(l->arena, types->c, record_of(l, base),
+                                     ast_node_text(l->check->ast, at->b), false, &path);
+    if (error != nullptr) {
+        lw_fail(l, "%s", error);
+        return true;
+    }
+    in->c_mem.offset += path.offset;
+    if (in->c_mem.align == 0 || path.align < in->c_mem.align) {
+        in->c_mem.align = path.align;
+    }
+    return true;
+}
+
+bool lw_lower_c_store(lower_t *l, const ast_node_t *node) {
+    ir_inst_t in = {.op = IR_C_STORE, .tok_op = TOK_EOF, .type = TYPE_UNIT,
+                    .c_mem = {.index = IR_VAL_NONE, .index_type = TYPE_NONE}};
+    if (!find_address(l, node->a, &in)) {
+        return false;
+    }
+    type_id_t type = TYPE_NONE;
+    if (!l->oom && l->error == nullptr) {
+        in.c_mem.val = lw_lower_effect_rhs(l, node->b, &type, true);
+    }
+    if (!l->oom && l->error == nullptr) {
+        (void)lw_emit_inst(l, in, false);
+    }
+    return true;
 }
 
 /*
@@ -250,10 +305,10 @@ static ir_val_t emit_call(lower_t *l, node_id_t id, const ir_val_t *vals, type_i
         }
         if (arg->kind == AST_UNARY && arg->op == TOK_AMP) {
             in.ccall.ref_count++;
-            if (!add_ref(l, arg->a, i, !fn->params[i].to_const)) {
+            if (!add_ref(l, arg->a, i, !c_is_const(l->mod->c, fn->params[i].type))) {
                 return IR_VAL_NONE;
             }
-        } else if (!fn->params[i].to_const &&
+        } else if (!c_is_const(l->mod->c, fn->params[i].type) &&
                    type_is_list(&l->check->types, lw_cur_type_of(l, nodes.items[i]))) {
             in.ccall.sets_lists = true;
         }
