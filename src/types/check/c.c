@@ -414,8 +414,8 @@ type_id_t ck_check_c_call(checker_t *k, node_id_t id, const ast_node_t *node) {
     return type;
 }
 
-/* Whether a value of the type `id` has a pointer of C in it, or with `bytes` also other bytes. */
-static bool has_c_part(const checker_t *k, type_id_t id, bool bytes, uint32_t depth) {
+/* Whether a value of the type `id` has a pointer of C in it. */
+static bool has_c_ptr(const checker_t *k, type_id_t id, uint32_t depth) {
     const type_table_t *types = &k->c->types;
     const type_t *type = type_get(types, id);
     if (type == nullptr || depth > 16) {
@@ -423,7 +423,7 @@ static bool has_c_part(const checker_t *k, type_id_t id, bool bytes, uint32_t de
     }
     uint32_t nparts = type_sum_variant_count(types, id);
     for (uint32_t i = 0; i < nparts; i++) {
-        if (has_c_part(k, type_sum_variant_type(types, id, i), bytes, depth + 1)) {
+        if (has_c_ptr(k, type_sum_variant_type(types, id, i), depth + 1)) {
             return true;
         }
     }
@@ -431,18 +431,18 @@ static bool has_c_part(const checker_t *k, type_id_t id, bool bytes, uint32_t de
     case TYPE_KIND_C_PTR:
         return true;
     case TYPE_KIND_C_BYTES:
-        return bytes || c_has_pointer(types->c, type->c_type);
+        return c_has_pointer(types->c, type->c_type);
     case TYPE_KIND_LIST:
-        return has_c_part(k, type->elem_type, bytes, depth + 1);
+        return has_c_ptr(k, type->elem_type, depth + 1);
     case TYPE_KIND_MAP: {
         const map_sig_t *map = type_map_sig(types, id);
-        return has_c_part(k, map->key, bytes, depth + 1) ||
-               has_c_part(k, map->val, bytes, depth + 1);
+        return has_c_ptr(k, map->key, depth + 1) ||
+               has_c_ptr(k, map->val, depth + 1);
     }
     case TYPE_KIND_TUPLE: {
         const tuple_sig_t *tuple = type_tuple_sig(types, id);
         for (uint32_t i = 0; i < tuple->nelems; i++) {
-            if (has_c_part(k, tuple->elems[i], bytes, depth + 1)) {
+            if (has_c_ptr(k, tuple->elems[i], depth + 1)) {
                 return true;
             }
         }
@@ -451,7 +451,7 @@ static bool has_c_part(const checker_t *k, type_id_t id, bool bytes, uint32_t de
     case TYPE_KIND_FN: {
         fn_sig_t fn = type_fn_sig(types, id);
         for (uint32_t i = 0; i < fn.ncaps; i++) {
-            if (has_c_part(k, fn.caps[i], bytes, depth + 1)) {
+            if (has_c_ptr(k, fn.caps[i], depth + 1)) {
                 return true;
             }
         }
@@ -459,7 +459,7 @@ static bool has_c_part(const checker_t *k, type_id_t id, bool bytes, uint32_t de
     }
     case TYPE_KIND_SHAPE:
         for (uint32_t i = 0; i < k->c->names.shapes.items[type->shape_id].nfields; i++) {
-            if (has_c_part(k, check_field_type(k->c, type->shape_id, i), bytes, depth + 1)) {
+            if (has_c_ptr(k, check_field_type(k->c, type->shape_id, i), depth + 1)) {
                 return true;
             }
         }
@@ -470,11 +470,7 @@ static bool has_c_part(const checker_t *k, type_id_t id, bool bytes, uint32_t de
 }
 
 bool ck_has_c_ptr(const checker_t *k, type_id_t type) {
-    return c_table(k) != nullptr && has_c_part(k, type, false, 0);
-}
-
-bool ck_has_c_bytes(const checker_t *k, type_id_t type) {
-    return c_table(k) != nullptr && has_c_part(k, type, true, 0);
+    return c_table(k) != nullptr && has_c_ptr(k, type, 0);
 }
 
 bool ck_set_c_field_types(checker_t *k, const shape_info_t *shape, type_id_t *out) {

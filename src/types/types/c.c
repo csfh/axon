@@ -2,6 +2,8 @@
  * types/types/c.c - The types of xo that stand for C types (see cheader/cheader.h).
  */
 
+#include <string.h>
+
 #include "cheader/cheader.h"
 #include "types/types.h"
 
@@ -13,6 +15,14 @@ bool type_is_c_ptr(const type_table_t *table, type_id_t id) {
 bool type_is_c_bytes(const type_table_t *table, type_id_t id) {
     const type_t *type = type_get(table, id);
     return type != nullptr && type->kind == TYPE_KIND_C_BYTES;
+}
+
+const char *type_c_bytes_name(const type_table_t *table, type_id_t id) {
+    const c_type_t *type = &table->c->types.items[type_get(table, id)->c_type];
+    size_t len = strlen(type->name);
+    return type->kind == C_RECORD                    ? "union"
+           : len > 0 && type->name[len - 1] == ']' ? "array"
+                                                     : type->name;
 }
 
 type_id_t type_of_c(type_table_t *table, uint32_t c_type) {

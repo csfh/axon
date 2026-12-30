@@ -45,3 +45,7 @@ $ keys = things.keys(&len)
   }
 }
 io.print("{len} {down} {keys[3]} {keys[<ui8> 4]}")
+
+; Printed, a union is only named, and what is in a part without a name looks like a field.
+io.print(shape)
+io.print("{(events[0], picture.center)}")

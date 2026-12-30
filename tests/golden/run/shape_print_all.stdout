@@ -1,0 +1,5 @@
+button{ label: "ok", press: function, all: [function, function], made: (1, function) }
+button{ label: "ok", press: function, all: [function, function], made: (1, function) }
+[6, 2]
+shared{ hits: sync{ inside: value } }
+ok

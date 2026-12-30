@@ -267,6 +267,11 @@ void xo_strbuf_eprint_destroy(xo_strbuf_t *sb) {
     strbuf_release_buf(sb);
 }
 
+void xo_strbuf_print_destroy(xo_strbuf_t *sb) {
+    xo_print_bytes(sb->data, (int64_t)sb->len);
+    strbuf_release_buf(sb);
+}
+
 void xo_strbuf_destroy(xo_strbuf_t *sb) {
     if (sb == nullptr) {
         return;

@@ -23,33 +23,28 @@ tests/golden/check/c_structs_errors.xo:32:16: error: 'things_tight' cannot be a 
 tests/golden/check/c_structs_errors.xo:36:9: error: xo cannot write to a C union yet, and 'type' is in one
 tests/golden/check/c_structs_errors.xo:37:9: error: xo cannot write to a C union yet, and 'key' is in one
 tests/golden/check/c_structs_errors.xo:38:25: error: xo cannot use the field 'space' of the C union 'things_event': it has the C type 'unsigned char[64]'
-tests/golden/check/c_structs_errors.xo:38:33: error: cannot interpolate a value of type things_event: it has a C pointer, array or union in it
-tests/golden/check/c_structs_errors.xo:40:10: error: operator '==' is not supported on things_event (contains non-comparable variant)
-tests/golden/check/c_structs_errors.xo:43:12: error: cannot interpolate a value of type char *
-tests/golden/check/c_structs_errors.xo:43:24: error: cannot interpolate a value of type things_labeled: it has a C pointer, array or union in it
-tests/golden/check/c_structs_errors.xo:45:34: error: xo cannot write to a C union yet, and 'radius' is in one
-tests/golden/check/c_structs_errors.xo:45:45: error: xo cannot write to 'green' yet: it is in a part of the C struct 'things_shape' that has no name
-tests/golden/check/c_structs_errors.xo:46:9: error: xo cannot write to a C union yet, and 'w' is in one
-tests/golden/check/c_structs_errors.xo:47:9: error: xo cannot write to 'red' yet: it is in a part of the C struct 'things_shape' that has no name
-tests/golden/check/c_structs_errors.xo:48:31: error: the C struct 'things_shape' has no field 'blue'
-tests/golden/check/c_structs_errors.xo:51:3: error: xo cannot write through a C pointer yet
-tests/golden/check/c_structs_errors.xo:52:3: error: xo cannot write through a C pointer yet
-tests/golden/check/c_structs_errors.xo:53:20: error: xo cannot use the field 'sizes' of the C struct 'things_picture': it has the C type 'int[4]'
-tests/golden/check/c_structs_errors.xo:53:36: error: xo cannot use the field 'odd' of the C struct 'things_picture': it has only some bits of a number
-tests/golden/check/c_structs_errors.xo:53:50: error: the C struct 'things_picture' has no field 'nope'
-tests/golden/check/c_structs_errors.xo:53:57: error: 'things_picture' cannot be a value, because some of its fields are only bits of a number
-tests/golden/check/c_structs_errors.xo:53:72: error: 'things_picture' cannot be a value, because some of its fields are only bits of a number
-tests/golden/check/c_structs_errors.xo:53:80: error: list index must be an integer, found str
-tests/golden/check/c_structs_errors.xo:57:25: error: the C header does not say what is in 'things_box'
-tests/golden/check/c_structs_errors.xo:57:33: error: cannot index a value of type things_box *: xo does not know what it points to
-tests/golden/check/c_structs_errors.xo:58:12: error: cannot index a value of type void *: xo does not know what it points to
-std/io.xo:6:23: error: cannot print a value of type things_event: it has a C pointer, array or union in it
-tests/golden/check/c_structs_errors.xo:39:1: note: in print(things_event), called here
-std/io.xo:6:23: error: cannot print a value of type things_move_event: it has a C pointer, array or union in it
-tests/golden/check/c_structs_errors.xo:42:1: note: in print(things_move_event), called here
+tests/golden/check/c_structs_errors.xo:39:10: error: operator '==' is not supported on things_event (contains non-comparable variant)
+tests/golden/check/c_structs_errors.xo:41:12: error: cannot interpolate a value of type char *
+tests/golden/check/c_structs_errors.xo:41:24: error: cannot interpolate a value of type (i64, char *)
+tests/golden/check/c_structs_errors.xo:43:34: error: xo cannot write to a C union yet, and 'radius' is in one
+tests/golden/check/c_structs_errors.xo:43:45: error: xo cannot write to 'green' yet: it is in a part of the C struct 'things_shape' that has no name
+tests/golden/check/c_structs_errors.xo:44:9: error: xo cannot write to a C union yet, and 'w' is in one
+tests/golden/check/c_structs_errors.xo:45:9: error: xo cannot write to 'red' yet: it is in a part of the C struct 'things_shape' that has no name
+tests/golden/check/c_structs_errors.xo:46:31: error: the C struct 'things_shape' has no field 'blue'
+tests/golden/check/c_structs_errors.xo:49:3: error: xo cannot write through a C pointer yet
+tests/golden/check/c_structs_errors.xo:50:3: error: xo cannot write through a C pointer yet
+tests/golden/check/c_structs_errors.xo:51:20: error: xo cannot use the field 'sizes' of the C struct 'things_picture': it has the C type 'int[4]'
+tests/golden/check/c_structs_errors.xo:51:36: error: xo cannot use the field 'odd' of the C struct 'things_picture': it has only some bits of a number
+tests/golden/check/c_structs_errors.xo:51:50: error: the C struct 'things_picture' has no field 'nope'
+tests/golden/check/c_structs_errors.xo:51:57: error: 'things_picture' cannot be a value, because some of its fields are only bits of a number
+tests/golden/check/c_structs_errors.xo:51:72: error: 'things_picture' cannot be a value, because some of its fields are only bits of a number
+tests/golden/check/c_structs_errors.xo:51:80: error: list index must be an integer, found str
+tests/golden/check/c_structs_errors.xo:55:25: error: the C header does not say what is in 'things_box'
+tests/golden/check/c_structs_errors.xo:55:33: error: cannot index a value of type things_box *: xo does not know what it points to
+tests/golden/check/c_structs_errors.xo:56:12: error: cannot index a value of type void *: xo does not know what it points to
 std/json.xo:57:23: error: cannot write a C pointer as JSON
-tests/golden/check/c_structs_errors.xo:60:10: note: in write(things_box *), called here
+tests/golden/check/c_structs_errors.xo:58:10: note: in write(things_box *), called here
 std/json.xo:57:23: error: cannot write this as JSON, because it holds a C pointer
-tests/golden/check/c_structs_errors.xo:61:10: note: in write(things_rect), called here
+tests/golden/check/c_structs_errors.xo:59:10: note: in write(things_rect), called here
 std/json.xo:57:23: error: cannot write this as JSON, because it holds a C array or union
-tests/golden/check/c_structs_errors.xo:62:10: note: in write(things_event), called here
+tests/golden/check/c_structs_errors.xo:60:10: note: in write(things_event), called here

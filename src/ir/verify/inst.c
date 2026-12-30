@@ -676,10 +676,7 @@ bool ir_verify_inst(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
     case IR_PRINT: {
         produces_val = false;
         const type_t *pt = type_get(mod->types, in->aux_type);
-        if (in->aux_type == TYPE_UNIT || pt == nullptr || pt->kind == TYPE_KIND_FN ||
-            pt->kind == TYPE_KIND_CLOSURE || pt->kind == TYPE_KIND_TASK ||
-            pt->kind == TYPE_KIND_SYNC || pt->kind == TYPE_KIND_NEVER ||
-            pt->kind == TYPE_KIND_C_PTR || pt->kind == TYPE_KIND_C_BYTES ||
+        if (in->aux_type == TYPE_UNIT || pt == nullptr || pt->kind == TYPE_KIND_NEVER ||
             type_is_sentinel(in->aux_type)) {
             ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32
                       " print has non-printable type", fn->id);

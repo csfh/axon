@@ -452,6 +452,9 @@ bool type_is_c_bytes(const type_table_t *table, type_id_t id);
  */
 [[nodiscard]] type_id_t type_c_bytes(type_table_t *table, uint32_t c_type);
 
+/* What such a part is, for messages and where it is printed: `array`, `union`, or its C type. */
+const char *type_c_bytes_name(const type_table_t *table, type_id_t id);
+
 /* The same as type_of_c() without making a new type: TYPE_NONE for one that no value has. */
 type_id_t type_find_c(const type_table_t *table, uint32_t c_type);
 

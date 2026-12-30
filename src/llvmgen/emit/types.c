@@ -1409,76 +1409,6 @@ LLVMValueRef lg_get_map_drop_fn(gen_t *g, type_id_t map_ty) {
     return dfn;
 }
 
-static bool lg_is_printable_type(const ir_module_t *mod, type_id_t ty, uint32_t depth) {
-    if (depth > 64 || ty == TYPE_UNIT || ty == TYPE_NONE || ty == TYPE_NEVER ||
-        type_is_sentinel(ty)) {
-        return false;
-    }
-    const type_t *t = type_get(mod->types, ty);
-    if (t == nullptr || t->kind == TYPE_KIND_FN || t->kind == TYPE_KIND_CLOSURE ||
-        t->kind == TYPE_KIND_FN_PENDING || t->kind == TYPE_KIND_TASK ||
-        t->kind == TYPE_KIND_SYNC || t->kind == TYPE_KIND_NEVER || t->kind == TYPE_KIND_C_PTR ||
-        t->kind == TYPE_KIND_C_BYTES) {
-        return false;
-    }
-    if (t->kind == TYPE_KIND_LIST) {
-        return lg_is_printable_type(mod, t->elem_type, depth + 1);
-    }
-    if (t->kind == TYPE_KIND_OPTION) {
-        return t->elem_type == TYPE_UNIT || lg_is_printable_type(mod, t->elem_type, depth + 1);
-    }
-    if (t->kind == TYPE_KIND_TUPLE) {
-        const tuple_sig_t *ts = type_tuple_sig(mod->types, ty);
-        if (ts == nullptr) {
-            return false;
-        }
-        for (uint32_t i = 0; i < ts->nelems; i++) {
-            if (!lg_is_printable_type(mod, ts->elems[i], depth + 1)) {
-                return false;
-            }
-        }
-        return true;
-    }
-    if (t->kind == TYPE_KIND_MAP) {
-        const map_sig_t *ms = type_map_sig(mod->types, ty);
-        return ms != nullptr && lg_is_printable_type(mod, ms->key, depth + 1) &&
-               lg_is_printable_type(mod, ms->val, depth + 1);
-    }
-    if (t->kind == TYPE_KIND_SHAPE && mod->shapes != nullptr) {
-        shape_id_t sid = t->shape_id;
-        if (sid >= mod->shapes->len) {
-            return false;
-        }
-        const shape_info_t *sh = &mod->shapes->items[sid];
-        for (uint32_t f = 0; f < sh->nfields; f++) {
-            if (!lg_is_printable_type(mod, ir_field_type(mod, sid, f), depth + 1)) {
-                return false;
-            }
-        }
-        return true;
-    }
-    if (t->kind == TYPE_KIND_RESULT) {
-        const result_sig_t *rs = type_result_sig(mod->types, ty);
-        return rs != nullptr &&
-               (rs->ok == TYPE_UNIT || lg_is_printable_type(mod, rs->ok, depth + 1)) &&
-               (rs->err == TYPE_UNIT || lg_is_printable_type(mod, rs->err, depth + 1));
-    }
-    if (t->kind == TYPE_KIND_UNION) {
-        const union_sig_t *us = type_union_sig(mod->types, ty);
-        if (us == nullptr) {
-            return false;
-        }
-        for (uint32_t v = 0; v < us->nvariants; v++) {
-            if (us->variants[v] != TYPE_UNIT &&
-                !lg_is_printable_type(mod, us->variants[v], depth + 1)) {
-                return false;
-            }
-        }
-        return true;
-    }
-    return true;
-}
-
 static void emit_runner_complete_err_leaf(gen_t *g, LLVMBuilderRef b, LLVMValueRef task_ptr,
                                           LLVMValueRef sb_ptr, type_id_t leaf_ty,
                                           LLVMValueRef leaf_val_ptr, LLVMValueRef leaf_val) {
@@ -1490,26 +1420,9 @@ static void emit_runner_complete_err_leaf(gen_t *g, LLVMBuilderRef b, LLVMValueR
     LLVMValueRef init_fn = lg_get_rt_helper(g->mod, g->ctx, "xo_strbuf_init", &ptr_ty, 1, &init_ty);
     LLVMBuildCall2(b, init_ty, init_fn, &sb_ptr, 1, "");
 
-    if (leaf_ty == TYPE_UNIT) {
-        LLVMTypeRef sp[2] = {ptr_ty, ptr_ty};
-        LLVMTypeRef sf_ty = nullptr;
-        LLVMValueRef sf = lg_get_rt_helper(g->mod, g->ctx, "xo_strbuf_str", sp, 2, &sf_ty);
-        LLVMValueRef sargs[2] = {sb_ptr, LLVMBuildGlobalStringPtr(b, "unit", "uerr")};
-        LLVMBuildCall2(b, sf_ty, sf, sargs, 2, "");
-    } else if (lg_is_printable_type(g->ir, leaf_ty, 0)) {
-        lg_emit_fmt_value(g->arena, g->ctx, g->mod, b, sb_ptr, g->ir->types, g->shape_descs,
-                          g->nshape_descs, leaf_ty, leaf_val, /*quote_str=*/false,
-                          /*json=*/TYPE_NONE, &g->error, &g->oom);
-    } else {
-        const char *fb = type_is_task(g->ir->types, leaf_ty)   ? "<task>"
-                         : type_is_sync(g->ir->types, leaf_ty) ? "<sync>"
-                                                               : "<fn>";
-        LLVMTypeRef sp[2] = {ptr_ty, ptr_ty};
-        LLVMTypeRef sf_ty = nullptr;
-        LLVMValueRef sf = lg_get_rt_helper(g->mod, g->ctx, "xo_strbuf_str", sp, 2, &sf_ty);
-        LLVMValueRef sargs[2] = {sb_ptr, LLVMBuildGlobalStringPtr(b, fb, "fberr")};
-        LLVMBuildCall2(b, sf_ty, sf, sargs, 2, "");
-    }
+    lg_emit_fmt_value(g->arena, g->ctx, g->mod, b, sb_ptr, g->ir->types, g->shape_descs,
+                      g->nshape_descs, leaf_ty, leaf_val, /*quote_str=*/false,
+                      /*json=*/TYPE_NONE, &g->error, &g->oom);
 
     LLVMTargetDataRef dl = lg_get_alloc_datalayout(g);
     uint64_t val_size = 0;

@@ -566,8 +566,6 @@ type_id_t ck_check_c_field_value(checker_t *k, const shape_info_t *shape,
 type_id_t ck_check_c_index(checker_t *k, node_id_t id, type_id_t base);
 /* True if a value of `type` has a pointer of C in it, outside of sync values. */
 bool ck_has_c_ptr(const checker_t *k, type_id_t type);
-/* The same, or an array or union of C: what cannot be printed. */
-bool ck_has_c_bytes(const checker_t *k, type_id_t type);
 
 bool ck_list_supports_eq(const type_table_t *types, type_id_t ty);
 bool ck_class_accepts(const type_table_t *types, op_class_t cls, type_id_t type);

@@ -131,6 +131,8 @@ static void hash_type(xo_blake3_t *h, const ir_module_t *mod, type_id_t tid, uin
         xo_blake3_u8(h, 'B');
         xo_blake3_u32(h, size);
         xo_blake3_u32(h, align);
+        const char *name = type_c_bytes_name(mod->types, tid); /* which is printed */
+        xo_blake3_bytes(h, name, strlen(name));
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_SYNC) {

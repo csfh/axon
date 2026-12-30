@@ -277,6 +277,9 @@ The rules it enforces:
     ^ "{x}"
   })                             ; box{ v: "2" }
   ```
+- A shape can always be printed. What is in it and has no text of its own is
+  named: `button{ label: "ok", press: function }`. Alone, a function cannot be
+  printed.
 - Anonymous `{ k: v }` objects are structural stack value types with the same
   copy semantics as named shapes. Field order does not affect the type: fields
   are sorted byte-wise for layout and printing (`{ a: 1, b: "x" }`, `{}` for
@@ -727,7 +730,8 @@ sqlite3.close(db)
   program with a message.
 - **Structs** work as shapes do: `SDL.FRect{ x: 10, w: 50 }`, `~ box.x = box.x + step`,
   lists of them. What a literal leaves out is zero. Of a union such as `SDL_Event`, every
-  member can be read: `event.key.scancode`.
+  member can be read: `event.key.scancode`. Printed, a pointer in a struct is `pointer` or
+  `NULL`, and arrays and unions are just `array` and `union`.
 - **Lists and `bytes`** give C their elements. If C may change them, that counts as changing
   the list.
 - **`std/c`** has what headers do not tell. `c.text(p)` is the text at a `char *`, which some
@@ -773,7 +777,7 @@ from the main program.
 - fields that are arrays or bit fields, and as a value a struct that is packed or has bit
   fields
 - writing through a pointer, to a union, or to a field in a part that has no name
-- printing, or writing as JSON, a struct that has a pointer, an array or a union in it
+- writing a struct as JSON that has a pointer, an array or a union in it
 
 `xo verify` knows nothing of what C returns or changes, nor of what is behind a pointer or
 in a union. A contract cannot call C.
@@ -948,7 +952,7 @@ src/syntax/    `spec`, `lexer/{lexer,scan}`, `parser/{parser,nodes,expr,stmt,con
 src/fmt/       `xo fmt`: `tokens` (spaces) and `fmt` (lines and comments)
 src/types/     `types/{types,literal,string}`, `rtcall`, `mathfn`, `scope/{table,expr,const,stmt,scope,interp,reach,shapes}`, `check/{sym,expr,expr_list,stmt,stdlist,specialize,diag,interp,print,shapes,methods,check}` (umbrella headers stay at `src/types/{types,scope,check}.h`)
 src/ir/        `ir/{types,inst,module}.h` (re-exported by `ir.h`), `lower/`, `tasks/` (what tasks may change, and the copies they get), `joins`, `region/`, `rc/`, `borrow`, `presize`, `inline/`, `bounds/`, `hash/`, `verify/`, and `print`
-src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,map_table,fn,object}`, `ops`, `order`, `print/{fmt,compound}`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, and `aot`
+src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,map_table,fn,object}`, `ops`, `order`, `print/fmt`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, and `aot`
 runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_rows`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_copy`, `xo_sync`, `xo_sys`, `xo_fs`, `xo_c` (text for C, and what is at its pointers), public `xo_rt.h`), `json/`: `read` and `write` (the calls of `std/json`), `net/`: `dial` (waiting, names, connecting) and `net` (the calls of `std/net`), `http/`: `url`, `message`, `tls`, `client`, and `server` (the calls of `std/http`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
 tests/unit/    unit tests mirroring every `.c` file under `src/` and `runtime/` (`tests/unit/<dir>/<name>.c`)
 tests/golden/  golden test suites and fixtures (`lex`, `parse`, `fmt`, `check`, `ir`, `emit`, `run`, `verify`, `*.sh`)

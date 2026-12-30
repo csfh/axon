@@ -5,9 +5,8 @@ source_filename = "tests/golden/emit/print_str.xo"
 
 @.str.0 = private unnamed_addr constant [5 x i8] c"world"
 @.str.1 = private unnamed_addr constant [5 x i8] c"hello"
-@str = private unnamed_addr constant [11 x i8] c"greeting{ \00", align 1
-@str.1 = private unnamed_addr constant [7 x i8] c"text: \00", align 1
-@str.2 = private unnamed_addr constant [3 x i8] c" }\00", align 1
+@str = private unnamed_addr constant [17 x i8] c"greeting{ text: \00", align 1
+@str.1 = private unnamed_addr constant [3 x i8] c" }\00", align 1
 
 ; Function Attrs: nounwind
 define void @xo.0() #0 {
@@ -42,44 +41,40 @@ entry:
 ; Function Attrs: nounwind
 define void @xo.2(%xo.shape.0 %0) #0 {
 entry:
+  %print = alloca { ptr, i64, i64 }, align 8
   %slot.0 = alloca %xo.shape.0, align 8
   store %xo.shape.0 %0, ptr %slot.0, align 8
   %load = load %xo.shape.0, ptr %slot.0, align 8
-  call void @xo_print_lock()
-  call void @xo.print.0(%xo.shape.0 %load)
-  call void @xo_write_nl()
-  call void @xo_print_unlock()
+  call void @xo_strbuf_init(ptr %print)
+  call void @xo.fmt.shape.0(ptr %print, %xo.shape.0 %load)
+  call void @xo_strbuf_print_destroy(ptr %print)
   ret void
 }
 
 ; Function Attrs: nounwind
 declare void @xo_print_bytes(ptr, i64) #0
 
-define internal void @xo.print.0(%xo.shape.0 %0) {
+; Function Attrs: nounwind
+declare void @xo_strbuf_init(ptr) #0
+
+define internal void @xo.fmt.shape.0(ptr %0, %xo.shape.0 %1) {
 entry:
-  call void @xo_write_str(ptr @str)
-  call void @xo_write_str(ptr @str.1)
-  %pfld = extractvalue %xo.shape.0 %0, 0
-  %sptr = extractvalue { ptr, i64, ptr } %pfld, 0
-  %slen = extractvalue { ptr, i64, ptr } %pfld, 1
-  call void @xo_write_str_quoted(ptr %sptr, i64 %slen)
-  call void @xo_write_str(ptr @str.2)
+  %ffld = extractvalue %xo.shape.0 %1, 0
+  call void @xo_strbuf_bytes(ptr %0, ptr @str, i64 16)
+  %sptr = extractvalue { ptr, i64, ptr } %ffld, 0
+  %slen = extractvalue { ptr, i64, ptr } %ffld, 1
+  call void @xo_strbuf_str_quoted(ptr %0, ptr %sptr, i64 %slen)
+  call void @xo_strbuf_bytes(ptr %0, ptr @str.1, i64 2)
   ret void
 }
 
 ; Function Attrs: nounwind
-declare void @xo_write_str(ptr) #0
+declare void @xo_strbuf_bytes(ptr, ptr, i64) #0
 
 ; Function Attrs: nounwind
-declare void @xo_write_str_quoted(ptr, i64) #0
+declare void @xo_strbuf_str_quoted(ptr, ptr, i64) #0
 
 ; Function Attrs: nounwind
-declare void @xo_print_lock() #0
-
-; Function Attrs: nounwind
-declare void @xo_print_unlock() #0
-
-; Function Attrs: nounwind
-declare void @xo_write_nl() #0
+declare void @xo_strbuf_print_destroy(ptr) #0
 
 attributes #0 = { nounwind }

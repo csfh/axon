@@ -210,6 +210,11 @@ static void test_runtime_allocators_live_accounting(void) {
     xo_strbuf_destroy(&sb);
     CHECK(xo_rt_mem_live() == 0);
 
+    xo_strbuf_init(&sb);
+    xo_strbuf_str(&sb, "printed");
+    xo_strbuf_print_destroy(&sb);
+    CHECK(xo_rt_mem_live() == 0);
+
     xo_rt_stats_t st = xo_rt_stats_get();
     CHECK(st.peak_bytes > 0);
     xo_rt_stats_reset(false);

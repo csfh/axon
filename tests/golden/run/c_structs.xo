@@ -70,3 +70,15 @@ by_name.put('b', made)
   : {}
 }
 io.print(json.write(points))
+
+; What has no text of its own is named.
+~ box
+things.open('blue', 5, &box)
+~ whole
+things.make_rect(&whole)
+io.print(whole)
+~ whole.box = box
+io.print("{[whole]}")
+io.print(things.labeled{ id: 3 })
+io.print(things.move_event{ type: 1 })
+things.close(box)

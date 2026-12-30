@@ -124,12 +124,6 @@ type_id_t ck_check_interp_string(checker_t *k, node_id_t id) {
                 char buf[128];
                 REPORT(k, p->hole_expr, "cannot interpolate a value of type %s",
                        type_name(&k->c->types, hty, buf, sizeof buf));
-            } else if (ck_has_c_bytes(k, hty)) {
-                char buf[128];
-                REPORT(k, p->hole_expr,
-                       "cannot interpolate a value of type %s: it has a C pointer, array or union "
-                       "in it",
-                       type_name(&k->c->types, hty, buf, sizeof buf));
             }
         }
         hole_diags = inst->diags;

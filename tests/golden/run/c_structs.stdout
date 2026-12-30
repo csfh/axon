@@ -9,3 +9,7 @@ ball{ at: things_point{ x: 5, y: 6 }, hits: 0 }
 [0, 1] 1055
 things_point{ x: 1.5, y: -2.5 }
 [{"x":3,"y":4.5},{"x":1,"y":2},{"x":6,"y":4.5}]
+things_rect{ at: things_point{ x: 1.5, y: -2.5 }, kind: -3, weight: 0.25, on: |, box: NULL, color: 9 }
+[things_rect{ at: things_point{ x: 1.5, y: -2.5 }, kind: -3, weight: 0.25, on: |, box: pointer, color: 9 }]
+things_labeled{ id: 3, label: array, after: 0 }
+things_move_event{ type: 1, to: things_point{ x: 0, y: 0 }, who: NULL }

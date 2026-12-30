@@ -641,12 +641,6 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
                     char buf[64];
                     REPORT(k, args.items[i], "cannot print a value of type %s",
                            type_name(&k->c->types, aty, buf, sizeof buf));
-                } else if (ck_has_c_bytes(k, aty)) {
-                    char buf[64];
-                    REPORT(k, args.items[i],
-                           "cannot print a value of type %s: it has a C pointer, array or union in "
-                           "it",
-                           type_name(&k->c->types, aty, buf, sizeof buf));
                 }
             }
         }
