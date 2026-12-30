@@ -170,19 +170,21 @@ static c_type_id_t intern(c_table_t *table, const char *key, c_type_t type) {
     return (c_type_id_t)(table->types.len - 1);
 }
 
-c_type_id_t c_pointer_to(c_table_t *table, c_type_id_t of) {
+bool c_is_const(const c_table_t *table, c_type_id_t type) {
+    return type != C_TYPE_NONE && table->types.items[type].is_const;
+}
+
+static c_type_id_t pointer_to(c_table_t *table, c_type_id_t of, bool is_const) {
     if (of == C_TYPE_NONE) {
         return C_TYPE_NONE;
     }
     const char *name = table->types.items[of].name;
     size_t len = strlen(name);
     bool stars = len > 0 && name[len - 1] == '*';
+    const char *shown = stars ? (is_const ? "%sconst *" : "%s*") : is_const ? "const %s *" : "%s *";
     c_type_t type = {
-        .kind = C_PTR,
-        .of = of,
-        .name = c_fmt(table, stars ? "%s*" : "%s *", name),
-    };
-    return intern(table, c_fmt(table, "*%" PRIu32, of), type);
+        .kind = C_PTR, .is_const = is_const, .of = of, .name = c_fmt(table, shown, name)};
+    return intern(table, c_fmt(table, is_const ? "*c%" PRIu32 : "*%" PRIu32, of), type);
 }
 
 /* The TYPE_* that is the same as the C type `type`, or TYPE_NONE. */
@@ -239,6 +241,49 @@ static const char *NUMBER_NAMES[] = {
     [TYPE_F32] = "f32",    [TYPE_F64] = "f64",
 };
 
+/* The length of `:12:5)` at the start of `text`, or 0. */
+static size_t place_end(const char *text) {
+    size_t at = 0;
+    for (int i = 0; i < 2; i++) {
+        size_t digits = strspn(text + at + (text[at] == ':'), "0123456789");
+        if (text[at] != ':' || digits == 0) {
+            return 0;
+        }
+        at += 1 + digits;
+    }
+    return text[at] == ')' ? at + 1 : 0;
+}
+
+/*
+ * The name of a type for messages. That of one without a name has the file and the line in it,
+ * `(anonymous at /usr/include/a.h:12:5)`, which differ from one computer to the next.
+ */
+static const char *shown_name(reader_t *r, const char *name) {
+    static const char MARK[] = " at ";
+    char *copy = arena_alloc(r->table->arena, strlen(name) + 1);
+    if (copy == nullptr) {
+        set_oom(r);
+        return name;
+    }
+    size_t len = 0;
+    for (const char *c = name; *c != '\0';) {
+        if (strncmp(c, MARK, sizeof MARK - 1) == 0) {
+            const char *end = c;
+            while (*end != '\0' && place_end(end) == 0) {
+                end++;
+            }
+            if (*end != '\0') {
+                copy[len++] = ')';
+                c = end + place_end(end);
+                continue;
+            }
+        }
+        copy[len++] = *c++;
+    }
+    copy[len] = '\0';
+    return copy;
+}
+
 /* What xo has no type for. */
 static c_type_id_t other_type(reader_t *r, cx_type_t type) {
     long long size = r->cx->Type_getSizeOf(type);
@@ -248,7 +293,7 @@ static c_type_id_t other_type(reader_t *r, cx_type_t type) {
         .kind = C_OTHER,
         .size = size > 0 && size < UINT32_MAX ? (uint32_t)size : 0,
         .align = align > 0 && align < UINT32_MAX ? (uint32_t)align : 0,
-        .name = name.ptr,
+        .name = shown_name(r, name.ptr),
     };
     return intern(r->table, c_fmt(r->table, "?%s", name.ptr), other);
 }
@@ -266,7 +311,7 @@ static c_type_id_t record_type(reader_t *r, cx_type_t type) {
     }
     uint32_t index = (uint32_t)(uintptr_t)map_get(&table->record_ids, name);
     if (index == 0) {
-        c_record_t record = {.name = name};
+        c_record_t record = {.name = str_from_cstr(shown_name(r, name.ptr))};
         if (!array_push(table->arena, &table->records, record) ||
             !map_put(&table->record_ids, name, (void *)(uintptr_t)table->records.len)) {
             set_oom(r);
@@ -283,7 +328,7 @@ static c_type_id_t record_type(reader_t *r, cx_type_t type) {
         record->align = (uint32_t)r->cx->Type_getAlignOf(type);
         record->is_union = r->cx->getTypeDeclaration(type).kind == CX_UNION;
     }
-    c_type_t made = {.kind = C_RECORD, .of = index, .name = name.ptr};
+    c_type_t made = {.kind = C_RECORD, .of = index, .name = record->name.ptr};
     record->type = intern(table, c_fmt(table, "s%" PRIu32, index), made);
     return record->type;
 }
@@ -293,8 +338,10 @@ static c_type_id_t type_of(reader_t *r, cx_type_t type) {
     cx_type_t canon = r->cx->getCanonicalType(type);
     type_id_t num = number_type(r, canon);
     if (num != TYPE_NONE) {
-        c_type_t made = {.kind = C_NUM, .num = (uint8_t)num, .name = NUMBER_NAMES[num]};
-        return intern(table, NUMBER_NAMES[num], made);
+        /* `char *` is not the same as `int8_t *`, and messages about text should say `char`. */
+        bool is_char = canon.kind == CXT_CHAR_S || canon.kind == CXT_CHAR_U;
+        const char *name = is_char ? "char" : NUMBER_NAMES[num];
+        return intern(table, name, (c_type_t){.kind = C_NUM, .num = (uint8_t)num, .name = name});
     }
     switch (canon.kind) {
     case CXT_VOID:
@@ -302,9 +349,12 @@ static c_type_id_t type_of(reader_t *r, cx_type_t type) {
     case CXT_ENUM:
         return type_of(r, r->cx->getEnumDeclIntegerType(r->cx->getTypeDeclaration(canon)));
     case CXT_NULLPTR:
-        return c_pointer_to(table, intern(table, "void", (c_type_t){.kind = C_VOID, .name = "void"}));
-    case CXT_POINTER:
-        return c_pointer_to(table, type_of(r, r->cx->getPointeeType(canon)));
+        return pointer_to(table, intern(table, "void", (c_type_t){.kind = C_VOID, .name = "void"}),
+                          false);
+    case CXT_POINTER: {
+        cx_type_t to = r->cx->getPointeeType(canon);
+        return pointer_to(table, type_of(r, to), r->cx->isConstQualifiedType(to) != 0);
+    }
     case CXT_FN_PROTO:
     case CXT_FN_NO_PROTO: {
         str_t name = take(r, r->cx->getTypeSpelling(canon));
@@ -325,14 +375,10 @@ static c_type_id_t type_of(reader_t *r, cx_type_t type) {
 static c_use_t use_of(reader_t *r, cx_type_t type) {
     cx_type_t canon = r->cx->getCanonicalType(type);
     c_use_t use = {.type = type_of(r, type)};
-    if (canon.kind != CXT_POINTER) {
+    if (canon.kind != CXT_POINTER || !c_is_const(r->table, use.type)) {
         return use;
     }
     cx_type_t to = r->cx->getPointeeType(canon);
-    use.to_const = r->cx->isConstQualifiedType(to) != 0;
-    if (!use.to_const) {
-        return use;
-    }
     use.is_text = to.kind == CXT_CHAR_S || to.kind == CXT_CHAR_U;
     if (to.kind == CXT_UCHAR) {
         cx_type_t written = r->cx->getPointeeType(type);

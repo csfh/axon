@@ -3,8 +3,10 @@
  * what of it the verifier refuses, and what of it the hash of a function depends on.
  */
 
+#include <stddef.h>
 #include <string.h>
 
+#include "../../../c/things.h"
 #include "base/arena.h"
 #include "cheader/cheader.h"
 #include "ir/hash.h"
@@ -25,8 +27,10 @@ static const char SOURCE[] = "/ c/things\n"
 static const char READS[] = "/ c/things\n"
                             "~ event\n"
                             "things.next_event(&event)\n"
-                            "$ picture = things.picture_of(1)\n"
-                            "^ <i64> event.type + <i64> picture.pixels[2] + <i64> picture.h\n";
+                            "& {\n"
+                            "  $ picture = things.picture_of(1)\n"
+                            "  ^ <i64> event.type + <i64> picture.pixels[2] + <i64> picture.h\n"
+                            "}\n";
 
 /* The module for `source`. Its `ok` is false if anything goes wrong. */
 static ir_module_t lower_text(arena_t *arena, const char *source) {
@@ -171,15 +175,58 @@ static void test_reads(void) {
         ir_inst_t *height = find_op(&ir, IR_C_LOAD, 2);
         REQUIRE(member != nullptr && pixels != nullptr && pixel != nullptr && height != nullptr);
         CHECK(member->type == TYPE_UI32);
-        CHECK(pixels->c_load.offset == 8 && pixels->c_load.index == IR_VAL_NONE);
-        CHECK(pixel->type == TYPE_UI8 && pixel->c_load.stride == 1);
-        CHECK(pixel->c_load.index != IR_VAL_NONE && pixel->c_load.index_type == TYPE_I64);
-        CHECK(height->type == TYPE_I32 && height->c_load.offset == 4);
+        CHECK(pixels->c_mem.offset == 8 && pixels->c_mem.index == IR_VAL_NONE);
+        CHECK(pixel->type == TYPE_UI8 && pixel->c_mem.stride == 1);
+        CHECK(pixel->c_mem.index != IR_VAL_NONE && pixel->c_mem.index_type == TYPE_I64);
+        CHECK(height->type == TYPE_I32 && height->c_mem.offset == 4);
         switch (wrong) {
-        case NO_ALIGN: height->c_load.align = 0; break;
-        case FLOAT_INDEX: pixel->c_load.index_type = TYPE_F64; break;
+        case NO_ALIGN: height->c_mem.align = 0; break;
+        case FLOAT_INDEX: pixel->c_mem.index_type = TYPE_F64; break;
         case NOT_A_PTR: height->aux_type = TYPE_I64; break;
         case NOT_A_UNION: member->aux_type = TYPE_UI32; break;
+        default: break;
+        }
+        diag_array_t diags = {0};
+        CHECK(ir_verify(&ir, &diags) == (wrong < 0));
+        arena_destroy(arena);
+    }
+}
+
+static const char WRITES[] = "/ c/things\n"
+                             "& {\n"
+                             "  ~ canvas = things.new_canvas(1)\n"
+                             "  ~ canvas.next.center.y = 2\n"
+                             "  ~ canvas.corners[3].x = 1\n"
+                             "  ~ canvas.pixels[0] = 7\n"
+                             "}\n";
+
+enum { NOTHING, TO_CONST, NO_ADDRESS, NWRITES_WRONG };
+
+/* The place is the last pointer on the way, and how far from there. */
+static void test_writes(void) {
+    for (int wrong = -1; wrong < NWRITES_WRONG; wrong++) {
+        arena_t *arena = arena_create(256 * 1024);
+        REQUIRE(arena != nullptr);
+        ir_module_t ir = lower_text(arena, WRITES);
+        REQUIRE(ir.ok);
+        ir_inst_t *y = find_op(&ir, IR_C_STORE, 0);
+        ir_inst_t *x = find_op(&ir, IR_C_STORE, 1);
+        ir_inst_t *pixel = find_op(&ir, IR_C_STORE, 2);
+        REQUIRE(y != nullptr && x != nullptr && pixel != nullptr);
+        uint32_t center = offsetof(things_canvas, center);
+        CHECK(y->c_mem.index == IR_VAL_NONE && y->c_mem.offset == center + sizeof(float));
+        CHECK(x->c_mem.index != IR_VAL_NONE && x->c_mem.offset == 0);
+        CHECK(x->c_mem.stride == sizeof(things_point) && x->c_mem.align == alignof(float));
+        CHECK(pixel->c_mem.stride == 2 && pixel->type == TYPE_UNIT);
+        CHECK(pixel->result == IR_VAL_NONE && !type_is_c_const(ir.types, pixel->aux_type));
+        const c_table_t *table = ir.c;
+        switch (wrong) {
+        case NOTHING: pixel->c_mem.val = IR_VAL_NONE; break;
+        case TO_CONST:
+            ((c_table_t *)table)->types.items[type_get(ir.types, pixel->aux_type)->c_type]
+                .is_const = true;
+            break;
+        case NO_ADDRESS: y->c_mem.ptr = ir.fns.items[0].nvalues; break;
         default: break;
         }
         diag_array_t diags = {0};
@@ -193,5 +240,6 @@ int main(void) {
     RUN(test_verify);
     RUN(test_hash);
     RUN(test_reads);
+    RUN(test_writes);
     return test_failures != 0;
 }

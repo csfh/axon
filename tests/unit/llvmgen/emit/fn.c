@@ -37,7 +37,7 @@ static void test_llvmgen_rejects_errors(void) {
     arena_t *arena = arena_create(16 * 1024);
     REQUIRE(arena != NULL);
     diag_array_t diags = {0};
-    str_t src = str_from_cstr("$ _ = 1 + 2.5\n");
+    str_t src = str_from_cstr("$ _ = 1 + 'a'\n");
     token_array_t tokens = lex_file(arena, src, &diags);
     ast_t ast = parse_tokens(arena, src, &tokens, &diags);
     check_t check = check_file(arena, &ast, &diags);

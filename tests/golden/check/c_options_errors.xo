@@ -1,0 +1,29 @@
+; Calls of C functions that give an option, or can fail.
+/ std/io
+/ c/things
+
+$ picture = things.picture_of(1)
+? picture == 0 {
+  io.print('none')
+}
+$ missing = picture != 0
+io.print("{missing} {picture.w} {picture[0]}")
+things.free(things.make_text('ab', 1))
+things.close(things.any(0))
+
+$ size = (text) {
+  things.length(text)
+  ^ things.length(text) + 1
+}
+io.print(size('abc'))
+$ same = (a, b) {
+  ? things.same_text(a, b) == 1 {
+    io.print('same')
+  }
+  things.close(things.same_text(a, 'b'))
+  ? 2 > (things.same_text(a, 'b')) {
+    io.print('less')
+  }
+}
+same('a', 'b')
+io.print(things.any(0))

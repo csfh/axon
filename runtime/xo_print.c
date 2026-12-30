@@ -18,73 +18,40 @@ void xo_print_unlock(void) {
     pthread_mutex_unlock(&xo_print_mu);
 }
 
-/* Writes the `n` characters of `text`, and with `line` a newline after them. */
-static void write_num(FILE *out, char text[XO_NUM_ROOM + 1], size_t n, bool line) {
+/* Writes the `n` characters of `text`, and a newline after them. */
+static void print_num(FILE *out, char text[XO_NUM_ROOM + 1], size_t n) {
     text[n] = '\n';
-    (void)fwrite(text, 1, n + line, out);
-}
-
-static void write_i64(FILE *out, int64_t val, bool line) {
-    char text[XO_NUM_ROOM + 1];
-    write_num(out, text, xo_num_i64(text, val), line);
-}
-
-static void write_ui64(FILE *out, uint64_t val, bool line) {
-    char text[XO_NUM_ROOM + 1];
-    write_num(out, text, xo_num_ui64(text, val), line);
-}
-
-static void write_float(FILE *out, double val, bool is_f32, bool line) {
-    char text[XO_NUM_ROOM + 1];
-    write_num(out, text, xo_num_float(text, val, is_f32), line);
+    (void)fwrite(text, 1, n + 1, out);
 }
 
 void xo_fprint_i64(FILE *out, int64_t val) {
-    write_i64(out, val, true);
+    char text[XO_NUM_ROOM + 1];
+    print_num(out, text, xo_num_i64(text, val));
 }
 
 void xo_fprint_ui64(FILE *out, uint64_t val) {
-    write_ui64(out, val, true);
+    char text[XO_NUM_ROOM + 1];
+    print_num(out, text, xo_num_ui64(text, val));
 }
 
 void xo_fprint_f32(FILE *out, float val) {
-    write_float(out, (double)val, true, true);
+    char text[XO_NUM_ROOM + 1];
+    print_num(out, text, xo_num_float(text, (double)val, true));
 }
 
 void xo_fprint_f64(FILE *out, double val) {
-    write_float(out, val, false, true);
+    char text[XO_NUM_ROOM + 1];
+    print_num(out, text, xo_num_float(text, val, false));
 }
 
 void xo_fprint_bool(FILE *out, uint8_t val) {
     (void)fwrite((val & 1u) != 0 ? "|\n" : "_\n", 1, 2, out);
 }
 
-void xo_write_str(const char *s) {
-    if (s != nullptr) {
-        fputs(s, xo_out());
-    }
-}
-
 void xo_write_bytes(const char *ptr, int64_t len) {
     if (ptr != nullptr && len > 0) {
         fwrite(ptr, 1, (size_t)len, xo_out());
     }
-}
-
-void xo_write_str_quoted(const char *ptr, int64_t len) {
-    FILE *out = xo_out();
-    (void)fputc('"', out);
-    if (ptr != nullptr && len > 0) {
-        /* Up to each character that needs a backslash, and that one with what follows it. */
-        int64_t from = 0;
-        for (int64_t i = xo_find_escape(ptr, 0, len); i < len; i = xo_find_escape(ptr, i + 1, len)) {
-            (void)fwrite(ptr + from, 1, (size_t)(i - from), out);
-            (void)fputc('\\', out);
-            from = i;
-        }
-        (void)fwrite(ptr + from, 1, (size_t)(len - from), out);
-    }
-    (void)fputc('"', out);
 }
 
 /* What is rare or short is written to a buffer first. */
@@ -109,26 +76,6 @@ void xo_write_duration(int64_t ns) {
     xo_strbuf_t sb = {0};
     xo_strbuf_duration(&sb, ns);
     write_buffer(&sb);
-}
-
-void xo_write_i64(int64_t val) {
-    write_i64(xo_out(), val, false);
-}
-
-void xo_write_ui64(uint64_t val) {
-    write_ui64(xo_out(), val, false);
-}
-
-void xo_write_f32(float val) {
-    write_float(xo_out(), (double)val, true, false);
-}
-
-void xo_write_f64(double val) {
-    write_float(xo_out(), val, false, false);
-}
-
-void xo_write_bool(uint8_t val) {
-    fputs((val & 1u) != 0 ? "|" : "_", xo_out());
 }
 
 void xo_write_nl(void) {

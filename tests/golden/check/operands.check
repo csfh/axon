@@ -3,10 +3,10 @@ instance 0 <main>() -> unit
   #5 tagged: i32
   #6 number: i32
   #7 binary: i32
-  #9 bind_item: <error> $ sym 1 b slot 0:1
-  #11 number: i64
+  #9 bind_item: f64 $ sym 1 b slot 0:1
+  #11 number: f64
   #12 number: f64
-  #13 binary: <error>
+  #13 binary: f64
   #15 bind_item: bool $ sym 2 c slot 0:2
   #18 tagged: ui8
   #19 number: ui8
@@ -16,7 +16,7 @@ instance 0 <main>() -> unit
   #25 number: f64
   #26 binary: <error>
   #28 bind_item: <error> $ sym 4 e slot 0:4
-  #30 number: i64
+  #30 number: f64
   #31 number: f64
   #32 binary: <error>
   #34 bind_item: <error> $ sym 5 f slot 0:5
@@ -75,3 +75,21 @@ instance 0 <main>() -> unit
   #125 number: i8
   #126 unary: i8
   #127 binary: i8
+  #129 bind_item: <error> $ sym 20 v slot 0:20
+  #132 tagged: i64
+  #133 number: f64
+  #134 binary: <error>
+  #136 bind_item: f32 $ sym 21 w slot 0:21
+  #139 tagged: f32
+  #140 number: f32
+  #141 binary: f32
+  #142 number: f32
+  #143 binary: f32
+  #145 bind_item: <error> $ sym 22 x slot 0:22
+  #148 tagged: f32
+  #149 number: <error>
+  #150 binary: <error>
+  #152 bind_item: <error> $ sym 23 y slot 0:23
+  #155 tagged: f32
+  #156 number: <error>
+  #157 binary: <error>

@@ -73,3 +73,33 @@ kept()
 filled()
 length()
 found()
+
+; Whether C gives a pointer is not known, and neither is whether a call with a text fails.
+$ given = () [
+  ^ . == 1
+] {
+  | things.any(0) {
+    $ _ {
+      ^ 1
+    }
+    : {
+      ^ 2
+    }
+  }
+}
+
+$ fits = (text) [
+  ^ . > 0
+] {
+  | things.length(text) {
+    $ _ {
+      ^ 1
+    }
+    ! _ {
+      ^ 2
+    }
+  }
+}
+
+given()
+fits('a')

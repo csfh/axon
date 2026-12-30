@@ -10,7 +10,7 @@ shape things_key_event
 shape things_move_event
   ~ field type: ui32
   ~ field to: things_point
-  ~ field who: i8 *
+  ~ field who: const char *
 instance 0 <main>() -> unit
   #12 bind_item: things_point $ sym 21 point slot 11:12
   #20 number: f32

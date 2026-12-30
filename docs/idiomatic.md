@@ -115,6 +115,8 @@ single function like `add = (a, b) { ^ a + b }` handles `i64` and `f64`
 without annotations.
 
 There are no implicit numeric conversions. Convert explicitly with `<T> (expr)`.
+Written numbers need no cast: they take the type of what is next to them, so
+write `x / 2` and not `x / 2.0` or `x / <f32> 2`.
 
 ```xo
 $ avg = total / <f64> (scores.len)
@@ -220,7 +222,8 @@ program xo values: a text, a list, a shape. Those functions are then the only
 place where a wrong length or a freed pointer can hide.
 
 Turn the status that C returns into an error right away. The effect block
-around the calls then does the rest.
+around the calls then does the rest. In `open`, it also passes on the error of
+a `path` with a zero byte in it, which C would cut off there.
 
 ```xo
 / std/io
@@ -239,8 +242,11 @@ $ reason = (db) {
 
 $ open = (path) {
   ~ db
-  ? sqlite3.open(path, &db) != sqlite3.OK {
-    ! "cannot open {path}: {reason(db)}"
+  & {
+    $ status = sqlite3.open(path, &db)
+    ? status != sqlite3.OK {
+      ! "cannot open {path}: {reason(db)}"
+    }
   }
   ^ db
 }

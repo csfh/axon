@@ -149,7 +149,7 @@ type_id_t ck_receiver_type(checker_t *k, node_id_t id) {
  * TYPE_UNKNOWN when that is not known yet.
  */
 static type_id_t check_deciding_value(checker_t *k, str_t name, node_id_t value, type_id_t hint) {
-    type_id_t type = type_is_int(hint) && ck_int_literal(k, value) != NODE_NONE
+    type_id_t type = ck_adopts(k, value, hint)
                          ? ck_check_literal_as(k, value, hint)
                          : ck_check_expr_hint(k, value, hint);
     if (type == TYPE_UNIT) {
@@ -185,10 +185,10 @@ type_id_t ck_check_field_value(checker_t *k, shape_id_t sid, const shape_member_
     char a[32];
     char b[32];
 
+    if (ck_adopts(k, val_id, ft)) {
+        return ck_check_literal_as(k, val_id, ft);
+    }
     if (ck_int_literal(k, val_id) != NODE_NONE) {
-        if (type_is_int(ft)) {
-            return ck_check_literal_as(k, val_id, ft);
-        }
         if (ft == TYPE_UNKNOWN) {
             k->field_saw_literal[ck_decl_shape(k, sid)][fi] = true;
             ck_saw_unknown(k);
@@ -276,7 +276,12 @@ type_id_t ck_check_field_value(checker_t *k, shape_id_t sid, const shape_member_
     }
     if (ft != TYPE_ERROR && ft != vty) {
         bool open = shape->open != nullptr && shape->open[fi];
-        type_id_t unified = open ? TYPE_NONE : ck_unify_shape_types(k, val_id, ft, vty);
+        type_id_t unified = TYPE_NONE;
+        if (type_c_ptr_fits(&k->c->types, vty, ft)) {
+            unified = ft;
+        } else if (!open) {
+            unified = ck_unify_shape_types(k, val_id, ft, vty);
+        }
         if (unified != TYPE_NONE && unified != TYPE_ERROR) {
             set_field_type(k, sid, fi, unified);
             if (unified != ft) {

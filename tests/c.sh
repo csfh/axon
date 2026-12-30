@@ -177,10 +177,12 @@ live() {
 \$ step = (g) {
   ^ "$1 {gizmo.$2(g)}"
 }
-\$ g = gizmo.new()
-* {
-  io.print(step(g))
-  time.sleep_ms(20)
+& {
+  \$ g = gizmo.new()
+  * {
+    io.print(step(g))
+    time.sleep_ms(20)
+  }
 }
 EOF
     mv "$tmp_dir/new.xo" "$tmp_dir/live.xo"

@@ -1,6 +1,7 @@
 /*
  * llvmgen/emit/c.c - Code for calls straight to a function in a C library (IR_CCALL), and for
- * reading what is at a pointer that one gave (IR_C_LOAD) or in a union (IR_C_MEMBER).
+ * reading and writing what is at a pointer that one gave (IR_C_LOAD, IR_C_STORE), and reading a
+ * member of a union (IR_C_MEMBER).
  *
  * What goes over to C
  * -------------------
@@ -38,7 +39,7 @@ static LLVMValueRef add_constant(gen_t *g, LLVMValueRef value, const char *name)
     return at;
 }
 
-/* The text `v` as a constant that ends in a NUL, or NULL if it is not one or has a NUL in it. */
+/* The text or bytes `v` as a constant that ends in a NUL, or NULL if they are not one. */
 static LLVMValueRef constant_text(gen_t *g, LLVMValueRef v) {
     LLVMValueRef at = LLVMIsConstant(v) ? LLVMGetAggregateElement(v, 0) : nullptr;
     if (at == nullptr) {
@@ -53,9 +54,6 @@ static LLVMValueRef constant_text(gen_t *g, LLVMValueRef v) {
         }
         text = LLVMGetAsString(value, &len);
     }
-    if (len > 0 && memchr(text, '\0', len) != nullptr) {
-        return nullptr;
-    }
     return add_constant(g, LLVMConstStringInContext2(g->ctx, text, len, /*DontNullTerminate=*/0),
                         "c.str");
 }
@@ -68,9 +66,9 @@ typedef struct given_t {
 
 /*
  * Copies the text or bytes `v` for C, to the stack if they fit in the room for the `nth` ones of a
- * call. With `whole`, a NUL in them stops the program.
+ * call.
  */
-static given_t give_text(gen_t *g, LLVMValueRef v, uint32_t nth, bool whole) {
+static given_t give_text(gen_t *g, LLVMValueRef v, uint32_t nth) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
     LLVMTypeRef room_ty = LLVMArrayType2(LLVMInt8TypeInContext(g->ctx), XO_C_TEXT_ROOM);
     if (nth == g->c_rooms.len &&
@@ -79,14 +77,12 @@ static given_t give_text(gen_t *g, LLVMValueRef v, uint32_t nth, bool whole) {
         return (given_t){0};
     }
     LLVMValueRef room = g->c_rooms.items[nth];
-    LLVMTypeRef i8_ty = LLVMInt8TypeInContext(g->ctx);
-    LLVMTypeRef params[4] = {ptr_ty, LLVMInt64TypeInContext(g->ctx), i8_ty, ptr_ty};
-    LLVMValueRef args[4] = {LLVMBuildExtractValue(g->builder, v, 0, "ctp"),
-                            LLVMBuildExtractValue(g->builder, v, 1, "ctl"),
-                            LLVMConstInt(i8_ty, whole, 0), room};
+    LLVMTypeRef params[3] = {ptr_ty, LLVMInt64TypeInContext(g->ctx), ptr_ty};
+    LLVMValueRef args[3] = {LLVMBuildExtractValue(g->builder, v, 0, "ctp"),
+                            LLVMBuildExtractValue(g->builder, v, 1, "ctl"), room};
     LLVMTypeRef fn_ty = nullptr;
-    LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, "xo_c_give", ptr_ty, params, 4, &fn_ty);
-    return (given_t){.copy = LLVMBuildCall2(g->builder, fn_ty, fn, args, 4, "c.text"),
+    LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, "xo_c_give", ptr_ty, params, 3, &fn_ty);
+    return (given_t){.copy = LLVMBuildCall2(g->builder, fn_ty, fn, args, 3, "c.text"),
                      .room = room};
 }
 
@@ -193,8 +189,7 @@ LLVMValueRef lg_emit_ccall(gen_t *g, const ir_inst_t *in) {
         } else if (type == TYPE_STR || (type == TYPE_BYTES && callee->params[i].is_text)) {
             args[i] = constant_text(g, v);
             if (args[i] == nullptr) {
-                bool whole = type == TYPE_STR && callee->params[i].is_text;
-                given[ngiven] = give_text(g, v, ngiven, whole);
+                given[ngiven] = give_text(g, v, ngiven);
                 args[i] = given[ngiven++].copy;
             }
         } else if (type == TYPE_BYTES) {
@@ -263,35 +258,48 @@ static void check_null(gen_t *g, LLVMValueRef at, type_id_t type) {
     LLVMPositionBuilderAtEnd(g->builder, next_bb);
 }
 
-LLVMValueRef lg_emit_c_load(gen_t *g, const ir_inst_t *in) {
+/* The address that `in` reads or writes, and in `*align` what it is aligned to. */
+static LLVMValueRef address_of(gen_t *g, const ir_inst_t *in, uint32_t *align) {
     LLVMTypeRef i8_ty = LLVMInt8TypeInContext(g->ctx);
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
-    LLVMTypeRef type = lg_llvm_type_of(g, in->type);
-    LLVMValueRef at = g->vals[in->c_load.ptr];
-    if (type == nullptr) {
-        return nullptr;
-    }
+    LLVMValueRef at = g->vals[in->c_mem.ptr];
     check_null(g, at, in->aux_type);
-    if (in->c_load.index != IR_VAL_NONE) {
-        LLVMValueRef index = g->vals[in->c_load.index];
-        index = type_is_signed_int(in->c_load.index_type)
+    if (in->c_mem.index != IR_VAL_NONE) {
+        LLVMValueRef index = g->vals[in->c_mem.index];
+        index = type_is_signed_int(in->c_mem.index_type)
                     ? LLVMBuildSExtOrBitCast(g->builder, index, i64_ty, "c.i")
                     : LLVMBuildZExtOrBitCast(g->builder, index, i64_ty, "c.i");
         LLVMValueRef bytes = LLVMBuildMul(g->builder, index,
-                                          LLVMConstInt(i64_ty, in->c_load.stride, 0), "c.bytes");
+                                          LLVMConstInt(i64_ty, in->c_mem.stride, 0), "c.bytes");
         at = LLVMBuildGEP2(g->builder, i8_ty, at, &bytes, 1, "c.elem");
     }
-    if (in->c_load.offset > 0) {
-        LLVMValueRef offset = LLVMConstInt(i64_ty, in->c_load.offset, 0);
+    if (in->c_mem.offset > 0) {
+        LLVMValueRef offset = LLVMConstInt(i64_ty, in->c_mem.offset, 0);
         at = LLVMBuildGEP2(g->builder, i8_ty, at, &offset, 1, "c.field");
     }
-    uint32_t align = in->c_load.align;
-    while (in->c_load.offset % align != 0) {
-        align /= 2;
+    *align = in->c_mem.align;
+    while (in->c_mem.offset % *align != 0) {
+        *align /= 2;
     }
+    return at;
+}
+
+LLVMValueRef lg_emit_c_load(gen_t *g, const ir_inst_t *in) {
+    LLVMTypeRef type = lg_llvm_type_of(g, in->type);
+    if (type == nullptr) {
+        return nullptr;
+    }
+    uint32_t align = 0;
+    LLVMValueRef at = address_of(g, in, &align);
     LLVMValueRef load = LLVMBuildLoad2(g->builder, type, at, "c.value");
     LLVMSetAlignment(load, align);
     return load;
+}
+
+void lg_emit_c_store(gen_t *g, const ir_inst_t *in) {
+    uint32_t align = 0;
+    LLVMValueRef at = address_of(g, in, &align);
+    LLVMSetAlignment(LLVMBuildStore(g->builder, g->vals[in->c_mem.val], at), align);
 }
 
 LLVMValueRef lg_emit_c_member(gen_t *g, const ir_inst_t *in) {

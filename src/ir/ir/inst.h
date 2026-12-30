@@ -210,7 +210,8 @@ typedef struct ir_inst_t {
             uint32_t stride;   /* from one element to the next, in bytes */
             uint32_t offset;   /* in the element, in bytes */
             uint32_t align;    /* of the elements */
-        } c_load;              /* IR_C_LOAD */
+            ir_val_t val;      /* what is written, or IR_VAL_NONE to read */
+        } c_mem;               /* IR_C_LOAD, IR_C_STORE */
     };
 } ir_inst_t;
 

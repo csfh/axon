@@ -693,6 +693,18 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
             return lw_emit_binop(l, IR_OP_BEFORE, lw_cur_type_of(l, args.items[0]), TYPE_BOOL,
                                  lhs, rhs);
         }
+        if ((lw_cur_flags_of(l, id) & RESOLVE_F_FIRST) != 0) {
+            node_list_t args = ast_kids(ast, id);
+            ir_val_t first = lw_lower_expr(l, args.items[0]);
+            if (l->oom || l->error != nullptr) {
+                return IR_VAL_NONE;
+            }
+            (void)lw_lower_expr(l, args.items[1]);
+            if (first != IR_VAL_NONE && !l->oom && l->error == nullptr) {
+                lw_carry_operand(l, &first);
+            }
+            return first;
+        }
         if ((lw_cur_flags_of(l, id) & RESOLVE_F_SORT_NUMBERS) != 0) {
             node_list_t args = ast_kids(ast, id);
             ir_val_t to = lw_lower_expr(l, args.items[0]);

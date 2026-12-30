@@ -11,11 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-const char *xo_c_give(const char *ptr, int64_t len, uint8_t whole, char *room) {
+const char *xo_c_give(const char *ptr, int64_t len, char *room) {
     size_t n = (size_t)len;
-    if (whole && n > 0 && memchr(ptr, '\0', n) != nullptr) {
-        xo_rt_fatal("a text for a C function has a NUL in it, where C would end it");
-    }
     char *copy = n < XO_C_TEXT_ROOM ? room : malloc(n + 1);
     if (copy == nullptr) {
         xo_rt_fatal("out of memory");

@@ -16,7 +16,8 @@ struct things_box {
 
 int things_counter = 1;
 static int calls = 0;
-static int open_boxes = 0;
+/* Tasks open boxes at the same time. */
+static _Atomic int open_boxes = 0;
 
 int things_add(int a, int b) { return a + b; }
 int8_t things_i8(int8_t v) { return v; }
@@ -246,6 +247,46 @@ void things_tighten(things_tight *t) { t->b = 1; }
 
 void things_make_shape(things_shape *out, int kind) {
     *out = (things_shape){.kind = kind, .w = 2, .h = 3.5f, .red = -1, .green = 9};
+}
+
+things_canvas *things_new_canvas(int pixels) {
+    things_canvas *both = calloc(2, sizeof *both);
+    for (int i = 0; i < 2; i++) {
+        both[i].pixels = calloc((size_t)pixels, sizeof *both[i].pixels);
+        both[i].corners = calloc(4, sizeof *both[i].corners);
+    }
+    both[0].next = &both[1];
+    return both;
+}
+
+void things_free_canvas(things_canvas *canvas) {
+    for (int i = 0; i < 2; i++) {
+        free(canvas[i].pixels);
+        free(canvas[i].corners);
+    }
+    free(canvas);
+}
+
+const char *things_canvas_text(const things_canvas *canvas, int pixels) {
+    static char text[1024];
+    char *out = text;
+    const things_canvas *c = canvas;
+    for (int n = 0; n < 2 && c != NULL; n++, c = c->next) {
+        out += sprintf(out, "%d %d %d %g |", c->w, c->h, c->dirty, c->scale);
+        for (int i = 0; i < pixels; i++) {
+            out += sprintf(out, " %d", c->pixels[i]);
+        }
+        out += sprintf(out, " | %s %s %s | %g %g |", c->palette == NULL ? "-" : "palette",
+               c->title == NULL ? "-" : c->title, c->owner == NULL ? "-" : "owner", c->center.x,
+               c->center.y);
+        for (int i = 0; i < 4; i++) {
+            out += sprintf(out, " %g,%g", c->corners[i].x, c->corners[i].y);
+        }
+        out += sprintf(out, " | %u %d", c->event.key.type, c->event.key.code);
+        out += sprintf(out, " | %d %g %g %d %d | %d\n",
+               c->shape.kind, c->shape.w, c->shape.h, c->shape.red, c->shape.green, c->sizes[0]);
+    }
+    return text;
 }
 
 int things_print(const char *format, ...) {

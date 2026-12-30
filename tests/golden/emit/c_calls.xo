@@ -1,5 +1,5 @@
 ; The code for calls of C functions: small numbers, text that is known and text that is not,
-; results that C writes, and NULL.
+; results that C writes, and NULL. A call with a text that is not known can fail.
 / std/io
 / c/things
 
@@ -8,7 +8,9 @@ $ name = (n) {
 }
 ~ box
 things.open('blue', 5, &box)
-things.open(name(1), things.MANY, &box)
+& {
+  things.open(name(1), things.MANY, &box)
+}
 ~ w
 things.size(&w, 0)
 io.print(w)

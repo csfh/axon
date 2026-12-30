@@ -1,4 +1,5 @@
-; A text with a NUL in it cannot go to C, which would see only its start.
+; A text with a zero byte in it cannot go to C, which would see only its start. A call fails if
+; the program does not show that its text has none.
 / std/io
 / c/things
 
@@ -7,4 +8,35 @@ $ data = b"a\x00b"
 io.print("{things.length(data)} {things.sum_uchars(data, 3)} {things.sum_bytes(data, 3)}")
 $ text = "a\x00b"
 io.print("{things.sum_bytes(text, 3)}")
-io.print("{things.length(text)}")
+io.print(things.length(text))
+
+; These have none: what is written, what is made of that and of numbers, and names for them.
+# KIND = 'box'
+$ yes = |
+$ wait = 5ms
+$ title = "{KIND} {1.5} {yes} {wait}"
+$ sizes = (n) {
+  $ name = "{title} {n}"
+  $ longer = "{name}, {name}"
+  $ size = () {
+    ^ things.length(title) + things.length(KIND)
+  }
+  ^ (things.length(name), things.length(longer), size())
+}
+io.print(sizes(3))
+io.print(sizes(-0.5))
+io.print(things.length(("{things.VERSION} {things.MANY}")))
+
+; With a text in its place, the same function can fail.
+io.print(sizes('four'))
+io.print(sizes("4\x00"))
+
+; What a name that can change holds, or a parameter, is not known.
+~ later = 'abc'
+io.print(things.length(later))
+~ later = "a\x00"
+io.print(things.length(later))
+$ length = (text) {
+  ^ things.length(text)
+}
+io.print("{length('abcd')} {length(later)}")

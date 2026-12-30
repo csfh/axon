@@ -237,6 +237,35 @@ static void test_literals(void) {
         CHECK(type_check_literal_as(&ast, big, false, TYPE_I64) == LITERAL_OUT_OF_RANGE);
         CHECK(type_check_literal_as(&ast, small, false, TYPE_I8) == LITERAL_OUT_OF_RANGE);
         CHECK(type_check_literal_as(&ast, small, false, TYPE_UI8) == LITERAL_OK);
+        CHECK(type_check_literal_as(&ast, small, true, TYPE_F32) == LITERAL_OK);
+        CHECK(type_check_literal_as(&ast, big, false, TYPE_F64) == LITERAL_INEXACT);
+        arena_destroy(arena);
+    }
+
+    /* What a literal becomes next to a float. */
+    {
+        arena_t *arena = arena_create(4096);
+        REQUIRE(arena != nullptr);
+        diag_array_t diags = {0};
+        ast_t ast = parse_text(arena, "$ _ = 16777216\n$ _ = 16777217\n$ _ = 0.1\n$ _ = 0x10\n",
+                               &diags);
+        node_id_t even = nth_kind(&ast, AST_NUMBER, 0);
+        node_id_t odd = nth_kind(&ast, AST_NUMBER, 1);
+        node_id_t decimal = nth_kind(&ast, AST_NUMBER, 2);
+        node_id_t hex = nth_kind(&ast, AST_NUMBER, 3);
+        literal_val_t v = {0};
+        CHECK(type_eval_literal(&ast, even, true, TYPE_F32, &v) == LITERAL_OK &&
+              v.f == -16777216.0);
+        CHECK(type_eval_literal(&ast, odd, false, TYPE_F32, &v) == LITERAL_INEXACT);
+        CHECK(type_eval_literal(&ast, odd, false, TYPE_F64, &v) == LITERAL_OK &&
+              v.f == 16777217.0);
+        CHECK(type_eval_literal(&ast, hex, false, TYPE_F32, &v) == LITERAL_OK && v.f == 16.0);
+        CHECK(type_eval_literal(&ast, decimal, false, TYPE_F32, &v) == LITERAL_OK);
+        CHECK(type_check_literal_as(&ast, decimal, false, TYPE_I32) == LITERAL_OK);
+        CHECK(type_float_holds(TYPE_F64, UINT64_C(1) << 63));
+        CHECK(!type_float_holds(TYPE_F64, UINT64_MAX));
+        CHECK(!type_float_holds(TYPE_F64, (UINT64_C(1) << 53) + 1));
+        CHECK(type_float_holds(TYPE_F32, 0));
         arena_destroy(arena);
     }
 }
@@ -574,7 +603,7 @@ static void test_kept_diag_survives_recheck(void) {
     diag_array_t diags = {0};
     ast_t ast = parse_text(arena,
                            "$ f = (n) {\n"
-                           "  ^ f(n) + 2.5 + 1\n"
+                           "  ^ f(n) + 2.5 + n\n"
                            "}\n"
                            "^ f(1)\n",
                            &diags);

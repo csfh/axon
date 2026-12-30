@@ -1,19 +1,32 @@
 ; ModuleID = 'tests/golden/emit/c_structs.xo'
 source_filename = "tests/golden/emit/c_structs.xo"
 
-%xo.shape.1 = type { [8 x i64] }
+%xo.shape.2 = type { [8 x i64] }
 %xo.shape.0 = type { float, float }
-%xo.shape.2 = type { i32, i16, i1 }
+%xo.shape.4 = type { i32, i16, i1 }
 
-@c.type = private unnamed_addr constant [17 x i8] c"things_picture *\00"
-@c.type.1 = private unnamed_addr constant [7 x i8] c"bool *\00"
+@c.type = private unnamed_addr constant [23 x i8] c"const things_picture *\00"
+@c.type.1 = private unnamed_addr constant [13 x i8] c"const bool *\00"
 @.str.0 = private unnamed_addr constant [1 x i8] c" "
+@c.type.2 = private unnamed_addr constant [16 x i8] c"things_canvas *\00"
+@c.type.3 = private unnamed_addr constant [16 x i8] c"things_canvas *\00"
+@c.type.4 = private unnamed_addr constant [16 x i8] c"things_canvas *\00"
+@c.type.5 = private unnamed_addr constant [7 x i8] c"ui16 *\00"
 
 ; Function Attrs: nounwind
 define void @xo.0() #0 {
 entry:
-  %c.union = alloca %xo.shape.1, align 8
-  %c.home = alloca %xo.shape.1, align 8
+  %uunwrap79 = alloca { i8, [1 x i64] }, align 8
+  %uwrap70 = alloca { i8, [1 x i64] }, align 8
+  %uwrap66 = alloca { i8, [1 x i64] }, align 8
+  %uunwrap43 = alloca { i8, [1 x i64] }, align 8
+  %uwrap34 = alloca { i8, [1 x i64] }, align 8
+  %uwrap30 = alloca { i8, [1 x i64] }, align 8
+  %uunwrap = alloca { i8, [1 x i64] }, align 8
+  %uwrap20 = alloca { i8, [1 x i64] }, align 8
+  %uwrap = alloca { i8, [1 x i64] }, align 8
+  %c.union = alloca %xo.shape.2, align 8
+  %c.home = alloca %xo.shape.2, align 8
   %slot.0 = alloca ptr, align 8
   %slot.1 = alloca ptr, align 8
   %slot.2 = alloca ptr, align 8
@@ -25,105 +38,284 @@ entry:
   %slot.8 = alloca ptr, align 8
   %slot.9 = alloca ptr, align 8
   %slot.10 = alloca %xo.shape.0, align 8
-  %slot.11 = alloca %xo.shape.1, align 8
+  %slot.11 = alloca %xo.shape.2, align 8
   %slot.12 = alloca ptr, align 8
   %slot.13 = alloca ptr, align 8
-  %region.11 = alloca [288 x i8], align 16
+  %slot.14 = alloca ptr, align 8
+  %slot.15 = alloca { i8, [1 x i64] }, align 8
+  %slot.16 = alloca ptr, align 8
+  %slot.17 = alloca { i8, [1 x i64] }, align 8
+  %slot.18 = alloca { i8, [1 x i64] }, align 8
+  %slot.19 = alloca ptr, align 8
+  %slot.20 = alloca { i8, [1 x i64] }, align 8
+  %slot.21 = alloca { i8, [1 x i64] }, align 8
+  %slot.22 = alloca ptr, align 8
+  %slot.23 = alloca { i8, [1 x i64] }, align 8
+  %region.13 = alloca [288 x i8], align 16
   %region.12 = alloca [288 x i8], align 16
   %strbuf = alloca { ptr, i64, i64, [104 x i8] }, align 8
   %strlen = alloca i64, align 8
-  call void @xo_region_init(ptr %region.11)
   store %xo.shape.0 { float 0.000000e+00, float 2.000000e+00 }, ptr %slot.10, align 4
-  store %xo.shape.1 zeroinitializer, ptr %slot.11, align 4
-  %load = load %xo.shape.1, ptr %slot.11, align 4
-  store %xo.shape.1 %load, ptr %c.home, align 4
+  store %xo.shape.2 zeroinitializer, ptr %slot.11, align 4
+  %load = load %xo.shape.2, ptr %slot.11, align 4
+  store %xo.shape.2 %load, ptr %c.home, align 4
   %c = call i1 @things_next_event(ptr %c.home)
-  %c.ret = insertvalue { i1, %xo.shape.1 } undef, i1 %c, 0
-  %c.out = load %xo.shape.1, ptr %c.home, align 4
-  %c.part = insertvalue { i1, %xo.shape.1 } %c.ret, %xo.shape.1 %c.out, 1
-  %tfld = extractvalue { i1, %xo.shape.1 } %c.part, 0
-  %tfld1 = extractvalue { i1, %xo.shape.1 } %c.part, 1
-  store %xo.shape.1 %tfld1, ptr %slot.11, align 4
+  %c.ret = insertvalue { i1, %xo.shape.2 } undef, i1 %c, 0
+  %c.out = load %xo.shape.2, ptr %c.home, align 4
+  %c.part = insertvalue { i1, %xo.shape.2 } %c.ret, %xo.shape.2 %c.out, 1
+  %tfld = extractvalue { i1, %xo.shape.2 } %c.part, 0
+  %tfld12 = extractvalue { i1, %xo.shape.2 } %c.part, 1
+  store %xo.shape.2 %tfld12, ptr %slot.11, align 4
   br i1 %tfld, label %if.then, label %if.next
 
 if.end:                                           ; preds = %if.next, %if.then
-  %c2 = call ptr @things_picture_of(i32 1)
-  store ptr %c2, ptr %slot.12, align 8
-  %c3 = call ptr @things_keys(ptr null)
-  store ptr %c3, ptr %slot.13, align 8
-  %load4 = load %xo.shape.0, ptr %slot.10, align 4
-  %fld = extractvalue %xo.shape.0 %load4, 1
-  %load5 = load ptr, ptr %slot.12, align 8
-  %c.isnull = icmp eq ptr %load5, null
-  br i1 %c.isnull, label %c.null, label %c.there
+  call void @xo_region_init(ptr %region.13)
+  %c13 = call ptr @things_picture_of(i32 1)
+  %eq = icmp eq ptr %c13, null
+  store ptr %c13, ptr %slot.16, align 8
+  br i1 %eq, label %c.null, label %c.some
 
 if.then:                                          ; preds = %entry
   call void @xo_region_init(ptr %region.12)
-  %load14 = load %xo.shape.1, ptr %slot.11, align 4
-  store %xo.shape.1 %load14, ptr %c.union, align 4
-  %c.member = load %xo.shape.2, ptr %c.union, align 4
-  %fld15 = extractvalue %xo.shape.2 %c.member, 1
-  %sbroom16 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 3
-  %sbf17 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 0
-  store ptr %sbroom16, ptr %sbf17, align 8
-  %sbf18 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 1
-  store i64 0, ptr %sbf18, align 4
-  %sbf19 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 2
-  store i64 104, ptr %sbf19, align 4
-  %zext20 = zext i16 %fld15 to i64
-  call void @xo_strbuf_ui64(ptr %strbuf, i64 %zext20)
-  %sbuf21 = call ptr @xo_strbuf_finish_region(ptr %strbuf, ptr %region.12, ptr %strlen)
-  %slen22 = load i64, ptr %strlen, align 4
-  %s023 = insertvalue { ptr, i64, ptr } undef, ptr %sbuf21, 0
-  %s124 = insertvalue { ptr, i64, ptr } %s023, i64 %slen22, 1
-  %s225 = insertvalue { ptr, i64, ptr } %s124, ptr null, 2
-  call void @xo.1({ ptr, i64, ptr } %s225)
+  %load14 = load %xo.shape.2, ptr %slot.11, align 4
+  store %xo.shape.2 %load14, ptr %c.union, align 4
+  %c.member = load %xo.shape.4, ptr %c.union, align 4
+  %fld = extractvalue %xo.shape.4 %c.member, 1
+  %sbroom = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 3
+  %sbf = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 0
+  store ptr %sbroom, ptr %sbf, align 8
+  %sbf15 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 1
+  store i64 0, ptr %sbf15, align 4
+  %sbf16 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 2
+  store i64 104, ptr %sbf16, align 4
+  %zext = zext i16 %fld to i64
+  call void @xo_strbuf_ui64(ptr %strbuf, i64 %zext)
+  %sbuf = call ptr @xo_strbuf_finish_region(ptr %strbuf, ptr %region.12, ptr %strlen)
+  %slen = load i64, ptr %strlen, align 4
+  %s0 = insertvalue { ptr, i64, ptr } undef, ptr %sbuf, 0
+  %s1 = insertvalue { ptr, i64, ptr } %s0, i64 %slen, 1
+  %s2 = insertvalue { ptr, i64, ptr } %s1, ptr null, 2
+  call void @xo.1({ ptr, i64, ptr } %s2)
   call void @xo_region_destroy(ptr %region.12)
   br label %if.end
 
 if.next:                                          ; preds = %entry
   br label %if.end
 
+effect.end:                                       ; preds = %eff.none5, %c.there53, %eff.none
+  %c17 = call ptr @things_new_canvas(i32 2)
+  %eq18 = icmp eq ptr %c17, null
+  store ptr %c17, ptr %slot.22, align 8
+  br i1 %eq18, label %c.null7, label %c.some8
+
 c.null:                                           ; preds = %if.end
+  store { i8, [1 x i64] } zeroinitializer, ptr %uwrap, align 4
+  %utagp = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap, i32 0, i32 0
+  store i8 1, ptr %utagp, align 1
+  %uval = load { i8, [1 x i64] }, ptr %uwrap, align 4
+  store { i8, [1 x i64] } %uval, ptr %slot.15, align 4
+  br label %c.found
+
+c.some:                                           ; preds = %if.end
+  %load19 = load ptr, ptr %slot.16, align 8
+  store { i8, [1 x i64] } zeroinitializer, ptr %uwrap20, align 4
+  %utagp21 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap20, i32 0, i32 0
+  store i8 0, ptr %utagp21, align 1
+  %upayp = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap20, i32 0, i32 1
+  store ptr %load19, ptr %upayp, align 8
+  %uval22 = load { i8, [1 x i64] }, ptr %uwrap20, align 4
+  store { i8, [1 x i64] } %uval22, ptr %slot.15, align 4
+  br label %c.found
+
+c.found:                                          ; preds = %c.some, %c.null
+  %load23 = load { i8, [1 x i64] }, ptr %slot.15, align 4
+  store { i8, [1 x i64] } %load23, ptr %slot.17, align 4
+  %load24 = load { i8, [1 x i64] }, ptr %slot.17, align 4
+  %utag = extractvalue { i8, [1 x i64] } %load24, 0
+  %eq25 = icmp eq i8 %utag, 0
+  br i1 %eq25, label %eff.some, label %eff.none
+
+eff.some:                                         ; preds = %c.found
+  %load26 = load { i8, [1 x i64] }, ptr %slot.17, align 4
+  store { i8, [1 x i64] } %load26, ptr %uunwrap, align 4
+  %upayp27 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uunwrap, i32 0, i32 1
+  %upay = load ptr, ptr %upayp27, align 8
+  store ptr %upay, ptr %slot.12, align 8
+  %c28 = call ptr @things_keys(ptr null)
+  %eq29 = icmp eq ptr %c28, null
+  store ptr %c28, ptr %slot.19, align 8
+  br i1 %eq29, label %c.null1, label %c.some2
+
+eff.none:                                         ; preds = %c.found
+  call void @xo_region_destroy(ptr %region.13)
+  br label %effect.end
+
+c.null1:                                          ; preds = %eff.some
+  store { i8, [1 x i64] } zeroinitializer, ptr %uwrap30, align 4
+  %utagp31 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap30, i32 0, i32 0
+  store i8 1, ptr %utagp31, align 1
+  %uval32 = load { i8, [1 x i64] }, ptr %uwrap30, align 4
+  store { i8, [1 x i64] } %uval32, ptr %slot.18, align 4
+  br label %c.found3
+
+c.some2:                                          ; preds = %eff.some
+  %load33 = load ptr, ptr %slot.19, align 8
+  store { i8, [1 x i64] } zeroinitializer, ptr %uwrap34, align 4
+  %utagp35 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap34, i32 0, i32 0
+  store i8 0, ptr %utagp35, align 1
+  %upayp36 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap34, i32 0, i32 1
+  store ptr %load33, ptr %upayp36, align 8
+  %uval37 = load { i8, [1 x i64] }, ptr %uwrap34, align 4
+  store { i8, [1 x i64] } %uval37, ptr %slot.18, align 4
+  br label %c.found3
+
+c.found3:                                         ; preds = %c.some2, %c.null1
+  %load38 = load { i8, [1 x i64] }, ptr %slot.18, align 4
+  store { i8, [1 x i64] } %load38, ptr %slot.20, align 4
+  %load39 = load { i8, [1 x i64] }, ptr %slot.20, align 4
+  %utag40 = extractvalue { i8, [1 x i64] } %load39, 0
+  %eq41 = icmp eq i8 %utag40, 0
+  br i1 %eq41, label %eff.some4, label %eff.none5
+
+eff.some4:                                        ; preds = %c.found3
+  %load42 = load { i8, [1 x i64] }, ptr %slot.20, align 4
+  store { i8, [1 x i64] } %load42, ptr %uunwrap43, align 4
+  %upayp44 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uunwrap43, i32 0, i32 1
+  %upay45 = load ptr, ptr %upayp44, align 8
+  store ptr %upay45, ptr %slot.13, align 8
+  %load46 = load %xo.shape.0, ptr %slot.10, align 4
+  %fld47 = extractvalue %xo.shape.0 %load46, 1
+  %load48 = load ptr, ptr %slot.12, align 8
+  %c.isnull = icmp eq ptr %load48, null
+  br i1 %c.isnull, label %c.null49, label %c.there
+
+eff.none5:                                        ; preds = %c.found3
+  call void @xo_region_destroy(ptr %region.13)
+  br label %effect.end
+
+effect.end6:                                      ; preds = %eff.none11, %c.there99
+  ret void
+
+c.null7:                                          ; preds = %effect.end
+  store { i8, [1 x i64] } zeroinitializer, ptr %uwrap66, align 4
+  %utagp67 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap66, i32 0, i32 0
+  store i8 1, ptr %utagp67, align 1
+  %uval68 = load { i8, [1 x i64] }, ptr %uwrap66, align 4
+  store { i8, [1 x i64] } %uval68, ptr %slot.21, align 4
+  br label %c.found9
+
+c.some8:                                          ; preds = %effect.end
+  %load69 = load ptr, ptr %slot.22, align 8
+  store { i8, [1 x i64] } zeroinitializer, ptr %uwrap70, align 4
+  %utagp71 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap70, i32 0, i32 0
+  store i8 0, ptr %utagp71, align 1
+  %upayp72 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap70, i32 0, i32 1
+  store ptr %load69, ptr %upayp72, align 8
+  %uval73 = load { i8, [1 x i64] }, ptr %uwrap70, align 4
+  store { i8, [1 x i64] } %uval73, ptr %slot.21, align 4
+  br label %c.found9
+
+c.found9:                                         ; preds = %c.some8, %c.null7
+  %load74 = load { i8, [1 x i64] }, ptr %slot.21, align 4
+  store { i8, [1 x i64] } %load74, ptr %slot.23, align 4
+  %load75 = load { i8, [1 x i64] }, ptr %slot.23, align 4
+  %utag76 = extractvalue { i8, [1 x i64] } %load75, 0
+  %eq77 = icmp eq i8 %utag76, 0
+  br i1 %eq77, label %eff.some10, label %eff.none11
+
+eff.some10:                                       ; preds = %c.found9
+  %load78 = load { i8, [1 x i64] }, ptr %slot.23, align 4
+  store { i8, [1 x i64] } %load78, ptr %uunwrap79, align 4
+  %upayp80 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uunwrap79, i32 0, i32 1
+  %upay81 = load ptr, ptr %upayp80, align 8
+  store ptr %upay81, ptr %slot.14, align 8
+  %load82 = load ptr, ptr %slot.14, align 8
+  %c.isnull85 = icmp eq ptr %load82, null
+  br i1 %c.isnull85, label %c.null83, label %c.there84
+
+eff.none11:                                       ; preds = %c.found9
+  br label %effect.end6
+
+c.null49:                                         ; preds = %eff.some4
   call void @xo_c_null(ptr @c.type)
   unreachable
 
-c.there:                                          ; preds = %if.end
-  %c.field = getelementptr i8, ptr %load5, i64 44
+c.there:                                          ; preds = %eff.some4
+  %c.field = getelementptr i8, ptr %load48, i64 44
   %c.value = load %xo.shape.0, ptr %c.field, align 4
-  %fld6 = extractvalue %xo.shape.0 %c.value, 1
-  %load7 = load ptr, ptr %slot.13, align 8
-  %c.isnull10 = icmp eq ptr %load7, null
-  br i1 %c.isnull10, label %c.null8, label %c.there9
+  %fld50 = extractvalue %xo.shape.0 %c.value, 1
+  %load51 = load ptr, ptr %slot.13, align 8
+  %c.isnull54 = icmp eq ptr %load51, null
+  br i1 %c.isnull54, label %c.null52, label %c.there53
 
-c.null8:                                          ; preds = %c.there
+c.null52:                                         ; preds = %c.there
   call void @xo_c_null(ptr @c.type.1)
   unreachable
 
-c.there9:                                         ; preds = %c.there
-  %c.elem = getelementptr i8, ptr %load7, i64 3
-  %c.value11 = load i1, ptr %c.elem, align 1
-  %sbroom = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 3
-  %sbf = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 0
-  store ptr %sbroom, ptr %sbf, align 8
-  %sbf12 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 1
-  store i64 0, ptr %sbf12, align 4
-  %sbf13 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 2
-  store i64 104, ptr %sbf13, align 4
-  call void @xo_strbuf_f32(ptr %strbuf, float %fld)
+c.there53:                                        ; preds = %c.there
+  %c.elem = getelementptr i8, ptr %load51, i64 3
+  %c.value55 = load i1, ptr %c.elem, align 1
+  %sbroom56 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 3
+  %sbf57 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 0
+  store ptr %sbroom56, ptr %sbf57, align 8
+  %sbf58 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 1
+  store i64 0, ptr %sbf58, align 4
+  %sbf59 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 2
+  store i64 104, ptr %sbf59, align 4
+  call void @xo_strbuf_f32(ptr %strbuf, float %fld47)
   call void @xo_strbuf_bytes(ptr %strbuf, ptr @.str.0, i64 1)
-  call void @xo_strbuf_f32(ptr %strbuf, float %fld6)
+  call void @xo_strbuf_f32(ptr %strbuf, float %fld50)
   call void @xo_strbuf_bytes(ptr %strbuf, ptr @.str.0, i64 1)
-  %zext = zext i1 %c.value11 to i8
-  call void @xo_strbuf_bool(ptr %strbuf, i8 %zext)
-  %sbuf = call ptr @xo_strbuf_finish_region(ptr %strbuf, ptr %region.11, ptr %strlen)
-  %slen = load i64, ptr %strlen, align 4
-  %s0 = insertvalue { ptr, i64, ptr } undef, ptr %sbuf, 0
-  %s1 = insertvalue { ptr, i64, ptr } %s0, i64 %slen, 1
-  %s2 = insertvalue { ptr, i64, ptr } %s1, ptr null, 2
-  call void @xo.1({ ptr, i64, ptr } %s2)
-  call void @xo_region_destroy(ptr %region.11)
-  ret void
+  %zext60 = zext i1 %c.value55 to i8
+  call void @xo_strbuf_bool(ptr %strbuf, i8 %zext60)
+  %sbuf61 = call ptr @xo_strbuf_finish_region(ptr %strbuf, ptr %region.13, ptr %strlen)
+  %slen62 = load i64, ptr %strlen, align 4
+  %s063 = insertvalue { ptr, i64, ptr } undef, ptr %sbuf61, 0
+  %s164 = insertvalue { ptr, i64, ptr } %s063, i64 %slen62, 1
+  %s265 = insertvalue { ptr, i64, ptr } %s164, ptr null, 2
+  call void @xo.1({ ptr, i64, ptr } %s265)
+  call void @xo_region_destroy(ptr %region.13)
+  br label %effect.end
+
+c.null83:                                         ; preds = %eff.some10
+  call void @xo_c_null(ptr @c.type.2)
+  unreachable
+
+c.there84:                                        ; preds = %eff.some10
+  %c.field86 = getelementptr i8, ptr %load82, i64 32
+  %c.value87 = load ptr, ptr %c.field86, align 8
+  %c.isnull90 = icmp eq ptr %c.value87, null
+  br i1 %c.isnull90, label %c.null88, label %c.there89
+
+c.null88:                                         ; preds = %c.there84
+  call void @xo_c_null(ptr @c.type.3)
+  unreachable
+
+c.there89:                                        ; preds = %c.there84
+  %c.field91 = getelementptr i8, ptr %c.value87, i64 60
+  store float 1.000000e+00, ptr %c.field91, align 4
+  %load92 = load ptr, ptr %slot.14, align 8
+  %c.isnull95 = icmp eq ptr %load92, null
+  br i1 %c.isnull95, label %c.null93, label %c.there94
+
+c.null93:                                         ; preds = %c.there89
+  call void @xo_c_null(ptr @c.type.4)
+  unreachable
+
+c.there94:                                        ; preds = %c.there89
+  %c.field96 = getelementptr i8, ptr %load92, i64 16
+  %c.value97 = load ptr, ptr %c.field96, align 8
+  %c.isnull100 = icmp eq ptr %c.value97, null
+  br i1 %c.isnull100, label %c.null98, label %c.there99
+
+c.null98:                                         ; preds = %c.there94
+  call void @xo_c_null(ptr @c.type.5)
+  unreachable
+
+c.there99:                                        ; preds = %c.there94
+  %c.elem101 = getelementptr i8, ptr %c.value97, i64 2
+  store i16 7, ptr %c.elem101, align 2
+  br label %effect.end6
 }
 
 ; Function Attrs: nounwind
@@ -139,13 +331,25 @@ entry:
 }
 
 ; Function Attrs: nounwind
-declare void @xo_region_init(ptr) #0
-
-; Function Attrs: nounwind
 declare i1 @things_next_event(ptr) #0
 
 ; Function Attrs: nounwind
+declare void @xo_region_init(ptr) #0
+
+; Function Attrs: nounwind
 declare ptr @things_picture_of(i32) #0
+
+; Function Attrs: nounwind
+declare void @xo_strbuf_ui64(ptr, i64) #0
+
+; Function Attrs: nounwind
+declare ptr @xo_strbuf_finish_region(ptr, ptr, ptr) #0
+
+; Function Attrs: nounwind
+declare void @xo_region_destroy(ptr) #0
+
+; Function Attrs: nounwind
+declare ptr @things_new_canvas(i32) #0
 
 ; Function Attrs: nounwind
 declare ptr @things_keys(ptr) #0
@@ -161,15 +365,6 @@ declare void @xo_strbuf_bytes(ptr, ptr, i64) #0
 
 ; Function Attrs: nounwind
 declare void @xo_strbuf_bool(ptr, i8) #0
-
-; Function Attrs: nounwind
-declare ptr @xo_strbuf_finish_region(ptr, ptr, ptr) #0
-
-; Function Attrs: nounwind
-declare void @xo_region_destroy(ptr) #0
-
-; Function Attrs: nounwind
-declare void @xo_strbuf_ui64(ptr, i64) #0
 
 ; Function Attrs: nounwind
 declare void @xo_print_bytes(ptr, i64) #0

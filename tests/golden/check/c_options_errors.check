@@ -1,0 +1,113 @@
+shape things_point
+  ~ field x: f32
+  ~ field y: f32
+instance 0 <main>() -> unit
+  #12 bind_item: option(const things_picture *) $ sym 21 picture slot 11:12
+  #15 field: const things_picture *
+  #17 call: option(const things_picture *)
+  #18 number: i32
+  #20 ident: option(const things_picture *) sym 21 picture
+  #21 number: <error>
+  #22 binary: bool
+  #26 field: fn#164
+  #28 call: unit -> instance 1
+  #29 string: str
+  #31 bind_item: bool $ sym 22 missing slot 11:13
+  #33 ident: option(const things_picture *) sym 21 picture
+  #34 number: <error>
+  #35 binary: bool
+  #38 field: fn#164
+  #40 call: unit -> instance 1
+  #41 string: str
+  #46 call: <error>
+  #48 field: char *
+  #50 call: option(char *)
+  #51 string: str
+  #52 number: i32
+  #57 call: <error>
+  #59 field: void *
+  #61 call: option(void *)
+  #62 number: things_box *
+  #64 bind_item: fn#66 $ sym 19 size slot 11:10
+  #66 function: fn#66
+  #85 field: fn#164
+  #87 call: <error>
+  #88 ident: fn#66 sym 19 size
+  #89 call: <error> -> instance 2
+  #90 string: str
+  #92 bind_item: fn#94 $ sym 20 same slot 11:11
+  #94 function: fn#94
+  #143 ident: fn#94 sym 20 same
+  #144 call: unit -> instance 3
+  #145 string: str
+  #146 string: str
+  #149 field: fn#164
+  #151 call: unit -> instance 4
+  #153 field: void *
+  #155 call: option(void *)
+  #156 number: things_box *
+  #162 bind_item: fn#164 $ sym 1 print slot 0:0
+  #164 function: fn#164
+  #174 bind_item: fn#176 $ sym 2 write slot 0:1
+  #176 function: fn#176
+  #191 bind_item: fn#193 $ sym 3 write_range slot 0:2
+  #193 function: fn#193
+  #208 bind_item: fn#210 $ sym 4 hold slot 0:3
+  #210 function: fn#210
+  #218 bind_item: fn#220 $ sym 5 held slot 0:4
+  #220 function: fn#220
+  #228 bind_item: fn#230 $ sym 6 eprint slot 0:5
+  #230 function: fn#230
+  #249 bind_item: fn#251 $ sym 7 read slot 0:6
+  #251 function: fn#251
+  #259 bind_item: fn#261 $ sym 8 read_lines slot 0:7
+  #261 function: fn#261
+  #269 bind_item: fn#271 $ sym 9 is_stdin_tty slot 0:8
+  #271 function: fn#271
+  #282 bind_item: fn#284 $ sym 10 is_stdout_tty slot 0:9
+  #284 function: fn#284
+instance 1 print(str) -> unit
+  #165 ident: str param sym 11 x slot 1:0
+  #171 call: unit
+  #172 ident: str sym 11 x
+instance 2 size(str) -> <error>
+  #67 ident: str param sym 23 text slot 13:0
+  #71 field: ui64
+  #73 call: result(ui64, str)
+  #74 ident: str sym 23 text
+  #77 field: ui64
+  #79 call: result(ui64, str)
+  #80 ident: str sym 23 text
+  #81 number: i64
+  #82 binary: <error>
+instance 3 same(str, str) -> unit
+  #95 ident: str param sym 24 a slot 14:0
+  #96 ident: str param sym 25 b slot 14:1
+  #100 field: i32
+  #102 call: result(i32, str)
+  #103 ident: str sym 24 a
+  #104 ident: str sym 25 b
+  #105 number: i64
+  #106 binary: bool
+  #110 field: fn#164
+  #112 call: unit -> instance 1
+  #113 string: str
+  #118 call: <error>
+  #120 field: i32
+  #122 call: result(i32, str)
+  #123 ident: str sym 24 a
+  #124 string: str
+  #126 number: i64
+  #127 group: result(i32, str)
+  #129 field: i32
+  #131 call: result(i32, str)
+  #132 ident: str sym 24 a
+  #133 string: str
+  #134 binary: bool
+  #138 field: fn#164
+  #140 call: unit -> instance 1
+  #141 string: str
+instance 4 print(option(void *)) -> unit
+  #165 ident: option(void *) param sym 11 x slot 1:0
+  #171 call: unit
+  #172 ident: option(void *) sym 11 x

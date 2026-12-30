@@ -1,0 +1,11 @@
+; An error of the function that frees would be lost.
+/ std/c
+$ bad = (x) {
+  ? x == 1 {
+    ! 'no'
+  }
+  ^ x
+}
+c.using(1, bad, (x) {
+  ^ x
+})

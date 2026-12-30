@@ -30,18 +30,26 @@ things.make_shape(&shape, 4)
 ~ shape.kind = shape.kind + <i32> 1
 io.print("{shape.kind} {shape.radius} {shape.w} {shape.h} {shape.red} {shape.green}")
 
-$ picture = things.picture_of(3)
-$ second = picture.next
-$ i = <ui8> 2
-io.print("{picture.w} {picture.h} {picture.pixels[0]} {picture.pixels[i]} {picture.pixels[i + 3]}")
-io.print("{picture.center} {picture.center.x} {second.w} {second.pixels[0]} {second.next == 0}")
+& {
+  $ picture = things.picture_of(3)
+  $ second = picture.next
+  $ i = <ui8> 2
+  io.print("{picture.w} {picture.h} {picture.pixels[0]} {picture.pixels[i]} {picture.pixels[i + 3]}")
+  io.print("{picture.center} {picture.center.x} {second.w} {second.pixels[0]} {second.next == 0}")
+}
 
 ~ len
-$ keys = things.keys(&len)
-~ down = 0
-* k: 0..<i64> len - 1 {
-  ? keys[k] {
-    ~ down = down + k
+& {
+  $ keys = things.keys(&len)
+  ~ down = 0
+  * k: 0..<i64> len - 1 {
+    ? keys[k] {
+      ~ down = down + k
+    }
   }
+  io.print("{len} {down} {keys[3]} {keys[<ui8> 4]}")
 }
-io.print("{len} {down} {keys[3]} {keys[<ui8> 4]}")
+
+; Printed, a union is only named, and what is in a part without a name looks like a field.
+io.print(shape)
+io.print(events[0])

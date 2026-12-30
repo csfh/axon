@@ -15,16 +15,16 @@ static void test_give(void) {
     /* The longest that fits has its NUL in the last place of the room. */
     int64_t most = XO_C_TEXT_ROOM - 1;
     for (int64_t len = most - 1; len <= most + 1; len++) {
-        const char *copy = xo_c_give(text, len, 1, room);
+        const char *copy = xo_c_give(text, len, room);
         CHECK((copy == room) == (len <= most));
         CHECK(strlen(copy) == (size_t)len && memcmp(copy, text, (size_t)len) == 0);
         if (copy != room) {
             xo_c_take(copy);
         }
     }
-    CHECK(xo_c_give(nullptr, 0, 1, room) == room && room[0] == '\0');
+    CHECK(xo_c_give(nullptr, 0, room) == room && room[0] == '\0');
     /* Bytes may have a NUL in them. */
-    CHECK(xo_c_give("a\0b", 3, 0, room) == room && memcmp(room, "a\0b", 4) == 0);
+    CHECK(xo_c_give("a\0b", 3, room) == room && memcmp(room, "a\0b", 4) == 0);
 }
 
 static void test_text(void) {

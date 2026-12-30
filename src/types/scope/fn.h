@@ -215,6 +215,12 @@ enum : uint32_t {
 
     /* Call node: a call to a C function, whose index in `fns` of the C table is in `member_of`. */
     RESOLVE_F_C_CALL = 1u << 18,
+
+    /*
+     * Call node: `runtime.first(value, after)`, which evaluates both in this order and gives
+     * `value`. That may be unit, which no name can hold.
+     */
+    RESOLVE_F_FIRST = 1u << 19,
 };
 
 /*

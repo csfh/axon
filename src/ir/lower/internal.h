@@ -191,6 +191,8 @@ type_id_t lw_c_field_type(const lower_t *l, type_id_t base_type, str_t name);
 /* Reads the field `name`, which has the type `type`, of `base`. */
 ir_val_t lw_lower_c_field(lower_t *l, ir_val_t base, type_id_t base_type, str_t name,
                           type_id_t type);
+/* Lowers the assignment `node` if its target is behind a pointer of C. Returns whether it is. */
+bool lw_lower_c_store(lower_t *l, const ast_node_t *node);
 /* Reads the element `index` at the C pointer `base`. */
 ir_val_t lw_lower_c_index(lower_t *l, ir_val_t base, type_id_t base_type, ir_val_t index,
                           type_id_t index_type, type_id_t type);
@@ -257,7 +259,7 @@ void lw_add_loop(lower_t *l, ir_loop_t loop);
 ir_val_t lw_load_result(lower_t *l);
 
 /* lower_const.c */
-ir_val_t lw_lower_const_expr(lower_t *l, node_id_t id, type_id_t int_hint, type_id_t *ty_out);
+ir_val_t lw_lower_const_expr(lower_t *l, node_id_t id, type_id_t hint, type_id_t *ty_out);
 
 /* lower_interp.c */
 ir_val_t lw_lower_interp_string(lower_t *l, node_id_t id);

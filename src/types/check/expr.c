@@ -61,10 +61,10 @@ bool ck_check_comparable(checker_t *k, node_id_t at, str_t op, type_id_t type) {
 }
 
 /*
- * Checks `a` and `b`, which need the same type. An untagged integer literal on one side adopts
- * the other side's integer type (see "Literals" in types/check.h); against a side still
- * TYPE_UNKNOWN it must not decide the result, so it stays unknown. With `equality` a literal 0
- * can be a pointer of C. Returns whether one side adopted the type of the other.
+ * Checks `a` and `b`, which need the same type. An untagged literal on one side adopts the other
+ * side's number type (see "Literals" in types/check.h); against a side still TYPE_UNKNOWN an
+ * integer must not decide the result, so it stays unknown. With `equality` a literal 0 can be a
+ * pointer of C. Returns whether one side takes its type from the other.
  */
 bool ck_check_pair(checker_t *k, node_id_t a, node_id_t b, bool equality, type_id_t *left,
                    type_id_t *right) {
@@ -84,16 +84,17 @@ bool ck_check_pair(checker_t *k, node_id_t a, node_id_t b, bool equality, type_i
     bool literal_left = rank_left > rank_right;
     node_id_t literal = literal_left ? a : b;
     type_id_t other = ck_check_expr(k, literal_left ? b : a);
+    bool is_int = ck_int_literal(k, literal) != NODE_NONE;
     /* Next to an error, the type it would adopt is not known either. */
-    type_id_t own = type_is_int(other) ? ck_check_literal_as(k, literal, other)
-                    : other == TYPE_UNKNOWN || other == TYPE_ERROR
+    type_id_t own = ck_adopts(k, literal, other) ? ck_check_literal_as(k, literal, other)
+                    : (other == TYPE_UNKNOWN && is_int) || other == TYPE_ERROR
                         ? ck_literal_pending(k, literal)
-                    : type_is_c_ptr(&k->c->types, other) && equality
+                    : equality && is_int && ck_may_be_null(k, other)
                         ? ck_check_null(k, literal, other)
                         : ck_check_expr(k, literal);
     *left = literal_left ? own : other;
     *right = literal_left ? other : own;
-    return true;
+    return is_int || other != TYPE_UNKNOWN;
 }
 
 type_id_t ck_check_binary(checker_t *k, node_id_t id, const ast_node_t *node) {
@@ -132,7 +133,8 @@ type_id_t ck_check_binary(checker_t *k, node_id_t id, const ast_node_t *node) {
      */
     type_id_t sides[2] = {left, right};
     for (int i = 0; i < 2; i++) {
-        if (!ck_check_operand(k, id, op, cls, sides[i])) {
+        if (ck_reports_c_failure(k, i == 0 ? node->a : node->b, sides[i]) ||
+            !ck_check_operand(k, id, op, cls, sides[i])) {
             return failed;
         }
     }
@@ -164,7 +166,7 @@ type_id_t ck_check_binary(checker_t *k, node_id_t id, const ast_node_t *node) {
         /* The operands must match, so the known one is the result. */
         return left == TYPE_UNKNOWN ? right : left;
     }
-    if (left != right) {
+    if (left != right && !(cls == OPS_EQUALITY && type_c_ptrs_meet(&k->c->types, left, right))) {
         REPORT(k, id, "mismatched operand types for '%.*s': %s and %s (no implicit conversion)",
                STR_ARG(op), ck_tname(k, left, a), ck_tname(k, right, b));
         return failed;
@@ -446,7 +448,7 @@ static type_id_t call_kept(checker_t *k, node_id_t id, str_t name, type_id_t cal
     for (uint32_t i = 0; i < args.len; i++) {
         type_id_t type = k->arg_types.items[base + i];
         type_id_t want = sig != nullptr ? sig->params[i] : ck_pending_arg(k, callee, i);
-        if (sig != nullptr && ck_int_literal(k, args.items[i]) != NODE_NONE && type_is_int(want)) {
+        if (sig != nullptr && ck_adopts(k, args.items[i], want)) {
             type = ck_check_literal_as(k, args.items[i], want);
         } else if (type != want &&
                    (takes_kept || (sig != nullptr && (type_is_closure(types, want) ||
@@ -669,12 +671,6 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
                     char buf[64];
                     REPORT(k, args.items[i], "cannot print a value of type %s",
                            type_name(&k->c->types, aty, buf, sizeof buf));
-                } else if (ck_has_c_bytes(k, aty)) {
-                    char buf[64];
-                    REPORT(k, args.items[i],
-                           "cannot print a value of type %s: it has a C pointer, array or union in "
-                           "it",
-                           type_name(&k->c->types, aty, buf, sizeof buf));
                 }
             }
         }
@@ -740,6 +736,17 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
             return TYPE_ERROR;
         }
         return TYPE_BOOL;
+    }
+    if ((k->c->names.flags[id] & RESOLVE_F_FIRST) != 0) {
+        node_list_t args = ast_kids(k->c->ast, id);
+        type_id_t first = args.len > 0 ? ck_check_expr(k, args.items[0]) : TYPE_ERROR;
+        if (first == TYPE_UNKNOWN) {
+            ck_saw_unknown(k);
+        }
+        if (args.len > 1) {
+            ck_check_expr_stmt(k, args.items[1]);
+        }
+        return first;
     }
     if ((k->c->names.flags[id] & RESOLVE_F_SYNC) != 0) {
         return check_sync(k, id, node);

@@ -442,9 +442,18 @@ type_id_t ck_unify_shape_types(checker_t *k, node_id_t at, type_id_t a, type_id_
 bool ck_is_empty_list(const checker_t *k, node_id_t id);
 type_id_t ck_check_literal_as(checker_t *k, node_id_t id, type_id_t type);
 node_id_t ck_int_literal(const checker_t *k, node_id_t id);
+/* The same for any untagged number, such as `1.5` too, or a constant of a C header. */
+node_id_t ck_number_literal(const checker_t *k, node_id_t id);
+/* Whether `id` is a number that takes the type `type` when that is what stands next to it. */
+bool ck_adopts(const checker_t *k, node_id_t id, type_id_t type);
 type_id_t ck_literal_pending(checker_t *k, node_id_t id);
 type_id_t ck_check_assigned(checker_t *k, node_id_t value, type_id_t target);
 type_id_t ck_check_effect_rhs(checker_t *k, node_id_t expr_id, type_id_t hint);
+/*
+ * Checks an expression that is a statement. An error that it can give would be lost without
+ * a word. `none` may be ignored, as with `m.remove(k)`.
+ */
+void ck_check_expr_stmt(checker_t *k, node_id_t expr_id);
 type_id_t ck_check_effect_assigned(checker_t *k, node_id_t value, type_id_t target);
 void ck_record_spawned_task(checker_t *k, symbol_id_t sym, type_id_t err_ty);
 void ck_propagate_callee_spawns(checker_t *k, const fn_instance_t *callee);
@@ -510,10 +519,18 @@ op_class_t ck_binary_class(token_kind_t op);
 /* check/c.c */
 
 /*
- * What decides the type of an integer next to another one: a value has a type, a constant of a C
- * header takes that of a value, and a literal takes that of either.
+ * What decides the type of a number next to another one. Each takes the type of those before it:
+ * a value, which has a type, a constant of a C header with a decimal point, a literal with one
+ * (`1.5`), an integer constant of a C header, and an integer literal. Only integers take the type
+ * of an integer.
  */
-typedef enum : uint8_t { RANK_VALUE, RANK_C_CONST, RANK_LITERAL } literal_rank_t;
+typedef enum : uint8_t {
+    RANK_VALUE,
+    RANK_C_FLOAT,
+    RANK_DECIMAL,
+    RANK_C_CONST,
+    RANK_LITERAL,
+} literal_rank_t;
 
 literal_rank_t ck_literal_rank(const checker_t *k, node_id_t id);
 /* The type for `a` and `b`, which are both of RANK_C_CONST, next to each other. */
@@ -522,24 +539,36 @@ type_id_t ck_c_const_pair(checker_t *k, node_id_t a, node_id_t b);
 const struct c_const_t *ck_c_const(const checker_t *k, node_id_t id);
 /* Whether it is an integer, which takes the type of what is around it like a literal. */
 bool ck_c_const_is_int(const checker_t *k, node_id_t id);
+bool ck_c_const_is_number(const checker_t *k, node_id_t id);
 bool ck_c_const_fits(const checker_t *k, const struct c_const_t *value, type_id_t type);
 /* The type it has in the header. */
 type_id_t ck_c_const_type(checker_t *k, const struct c_const_t *value);
 /* Checks the literal `id` as the pointer type `type`: 0 is the pointer to nothing. */
 type_id_t ck_check_null(checker_t *k, node_id_t id, type_id_t type);
+/*
+ * Checks `value`, which an assignment writes behind the C pointer of type `ptr`. The way there are
+ * the `nsteps` nodes at `path`, fields and indexes, from the last one to the first.
+ */
+void ck_check_c_store(checker_t *k, const node_id_t *path, size_t nsteps, type_id_t ptr,
+                      node_id_t value);
+/* Whether `type` is a pointer of C, or an option of one, as C functions return it. */
+bool ck_may_be_null(const checker_t *k, type_id_t type);
 /* Whether `id` is made of integer literals and constants of C headers only. */
 bool ck_is_written_int(const checker_t *k, node_id_t id);
 /* Checks `id` where C wants the number type `want`, which a written number takes. */
 type_id_t ck_check_c_number(checker_t *k, node_id_t id, type_id_t want);
 type_id_t ck_check_c_call(checker_t *k, node_id_t id, const ast_node_t *node);
+/* Reports the call `id` of a C function if it can fail, so that its `type` is a result, where a
+ * plain value has to be. Returns whether it did. */
+bool ck_reports_c_failure(checker_t *k, node_id_t id, type_id_t type);
 /* Puts the type of each field of `shape`, a struct or union of C, in `out`. */
 [[nodiscard]] bool ck_set_c_field_types(checker_t *k, const shape_info_t *shape, type_id_t *out);
 /* The struct or union of C that `type` is, or points to, or UINT32_MAX. */
 uint32_t ck_c_record(const checker_t *k, type_id_t type);
 /* The type of the field `name` of `record`, which `at` reads. */
 type_id_t ck_check_c_field(checker_t *k, node_id_t at, uint32_t record, str_t name);
-/* Whether a program can write to that field. If not, it says why. */
-bool ck_can_set_c_field(checker_t *k, node_id_t at, uint32_t record, str_t name);
+/* Why a program cannot write to that field of a value, or NULL. */
+const char *ck_c_field_not_set(checker_t *k, uint32_t record, str_t name);
 /* Checks `value` for the field `mem` of the C struct `shape`, which has the type `want`. */
 type_id_t ck_check_c_field_value(checker_t *k, const shape_info_t *shape,
                                  const shape_member_t *mem, type_id_t want, node_id_t value,
@@ -548,8 +577,6 @@ type_id_t ck_check_c_field_value(checker_t *k, const shape_info_t *shape,
 type_id_t ck_check_c_index(checker_t *k, node_id_t id, type_id_t base);
 /* True if a value of `type` has a pointer of C in it, outside of sync values. */
 bool ck_has_c_ptr(const checker_t *k, type_id_t type);
-/* The same, or an array or union of C: what cannot be printed. */
-bool ck_has_c_bytes(const checker_t *k, type_id_t type);
 
 bool ck_list_supports_eq(const type_table_t *types, type_id_t ty);
 bool ck_class_accepts(const type_table_t *types, op_class_t cls, type_id_t type);

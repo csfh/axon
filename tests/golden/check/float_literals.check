@@ -1,0 +1,146 @@
+instance 0 <main>() -> unit
+  #7 bind_item: f32 $ sym 19 f slot 11:11
+  #10 tagged: f32
+  #12 bind_item: f64 $ sym 20 d slot 11:12
+  #14 number: f64
+  #16 bind_item: i64 $ sym 21 n slot 11:13
+  #18 number: i64
+  #20 bind_item: i32 $ sym 22 small slot 11:14
+  #23 tagged: i32
+  #26 field: fn#209
+  #28 call: <error>
+  #29 ident: f32 sym 19 f
+  #30 number: <error>
+  #31 binary: <error>
+  #34 field: fn#209
+  #36 call: <error>
+  #37 ident: f64 sym 20 d
+  #38 number: <error>
+  #39 binary: <error>
+  #42 field: fn#209
+  #44 call: <error>
+  #45 ident: f32 sym 19 f
+  #46 ident: i64 sym 21 n
+  #47 binary: <error>
+  #50 field: fn#209
+  #52 call: <error>
+  #53 ident: f64 sym 20 d
+  #54 ident: i32 sym 22 small
+  #55 binary: <error>
+  #58 field: fn#209
+  #60 call: <error>
+  #61 ident: i64 sym 21 n
+  #62 number: f64
+  #63 binary: <error>
+  #66 field: fn#209
+  #68 call: <error>
+  #69 ident: i32 sym 22 small
+  #70 number: f64
+  #71 binary: <error>
+  #74 field: fn#209
+  #76 call: <error>
+  #77 ident: f32 sym 19 f
+  #78 ident: f64 sym 20 d
+  #79 binary: <error>
+  #82 field: fn#209
+  #84 call: <error>
+  #85 ident: f32 sym 19 f
+  #87 tagged: f64
+  #88 binary: <error>
+  #91 field: fn#209
+  #93 call: <error>
+  #94 ident: f32 sym 19 f
+  #95 number: <error>
+  #96 binary: <error>
+  #99 field: fn#209
+  #101 call: <error>
+  #102 ident: f64 sym 20 d
+  #103 group: i64
+  #104 number: i64
+  #105 number: i64
+  #106 binary: i64
+  #107 binary: <error>
+  #110 field: fn#209
+  #112 call: <error>
+  #113 ident: f64 sym 20 d
+  #114 string: str
+  #115 binary: <error>
+  #117 bind_item: f32 ~ sym 23 s slot 11:15
+  #120 tagged: f32
+  #122 bind_item: f32 assign sym 23 s slot 11:15
+  #124 number: <error>
+  #126 bind_item: f32 assign sym 23 s slot 11:15
+  #128 ident: i64 sym 21 n
+  #130 ident: <error> param sym 24 i slot 12:16
+  #131 number: f64
+  #132 ident: f64 sym 20 d
+  #133 binary: <error>
+  #137 field: fn#209
+  #139 call: <error>
+  #140 ident: <error> sym 24 i
+  #142 ident: <error> param sym 25 i slot 13:17
+  #143 ident: f32 sym 19 f
+  #144 number: f32
+  #145 binary: <error>
+  #149 field: fn#209
+  #151 call: <error>
+  #152 ident: <error> sym 25 i
+  #155 field: fn#209
+  #157 call: unit -> instance 1
+  #158 list: [i64]
+  #159 number: i64
+  #160 number: f64
+  #163 field: fn#209
+  #165 call: <error>
+  #166 ident: f64 sym 20 d
+  #167 number: <error>
+  #168 binary: <error>
+  #171 field: fn#209
+  #173 call: <error>
+  #174 ident: f64 sym 20 d
+  #175 number: f64
+  #176 binary: <error>
+  #178 bind_item: fn#180 $ sym 18 g slot 11:10
+  #180 function: fn#180
+  #194 field: fn#209
+  #196 call: unit -> instance 3
+  #197 ident: fn#180 sym 18 g
+  #198 call: f32 -> instance 2
+  #199 ident: f32 sym 19 f
+  #200 number: f32
+  #201 binary: f32
+  #207 bind_item: fn#209 $ sym 1 print slot 0:0
+  #209 function: fn#209
+  #219 bind_item: fn#221 $ sym 2 write slot 0:1
+  #221 function: fn#221
+  #236 bind_item: fn#238 $ sym 3 write_range slot 0:2
+  #238 function: fn#238
+  #253 bind_item: fn#255 $ sym 4 hold slot 0:3
+  #255 function: fn#255
+  #263 bind_item: fn#265 $ sym 5 held slot 0:4
+  #265 function: fn#265
+  #273 bind_item: fn#275 $ sym 6 eprint slot 0:5
+  #275 function: fn#275
+  #294 bind_item: fn#296 $ sym 7 read slot 0:6
+  #296 function: fn#296
+  #304 bind_item: fn#306 $ sym 8 read_lines slot 0:7
+  #306 function: fn#306
+  #314 bind_item: fn#316 $ sym 9 is_stdin_tty slot 0:8
+  #316 function: fn#316
+  #327 bind_item: fn#329 $ sym 10 is_stdout_tty slot 0:9
+  #329 function: fn#329
+instance 1 print([i64]) -> unit
+  #210 ident: [i64] param sym 11 x slot 1:0
+  #216 call: unit
+  #217 ident: [i64] sym 11 x
+instance 2 g(f32) -> f32
+  #181 ident: f32 param sym 26 x slot 14:0
+  #184 ident: f32 sym 26 x
+  #185 number: f32
+  #186 binary: bool
+  #189 number: f32
+  #191 ident: f32 sym 26 x
+instance 3 print(f32) -> unit
+  #210 ident: f32 param sym 11 x slot 1:0
+  #216 call: unit
+  #217 ident: f32 sym 11 x

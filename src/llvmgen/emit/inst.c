@@ -316,6 +316,9 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
     case IR_C_LOAD:
         out = lg_emit_c_load(g, in);
         break;
+    case IR_C_STORE:
+        lg_emit_c_store(g, in);
+        return;
     case IR_C_MEMBER:
         out = lg_emit_c_member(g, in);
         break;

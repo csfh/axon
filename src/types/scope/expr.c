@@ -177,6 +177,7 @@ static void resolve_literal(resolver_t *r, node_id_t id, bool negated) {
         REPORT(r, id, "float literal '%s%.*s' cannot have integer type %s", minus, STR_ARG(text),
                name);
         break;
+    case LITERAL_INEXACT:
     case LITERAL_OUT_OF_RANGE:
         /* Its range depends on the type it adopts; the checker reports it. */
         if (type_literal_range_deferred(r->ast, id, negated)) {
@@ -483,6 +484,12 @@ void sc_resolve_expr(resolver_t *r, node_id_t id) {
                             r->out->flags[id] |= RESOLVE_F_BEFORE;
                             if (args.len != 2) {
                                 REPORT(r, id, "'runtime.before' takes 2 arguments, but %" PRIu32 " %s given",
+                                       args.len, args.len == 1 ? "was" : "were");
+                            }
+                        } else if (str_eq_cstr(mname, "first")) {
+                            r->out->flags[id] |= RESOLVE_F_FIRST;
+                            if (args.len != 2) {
+                                REPORT(r, id, "'runtime.first' takes 2 arguments, but %" PRIu32 " %s given",
                                        args.len, args.len == 1 ? "was" : "were");
                             }
                         } else if (str_eq_cstr(mname, "sort_numbers")) {

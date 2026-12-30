@@ -14,15 +14,16 @@
 
 /* What the C name at `at` stands for in the header of `mod`, or NULL, which is reported. */
 static const c_name_t *find_name(resolver_t *r, const xo_module_t *mod, node_id_t at, str_t name) {
-    const c_name_t *is = c_find_name(r->mods->c, mod->c_header, name);
-    if (is == nullptr && r->mods->c->headers.items[mod->c_header].error != nullptr) {
-        /* The import was reported. */
+    const c_table_t *table = r->mods->c;
+    if (mod->c_header == UINT32_MAX || table->headers.items[mod->c_header].error != nullptr) {
+        /* The import was reported, or something in the files that kept headers from being read. */
         r->out->has_errors = true;
         return nullptr;
     }
+    const c_name_t *is = c_find_name(table, mod->c_header, name);
     if (is == nullptr) {
         REPORT(r, at, "the C header '%s.h' has no '%.*s'",
-               r->mods->c->headers.items[mod->c_header].path, STR_ARG(name));
+               table->headers.items[mod->c_header].path, STR_ARG(name));
         return nullptr;
     }
     if (is->kind == C_NAME_BAD) {
@@ -129,7 +130,8 @@ void sc_resolve_c_call(resolver_t *r, node_id_t id, const xo_module_t *mod) {
         const ast_node_t *arg = ast_get(r->ast, args.items[i]);
         if (arg != nullptr && arg->kind == AST_UNARY && arg->op == TOK_AMP) {
             resolve_ref(r, args.items[i],
-                        fn != nullptr && i < fn->nparams && fn->params[i].to_const);
+                        fn != nullptr && i < fn->nparams &&
+                            c_is_const(r->mods->c, fn->params[i].type));
         } else {
             sc_resolve_expr(r, args.items[i]);
         }

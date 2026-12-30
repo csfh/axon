@@ -20,10 +20,9 @@
 #include "test.h"
 #include "types/check.h"
 
-static void run_case(void) {
+static void emit(str_t src) {
     arena_t *arena = arena_create(128 * 1024);
     REQUIRE(arena != nullptr);
-    str_t src = STR("$ b = |\n$ f = 1.5\n$ s = \"b={b} f={f}\"\n^ s\n");
     diag_array_t diags = {0};
     token_array_t toks = lex_file(arena, src, &diags);
     ast_t ast = parse_tokens(arena, src, &toks, &diags);
@@ -40,8 +39,19 @@ static void run_case(void) {
     arena_destroy(arena);
 }
 
+static void test_text(void) {
+    emit(STR("$ b = |\n$ f = 1.5\n$ s = \"b={b} f={f}\"\n^ s\n"));
+}
+
+/* Printed at the end: a list of shapes, one of which has a function in it. */
+static void test_print(void) {
+    emit(STR("% pt {\n  ~ x = 0\n  ~ y = 0\n}\n$ xs = [pt{ x: 1, y: 2 }]\n^ xs\n"));
+    emit(STR("% button(press) {\n  $ press\n}\n$ f = (x) {\n  ^ x\n}\n"
+             "^ [button{ press: f }]\n"));
+}
+
 int main(void) {
-    /* value print and interpolation formatting emission */
-    RUN(run_case);
+    RUN(test_text);
+    RUN(test_print);
     return test_failures != 0;
 }

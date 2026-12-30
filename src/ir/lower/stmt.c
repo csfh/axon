@@ -188,49 +188,10 @@ void lw_lower_index_assign(lower_t *l, const ast_node_t *node) {
     }
 }
 
-static bool is_printable_type(const type_table_t *types, type_id_t ty) {
-    if (ty == TYPE_UNIT || ty == TYPE_NONE || type_is_sentinel(ty)) {
-        return false;
-    }
-    const type_t *t = type_get(types, ty);
-    if (t == nullptr || t->kind == TYPE_KIND_FN || t->kind == TYPE_KIND_CLOSURE ||
-        t->kind == TYPE_KIND_FN_PENDING || t->kind == TYPE_KIND_TASK ||
-        t->kind == TYPE_KIND_SYNC || t->kind == TYPE_KIND_NEVER || t->kind == TYPE_KIND_C_PTR) {
-        return false;
-    }
-    if (t->kind == TYPE_KIND_LIST) {
-        return is_printable_type(types, t->elem_type);
-    }
-    if (t->kind == TYPE_KIND_OPTION) {
-        return t->elem_type == TYPE_UNIT || is_printable_type(types, t->elem_type);
-    }
-    if (t->kind == TYPE_KIND_RESULT) {
-        const result_sig_t *rs = type_result_sig(types, ty);
-        if (rs == nullptr) {
-            return false;
-        }
-        return (rs->ok == TYPE_UNIT || is_printable_type(types, rs->ok)) &&
-               (rs->err == TYPE_UNIT || is_printable_type(types, rs->err));
-    }
-    if (t->kind == TYPE_KIND_UNION) {
-        const union_sig_t *us = type_union_sig(types, ty);
-        if (us == nullptr) {
-            return false;
-        }
-        for (uint32_t i = 0; i < us->nvariants; i++) {
-            if (us->variants[i] != TYPE_UNIT && !is_printable_type(types, us->variants[i])) {
-                return false;
-            }
-        }
-        return true;
-    }
-    return true;
-}
-
 /* Reports an unhandled top-level error payload to stderr, unwinds scopes from `from_depth`, and exits 1. */
 static void lower_main_err_exit_from(lower_t *l, ir_val_t val, type_id_t val_ty,
                                      uint32_t from_depth) {
-    if (is_printable_type(&l->check->types, val_ty) && val != IR_VAL_NONE) {
+    if (val_ty != TYPE_UNIT && val != IR_VAL_NONE) {
         ir_inst_t pin = {
             .op = IR_PRINT,
             .tok_op = TOK_EOF,
@@ -241,8 +202,7 @@ static void lower_main_err_exit_from(lower_t *l, ir_val_t val, type_id_t val_ty,
         };
         (void)lw_emit_inst(l, pin, false);
     } else {
-        const char *fallback = val_ty == TYPE_UNIT ? "unit" : "<fn>";
-        uint32_t sid = lw_intern_string(l, str_from_cstr(fallback));
+        uint32_t sid = lw_intern_string(l, STR("unit"));
         ir_inst_t cin = {
             .op = IR_CONST_STR,
             .tok_op = TOK_EOF,
@@ -1972,6 +1932,10 @@ void lw_lower_stmts(lower_t *l, node_id_t container_id) {
         }
         case AST_ASSIGN: {
             const ast_node_t *target = ast_get(ast, node->a);
+            if (target != nullptr && lw_lower_c_store(l, node)) {
+                i++;
+                break;
+            }
             if (target != nullptr && target->kind == AST_INDEX) {
                 lw_lower_index_assign(l, node);
                 i++;

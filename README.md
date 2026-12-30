@@ -98,7 +98,7 @@ bodies of those that it calls (up to 60 instructions each and 300 in all) as
 a change to one of them compiles its callers again, as any change to a callee does.
 Hot swap (`--watch`) leaves this out, since it can replace each function by itself.
 
-Entries live at `$XO_CACHE_DIR/v22/fn/<hh>/<64-hex>.o` (default
+Entries live at `$XO_CACHE_DIR/v23/fn/<hh>/<64-hex>.o` (default
 `$XDG_CACHE_HOME/xo` or `$HOME/.cache/xo`). Pass `--no-cache` or set
 `XO_NO_CACHE=1` to bypass the cache. `xo cache stats` reports both new `.o`
 entries and any leftover legacy `v1/*.xoc` files; `xo cache clear` deletes
@@ -195,7 +195,7 @@ The rules it enforces:
   -> `0`, integers -> value, anything else -> `1`, without printing).
 - A return type is inferred from the `^` values using a simple fixpoint
   pass. The first concrete `^` sets the type and every other `^` must
-  match it; untagged integer literals adopt that type (defaulting to
+  match it; untagged literals adopt that type (integers defaulting to
   `i64` if no concrete `^` decides it). If a function's return type
   still cannot be determined after the fixpoint settles (for example
   `^ f()`), it is reported once as "cannot infer" and gets an error type
@@ -226,13 +226,16 @@ The rules it enforces:
 - `#` binds a compile-time constant: a `SCREAMING_SNAKE_CASE` name and a
   value made of literals, other constants, function literals, operators,
   and casts.
-- An untagged integer literal adopts the integer type of the other
-  operand, the matched value, the `~` target, or the return type, and must
-  fit it: with `n` an `i8`, `n + 1` is fine and `n + 200` is not. A minus
-  directly on the literal is part of its value (`n + -128` fits); one
-  further out negates at run time (`-(128)` does not). Two explicit widths
-  never mix, and a width tag carries the sign (`<i32> -32`, not
-  `-<i32> 32`).
+- An untagged literal adopts the type of the other operand, the matched
+  value, the `~` target, or the return type, and must fit it: with `n` an
+  `i8`, `n + 1` is fine and `n + 200` is not. A minus directly on the literal
+  is part of its value (`n + -128` fits); one further out negates at run time
+  (`-(128)` does not). Next to a float, every literal becomes one: with `x` an
+  `f32`, `x * 2` and `x * 0.1` are fine, and so is `2.5 + 1`. An integer that
+  the float has no exact value for is an error (`x + 16777217`). A literal with
+  a decimal point never becomes an integer. Variables adopt nothing, two
+  explicit widths never mix, and a width tag carries the sign (`<i32> -32`,
+  not `-<i32> 32`).
 - A value of type unit cannot be bound or passed.
 - Named shapes (`% name { ... }`) are file-scope stack value types (copied on
   binding, assignment, argument passing, and return; no heap allocation). `@`
@@ -274,6 +277,9 @@ The rules it enforces:
     ^ "{x}"
   })                             ; box{ v: "2" }
   ```
+- A shape can always be printed. What is in it and has no text of its own is
+  named: `button{ label: "ok", press: function }`. Alone, a function cannot be
+  printed.
 - Anonymous `{ k: v }` objects are structural stack value types with the same
   copy semantics as named shapes. Field order does not affect the type: fields
   are sorted byte-wise for layout and printing (`{ a: 1, b: "x" }`, `{}` for
@@ -721,34 +727,74 @@ sqlite3.close(db)
 - **Names.** `sqlite3.close` is `sqlite3_close`, and `sqlite3.OK` is `SQLITE_OK`. The full
   name works too, and an exact name wins over a short one. Names that start with something
   else than the header does have no short one: `jpeglib.jpeg_std_error`.
-- **Numbers** have the width they have in C: `int` is `i32`, `float` is `f32`. In a call and
-  in a struct of C, a written number takes the type that C wants, so `10` is fine for a
-  `float`. A constant of a header does so everywhere. Variables need a cast.
-- **Text.** C gets a copy that ends in NUL, which is gone after the call. Text with a NUL in
-  it stops the program. A `const char *` that a function returns is an option of a text:
-  `none` for NULL.
+- **Numbers** have the width they have in C: `int` is `i32`, `float` is `f32`. A written
+  number and a constant of a header take the type that C wants, so `10` is fine for a
+  `float`. Variables need a cast.
+- **Text.** C gets a copy, which is gone after the call. In C a text ends at its first zero
+  byte, so a text with one in it cannot be passed: the call can fail, as those of `std/fs`
+  can. That is not so where the program shows that there is none: in a text written in the
+  program, in one made of such texts and numbers, and in a name for one of them. So
+  `sqlite3.open('shop.db', &db)` gives a status, and `sqlite3.open(path, &db)` a status or an
+  error:
+
+  ```
+  & {
+    $ status = sqlite3.open(path, &db)
+    ? status != sqlite3.OK {
+      ! "cannot open {path}"
+    }
+  }
+  ```
+
+  A `const char *` that a function returns is an option of a text: `none` for NULL.
 - **Results that C writes.** `&db` passes a variable, as in C. `~ db` without a value makes
   one whose type the header tells. Reading it before a call has written it is a compile
   error. A name bound with `$` can be passed where the header says `const`.
 - **Pointers** have the type of the header, so `stmt` in place of `db` is a compile error.
   `0` is NULL, also in `window == 0`. They can be kept, passed and compared, but not printed.
-- **Behind a pointer.** `surface.w` reads a field and `keys[3]` an element. NULL stops the
-  program with a message.
+  One that a function returns is an option, `none` for NULL, so an effect block or a match
+  takes it out: `$ keys = SDL.GetKeyboardState(0)`. Those that C writes with `&` or that are
+  in a struct are not.
+- **Behind a pointer.** `frame.width` reads a field and `keys[3]` an element. What can be read
+  can also be written, unless the header says `const`. As with a list, the name then has to be
+  bound with `~`: `~ frame.width = 640`, `~ pixels[i] = 0`. NULL stops the program with a
+  message. A `void *` has no elements, because the header does not say what is there.
+- **`const`** is part of the type of a pointer, and it stays: a `const Frame *` cannot be
+  passed or stored where C may change what is there. The other way round is fine.
 - **Structs** work as shapes do: `SDL.FRect{ x: 10, w: 50 }`, `~ box.x = box.x + step`,
   lists of them. What a literal leaves out is zero. Of a union such as `SDL_Event`, every
-  member can be read: `event.key.scancode`.
+  member can be read: `event.key.scancode`. Printed, a pointer in a struct is `pointer` or
+  `NULL`, and arrays and unions are just `array` and `union`.
 - **Lists and `bytes`** give C their elements. If C may change them, that counts as changing
   the list.
 - **`std/c`** has what headers do not tell. `c.text(p)` is the text at a `char *`, which some
   functions return for you to free, and which structs have. `c.bytes(p, n)` is a copy of `n`
-  bytes at a pointer.
+  bytes at a pointer. `c.using(p, free, use)` calls `use` with `p`, then `free`, and gives
+  what `use` gave.
+
+xo never frees what a library made. With `c.using` that happens also when something fails in
+between, where a `!` or an effect block would leave the function before it gets to the end:
+
+```
+$ finalize = (stmt) {
+  sqlite3.finalize(stmt)
+}
+
+$ price = c.using(stmt, finalize, (stmt) {
+  ? sqlite3.step(stmt) != sqlite3.ROW {
+    ! 'not found'
+  }
+  ^ sqlite3.column_int(stmt, 0)
+})
+```
 
 **What can go wrong.** xo cannot see what C does with memory. These crash a program, or give
 it wrong values, and nothing warns you:
 
 - using a pointer after the library freed it, such as `db` after `sqlite3.close(db)`
 - an index or a length that is too large: `keys[i]`, `c.bytes(p, n)`, or the length that
-  goes with a list
+  goes with a list. A write with such an index, `~ pixels[i] = 0`, changes memory that
+  belongs to something else, so the crash can come much later.
 - a function that keeps a text or a `&x` after it returned. For `sqlite3.bind_text`, pass
   `sqlite3.TRANSIENT`, which makes SQLite copy the text.
 
@@ -764,8 +810,8 @@ from the main program.
   arguments
 - fields that are arrays or bit fields, and as a value a struct that is packed or has bit
   fields
-- writing through a pointer, to a union, or to a field in a part that has no name
-- printing, or writing as JSON, a struct that has a pointer, an array or a union in it
+- in a variable or a list, writing to a union or to a field in a part that has no name
+- writing a struct as JSON that has a pointer, an array or a union in it
 
 `xo verify` knows nothing of what C returns or changes, nor of what is behind a pointer or
 in a union. A contract cannot call C.
@@ -940,7 +986,7 @@ src/syntax/    `spec`, `lexer/{lexer,scan}`, `parser/{parser,nodes,expr,stmt,con
 src/fmt/       `xo fmt`: `tokens` (spaces) and `fmt` (lines and comments)
 src/types/     `types/{types,literal,string}`, `rtcall`, `mathfn`, `scope/{table,expr,const,stmt,scope,interp,reach,shapes}`, `check/{sym,expr,expr_list,stmt,stdlist,specialize,diag,interp,print,shapes,methods,check}` (umbrella headers stay at `src/types/{types,scope,check}.h`)
 src/ir/        `ir/{types,inst,module}.h` (re-exported by `ir.h`), `lower/`, `tasks/` (what tasks may change, and the copies they get), `joins`, `region/`, `rc/`, `borrow`, `presize`, `inline/`, `bounds/`, `hash/`, `verify/`, and `print`
-src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,map_table,fn,object}`, `ops`, `order`, `print/{fmt,compound}`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, `parallel`, and `aot`
+src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,map_table,fn,object}`, `ops`, `order`, `print/fmt`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, `parallel`, and `aot`
 runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_rows`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_num` (numbers from and to text), `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_copy`, `xo_sync`, `xo_sys`, `xo_fs`, `xo_c` (text for C, and what is at its pointers), public `xo_rt.h`), `json/`: `read` and `write` (the calls of `std/json`), `net/`: `dial` (waiting, names, connecting) and `net` (the calls of `std/net`), `http/`: `url`, `message`, `tls`, `client`, and `server` (the calls of `std/http`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
 tests/unit/    unit tests mirroring every `.c` file under `src/` and `runtime/` (`tests/unit/<dir>/<name>.c`)
 tests/golden/  golden test suites and fixtures (`lex`, `parse`, `fmt`, `check`, `ir`, `emit`, `run`, `verify`, `*.sh`)

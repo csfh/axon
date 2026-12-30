@@ -1,0 +1,14 @@
+instance 0 <main>() -> <error>
+  #8 bind_item: <error> ~ sym 1 p slot 0:0
+  #16 number: i64
+  #17 named_struct: <error>
+  #19 bind_item: <error> ~ sym 2 box slot 0:1
+  #22 ident: <error>
+  #25 call: <error>
+  #26 number: i64
+  #27 number: i64
+  #28 ident: <error> sym 2 box
+  #29 unary: <error>
+  #31 bind_item: <error> $ sym 3 y slot 0:2
+  #33 ident: <error>
+  #34 field: <error>

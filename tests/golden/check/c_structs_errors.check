@@ -11,14 +11,14 @@ shape things_labeled
   ~ field after: i32
 shape things_shape
   ~ field kind: i32
-  ~ field : things_shape::(anonymous at /home/hallas/Work/csfh/xo/build/tests/c/include/things.h:162:5)
-  ~ field : things_shape::(anonymous at /home/hallas/Work/csfh/xo/build/tests/c/include/things.h:169:5)
-shape things_shape::(anonymous at /home/hallas/Work/csfh/xo/build/tests/c/include/things.h:162:5)
-  ~ field : things_shape::(anonymous at /home/hallas/Work/csfh/xo/build/tests/c/include/things.h:162:5)
-shape things_shape::(anonymous at /home/hallas/Work/csfh/xo/build/tests/c/include/things.h:169:5)
+  ~ field : things_shape::(anonymous)
+  ~ field : things_shape::(anonymous)
+shape things_shape::(anonymous)
+  ~ field : things_shape::(anonymous)
+shape things_shape::(anonymous)
   ~ field red: i8
   ~ field green: i8
-shape things_shape::(anonymous union)::(anonymous at /home/hallas/Work/csfh/xo/build/tests/c/include/things.h:164:9)
+shape things_shape::(anonymous union)::(anonymous)
   ~ field w: f32
   ~ field h: f32
 shape things_rect
@@ -31,7 +31,7 @@ shape things_rect
 shape things_move_event
   ~ field type: ui32
   ~ field to: things_point
-  ~ field who: i8 *
+  ~ field who: const char *
 shape things_event
   ~ field : things_event
 shape value
@@ -166,6 +166,8 @@ instance 0 <main>() -> unit
   #262 ident: things_event sym 123 event
   #265 number: i64
   #267 ident: things_event sym 123 event
+  #268 field: things_key_event
+  #270 field: ui16
   #272 number: i64
   #275 field: fn#450
   #277 call: unit -> instance 1
@@ -173,77 +175,79 @@ instance 0 <main>() -> unit
   #281 field: fn#450
   #283 call: unit -> instance 2
   #284 ident: things_event sym 123 event
-  #287 field: fn#450
-  #289 call: unit -> instance 3
+  #285 ident: things_event sym 123 event
+  #286 binary: bool
+  #288 bind_item: things_move_event $ sym 125 moved slot 83:49
   #290 ident: things_event sym 123 event
-  #291 ident: things_event sym 123 event
-  #292 binary: bool
-  #294 bind_item: things_move_event $ sym 125 moved slot 83:49
-  #296 ident: things_event sym 123 event
-  #297 field: things_move_event
-  #301 field: fn#450
-  #303 call: unit -> instance 4
-  #304 ident: things_move_event sym 125 moved
-  #307 field: fn#450
-  #309 call: unit -> instance 1
-  #310 string: str
-  #312 bind_item: things_shape ~ sym 126 shape slot 83:50
-  #320 number: i32
-  #323 number: i64
-  #326 number: i64
-  #327 named_struct: things_shape
-  #329 ident: things_shape sym 126 shape
-  #332 number: i64
-  #334 ident: things_shape sym 126 shape
-  #337 number: i64
-  #340 field: fn#450
-  #342 call: unit -> instance 1
-  #343 string: str
-  #345 bind_item: things_picture * ~ sym 127 picture slot 83:51
-  #348 field: things_picture *
-  #350 call: things_picture *
-  #351 number: i32
-  #353 ident: things_picture * sym 127 picture
-  #356 number: i64
-  #358 ident: things_picture * sym 127 picture
-  #363 number: i64
-  #366 field: fn#450
-  #368 call: unit -> instance 1
-  #369 string: str
-  #371 bind_item: things_box * ~ sym 128 box slot 83:52
-  #374 bind_item: i32 $ sym 129 status slot 83:53
-  #377 field: (i32, things_box *)
-  #379 call: i32
-  #380 string: str
-  #381 number: i32
-  #382 ident: things_box * sym 128 box
-  #383 unary: things_box **
-  #386 field: fn#450
-  #388 call: unit -> instance 1
-  #389 string: str
+  #291 field: things_move_event
+  #295 field: fn#450
+  #297 call: unit -> instance 1
+  #298 string: str
+  #300 bind_item: things_shape ~ sym 126 shape slot 83:50
+  #308 number: i32
+  #311 number: i64
+  #314 number: i64
+  #315 named_struct: things_shape
+  #317 ident: things_shape sym 126 shape
+  #320 number: i64
+  #322 ident: things_shape sym 126 shape
+  #325 number: i64
+  #328 field: fn#450
+  #330 call: unit -> instance 1
+  #331 string: str
+  #335 bind_item: const things_picture * ~ sym 127 picture slot 84:51
+  #338 field: const things_picture *
+  #340 call: option(const things_picture *)
+  #341 number: i32
+  #343 ident: const things_picture * sym 127 picture
+  #344 field: i32
+  #346 number: i32
+  #348 ident: const things_picture * sym 127 picture
+  #349 field: const ui8 *
+  #351 index: ui8
+  #352 number: i64
+  #353 number: ui8
+  #356 field: fn#450
+  #358 call: unit -> instance 1
+  #359 string: str
+  #361 bind_item: things_box * ~ sym 128 box slot 83:52
+  #364 bind_item: i32 $ sym 129 status slot 83:53
+  #367 field: (i32, things_box *)
+  #369 call: i32
+  #370 string: str
+  #371 number: i32
+  #372 ident: things_box * sym 128 box
+  #373 unary: things_box **
+  #376 field: fn#450
+  #378 call: unit -> instance 1
+  #379 string: str
+  #383 bind_item: void * $ sym 130 any slot 85:54
+  #386 field: void *
+  #388 call: option(void *)
+  #389 ident: things_box * sym 128 box
   #392 field: fn#450
   #394 call: unit -> instance 1
   #395 string: str
   #398 field: fn#450
   #400 call: <error>
   #402 field: fn#695
-  #404 call: <error> -> instance 5
+  #404 call: <error> -> instance 3
   #405 ident: things_box * sym 128 box
   #408 field: fn#450
   #410 call: <error>
   #412 field: fn#695
-  #414 call: <error> -> instance 6
+  #414 call: <error> -> instance 4
   #421 number: i8
   #422 named_struct: things_rect
   #425 field: fn#450
   #427 call: <error>
   #429 field: fn#695
-  #431 call: <error> -> instance 7
+  #431 call: <error> -> instance 5
   #432 ident: things_event sym 123 event
   #435 field: fn#450
   #437 call: unit -> instance 1
   #439 field: fn#695
-  #441 call: str -> instance 8
+  #441 call: str -> instance 6
   #442 ident: things_point sym 119 point
   #448 bind_item: fn#450 $ sym 1 print slot 0:0
   #450 function: fn#450
@@ -307,40 +311,32 @@ instance 1 print(str) -> unit
   #451 ident: str param sym 11 x slot 1:0
   #457 call: unit
   #458 ident: str sym 11 x
-instance 2 print(things_event) -> unit
-  #451 ident: things_event param sym 11 x slot 1:0
-  #457 call: unit
-  #458 ident: things_event sym 11 x
-instance 3 print(bool) -> unit
+instance 2 print(bool) -> unit
   #451 ident: bool param sym 11 x slot 1:0
   #457 call: unit
   #458 ident: bool sym 11 x
-instance 4 print(things_move_event) -> unit
-  #451 ident: things_move_event param sym 11 x slot 1:0
-  #457 call: unit
-  #458 ident: things_move_event sym 11 x
-instance 5 write(things_box *) -> <error>
+instance 3 write(things_box *) -> <error>
   #696 ident: things_box * param sym 40 x slot 15:0
   #702 call: <error>
   #703 ident: things_box * sym 40 x
   #709 list: [i64]
   #710 number: i64
   #711 named_struct: value([i64])
-instance 6 write(things_rect) -> <error>
+instance 4 write(things_rect) -> <error>
   #696 ident: things_rect param sym 40 x slot 15:0
   #702 call: <error>
   #703 ident: things_rect sym 40 x
   #709 list: [i64]
   #710 number: i64
   #711 named_struct: value([i64])
-instance 7 write(things_event) -> <error>
+instance 5 write(things_event) -> <error>
   #696 ident: things_event param sym 40 x slot 15:0
   #702 call: <error>
   #703 ident: things_event sym 40 x
   #709 list: [i64]
   #710 number: i64
   #711 named_struct: value([i64])
-instance 8 write(things_point) -> str
+instance 6 write(things_point) -> str
   #696 ident: things_point param sym 40 x slot 15:0
   #702 call: str
   #703 ident: things_point sym 40 x

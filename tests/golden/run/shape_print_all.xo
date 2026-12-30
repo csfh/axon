@@ -1,0 +1,38 @@
+; Every shape can be printed. What has no text of its own, such as a function, is named.
+/ std/io
+/ std/sync
+
+$ n = 5
+$ inc = (x) {
+  ^ x + 1
+}
+$ add = (x) {
+  ^ x + n
+}
+
+% button(press, all, made) {
+  ~ label = 'ok'
+  $ press
+  $ all
+  $ made
+}
+$ b = button{ press: add, all: [inc, inc], made: (1, inc) }
+io.print(b)
+io.print("{b}")
+io.print([b.press(1), b.all[0](1)])
+
+% shared(hits) {
+  $ hits
+}
+io.print(shared{ hits: sync.from([1]) })
+
+$ fail = () {
+  ! b
+}
+$ _ = fail()
+| fail() {
+  $ _ {}
+  ! e {
+    io.print(e.label)
+  }
+}

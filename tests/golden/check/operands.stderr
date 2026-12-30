@@ -1,4 +1,3 @@
-tests/golden/check/operands.xo:5:7: error: mismatched operand types for '+': i64 and f64 (no implicit conversion)
 tests/golden/check/operands.xo:7:7: error: operator '%' needs integer operands, found f64
 tests/golden/check/operands.xo:8:7: error: operator '&' needs integer operands, found f64
 tests/golden/check/operands.xo:9:7: error: operator '+' needs numeric operands, found bool
@@ -11,3 +10,6 @@ tests/golden/check/operands.xo:18:7: error: operator '<' needs numeric operands,
 tests/golden/check/operands.xo:19:7: error: mismatched operand types for '+': i32 and i64 (no implicit conversion)
 tests/golden/check/operands.xo:20:16: error: literal '200' is out of range for i8
 tests/golden/check/operands.xo:22:7: error: literal '18446744073709551615' is out of range for i64
+tests/golden/check/operands.xo:24:7: error: mismatched operand types for '+': i64 and f64 (no implicit conversion)
+tests/golden/check/operands.xo:26:17: error: literal '16777217' has no exact value in f32: with a decimal point, it stands for the nearest one
+tests/golden/check/operands.xo:27:17: error: literal '1e39' is out of range for f32

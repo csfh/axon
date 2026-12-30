@@ -5,3 +5,5 @@ moved to things_point{ x: 3, y: 4 } 4 _
 3 2 10 30 60
 things_point{ x: 1.5, y: 1 } 1.5 1 60 |
 100 102 | _
+things_shape{ kind: 5, union, red: -1, green: 9 }
+things_event{ union }

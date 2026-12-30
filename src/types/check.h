@@ -28,19 +28,21 @@
  *
  * Literals
  * --------
- * There is no implicit widening, but an untagged integer literal (`1`,
- * `-1`, `(2)`) has no width of its own beyond the i64 default: it adopts
- * the integer type its context gives it. The contexts are the other
+ * There is no implicit widening, but an untagged literal (`1`, `-1`,
+ * `(2)`, `1.5`) has no width of its own beyond the i64 or f64 default: it
+ * adopts the type its context gives it, an integer that of any number and
+ * one with a decimal point that of a float. The contexts are the other
  * operand of a binary operator (comparisons included), the matched value
  * of a match arm, the binding a `~` assigns, and the return type for a
  * `^`. Its value must fit the adopted type (`<i8> x + 200` is an error,
  * `<ui64> x + 18446744073709551615` is not). A minus directly on the
  * literal is part of its value, as in the resolve pass (`<i8> x + -128`
  * fits); one further out negates at run time, so in `<i8> x + -(128)` the
- * 128 is out of range. A float, a tagged literal, a call argument, and a
- * `$` initializer adopt nothing, and two explicit widths never mix.
+ * 128 is out of range. An integer fits a float type that has exactly its
+ * value. A tagged literal, a call argument, and a `$` initializer adopt
+ * nothing, and two explicit widths never mix.
  *
- * A literal never decides a type that is still unknown. Next to an operand
+ * An integer literal never decides a type that is still unknown. Next to an operand
  * of type TYPE_UNKNOWN, a binary operator's result stays unknown, rather
  * than the literal's i64, so `^ count(n - 1) + 1` waits for count's return
  * type. A `^` of a literal leaves an unknown return type open the same

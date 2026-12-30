@@ -2291,7 +2291,7 @@ bool ck_map_constrain_lookup_key(checker_t *k, node_id_t key_node, type_id_t mty
     if (!ck_map_query_kv(k, mty, &cur_k, &cur_v)) {
         return false;
     }
-    if (cur_k != TYPE_NONE && type_is_int(cur_k) && ck_int_literal(k, key_node) != NODE_NONE) {
+    if (ck_adopts(k, key_node, cur_k)) {
         *io_kty = ck_check_literal_as(k, key_node, cur_k);
     }
     type_id_t kty = *io_kty;

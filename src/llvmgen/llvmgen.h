@@ -20,8 +20,6 @@
  *                       (and external declarations for callees)
  *   xo.h.<64-hex>       AvailableExternallyLinkage — body of a small callee, only
  *                       there for default<O2> to inline; not in the object
- *   xo.print.<sid>      InternalLinkage — shape stdout printer (on demand)
- *   xo.print.list.<tid> InternalLinkage — list stdout printer (on demand)
  *   xo.fmt.shape.<sid>  InternalLinkage — shape strbuf formatter (on demand)
  *   xo.fmt.list.<tid>   InternalLinkage — list strbuf formatter (on demand)
  *   xo.list.drop.<tid>  InternalLinkage — RC list element destructor (on demand)

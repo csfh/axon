@@ -1,6 +1,6 @@
 ; No implicit widening or int/float coercion; operators check operand kinds.
-; An untagged integer literal adopts the other operand's integer type, but
-; two explicit widths never mix, and an integer literal never becomes a float.
+; An untagged literal adopts the other operand's type, an integer also that of
+; a float, but two explicit widths never mix.
 $ a = <i32> 1 + 2
 $ b = 1 + 2.0
 $ c = <ui8> 1 == 1
@@ -21,3 +21,7 @@ $ r = <i8> 1 + 200
 $ s = <ui64> 1 + 18446744073709551615
 $ t = 18446744073709551615
 $ u = <i8> 1 + -128
+$ v = <i64> 1 + 2.0
+$ w = <f32> 1 + 2.5 + 3
+$ x = <f32> 1 + 16777217
+$ y = <f32> 1 * 1e39

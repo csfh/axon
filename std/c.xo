@@ -3,6 +3,7 @@
 ; Public API:
 ;   \ text
 ;   \ bytes
+;   \ using
 ;
 ; A function that returns a `const char *` gives an option of a text already:
 ;
@@ -16,6 +17,15 @@
 ; Others return a `char *` that the program has to free, or a pointer to bytes whose number
 ; another function tells. What these two functions return is a copy, so it stays when C frees or
 ; changes the memory.
+;
+; `using` frees what C made, whatever happens in between:
+;
+;   $ price = c.using(stmt, finalize, (stmt) {
+;     ? sqlite3.step(stmt) != sqlite3.ROW {
+;       ! 'not found'
+;     }
+;     ^ sqlite3.column_int(stmt, 0)
+;   })
 
 / runtime
 
@@ -29,5 +39,12 @@ $ bytes = (p, n) {
   ^ runtime.c_bytes(p, <i64> n)
 }
 
+; Calls `use` with `p`, then `free` with it, and gives what `use` gave: a value, or its error.
+; `use` must not keep `p`, which points to nothing after that.
+$ using = (p, free, use) {
+  ^ runtime.first(use(p), free(p))
+}
+
 \ text
 \ bytes
+\ using

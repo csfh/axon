@@ -229,7 +229,7 @@ static void visit_call(purity_t *p, const tree_t *tree, node_id_t id, bool in_cl
         return;
     }
     if ((flags & (RESOLVE_F_MAP_MAKE | RESOLVE_F_STR_INTRINSIC | RESOLVE_F_BEFORE |
-                  RESOLVE_F_MATH)) != 0) {
+                  RESOLVE_F_MATH | RESOLVE_F_FIRST)) != 0) {
         return;
     }
     if ((flags & RESOLVE_F_RTCALL) != 0) {

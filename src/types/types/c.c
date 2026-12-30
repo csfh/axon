@@ -2,6 +2,8 @@
  * types/types/c.c - The types of xo that stand for C types (see cheader/cheader.h).
  */
 
+#include <string.h>
+
 #include "cheader/cheader.h"
 #include "types/types.h"
 
@@ -13,6 +15,14 @@ bool type_is_c_ptr(const type_table_t *table, type_id_t id) {
 bool type_is_c_bytes(const type_table_t *table, type_id_t id) {
     const type_t *type = type_get(table, id);
     return type != nullptr && type->kind == TYPE_KIND_C_BYTES;
+}
+
+const char *type_c_bytes_name(const type_table_t *table, type_id_t id) {
+    const c_type_t *type = &table->c->types.items[type_get(table, id)->c_type];
+    size_t len = strlen(type->name);
+    return type->kind == C_RECORD                    ? "union"
+           : len > 0 && type->name[len - 1] == ']' ? "array"
+                                                     : type->name;
 }
 
 type_id_t type_of_c(type_table_t *table, uint32_t c_type) {
@@ -70,4 +80,23 @@ type_id_t type_c_target(type_table_t *table, type_id_t id) {
     return type_is_c_ptr(table, id)
                ? type_of_c(table, table->c->types.items[type_get(table, id)->c_type].of)
                : TYPE_NONE;
+}
+
+bool type_is_c_const(const type_table_t *table, type_id_t id) {
+    return type_is_c_ptr(table, id) && c_is_const(table->c, type_get(table, id)->c_type);
+}
+
+bool type_c_ptrs_meet(const type_table_t *table, type_id_t a, type_id_t b) {
+    if (!type_is_c_ptr(table, a) || !type_is_c_ptr(table, b)) {
+        return false;
+    }
+    uint32_t to_a = table->c->types.items[type_get(table, a)->c_type].of;
+    uint32_t to_b = table->c->types.items[type_get(table, b)->c_type].of;
+    return to_a == to_b || table->c->types.items[to_a].kind == C_VOID ||
+           table->c->types.items[to_b].kind == C_VOID;
+}
+
+bool type_c_ptr_fits(const type_table_t *table, type_id_t from, type_id_t to) {
+    return type_c_ptrs_meet(table, from, to) &&
+           (type_is_c_const(table, to) || !type_is_c_const(table, from));
 }

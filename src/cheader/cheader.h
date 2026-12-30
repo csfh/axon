@@ -43,6 +43,7 @@ typedef enum : uint8_t {
 typedef struct c_type_t {
     c_kind_t kind;
     uint8_t num;      /* C_NUM: the TYPE_* of types/types.h that is the same */
+    bool is_const;    /* C_PTR: what is there must not be changed through it */
     uint32_t of;      /* C_PTR: a type; C_RECORD: a record */
     uint32_t size;    /* C_OTHER: in bytes, or 0 if that is not known */
     uint32_t align;   /* C_OTHER */
@@ -52,8 +53,7 @@ typedef struct c_type_t {
 /* The type of a parameter, a result or a field. */
 typedef struct c_use_t {
     c_type_id_t type;
-    bool to_const; /* a pointer to something that the function does not change */
-    bool is_text;  /* a `const char *`, whose text ends in a NUL */
+    bool is_text; /* a `const char *`, whose text ends in a NUL */
 } c_use_t;
 
 typedef struct c_field_t {
@@ -167,8 +167,8 @@ const char *c_find_field(arena_t *arena, const c_table_t *table, uint32_t record
 /* Whether a value of `type` may have a pointer in it. */
 bool c_has_pointer(const c_table_t *table, c_type_id_t type);
 
-/* The type of pointers to `of`. */
-c_type_id_t c_pointer_to(c_table_t *table, c_type_id_t of);
+/* Whether `type` is a pointer to something that must not be changed through it. */
+bool c_is_const(const c_table_t *table, c_type_id_t type);
 
 /*
  * Finds the functions of `table` with a true in `used`, and puts their addresses in `addresses`.

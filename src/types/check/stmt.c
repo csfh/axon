@@ -15,7 +15,7 @@
 /* Checks a condition, which must be bool. */
 static void check_cond(checker_t *k, node_id_t id) {
     type_id_t type = ck_check_expr(k, id);
-    if (!type_is_sentinel(type) && type != TYPE_BOOL) {
+    if (!type_is_sentinel(type) && type != TYPE_BOOL && !ck_reports_c_failure(k, id, type)) {
         char a[32];
         REPORT(k, id, "condition must be bool, found %s", ck_tname(k, type, a));
     }
@@ -120,13 +120,13 @@ void ck_check_assign_types(checker_t *k, node_id_t at, symbol_id_t symbol, type_
 
 /*
  * Checks `value`, assigned to a binding of type `target`: an untagged
- * integer literal adopts the target's integer type.
+ * literal adopts the target's number type.
  */
 type_id_t ck_check_assigned(checker_t *k, node_id_t value, type_id_t target) {
+    if (ck_adopts(k, value, target)) {
+        return ck_check_literal_as(k, value, target);
+    }
     if (ck_int_literal(k, value) != NODE_NONE) {
-        if (type_is_int(target)) {
-            return ck_check_literal_as(k, value, target);
-        }
         if (target == TYPE_UNKNOWN) {
             ck_saw_unknown(k);
             return ck_literal_pending(k, value);
@@ -524,7 +524,7 @@ static void record_effect_err(checker_t *k, node_id_t at_id, node_id_t expr_id, 
         k->inst->return_type = TYPE_UNKNOWN;
         ck_saw_unknown(k);
     }
-    if (expr_id != NODE_NONE && ck_int_literal(k, expr_id) != NODE_NONE) {
+    if (expr_id != NODE_NONE && ck_number_literal(k, expr_id) != NODE_NONE) {
         check_literal_err_return(k, at_id, expr_id);
     } else {
         check_err_return(k, at_id, expr_id, err_ty);
@@ -725,11 +725,7 @@ static bool ignores(const checker_t *k, node_id_t name) {
     return node != nullptr && node->kind == AST_FALSE;
 }
 
-/*
- * Checks an expression that is a statement. An error that it can give would be lost without
- * a word. `none` may be ignored, as with `m.remove(k)`.
- */
-static void check_expr_stmt(checker_t *k, node_id_t expr_id) {
+void ck_check_expr_stmt(checker_t *k, node_id_t expr_id) {
     type_id_t type = ck_check_effect_rhs(k, expr_id, TYPE_NONE);
     if (!type_is_result(&k->c->types, type)) {
         return;
@@ -814,7 +810,8 @@ static void check_bind_item(checker_t *k, ast_kind_t stmt_kind, node_id_t id) {
         if (ck_type_has_pending(&k->c->types, type)) {
             ck_saw_unknown(k);
         }
-    } else if (shint != TYPE_NONE && type_is_union(&k->c->types, shint)) {
+    } else if (shint != TYPE_NONE &&
+               (type_is_union(&k->c->types, shint) || type_is_c_ptr(&k->c->types, shint))) {
         type_id_t sunified = ck_unify_shape_types(k, item->b, shint, type);
         if (sunified == shint) {
             type = shint;
@@ -838,9 +835,9 @@ static void check_bind_item(checker_t *k, ast_kind_t stmt_kind, node_id_t id) {
 }
 
 /*
- * Checks `^ value` where `value` is an untagged integer literal: it adopts
- * the return type when that is a known integer type. While the return type
- * is still unknown the literal does not decide it, since another `^` may
+ * Checks `^ value` where `value` is an untagged literal: it adopts the
+ * return type when that is a known number type. While the return type is
+ * still unknown an integer does not decide it, since another `^` may
  * give a narrower one (`^ 1` before `^ n` with n i32): the check records
  * that it saw one and, once every `^` has a type or none can get one, an
  * otherwise unknown return type is i64. The literal is typed i64 for now,
@@ -1004,7 +1001,7 @@ static void check_literal_return(checker_t *k, node_id_t id, node_id_t value) {
         (void)ck_literal_pending(k, value);
         return;
     }
-    if (type_is_int(cur)) {
+    if (ck_adopts(k, value, cur)) {
         if (ck_check_literal_as(k, value, cur) == TYPE_ERROR) {
             inst->returned_error = true;
         }
@@ -1032,7 +1029,7 @@ static void check_literal_err_return(checker_t *k, node_id_t id, node_id_t value
         (void)ck_literal_pending(k, value);
         return;
     }
-    if (type_is_int(inst->err_type)) {
+    if (ck_adopts(k, value, inst->err_type)) {
         if (ck_check_literal_as(k, value, inst->err_type) == TYPE_ERROR) {
             inst->returned_error = true;
         }
@@ -1752,7 +1749,8 @@ static void check_loop(checker_t *k, node_id_t id, const ast_node_t *node) {
             type_id_t lt = TYPE_ERROR;
             type_id_t rt = TYPE_ERROR;
             (void)ck_check_pair(k, iter->a, iter->b, false, &lt, &rt);
-            if (!type_is_sentinel(lt) && !type_is_int(lt)) {
+            bool takes = ck_adopts(k, iter->a, rt); /* then the other bound decides */
+            if (!type_is_sentinel(lt) && !type_is_int(lt) && !takes) {
                 char a[32];
                 REPORT(k, iter->a, "range bound must be an integer, found %s",
                        ck_tname(k, lt, a));
@@ -1836,7 +1834,7 @@ static void check_stmt(checker_t *k, node_id_t id) {
         ck_check_shape_methods(k, id);
         break;
     case AST_EXPR_STMT:
-        check_expr_stmt(k, node->a);
+        ck_check_expr_stmt(k, node->a);
         break;
     case AST_TILDE_BIND:
     case AST_DOLLAR_BIND:
@@ -1900,7 +1898,7 @@ static void check_stmt(checker_t *k, node_id_t id) {
          * `^ value` too it would be "none", and the return type is
          * TYPE_ERROR already: see fn_info_t.return_unsupported).
          */
-        if (node->a != NODE_NONE && ck_int_literal(k, node->a) != NODE_NONE) {
+        if (node->a != NODE_NONE && ck_number_literal(k, node->a) != NODE_NONE) {
             check_literal_return(k, id, node->a);
         } else if (node->a == NODE_NONE && k->inst->is_option && !ck_is_main(k->inst)) {
             /* Bare `^` in an option-shaped function is `none`, not `unit`. */
@@ -1961,7 +1959,7 @@ static void check_stmt(checker_t *k, node_id_t id) {
             ck_task_add_exit(k, id, node->a, ety, true);
             break;
         }
-        if (node->a != NODE_NONE && ck_int_literal(k, node->a) != NODE_NONE) {
+        if (node->a != NODE_NONE && ck_number_literal(k, node->a) != NODE_NONE) {
             check_literal_err_return(k, id, node->a);
         } else {
             type_id_t ehint = (type_is_list(&k->c->types, k->inst->err_type) ||

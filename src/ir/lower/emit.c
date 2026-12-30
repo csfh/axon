@@ -164,9 +164,13 @@ static void carry_operands(lower_t *l, ir_inst_t *in) {
         }
         break;
     case IR_C_LOAD:
-        lw_carry_operand(l, &in->c_load.ptr);
-        if (in->c_load.index != IR_VAL_NONE) {
-            lw_carry_operand(l, &in->c_load.index);
+    case IR_C_STORE:
+        lw_carry_operand(l, &in->c_mem.ptr);
+        if (in->c_mem.index != IR_VAL_NONE) {
+            lw_carry_operand(l, &in->c_mem.index);
+        }
+        if (in->c_mem.val != IR_VAL_NONE) {
+            lw_carry_operand(l, &in->c_mem.val);
         }
         break;
     case IR_CCALL:
@@ -531,18 +535,12 @@ bool lw_is_negated_number(const ast_t *ast, node_id_t id, node_id_t *lit_out) {
 ir_val_t lw_lower_literal(lower_t *l, node_id_t lit_id, bool negated, type_id_t ty) {
     const ast_t *ast = lw_cur_ast(l);
     literal_val_t val = {0};
-    literal_status_t st = type_eval_literal(ast, lit_id, negated,
-                                            type_is_int(ty) ? ty : TYPE_NONE, &val);
+    literal_status_t st = type_eval_literal(ast, lit_id, negated, ty, &val);
     if (st != LITERAL_OK) {
         lw_fail(l, "failed to evaluate literal at node #%" PRIu32 " (status %d)", lit_id, (int)st);
         return IR_VAL_NONE;
     }
-    if (!type_is_float(ty)) {
-        return lw_emit_const_int(l, ty, val.u);
-    }
-    /* `10` can stand for a number with a decimal point in a call to C. */
-    bool is_int = type_is_int_literal(ast, lit_id);
-    return lw_emit_const_float(l, ty, is_int ? (double)(int64_t)val.u : val.f);
+    return type_is_float(ty) ? lw_emit_const_float(l, ty, val.f) : lw_emit_const_int(l, ty, val.u);
 }
 
 /* Accessors that transparently read either the main AST or an active hole AST. */

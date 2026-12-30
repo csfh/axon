@@ -1,0 +1,91 @@
+; What C made is freed after its use, also after an error.
+/ std/c
+/ std/io
+/ c/string
+/ c/things
+
+$ open = (name) {
+  ~ box
+  & {
+    $ status = things.open(name, 7, &box)
+    ? status != things.OK {
+      ! 'no name'
+    }
+  }
+  ^ box
+}
+
+$ close = (box) {
+  things.close(box)
+}
+
+$ free = (p) {
+  things.free(p)
+}
+
+$ half = (name, value) {
+  & found = {
+    $ box = open(name)
+    ^ c.using(box, close, (box) {
+      things.set(box, value)
+      ? things.value(box) % 2 == 1 {
+        ! "{value} is odd"
+      }
+      ^ things.value(box) / 2
+    })
+  }
+  ^ found
+}
+
+* value: 1..4 {
+  | half('box', <i32> value) {
+    $ v {
+      io.print("{v}, open: {things.open_boxes()}")
+    }
+    ! e {
+      io.print("{e}, open: {things.open_boxes()}")
+    }
+  }
+}
+| half('', <i32> 2) {
+  $ v {
+    io.print(v)
+  }
+  ! e {
+    io.print(e)
+  }
+}
+
+; Without a value, with an option, and one in the other.
+~ box
+things.open('blue', 5, &box)
+c.using(box, close, (box) {
+  things.set(box, 6)
+  io.print("{things.value(box)}, open: {things.open_boxes()}")
+})
+io.print("open: {things.open_boxes()}")
+
+& {
+  $ made = things.make_text('ab', 2)
+  $ copies = c.using(made, free, (first) {
+    & both = {
+      $ other = string.strdup('cd')
+      ^ c.using(other, free, (second) {
+        ^ (c.text(first), c.text(second))
+      })
+    }
+    ^ both
+  })
+  io.print(copies)
+}
+
+; In a loop, with text that `use` makes.
+~ texts = ''
+* i: 1..3 {
+  & {
+    $ made = things.make_text("{i}", <i32> i)
+    $ text = c.using(made, free, c.text)
+    ~ texts = "{texts}{text} "
+  }
+}
+io.print(texts)

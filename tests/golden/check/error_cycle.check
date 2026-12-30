@@ -26,7 +26,7 @@ instance 1 grow(i64) -> <error>
   #21 binary: i64
   #22 number: f64
   #23 binary: <error>
-  #24 number: i64
+  #24 ident: i64 sym 3 n
   #25 binary: <error>
 instance 2 right(i64) -> <error>
   #48 ident: i64 param sym 5 n slot 4:0
@@ -48,5 +48,5 @@ instance 3 left(i64) -> <error>
   #39 ident: i64 sym 4 n
   #40 number: f64
   #41 binary: <error>
-  #42 number: i64
+  #42 ident: i64 sym 4 n
   #43 binary: <error>

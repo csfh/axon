@@ -15,12 +15,25 @@ $ show = (name, found) {
   }
 }
 
+$ result = (size) {
+  | size {
+    $ n {
+      io.print(n)
+    }
+    ! e {
+      io.print(e)
+    }
+  }
+}
+
 io.print("{things.length('')} {things.length('abc')} {things.length('größe')} {things.length(0)}")
 $ long = str.repeat('0123456789', 100)
-io.print("{things.length(long)}")
+result(things.length(long))
 $ edge = str.repeat('x', 255)
 $ over = "{edge}y"
-io.print("{things.length(edge)} {things.length(over)} {things.length('{over}z')}")
+result(things.length(edge))
+result(things.length(over))
+result(things.length("{over}z"))
 $ words = 'one two three'
 io.print("{things.length(words)}")
 $ two = 'two'
@@ -34,28 +47,30 @@ show('three', things.name(3))
 show('unsigned', things.uname(2))
 
 ; Text that the program has to free.
-$ made = things.make_text('ab', 3)
-show('made', c.text(made))
-things.free(made)
-$ blank = things.make_text('', 5)
-show('blank', c.text(blank))
-things.free(blank)
+& {
+  $ made = things.make_text('ab', 3)
+  show('made', c.text(made))
+  things.free(made)
+  $ blank = things.make_text('', 5)
+  show('blank', c.text(blank))
+  things.free(blank)
+}
 
 ; Bytes, whose length is in a variable.
 ~ len
-$ data = things.data(&len)
-$ copy = c.bytes(data, len)
-io.print("{len} {copy} {copy.len}")
-io.print("{things.sum_bytes(copy, 4)} {things.sum_uchars(copy, 4)} {things.sum_bytes('AB', 2)}")
-io.print("{things.sum_bytes(c.bytes(data, 0), 0)}")
-$ ab = b'ab'
-io.print("{things.length(ab)} {things.length(c.bytes(data, 1))} {things.length(b'')}")
+& {
+  $ data = things.data(&len)
+  $ copy = c.bytes(data, len)
+  io.print("{len} {copy} {copy.len}")
+  io.print("{things.sum_bytes(copy, 4)} {things.sum_uchars(copy, 4)} {things.sum_bytes('AB', 2)}")
+  io.print("{things.sum_bytes(c.bytes(data, 0), 0)}")
+  $ ab = b'ab'
+  io.print("{things.length(ab)} {things.length(c.bytes(data, 1))} {things.length(b'')}")
+}
 
 ; Where a text of C goes on: only right while the first text is there.
-$ keep = things.make_text('to be', 1)
 ~ tail
 things.tail('a b', &tail)
 io.print("{tail == 0}")
 things.tail('ab', &tail)
 io.print("{tail == 0}")
-things.free(keep)

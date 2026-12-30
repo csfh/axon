@@ -12,7 +12,7 @@
  *   - bool:              `|` for true (low bit 1), `_` for false (low bit 0)
  *   - str:               raw UTF-8 bytes (`xo_print_bytes`); double-quoted with
  *                        `\"` and `\\` escaped inside shapes and lists
- *                        (`xo_write_str_quoted`). Represented in IR/LLVM as
+ *                        (`xo_strbuf_str_quoted`). Represented in IR/LLVM as
  *                        `{ ptr, i64 len, ptr owner }` where `owner` is NULL
  *                        for static literals and region strings, or the RC
  *                        payload pointer (= `ptr`, no extra object or drop_fn)
@@ -21,9 +21,9 @@
  *                        `xo_list_t` holds `{ data, len, cap, owner, region }`.
  *   - shapes:            `name{ f1: v1, f2: v2 }` (or `name{}` if empty)
  *
- * The `xo_write_*` helpers emit without a trailing newline and are called by
- * IR-generated shape printers (`xo.print.<shape_id>`) in both `xo run` and
- * `xo build`. The `xo_print_*` helpers append a newline.
+ * The `xo_write_*` helpers emit without a trailing newline, and the `xo_print_*`
+ * ones append one. A value that is made of others is written to an `xo_strbuf_t`
+ * first, and printed from there.
  */
 
 #ifndef XO_RUNTIME_XO_RT_H
@@ -41,18 +41,11 @@ void xo_fprint_f32(FILE *out, float val);
 void xo_fprint_f64(FILE *out, double val);
 void xo_fprint_bool(FILE *out, uint8_t val);
 
-/* Field-level stdout helpers without trailing newline (for shape printing). */
-void xo_write_str(const char *s);
+/* Stdout helpers without trailing newline. */
 void xo_write_bytes(const char *ptr, int64_t len);
-void xo_write_str_quoted(const char *ptr, int64_t len);
 void xo_write_bytes_lit(const char *ptr, int64_t len);
 void xo_write_locator_lit(const char *ptr, int64_t len);
 void xo_write_duration(int64_t ns);
-void xo_write_i64(int64_t val);
-void xo_write_ui64(uint64_t val);
-void xo_write_f32(float val);
-void xo_write_f64(double val);
-void xo_write_bool(uint8_t val);
 void xo_write_nl(void);
 
 /* Stdout helpers with trailing newline linked into AOT executables. */
@@ -444,6 +437,8 @@ char *xo_strbuf_finish_rc(xo_strbuf_t *sb, int64_t *out_len);
 char *xo_strbuf_finish_append(const char *a, int64_t alen, void *owner, uint8_t takes,
                               xo_strbuf_t *sb, int64_t *out_len);
 void xo_strbuf_eprint_destroy(xo_strbuf_t *sb);
+/* Prints the text on a line of its own. */
+void xo_strbuf_print_destroy(xo_strbuf_t *sb);
 void xo_strbuf_destroy(xo_strbuf_t *sb);
 
 /*
@@ -663,11 +658,11 @@ void xo_strbuf_json_value(xo_strbuf_t *sb, const char *text, int64_t len, const 
 /*
  * Calls of C functions (runtime/xo_c.c). xo_c_give() returns a copy of a text or of bytes that
  * ends in a NUL: in `room`, which has XO_C_TEXT_ROOM bytes, if it is short, else in memory that
- * xo_c_take() frees. With `whole`, the program stops if there is a NUL before the end. The other
- * two copy what a pointer of C points to: xo_c_text() returns 0 for NULL.
+ * xo_c_take() frees. The other two copy what a pointer of C points to: xo_c_text() returns 0 for
+ * NULL.
  */
 static constexpr size_t XO_C_TEXT_ROOM = 256;
-const char *xo_c_give(const char *ptr, int64_t len, uint8_t whole, char *room);
+const char *xo_c_give(const char *ptr, int64_t len, char *room);
 void xo_c_take(const char *copy);
 /* Stops the program: it reads at a pointer of the C type `type`, which is NULL. */
 [[noreturn]] void xo_c_null(const char *type);

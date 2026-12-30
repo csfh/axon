@@ -2,6 +2,18 @@
 / std/io
 / c/things
 
-$ picture = things.picture_of(0)
-io.print("{picture == 0}")
-io.print("{picture.w}")
+| things.picture_of(0) {
+  $ picture {
+    io.print("{picture.w}")
+  }
+  : {
+    io.print('none')
+  }
+}
+| things.picture_of(1) {
+  $ picture {
+    io.print("{picture.w} {picture.next.next == 0}")
+    io.print("{picture.next.next.w}")
+  }
+  : {}
+}

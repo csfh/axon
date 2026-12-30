@@ -339,7 +339,7 @@ ir_val_t flow_c_list(const flow_t *f, const ir_inst_t *in, uint32_t i) {
     const ir_module_t *mod = f->t->mod;
     ir_val_t v = f->fn->args.items[in->ccall.arg_start + i];
     return in->ccall.sets_lists && v < f->fn->nvalues && type_is_list(mod->types, f->types[v]) &&
-                   !mod->c->fns.items[in->ccall.fn].params[i].to_const
+                   !c_is_const(mod->c, mod->c->fns.items[in->ccall.fn].params[i].type)
                ? v
                : IR_VAL_NONE;
 }

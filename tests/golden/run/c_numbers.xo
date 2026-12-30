@@ -22,6 +22,10 @@ io.print("{things.FLAG_A | things.FLAG_B} {things.i8(things.MANY)} {things.f32(t
 io.print("{things.i64(things.MANY * 3 + 1)} {things.MANY + big} {big + things.MANY}")
 io.print("{things.next_color(things.CYAN)} {things.next_color(things.CYAN) == things.PINK}")
 
+; Next to a float they take its type.
+$ half = <f32> 0.5
+io.print("{things.HALF * half} {half + things.MANY} {things.THIRD * 2} {things.NEGATIVE * 1.5}")
+
 # LIMIT = things.MANY
 # FLAGS = things.FLAG_A | things.FLAG_B
 # MORE = things.MANY * 2 + 1
