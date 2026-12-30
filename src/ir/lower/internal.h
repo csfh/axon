@@ -257,7 +257,7 @@ void lw_add_loop(lower_t *l, ir_loop_t loop);
 ir_val_t lw_load_result(lower_t *l);
 
 /* lower_const.c */
-ir_val_t lw_lower_const_expr(lower_t *l, node_id_t id, type_id_t int_hint, type_id_t *ty_out);
+ir_val_t lw_lower_const_expr(lower_t *l, node_id_t id, type_id_t hint, type_id_t *ty_out);
 
 /* lower_interp.c */
 ir_val_t lw_lower_interp_string(lower_t *l, node_id_t id);

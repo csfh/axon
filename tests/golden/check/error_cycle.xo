@@ -8,13 +8,13 @@ $ grow = (n) {
   ? n > 10 {
     ^ n + 2.5
   }
-  ^ grow(n + 1) + 2.5 + 1
+  ^ grow(n + 1) + 2.5 + n
 }
 grow(1)
 
 ; The same through a pair of functions.
 $ left = (n) {
-  ^ right(n) + 2.5 + 1
+  ^ right(n) + 2.5 + n
 }
 $ right = (n) {
   ? n > 10 {

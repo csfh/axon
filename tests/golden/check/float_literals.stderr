@@ -1,0 +1,19 @@
+tests/golden/check/float_literals.xo:8:14: error: literal '16777217' has no exact value in f32: with a decimal point, it stands for the nearest one
+tests/golden/check/float_literals.xo:9:14: error: literal '9007199254740993' has no exact value in f64: with a decimal point, it stands for the nearest one
+tests/golden/check/float_literals.xo:10:10: error: mismatched operand types for '+': f32 and i64 (no implicit conversion)
+tests/golden/check/float_literals.xo:11:10: error: mismatched operand types for '*': f64 and i32 (no implicit conversion)
+tests/golden/check/float_literals.xo:12:10: error: mismatched operand types for '+': i64 and f64 (no implicit conversion)
+tests/golden/check/float_literals.xo:13:10: error: mismatched operand types for '*': i32 and f64 (no implicit conversion)
+tests/golden/check/float_literals.xo:14:10: error: mismatched operand types for '+': f32 and f64 (no implicit conversion)
+tests/golden/check/float_literals.xo:15:10: error: mismatched operand types for '+': f32 and f64 (no implicit conversion)
+tests/golden/check/float_literals.xo:16:14: error: literal '1e39' is out of range for f32
+tests/golden/check/float_literals.xo:17:10: error: mismatched operand types for '+': f64 and i64 (no implicit conversion)
+tests/golden/check/float_literals.xo:18:10: error: mismatched operand types for '+': f64 and str (no implicit conversion)
+tests/golden/check/float_literals.xo:19:3: error: 's' gets values, but nothing uses them
+tests/golden/check/float_literals.xo:20:7: error: literal '1e300' is out of range for f32
+tests/golden/check/float_literals.xo:21:3: error: cannot assign i64 to 's' of type f32
+tests/golden/check/float_literals.xo:22:9: error: range bound must be an integer, found f64
+tests/golden/check/float_literals.xo:25:6: error: range bound must be an integer, found f32
+tests/golden/check/float_literals.xo:28:14: error: list element has type f64, expected i64
+tests/golden/check/float_literals.xo:29:14: error: literal '18446744073709551615' has no exact value in f64: with a decimal point, it stands for the nearest one
+tests/golden/check/float_literals.xo:30:10: error: operator '&' needs integer operands, found f64

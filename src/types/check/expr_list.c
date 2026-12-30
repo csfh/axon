@@ -38,7 +38,7 @@ static type_id_t check_tuple(checker_t *k, node_id_t id, type_id_t hint) {
         node_id_t eid = elems.items[i];
         type_id_t eh = (ht != nullptr && i < ht->nelems) ? ht->elems[i] : TYPE_NONE;
         type_id_t et = TYPE_ERROR;
-        if (ck_int_literal(k, eid) != NODE_NONE && type_is_int(eh)) {
+        if (ck_adopts(k, eid, eh)) {
             et = ck_check_literal_as(k, eid, eh);
         } else {
             et = ck_check_expr_hint(k, eid, eh);
@@ -126,7 +126,7 @@ static type_id_t check_list(checker_t *k, node_id_t id, type_id_t hint) {
     for (uint32_t i = 0; i < elems.len; i++) {
         node_id_t eid = elems.items[i];
         type_id_t et = TYPE_ERROR;
-        if (ck_int_literal(k, eid) != NODE_NONE && type_is_int(elem_ty)) {
+        if (ck_adopts(k, eid, elem_ty)) {
             et = ck_check_literal_as(k, eid, elem_ty);
         } else {
             et = ck_check_expr_hint(k, eid, elem_ty == TYPE_UNKNOWN ? TYPE_NONE : elem_ty);

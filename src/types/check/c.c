@@ -38,8 +38,20 @@ bool ck_c_const_is_int(const checker_t *k, node_id_t id) {
     return type->kind == C_NUM && type_is_int(type->num);
 }
 
+bool ck_c_const_is_number(const checker_t *k, node_id_t id) {
+    const c_const_t *value = ck_c_const(k, id);
+    return value != nullptr && (value->kind == C_CONST_FLOAT || ck_c_const_is_int(k, id));
+}
+
 bool ck_c_const_fits(const checker_t *k, const c_const_t *value, type_id_t type) {
+    if (value->kind == C_CONST_FLOAT) {
+        return type == TYPE_F64 || !isfinite(value->number) || isfinite((float)value->number);
+    }
     type_id_t own = c_table(k)->types.items[value->type].num;
+    if (type_is_float(type)) {
+        bool below = type_is_signed_int(own) && (int64_t)value->bits < 0;
+        return type_float_holds(type, below ? 0 - value->bits : value->bits);
+    }
     const type_t *want = type_get(&k->c->types, type);
     if (type_is_signed_int(own) && (int64_t)value->bits < 0) {
         return want->is_signed && (int64_t)value->bits >= -((int64_t)1 << (want->bits - 1));
@@ -55,10 +67,15 @@ static const c_const_t *const_below(const checker_t *k, node_id_t id) {
 }
 
 literal_rank_t ck_literal_rank(const checker_t *k, node_id_t id) {
-    if (ck_int_literal(k, id) == NODE_NONE) {
+    node_id_t at = ck_number_literal(k, id);
+    if (at == NODE_NONE) {
         return RANK_VALUE;
     }
-    return const_below(k, id) != nullptr ? RANK_C_CONST : RANK_LITERAL;
+    bool in_header = ck_c_const(k, at) != nullptr;
+    if (ck_int_literal(k, id) == NODE_NONE) {
+        return in_header ? RANK_C_FLOAT : RANK_DECIMAL;
+    }
+    return in_header ? RANK_C_CONST : RANK_LITERAL;
 }
 
 type_id_t ck_c_const_pair(checker_t *k, node_id_t a, node_id_t b) {
@@ -90,45 +107,21 @@ static type_id_t check_written(checker_t *k, node_id_t id, type_id_t want) {
     if (node == nullptr || (k->c->names.flags[id] & (RESOLVE_F_TOO_DEEP | RESOLVE_F_REJECTED)) != 0) {
         return TYPE_NONE;
     }
-    if (type_is_int(want)) {
-        if (ck_int_literal(k, id) != NODE_NONE) {
-            return ck_check_literal_as(k, id, want);
-        }
-        type_id_t type = TYPE_NONE;
-        if (node->kind == AST_GROUP) {
-            type = check_written(k, node->a, want);
-        } else if (node->kind == AST_BINARY) {
-            op_class_t cls = ck_binary_class((token_kind_t)node->op);
-            if ((cls == OPS_ARITH || cls == OPS_INT) && ck_is_written_int(k, id)) {
-                type_id_t left = check_written(k, node->a, want);
-                type_id_t right = check_written(k, node->b, want);
-                type = left == TYPE_ERROR || right == TYPE_ERROR ? TYPE_ERROR : want;
-            }
-        }
-        if (type != TYPE_NONE) {
-            ck_set_type(k, id, type);
-        }
-        return type;
+    if (ck_adopts(k, id, want)) {
+        return ck_check_literal_as(k, id, want);
     }
-    if (!type_is_float(want)) {
+    if (!type_is_int(want)) {
         return TYPE_NONE;
     }
     type_id_t type = TYPE_NONE;
-    const c_const_t *value = ck_c_const(k, id);
-    if (node->kind == AST_GROUP || (node->kind == AST_UNARY && node->op == TOK_MINUS)) {
+    if (node->kind == AST_GROUP) {
         type = check_written(k, node->a, want);
-    } else if (value != nullptr) {
-        type = value->kind == C_CONST_FLOAT || ck_c_const_is_int(k, id) ? want : TYPE_NONE;
-    } else if (node->kind == AST_NUMBER) {
-        literal_val_t number = {0};
-        if (type_eval_literal(ast, id, false, TYPE_NONE, &number) != LITERAL_OK) {
-            return TYPE_NONE;
-        }
-        type = want;
-        if (want == TYPE_F32 && !type_is_int_literal(ast, id) && isfinite(number.f) &&
-            !isfinite((float)number.f)) {
-            REPORT(k, id, "literal '%.*s' is out of range for f32", STR_ARG(ast_node_text(ast, id)));
-            type = TYPE_ERROR;
+    } else if (node->kind == AST_BINARY) {
+        op_class_t cls = ck_binary_class((token_kind_t)node->op);
+        if ((cls == OPS_ARITH || cls == OPS_INT) && ck_is_written_int(k, id)) {
+            type_id_t left = check_written(k, node->a, want);
+            type_id_t right = check_written(k, node->b, want);
+            type = left == TYPE_ERROR || right == TYPE_ERROR ? TYPE_ERROR : want;
         }
     }
     if (type != TYPE_NONE) {

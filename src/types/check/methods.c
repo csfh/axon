@@ -39,12 +39,10 @@ static type_id_t check_map_method(checker_t *k, node_id_t call_id, node_id_t nam
             REPORT(k, call_id, "'map.put' takes 2 arguments, got %u", args.len);
             return TYPE_ERROR;
         }
-        if (cur_k != TYPE_NONE && type_is_int(cur_k) &&
-            ck_int_literal(k, args.items[0]) != NODE_NONE) {
+        if (ck_adopts(k, args.items[0], cur_k)) {
             arg_types[0] = ck_check_literal_as(k, args.items[0], cur_k);
         }
-        if (cur_v != TYPE_NONE && type_is_int(cur_v) &&
-            ck_int_literal(k, args.items[1]) != NODE_NONE) {
+        if (ck_adopts(k, args.items[1], cur_v)) {
             arg_types[1] = ck_check_literal_as(k, args.items[1], cur_v);
         }
         if (any_error || arg_types[0] == TYPE_ERROR || arg_types[1] == TYPE_ERROR) {

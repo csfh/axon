@@ -730,6 +730,13 @@ str_t ck_op_text(const checker_t *k, const ast_node_t *node) {
  * ends the search with NODE_NONE.
  */
 node_id_t ck_int_literal(const checker_t *k, node_id_t id) {
+    node_id_t at = ck_number_literal(k, id);
+    return at != NODE_NONE && (type_is_int_literal(k->c->ast, at) || ck_c_const_is_int(k, at))
+               ? at
+               : NODE_NONE;
+}
+
+node_id_t ck_number_literal(const checker_t *k, node_id_t id) {
     const ast_t *ast = k->c->ast;
     for (;;) {
         const ast_node_t *node = ast_get(ast, id);
@@ -742,8 +749,13 @@ node_id_t ck_int_literal(const checker_t *k, node_id_t id) {
             id = node->a;
             continue;
         }
-        return type_is_int_literal(ast, id) || ck_c_const_is_int(k, id) ? id : NODE_NONE;
+        return node->kind == AST_NUMBER || ck_c_const_is_number(k, id) ? id : NODE_NONE;
     }
+}
+
+bool ck_adopts(const checker_t *k, node_id_t id, type_id_t type) {
+    return (type_is_int(type) && ck_int_literal(k, id) != NODE_NONE) ||
+           (type_is_float(type) && ck_number_literal(k, id) != NODE_NONE);
 }
 
 /*
@@ -792,7 +804,7 @@ static void set_chain_type(checker_t *k, node_id_t id, node_id_t at, type_id_t t
 }
 
 /*
- * Types the untagged integer literal expression `id` i64 for now, without
+ * Types the untagged literal expression `id` i64 or f64 for now, without
  * reporting anything, when what it stands next to is TYPE_UNKNOWN or
  * TYPE_ERROR, so the type it adopts is not known. For TYPE_UNKNOWN the
  * caller has noted ck_saw_unknown(), so the instance is checked again once it
@@ -805,15 +817,18 @@ type_id_t ck_literal_pending(checker_t *k, node_id_t id) {
     node_id_t minus = NODE_NONE;
     node_id_t at = literal_chain(k, id, &negated, &minus, &reported);
     const c_const_t *value = ck_c_const(k, at);
-    type_id_t type = reported ? TYPE_ERROR : value != nullptr ? ck_c_const_type(k, value) : TYPE_I64;
+    type_id_t type = reported           ? TYPE_ERROR
+                     : value != nullptr ? ck_c_const_type(k, value)
+                     : type_is_int_literal(k->c->ast, at) ? TYPE_I64
+                                                          : TYPE_F64;
     set_chain_type(k, id, at, type);
     return type;
 }
 
 /*
- * Checks expression `id`, for which ck_int_literal() found an untagged integer
- * literal, as integer type `type`: the value, with a minus directly on it
- * (see literal_chain()), must fit, and any minus needs a signed type.
+ * Checks expression `id`, for which ck_adopts() holds, as the number type
+ * `type`: the value, with a minus directly on it (see literal_chain()), must
+ * fit, and any minus needs a signed type.
  * Records `type` (or
  * TYPE_ERROR) for every node from `id` down to the literal and returns it.
  * A literal the resolve pass already reported is TYPE_ERROR silently.
@@ -837,11 +852,19 @@ type_id_t ck_check_literal_as(checker_t *k, node_id_t id, type_id_t type) {
                    STR_ARG(ast_node_text(ast, ast_get(ast, at)->b)), ck_tname(k, type, a));
             result = TYPE_ERROR;
         }
-    } else if (type_check_literal_as(ast, at, negated, type) != LITERAL_OK) {
+    } else {
+        literal_status_t status = type_check_literal_as(ast, at, negated, type);
         str_t text = ast_node_text(ast, at);
-        REPORT(k, at, "literal '%s%.*s' is out of range for %s", negated ? "-" : "", STR_ARG(text),
-               ck_tname(k, type, a));
-        result = TYPE_ERROR;
+        if (status == LITERAL_INEXACT) {
+            REPORT(k, at,
+                   "literal '%.*s' has no exact value in %s: with a decimal point, it stands for "
+                   "the nearest one",
+                   STR_ARG(text), ck_tname(k, type, a));
+        } else if (status != LITERAL_OK) {
+            REPORT(k, at, "literal '%s%.*s' is out of range for %s", negated ? "-" : "",
+                   STR_ARG(text), ck_tname(k, type, a));
+        }
+        result = status == LITERAL_OK ? type : TYPE_ERROR;
     }
     set_chain_type(k, id, at, result);
     return result;

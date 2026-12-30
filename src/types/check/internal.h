@@ -442,6 +442,10 @@ type_id_t ck_unify_shape_types(checker_t *k, node_id_t at, type_id_t a, type_id_
 bool ck_is_empty_list(const checker_t *k, node_id_t id);
 type_id_t ck_check_literal_as(checker_t *k, node_id_t id, type_id_t type);
 node_id_t ck_int_literal(const checker_t *k, node_id_t id);
+/* The same for any untagged number, such as `1.5` too, or a constant of a C header. */
+node_id_t ck_number_literal(const checker_t *k, node_id_t id);
+/* Whether `id` is a number that takes the type `type` when that is what stands next to it. */
+bool ck_adopts(const checker_t *k, node_id_t id, type_id_t type);
 type_id_t ck_literal_pending(checker_t *k, node_id_t id);
 type_id_t ck_check_assigned(checker_t *k, node_id_t value, type_id_t target);
 type_id_t ck_check_effect_rhs(checker_t *k, node_id_t expr_id, type_id_t hint);
@@ -510,10 +514,18 @@ op_class_t ck_binary_class(token_kind_t op);
 /* check/c.c */
 
 /*
- * What decides the type of an integer next to another one: a value has a type, a constant of a C
- * header takes that of a value, and a literal takes that of either.
+ * What decides the type of a number next to another one. Each takes the type of those before it:
+ * a value, which has a type, a constant of a C header with a decimal point, a literal with one
+ * (`1.5`), an integer constant of a C header, and an integer literal. Only integers take the type
+ * of an integer.
  */
-typedef enum : uint8_t { RANK_VALUE, RANK_C_CONST, RANK_LITERAL } literal_rank_t;
+typedef enum : uint8_t {
+    RANK_VALUE,
+    RANK_C_FLOAT,
+    RANK_DECIMAL,
+    RANK_C_CONST,
+    RANK_LITERAL,
+} literal_rank_t;
 
 literal_rank_t ck_literal_rank(const checker_t *k, node_id_t id);
 /* The type for `a` and `b`, which are both of RANK_C_CONST, next to each other. */
@@ -522,6 +534,7 @@ type_id_t ck_c_const_pair(checker_t *k, node_id_t a, node_id_t b);
 const struct c_const_t *ck_c_const(const checker_t *k, node_id_t id);
 /* Whether it is an integer, which takes the type of what is around it like a literal. */
 bool ck_c_const_is_int(const checker_t *k, node_id_t id);
+bool ck_c_const_is_number(const checker_t *k, node_id_t id);
 bool ck_c_const_fits(const checker_t *k, const struct c_const_t *value, type_id_t type);
 /* The type it has in the header. */
 type_id_t ck_c_const_type(checker_t *k, const struct c_const_t *value);

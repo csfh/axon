@@ -1,0 +1,37 @@
+; Numbers that a float has no exact value for, and variables, which take no other type.
+/ std/io
+
+$ f = <f32> 3
+$ d = 2.5
+$ n = 4
+$ small = <i32> 4
+io.print(f + 16777217)
+io.print(d + 9007199254740993)
+io.print(f + n)
+io.print(d * small)
+io.print(n + 1.5)
+io.print(small * 0.5)
+io.print(f + d)
+io.print(f + <f64> 1)
+io.print(f * 1e39)
+io.print(d + (1 + 2))
+io.print(d + "x")
+~ s = <f32> 0
+~ s = 1e300
+~ s = n
+* i: 0..d {
+  io.print(i)
+}
+* i: f..10 {
+  io.print(i)
+}
+io.print([1, 2.5])
+io.print(d + 18446744073709551615)
+io.print(d & 1)
+$ g = (x) {
+  ? x > 1 {
+    ^ 0
+  }
+  ^ x
+}
+io.print(g(f) + 0.5)

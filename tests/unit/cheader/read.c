@@ -253,6 +253,10 @@ static void test_fields(void) {
     CHECK(finds(picture, "odd", false, "only some bits"));
     CHECK(finds(box, "value", false, "does not say what is in 'things_box'"));
 
+    /* The name of a part without one says nothing about where the header is. */
+    const c_type_t *part = &table->types.items[shape->fields[2].use.type];
+    CHECK(strcmp(part->name, "things_shape::(anonymous)") == 0);
+
     CHECK(c_has_pointer(table, rect->type) && c_has_pointer(table, event->type));
     CHECK(!c_has_pointer(table, shape->type));
     uint32_t size = 0;

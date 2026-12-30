@@ -18,6 +18,7 @@ typedef enum : uint8_t {
     LITERAL_BAD_DIGIT,    /* a digit outside the radix, such as `0b2` */
     LITERAL_FLOAT_TO_INT, /* a float literal tagged with an integer type */
     LITERAL_OUT_OF_RANGE, /* the value does not fit the literal's type */
+    LITERAL_INEXACT,      /* an integer that the float type it takes has no exact value for */
 } literal_status_t;
 
 /* Decoded value of a numeric literal returned by type_eval_literal(). */
@@ -57,13 +58,17 @@ literal_status_t type_check_literal(const ast_t *ast, node_id_t id, bool negated
                                     type_id_t *type);
 
 /*
- * Checks the untagged integer literal `id` as integer type `as`, the type
- * it adopts from its context (see "Literals" in types/check.h): the value,
- * negated when `negated`, must fit `as`. For a tagged or float literal, or
- * when `as` is not an integer type, this is type_check_literal().
+ * Checks the untagged literal `id` as `as`, the type it adopts from its
+ * context (see "Literals" in types/check.h): the value, negated when
+ * `negated`, must fit `as`. An integer fits a float type that has exactly
+ * its value. For a tagged literal, a float literal with an integer type,
+ * or an `as` that is no number, this is type_check_literal().
  */
 literal_status_t type_check_literal_as(const ast_t *ast, node_id_t id, bool negated,
                                        type_id_t as);
+
+/* True when the float type `type` has exactly the value of the integer `magnitude`. */
+bool type_float_holds(type_id_t type, uint64_t magnitude);
 
 /*
  * True when node `id` is an untagged integer AST_NUMBER (decimal without `.`,
@@ -73,7 +78,7 @@ bool type_is_int_literal(const ast_t *ast, node_id_t id);
 
 /*
  * Decodes and range-checks numeric literal `id` (with `negated` and optional
- * adopted integer type `as`, or TYPE_NONE for default i64/f64). Writes the
+ * adopted type `as`, or TYPE_NONE for default i64/f64). Writes the
  * exact bit pattern (`u`) or float value (`f`) to `*out` on LITERAL_OK.
  */
 literal_status_t type_eval_literal(const ast_t *ast, node_id_t id, bool negated, type_id_t as,

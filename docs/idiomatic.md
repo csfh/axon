@@ -115,6 +115,8 @@ single function like `add = (a, b) { ^ a + b }` handles `i64` and `f64`
 without annotations.
 
 There are no implicit numeric conversions. Convert explicitly with `<T> (expr)`.
+Written numbers need no cast: they take the type of what is next to them, so
+write `x / 2` and not `x / 2.0` or `x / <f32> 2`.
 
 ```xo
 $ avg = total / <f64> (scores.len)

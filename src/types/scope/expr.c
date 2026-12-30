@@ -177,6 +177,7 @@ static void resolve_literal(resolver_t *r, node_id_t id, bool negated) {
         REPORT(r, id, "float literal '%s%.*s' cannot have integer type %s", minus, STR_ARG(text),
                name);
         break;
+    case LITERAL_INEXACT:
     case LITERAL_OUT_OF_RANGE:
         /* Its range depends on the type it adopts; the checker reports it. */
         if (type_literal_range_deferred(r->ast, id, negated)) {

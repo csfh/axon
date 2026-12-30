@@ -165,9 +165,15 @@ static bool int_fits(type_id_t type, uint64_t magnitude, bool negative) {
     return negative ? magnitude == 0 : magnitude <= max;
 }
 
+bool type_float_holds(type_id_t type, uint64_t magnitude) {
+    double value = (double)magnitude;
+    return value < 0x1p64 && (uint64_t)value == magnitude &&
+           (type == TYPE_F64 || (double)(float)value == value);
+}
+
 /*
- * type_check_literal(), with `as` (an integer type, or TYPE_NONE) in place
- * of the i64 default of an untagged integer literal. When `val` is non-NULL
+ * type_check_literal(), with `as` (a number type, or TYPE_NONE) in place of
+ * the i64 or f64 default of an untagged literal. When `val` is non-NULL
  * and the result is LITERAL_OK, writes the decoded value to `*val`.
  */
 static literal_status_t check_literal(const ast_t *ast, node_id_t id, bool negated, type_id_t as,
@@ -219,8 +225,11 @@ static literal_status_t check_literal(const ast_t *ast, node_id_t id, bool negat
             }
         }
     }
+    bool must_be_exact = false;
     if (target == TYPE_NONE) {
-        target = is_float ? TYPE_F64 : as != TYPE_NONE ? as : TYPE_I64;
+        bool takes = is_float ? type_is_float(as) : type_is_numeric(as);
+        target = takes ? as : is_float ? TYPE_F64 : TYPE_I64;
+        must_be_exact = !is_float && type_is_float(target);
     }
     /* Negating an unsigned value is the checker's type error, not a range one. */
     if (negated && !type_is_unsigned_int(target)) {
@@ -234,7 +243,7 @@ static literal_status_t check_literal(const ast_t *ast, node_id_t id, bool negat
         return LITERAL_FLOAT_TO_INT;
     }
 
-    if (type_is_float(target) && radix == 10) {
+    if (type_is_float(target) && radix == 10 && !must_be_exact) {
         double value = 0;
         literal_status_t status = parse_double(text, negative, target, &value);
         if (status != LITERAL_OK) {
@@ -274,6 +283,9 @@ static literal_status_t check_literal(const ast_t *ast, node_id_t id, bool negat
     }
     if (digits == 0) {
         return LITERAL_NO_DIGITS;
+    }
+    if (must_be_exact && (overflow || !type_float_holds(target, magnitude))) {
+        return LITERAL_INEXACT;
     }
     if (type_is_float(target)) {
         bool too_big = isinf(real) || (target == TYPE_F32 && real > (double)FLT_MAX);
@@ -327,12 +339,12 @@ literal_status_t type_check_literal(const ast_t *ast, node_id_t id, bool negated
 
 literal_status_t type_check_literal_as(const ast_t *ast, node_id_t id, bool negated,
                                        type_id_t as) {
-    return check_literal(ast, id, negated, type_is_int(as) ? as : TYPE_NONE, nullptr, nullptr);
+    return check_literal(ast, id, negated, as, nullptr, nullptr);
 }
 
 literal_status_t type_eval_literal(const ast_t *ast, node_id_t id, bool negated, type_id_t as,
                                    literal_val_t *out) {
-    return check_literal(ast, id, negated, type_is_int(as) ? as : TYPE_NONE, nullptr, out);
+    return check_literal(ast, id, negated, as, nullptr, out);
 }
 
 bool type_literal_range_deferred(const ast_t *ast, node_id_t id, bool negated) {

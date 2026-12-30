@@ -61,10 +61,10 @@ bool ck_check_comparable(checker_t *k, node_id_t at, str_t op, type_id_t type) {
 }
 
 /*
- * Checks `a` and `b`, which need the same type. An untagged integer literal on one side adopts
- * the other side's integer type (see "Literals" in types/check.h); against a side still
- * TYPE_UNKNOWN it must not decide the result, so it stays unknown. With `equality` a literal 0
- * can be a pointer of C. Returns whether one side adopted the type of the other.
+ * Checks `a` and `b`, which need the same type. An untagged literal on one side adopts the other
+ * side's number type (see "Literals" in types/check.h); against a side still TYPE_UNKNOWN an
+ * integer must not decide the result, so it stays unknown. With `equality` a literal 0 can be a
+ * pointer of C. Returns whether one side takes its type from the other.
  */
 bool ck_check_pair(checker_t *k, node_id_t a, node_id_t b, bool equality, type_id_t *left,
                    type_id_t *right) {
@@ -84,16 +84,17 @@ bool ck_check_pair(checker_t *k, node_id_t a, node_id_t b, bool equality, type_i
     bool literal_left = rank_left > rank_right;
     node_id_t literal = literal_left ? a : b;
     type_id_t other = ck_check_expr(k, literal_left ? b : a);
+    bool is_int = ck_int_literal(k, literal) != NODE_NONE;
     /* Next to an error, the type it would adopt is not known either. */
-    type_id_t own = type_is_int(other) ? ck_check_literal_as(k, literal, other)
-                    : other == TYPE_UNKNOWN || other == TYPE_ERROR
+    type_id_t own = ck_adopts(k, literal, other) ? ck_check_literal_as(k, literal, other)
+                    : (other == TYPE_UNKNOWN && is_int) || other == TYPE_ERROR
                         ? ck_literal_pending(k, literal)
-                    : type_is_c_ptr(&k->c->types, other) && equality
+                    : type_is_c_ptr(&k->c->types, other) && equality && is_int
                         ? ck_check_null(k, literal, other)
                         : ck_check_expr(k, literal);
     *left = literal_left ? own : other;
     *right = literal_left ? other : own;
-    return true;
+    return is_int || other != TYPE_UNKNOWN;
 }
 
 type_id_t ck_check_binary(checker_t *k, node_id_t id, const ast_node_t *node) {
@@ -422,7 +423,7 @@ static type_id_t call_kept(checker_t *k, node_id_t id, str_t name, type_id_t cal
     for (uint32_t i = 0; i < args.len; i++) {
         type_id_t type = k->arg_types.items[base + i];
         type_id_t want = sig != nullptr ? sig->params[i] : ck_pending_arg(k, callee, i);
-        if (sig != nullptr && ck_int_literal(k, args.items[i]) != NODE_NONE && type_is_int(want)) {
+        if (sig != nullptr && ck_adopts(k, args.items[i], want)) {
             type = ck_check_literal_as(k, args.items[i], want);
         } else if (type != want &&
                    (takes_kept || (sig != nullptr && (type_is_closure(types, want) ||

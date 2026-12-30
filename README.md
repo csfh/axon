@@ -195,7 +195,7 @@ The rules it enforces:
   -> `0`, integers -> value, anything else -> `1`, without printing).
 - A return type is inferred from the `^` values using a simple fixpoint
   pass. The first concrete `^` sets the type and every other `^` must
-  match it; untagged integer literals adopt that type (defaulting to
+  match it; untagged literals adopt that type (integers defaulting to
   `i64` if no concrete `^` decides it). If a function's return type
   still cannot be determined after the fixpoint settles (for example
   `^ f()`), it is reported once as "cannot infer" and gets an error type
@@ -226,13 +226,16 @@ The rules it enforces:
 - `#` binds a compile-time constant: a `SCREAMING_SNAKE_CASE` name and a
   value made of literals, other constants, function literals, operators,
   and casts.
-- An untagged integer literal adopts the integer type of the other
-  operand, the matched value, the `~` target, or the return type, and must
-  fit it: with `n` an `i8`, `n + 1` is fine and `n + 200` is not. A minus
-  directly on the literal is part of its value (`n + -128` fits); one
-  further out negates at run time (`-(128)` does not). Two explicit widths
-  never mix, and a width tag carries the sign (`<i32> -32`, not
-  `-<i32> 32`).
+- An untagged literal adopts the type of the other operand, the matched
+  value, the `~` target, or the return type, and must fit it: with `n` an
+  `i8`, `n + 1` is fine and `n + 200` is not. A minus directly on the literal
+  is part of its value (`n + -128` fits); one further out negates at run time
+  (`-(128)` does not). Next to a float, every literal becomes one: with `x` an
+  `f32`, `x * 2` and `x * 0.1` are fine, and so is `2.5 + 1`. An integer that
+  the float has no exact value for is an error (`x + 16777217`). A literal with
+  a decimal point never becomes an integer. Variables adopt nothing, two
+  explicit widths never mix, and a width tag carries the sign (`<i32> -32`,
+  not `-<i32> 32`).
 - A value of type unit cannot be bound or passed.
 - Named shapes (`% name { ... }`) are file-scope stack value types (copied on
   binding, assignment, argument passing, and return; no heap allocation). `@`
@@ -709,9 +712,9 @@ sqlite3.close(db)
 - **Names.** `sqlite3.close` is `sqlite3_close`, and `sqlite3.OK` is `SQLITE_OK`. The full
   name works too, and an exact name wins over a short one. Names that start with something
   else than the header does have no short one: `jpeglib.jpeg_std_error`.
-- **Numbers** have the width they have in C: `int` is `i32`, `float` is `f32`. In a call and
-  in a struct of C, a written number takes the type that C wants, so `10` is fine for a
-  `float`. A constant of a header does so everywhere. Variables need a cast.
+- **Numbers** have the width they have in C: `int` is `i32`, `float` is `f32`. A written
+  number and a constant of a header take the type that C wants, so `10` is fine for a
+  `float`. Variables need a cast.
 - **Text.** C gets a copy that ends in NUL, which is gone after the call. Text with a NUL in
   it stops the program. A `const char *` that a function returns is an option of a text:
   `none` for NULL.

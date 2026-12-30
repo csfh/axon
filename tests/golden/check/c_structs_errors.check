@@ -11,14 +11,14 @@ shape things_labeled
   ~ field after: i32
 shape things_shape
   ~ field kind: i32
-  ~ field : things_shape::(anonymous at /home/hallas/Work/csfh/xo/build/tests/c/include/things.h:162:5)
-  ~ field : things_shape::(anonymous at /home/hallas/Work/csfh/xo/build/tests/c/include/things.h:169:5)
-shape things_shape::(anonymous at /home/hallas/Work/csfh/xo/build/tests/c/include/things.h:162:5)
-  ~ field : things_shape::(anonymous at /home/hallas/Work/csfh/xo/build/tests/c/include/things.h:162:5)
-shape things_shape::(anonymous at /home/hallas/Work/csfh/xo/build/tests/c/include/things.h:169:5)
+  ~ field : things_shape::(anonymous)
+  ~ field : things_shape::(anonymous)
+shape things_shape::(anonymous)
+  ~ field : things_shape::(anonymous)
+shape things_shape::(anonymous)
   ~ field red: i8
   ~ field green: i8
-shape things_shape::(anonymous union)::(anonymous at /home/hallas/Work/csfh/xo/build/tests/c/include/things.h:164:9)
+shape things_shape::(anonymous union)::(anonymous)
   ~ field w: f32
   ~ field h: f32
 shape things_rect

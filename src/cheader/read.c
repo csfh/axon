@@ -239,6 +239,49 @@ static const char *NUMBER_NAMES[] = {
     [TYPE_F32] = "f32",    [TYPE_F64] = "f64",
 };
 
+/* The length of `:12:5)` at the start of `text`, or 0. */
+static size_t place_end(const char *text) {
+    size_t at = 0;
+    for (int i = 0; i < 2; i++) {
+        size_t digits = strspn(text + at + (text[at] == ':'), "0123456789");
+        if (text[at] != ':' || digits == 0) {
+            return 0;
+        }
+        at += 1 + digits;
+    }
+    return text[at] == ')' ? at + 1 : 0;
+}
+
+/*
+ * The name of a type for messages. That of one without a name has the file and the line in it,
+ * `(anonymous at /usr/include/a.h:12:5)`, which differ from one computer to the next.
+ */
+static const char *shown_name(reader_t *r, const char *name) {
+    static const char MARK[] = " at ";
+    char *copy = arena_alloc(r->table->arena, strlen(name) + 1);
+    if (copy == nullptr) {
+        set_oom(r);
+        return name;
+    }
+    size_t len = 0;
+    for (const char *c = name; *c != '\0';) {
+        if (strncmp(c, MARK, sizeof MARK - 1) == 0) {
+            const char *end = c;
+            while (*end != '\0' && place_end(end) == 0) {
+                end++;
+            }
+            if (*end != '\0') {
+                copy[len++] = ')';
+                c = end + place_end(end);
+                continue;
+            }
+        }
+        copy[len++] = *c++;
+    }
+    copy[len] = '\0';
+    return copy;
+}
+
 /* What xo has no type for. */
 static c_type_id_t other_type(reader_t *r, cx_type_t type) {
     long long size = r->cx->Type_getSizeOf(type);
@@ -248,7 +291,7 @@ static c_type_id_t other_type(reader_t *r, cx_type_t type) {
         .kind = C_OTHER,
         .size = size > 0 && size < UINT32_MAX ? (uint32_t)size : 0,
         .align = align > 0 && align < UINT32_MAX ? (uint32_t)align : 0,
-        .name = name.ptr,
+        .name = shown_name(r, name.ptr),
     };
     return intern(r->table, c_fmt(r->table, "?%s", name.ptr), other);
 }
@@ -266,7 +309,7 @@ static c_type_id_t record_type(reader_t *r, cx_type_t type) {
     }
     uint32_t index = (uint32_t)(uintptr_t)map_get(&table->record_ids, name);
     if (index == 0) {
-        c_record_t record = {.name = name};
+        c_record_t record = {.name = str_from_cstr(shown_name(r, name.ptr))};
         if (!array_push(table->arena, &table->records, record) ||
             !map_put(&table->record_ids, name, (void *)(uintptr_t)table->records.len)) {
             set_oom(r);
@@ -283,7 +326,7 @@ static c_type_id_t record_type(reader_t *r, cx_type_t type) {
         record->align = (uint32_t)r->cx->Type_getAlignOf(type);
         record->is_union = r->cx->getTypeDeclaration(type).kind == CX_UNION;
     }
-    c_type_t made = {.kind = C_RECORD, .of = index, .name = name.ptr};
+    c_type_t made = {.kind = C_RECORD, .of = index, .name = record->name.ptr};
     record->type = intern(table, c_fmt(table, "s%" PRIu32, index), made);
     return record->type;
 }

@@ -1,0 +1,79 @@
+; A written number takes the type of the float next to it, and of what it is put in.
+/ std/io
+/ std/collections/map
+
+# HALF = <f32> 1 / 2
+# WIDE = 2 * HALF + 1.5
+# TURNS = 3 - 0.5
+# DOWN = -4 * HALF
+# BIG = HALF > 0 && 1 < TURNS
+
+% ball {
+  ~ x = <f32> 0
+  ~ speed = 1.0
+}
+# START = ball{ x: 3, speed: 2 }
+
+$ half = (x) {
+  ^ x / 2
+}
+$ sign = (x) {
+  ? x > 0 {
+    ^ 1
+  }
+  ? x == 0 {
+    ^ 0
+  }
+  ^ x / x * -1
+}
+$ sum = (xs) {
+  ~ total = xs[0]
+  ~ total = 0
+  * x: xs {
+    ~ total = total + x
+  }
+  ^ total
+}
+$ safe = (x) {
+  ? x == 0 {
+    ! 'zero'
+  }
+  ^ 1 / x
+}
+
+$ f = <f32> 3
+$ d = 2.5
+io.print("{f + 1} {1 + f} {f - 1.5} {f * 0.1} {f / 2} {f * -(2)} {f - -4} {0x10 * f} {1_000 + f}")
+io.print("{d + 1} {1 - d} {d * 2} {2 * 1.5} {1.5 + 2} {d == 2} {2 < d} {f >= 3} {f != 3}")
+io.print("{half(f)} {half(5.0)} {half(7)} {sign(<f32> -3)} {sign(0.0)} {sign(2.5)} {sign(-7)}")
+io.print("{HALF} {WIDE} {TURNS} {DOWN} {BIG} {START}")
+io.print("{sum([<f32> 1, 2, 3.5])} {sum([1.5, 2])} {sum([1, 2])}")
+~ b = ball{ x: 1 }
+~ b.x = b.x * 2 + 1
+~ b.speed = 3
+io.print("{b} {b.speed / 2}")
+~ xs = [<f32> 1]
+~ xs[] = 2
+~ xs[0] = 7
+io.print(xs)
+$ m = map.make()
+m.put('a', 1.5)
+m.put('b', 2)
+io.print(m.get('b'))
+~ pair = (f, 1)
+~ pair = (f * 4, 2)
+io.print(pair)
+| safe(4.0) {
+  $ v {
+    io.print(v)
+  }
+  ! e {
+    io.print(e)
+  }
+}
+io.print("{f * 9007199254740992} {d + 9223372036854775808}")
+~ kept = half
+~ kept = (x) {
+  ^ x * 3 + 0.5
+}
+io.print(kept(2.0))

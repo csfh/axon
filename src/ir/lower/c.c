@@ -269,29 +269,13 @@ static bool is_written_int(const lower_t *l, node_id_t id) {
 }
 
 ir_val_t lw_lower_c_field_const(lower_t *l, node_id_t id, type_id_t want, type_id_t *type) {
-    const ast_t *ast = l->check->ast;
-    const ast_node_t *node = ast_get(ast, id);
+    const ast_node_t *node = ast_get(l->check->ast, id);
     if (node->kind == AST_GROUP) {
         return lw_lower_c_field_const(l, node->a, want, type);
     }
     *type = want;
-    node_id_t lit = NODE_NONE;
-    bool is_minus = node->kind == AST_UNARY && node->op == TOK_MINUS;
     if (type_is_c_ptr(&l->check->types, want) && node->kind == AST_NUMBER) {
         return lw_emit_zero(l, want);
-    }
-    if (type_is_float(want)) {
-        if (lw_c_const(l, id) != nullptr) {
-            return lw_lower_c_const(l, lw_c_const(l, id), want);
-        }
-        if (node->kind == AST_NUMBER || lw_is_negated_number(ast, id, &lit)) {
-            return lw_lower_literal(l, lit != NODE_NONE ? lit : id, lit != NODE_NONE, want);
-        }
-        if (is_minus) {
-            ir_val_t v = lw_lower_c_field_const(l, node->a, want, type);
-            return l->oom || l->error != nullptr ? IR_VAL_NONE
-                                                 : lw_emit_unop(l, TOK_MINUS, *type, v);
-        }
     }
     if (type_is_int(want) && node->kind == AST_BINARY && is_written_int(l, id)) {
         type_id_t part = TYPE_NONE;
@@ -301,5 +285,5 @@ ir_val_t lw_lower_c_field_const(lower_t *l, node_id_t id, type_id_t want, type_i
                    ? IR_VAL_NONE
                    : lw_emit_binop(l, (token_kind_t)node->op, want, want, left, right);
     }
-    return lw_lower_const_expr(l, id, type_is_int(want) ? want : TYPE_NONE, type);
+    return lw_lower_const_expr(l, id, want, type);
 }
