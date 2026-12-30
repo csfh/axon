@@ -499,3 +499,59 @@ void xo_rc_release(void *payload) {
     }
 }
 
+/*
+ * A block for a string that grows has room at its end, and the very last word tells how many
+ * bytes are in use. A string that ends right there can be continued even if others have it too:
+ * they do not look behind their own end. The first one to do so gets the place, and a string
+ * that ends before it has to be copied. Such a block is known by its drop function.
+ */
+static void drop_growing(void *) {}
+
+static _Atomic size_t *used_of(const xo_rc_header_t *hdr) {
+    uintptr_t end = (uintptr_t)hdr->raw_alloc + hdr->alloc_size - sizeof(size_t);
+    return (_Atomic size_t *)(end & ~(uintptr_t)(alignof(size_t) - 1));
+}
+
+/* What a growing block needs for `room` bytes. */
+static size_t with_used(size_t room) {
+    return room <= SIZE_MAX - 2 * sizeof(size_t) ? room + 2 * sizeof(size_t) : SIZE_MAX;
+}
+
+char *xo_rc_alloc_growing(size_t used, size_t room) {
+    char *payload = xo_rc_alloc(with_used(room), 1, drop_growing);
+    atomic_init(used_of((const xo_rc_header_t *)(const void *)payload - 1), used);
+    return payload;
+}
+
+char *xo_rc_grow(void *payload, size_t len, size_t total, bool takes) {
+    xo_rc_header_t *hdr = (xo_rc_header_t *)payload - 1;
+    bool growing = hdr->drop_fn == drop_growing;
+    if (!growing && (!takes || hdr->drop_fn != nullptr)) {
+        return nullptr;
+    }
+    const char *end = growing ? (const char *)used_of(hdr)
+                              : (const char *)hdr->raw_alloc + hdr->alloc_size;
+    size_t room = (size_t)(end - (const char *)payload);
+    /* The one who gave up the last other count is done with it: acquire what was done. */
+    if (takes && atomic_load_explicit(&hdr->count, memory_order_acquire) == 1) {
+        if (total > room) {
+            size_t size = total / 2 < room ? 2 * room : total;
+            payload = xo_rc_resize(payload, growing ? with_used(size) : size);
+        }
+        if (growing) {
+            hdr = (xo_rc_header_t *)payload - 1;
+            atomic_store_explicit(used_of(hdr), total, memory_order_relaxed);
+        }
+        return payload;
+    }
+    if (!growing || total > room ||
+        !atomic_compare_exchange_strong_explicit(used_of(hdr), &len, total, memory_order_relaxed,
+                                                 memory_order_relaxed)) {
+        return nullptr;
+    }
+    if (!takes) {
+        xo_rc_retain(payload);
+    }
+    return payload;
+}
+

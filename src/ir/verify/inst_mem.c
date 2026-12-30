@@ -376,8 +376,8 @@ bool ir_verify_inst_mem(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t
     }
     case IR_STR_SLICE: {
         const result_sig_t *rs = type_result_sig(mod->types, in->type);
-        if (rs == nullptr || rs->ok != TYPE_STR || rs->err != TYPE_STR ||
-            !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->str_slice.str, TYPE_STR,
+        if (rs == nullptr || !type_is_str_like(rs->ok) || rs->err != TYPE_STR ||
+            !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->str_slice.str, rs->ok,
                                      diags, "str.slice str") ||
             !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->str_slice.start, TYPE_I64,
                                      diags, "str.slice start") ||
@@ -408,12 +408,12 @@ bool ir_verify_inst_mem(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t
         break;
     }
     case IR_STR_JOIN: {
-        if (in->type != TYPE_STR || !type_is_list(mod->types, in->aux_type) ||
-            type_list_elem(mod->types, in->aux_type) != TYPE_STR ||
+        if (!type_is_str_like(in->type) || !type_is_list(mod->types, in->aux_type) ||
+            type_list_elem(mod->types, in->aux_type) != in->type ||
             !ir_verify_alloc_placement(in->str_alloc.kind, in->str_alloc.scope_id) ||
             !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->str_alloc.a, in->aux_type,
                                      diags, "str.join parts") ||
-            !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->str_alloc.b, TYPE_STR, diags,
+            !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->str_alloc.b, in->type, diags,
                                      "str.join sep")) {
             *ok = false;
         }

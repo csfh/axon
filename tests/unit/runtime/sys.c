@@ -113,6 +113,40 @@ static void test_long_input(void) {
     xo_rc_release(text.owner);
 }
 
+/* Texts of all sizes come whole, from the place that a redirected file is at, and hold no more
+ * memory than they need. */
+static void test_input_sizes(void) {
+    static char bytes[200000];
+    for (size_t i = 0; i < sizeof bytes; i++) {
+        bytes[i] = (char)('a' + i % 23);
+    }
+    int saved = dup(STDIN_FILENO);
+    REQUIRE(saved >= 0);
+    const size_t sizes[] = {0, 1, 4095, 4096, 4097, 65535, 65536, 65537, 69632, 131072, 200000};
+    for (size_t k = 0; k < sizeof sizes / sizeof *sizes; k++) {
+        for (size_t skip = 0; skip <= sizes[k]; skip += sizes[k] / 2 + 1) {
+            char path[] = "/tmp/xo_sys_XXXXXX";
+            int fd = mkstemp(path);
+            REQUIRE(fd >= 0);
+            unlink(path);
+            REQUIRE(write(fd, bytes, sizes[k]) == (ssize_t)sizes[k]);
+            REQUIRE(lseek(fd, (off_t)skip, SEEK_SET) == (off_t)skip);
+            REQUIRE(dup2(fd, STDIN_FILENO) == STDIN_FILENO);
+            close(fd);
+            size_t before = xo_rt_mem_live();
+            xo_str_t text = {0};
+            size_t len = sizes[k] - skip;
+            CHECK(xo_io_read(&text) == 1 && text.len == (int64_t)len);
+            CHECK(len == 0 || memcmp(text.ptr, bytes + skip, len) == 0);
+            CHECK(xo_rt_mem_live() - before <= len + len / 4 + 128);
+            xo_rc_release(text.owner);
+            CHECK(xo_rt_mem_live() == before);
+        }
+    }
+    REQUIRE(dup2(saved, STDIN_FILENO) == STDIN_FILENO);
+    close(saved);
+}
+
 static void test_find_and_count(void) {
     const char *t = "abcabc";
     CHECK(xo_str_find(t, 6, "ca", 2, 0) == 2);
@@ -120,6 +154,11 @@ static void test_find_and_count(void) {
     CHECK(xo_str_find(t, 6, "abc", 3, 4) == -1);
     CHECK(xo_str_find(t, 6, "", 0, 6) == 6);
     CHECK(xo_str_find(t, 6, "a", 1, 7) == -1);
+    CHECK(xo_str_at(t, 6, "ca", 2, 2) == 1 && xo_str_at(t, 6, "ca", 2, 3) == 0);
+    CHECK(xo_str_at(t, 6, "abcabc", 6, 0) == 1 && xo_str_at(t, 6, "abcabcd", 7, 0) == 0);
+    CHECK(xo_str_at(t, 6, "abcabcd", 7, -1) == 0 && xo_str_at(t, 6, "bcd", 3, 4) == 0);
+    CHECK(xo_str_at(t, 6, "", 0, 6) == 1 && xo_str_at(t, 6, "", 0, 7) == 0);
+    CHECK(xo_str_at("", 0, "", 0, 0) == 1);
     CHECK(xo_str_find_byte(t, 6, 'c', 3) == 5);
     CHECK(xo_str_find_byte(t, 6, 'c', 6) == -1);
     CHECK(xo_str_find_byte(t, 6, 'a', -4) == 0);
@@ -137,6 +176,7 @@ int main(void) {
     RUN(test_read_limits_and_errors);
     RUN(test_kinds);
     RUN(test_long_input);
+    RUN(test_input_sizes);
     RUN(test_find_and_count);
     return test_failures != 0;
 }

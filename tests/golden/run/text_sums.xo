@@ -1,0 +1,58 @@
+; A sum of texts is one string from the start, also with interpolated ones inside.
+/ std/io
+/ std/regex
+/ std/str
+
+$ a = 'one'
+$ n = 2
+$ note = (s) {
+  io.print("note {s}")
+  ^ s
+}
+io.print(a + ', ' + "{n}{a}" + (a + "<{a + '!'}>") + '')
+io.print("{note('x') + note('y')}{note('z')}" + note('w') + "{n + 1}")
+io.print("{a}" + '')
+io.print("{'' + ''}|{a}|")
+
+; Texts of other types are written as they are in bytes, and in quotes in a str.
+$ raw = b"\x00\xff"
+$ more = raw + b"{a}{raw}" + b"-"
+io.print(more)
+io.print("{more}" + a + "{more.len}")
+$ path = p"tmp/{a}"
+io.print("{path}" + '/' + a)
+
+; What a string is added to may be in the sum again.
+% box {
+  ~ text = 'b'
+}
+~ b = box{}
+~ xs = ['x', 'y']
+~ s = 's'
+* i: 0..3 {
+  $ was = s
+  ~ s = s + ',' + s + "{i}"
+  ~ b.text = b.text + '-' + b.text + str.cut(b.text, 0, 1)
+  ~ xs[0] = xs[0] + xs[1] + xs[0]
+  ~ xs[1] = "{xs[1]}{xs[0]}" + was
+}
+io.print(s)
+io.print(b.text)
+io.print(xs)
+
+; Many times: each of these copied the whole text in each round.
+~ long = ''
+* i: 0..200000 {
+  ~ long = long + "{i}" + ', ' + a + "\n"
+}
+io.print(long.len)
+$ marks = str.repeat('a.b*', 100000)
+io.print(regex.escape(marks).len)
+| regex.compile('(\w)\.(\w)', '') {
+  $ re {
+    io.print(regex.replace(re, marks, '$2.$1').len)
+  }
+  ! e {
+    io.print(e)
+  }
+}

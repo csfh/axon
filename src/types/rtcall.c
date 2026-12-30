@@ -17,10 +17,10 @@ static const rtcall_t rtcalls[] = {
     {"io_read", "xo_io_read", RTCALL_RES_STR, 0, {}},
     {"io_write", "xo_io_write", RTCALL_UNIT, 4, {TYPE_I64, TYPE_STR, TYPE_I64, TYPE_I64}},
     {"io_is_tty", "xo_io_is_tty", RTCALL_I64, 1, {TYPE_I64}},
-    {"str_find", "xo_str_find", RTCALL_I64, 3, {TYPE_STR, TYPE_STR, TYPE_I64}},
-    {"str_find_byte", "xo_str_find_byte", RTCALL_I64, 3, {TYPE_STR, TYPE_I64, TYPE_I64}},
+    {"str_find", "xo_str_find", RTCALL_I64, 3, {RTCALL_ARG_TEXT, RTCALL_ARG_TEXT, TYPE_I64}},
+    {"str_find_byte", "xo_str_find_byte", RTCALL_I64, 3, {RTCALL_ARG_TEXT, TYPE_UI8, TYPE_I64}},
     {"str_count_byte", "xo_str_count_byte", RTCALL_I64, 4,
-     {TYPE_STR, TYPE_I64, TYPE_I64, TYPE_I64}},
+     {RTCALL_ARG_TEXT, TYPE_UI8, TYPE_I64, TYPE_I64}},
     {"fs_real", "xo_fs_real", RTCALL_RES_STR, 1, {TYPE_STR}},
     {"regex_compile", "xo_regex_compile", RTCALL_RES_STR, 2, {TYPE_STR, TYPE_STR}},
     {"regex_names", "xo_regex_names", RTCALL_LIST, 1, {TYPE_STR}},
@@ -31,15 +31,15 @@ static const rtcall_t rtcalls[] = {
      {TYPE_STR, TYPE_STR, TYPE_I64, TYPE_I64, TYPE_I64}},
     {"os_run", "xo_os_run", RTCALL_RES_STR, 2, {TYPE_STR, TYPE_STR}},
     {"fs_stat", "xo_fs_stat", RTCALL_INTS, 1, {TYPE_STR}},
-    {"str_cut", "xo_str_cut", RTCALL_RES_STR, 3, {TYPE_STR, TYPE_I64, TYPE_I64}},
+    {"str_cut", "xo_str_cut", RTCALL_TEXT, 3, {RTCALL_ARG_TEXT, TYPE_I64, TYPE_I64}},
     {"str_decode", "xo_str_decode", RTCALL_RES_STR, 2, {TYPE_STR, TYPE_STR}},
     {"now_ns", "xo_time_ns", RTCALL_I64, 0, {}},
-    {"str_of_byte", "xo_str_of_byte", RTCALL_RES_STR, 1, {TYPE_I64}},
+    {"str_of_byte", "xo_str_of_byte", RTCALL_RES_STR, 1, {TYPE_UI8}},
     {"fs_map", "xo_fs_map", RTCALL_RES_STR, 1, {TYPE_STR}},
     {"io_read_lines", "xo_io_read_lines", RTCALL_RES_STR, 0, {}},
     {"io_hold", "xo_io_hold", RTCALL_UNIT, 0, {}},
     {"io_held", "xo_io_held", RTCALL_LIST, 0, {}},
-    {"str_find_last_byte", "xo_str_find_last_byte", RTCALL_I64, 3, {TYPE_STR, TYPE_I64, TYPE_I64}},
+    {"str_find_last_byte", "xo_str_find_last_byte", RTCALL_I64, 3, {RTCALL_ARG_TEXT, TYPE_UI8, TYPE_I64}},
     {"os_limit_threads", "xo_os_limit_threads", RTCALL_UNIT, 1, {TYPE_I64}},
     {"fs_write", "xo_fs_write", RTCALL_RES_UNIT, 2, {TYPE_STR, TYPE_STR}},
     {"fs_append", "xo_fs_append", RTCALL_RES_UNIT, 2, {TYPE_STR, TYPE_STR}},
@@ -80,6 +80,7 @@ static const rtcall_t rtcalls[] = {
     {"http_answer", "xo_http_answer", RTCALL_UNIT, 4, {TYPE_STR, TYPE_I64, TYPE_STR, TYPE_STR}},
     {"c_text", "xo_c_text", RTCALL_OPT_STR, 1, {RTCALL_ARG_PTR}},
     {"c_bytes", "xo_c_bytes", RTCALL_BYTES, 2, {RTCALL_ARG_PTR, TYPE_I64}},
+    {"str_at", "xo_str_at", RTCALL_I64, 3, {RTCALL_ARG_TEXT, RTCALL_ARG_TEXT, TYPE_I64}},
 };
 
 static constexpr uint32_t NRTCALLS = sizeof rtcalls / sizeof rtcalls[0];
@@ -95,6 +96,11 @@ uint32_t rtcall_find(str_t name) {
 
 const rtcall_t *rtcall_get(uint32_t id) {
     return id < NRTCALLS ? &rtcalls[id] : nullptr;
+}
+
+bool rtcall_is_pure(const rtcall_t *call) {
+    return strcmp(call->name, "str_find") == 0 || strcmp(call->name, "str_at") == 0 ||
+           strcmp(call->name, "str_cut") == 0;
 }
 
 bool rtcall_shares_files(const rtcall_t *call) {
@@ -129,6 +135,8 @@ type_id_t rtcall_type(type_table_t *types, const rtcall_t *call) {
         return type_option(types, TYPE_STR);
     case RTCALL_BYTES:
         return TYPE_BYTES;
+    case RTCALL_TEXT: /* unless the argument is bytes */
+        return TYPE_STR;
     case RTCALL_RES_STR:
         break;
     }
@@ -138,6 +146,9 @@ type_id_t rtcall_type(type_table_t *types, const rtcall_t *call) {
 bool rtcall_returns(const type_table_t *types, const rtcall_t *call, type_id_t type) {
     if (call->ret == RTCALL_UNIT || call->ret == RTCALL_I64) {
         return type == (call->ret == RTCALL_UNIT ? TYPE_UNIT : TYPE_I64);
+    }
+    if (call->ret == RTCALL_TEXT) {
+        return type_is_str_like(type);
     }
     if (call->ret == RTCALL_BYTES || call->ret == RTCALL_OPT_STR) {
         return type == (call->ret == RTCALL_BYTES ? TYPE_BYTES : type_find_option(types, TYPE_STR));

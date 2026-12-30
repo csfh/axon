@@ -242,7 +242,7 @@ $ backward = (t, end_byte, from, n, start) {
       io.write(.line_end)
       ^
     }
-    ? end < t.len && <i64> (t[end]) == .end_byte && !.only {
+    ? end < t.len && t[end] == .end_byte && !.only {
       ? .color {
         .text(t, from, end, spans, first, last)
         ~ from = end
@@ -561,7 +561,7 @@ $ unescape = (text) {
     }
     $ n = util.from_hex(str.cut(text, i + 2, i + 4))
     ? code == '\x' && i + 4 <= text.len && n < 256 {
-      ~ part = str.of_byte(n)
+      ~ part = str.of_byte(<ui8> n)
       ~ size = 4
     }
     ~ out = out + part

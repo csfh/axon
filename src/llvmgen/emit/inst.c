@@ -349,14 +349,10 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
         (void)lg_emit_heap_inst(g, fn, in, &out);
         break;
     case IR_RETAIN:
-        lg_emit_rc_op_raw(g->ctx, g->mod, g->builder, g->ir->types, g->ir->shapes,
-                          g->ir->shape_field_types,
-                          in->aux_type, g->vals[in->unop.operand], true);
+        lg_emit_rc_op(g, in->aux_type, g->vals[in->unop.operand], true);
         return;
     case IR_RELEASE:
-        lg_emit_rc_op_raw(g->ctx, g->mod, g->builder, g->ir->types, g->ir->shapes,
-                          g->ir->shape_field_types,
-                          in->aux_type, g->vals[in->unop.operand], false);
+        lg_emit_rc_op(g, in->aux_type, g->vals[in->unop.operand], false);
         return;
     case IR_RELEASE_SLOT: {
         LLVMValueRef slot_ptr = g->slots[in->slot_op.slot];
@@ -365,9 +361,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
             LLVMTypeRef sty = lg_llvm_type_of(g, in->aux_type);
             if ((in->flags & IR_F_MOVED) == 0) {
                 LLVMValueRef old = LLVMBuildLoad2(g->builder, sty, slot_ptr, "old");
-                lg_emit_rc_op_raw(g->ctx, g->mod, g->builder, g->ir->types, g->ir->shapes,
-                                  g->ir->shape_field_types,
-                                  in->aux_type, old, false);
+                lg_emit_rc_op(g, in->aux_type, old, false);
             }
             LLVMBuildStore(g->builder, LLVMConstNull(sty), slot_ptr);
         }
@@ -449,12 +443,10 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
             ptr = LLVMBuildStructGEP2(g->builder, g->shape_types[sid], ptr, fi, "fgep");
             cur_ty = ir_field_type(g->ir, sid, fi);
         }
-        if (ir_type_is_rc_capable(g->ir, cur_ty)) {
+        if ((in->flags & IR_F_MOVED) == 0 && ir_type_is_rc_capable(g->ir, cur_ty)) {
             LLVMTypeRef fty = lg_llvm_type_of(g, cur_ty);
             LLVMValueRef old = LLVMBuildLoad2(g->builder, fty, ptr, "oldf");
-            lg_emit_rc_op_raw(g->ctx, g->mod, g->builder, g->ir->types, g->ir->shapes,
-                              g->ir->shape_field_types,
-                              cur_ty, old, false);
+            lg_emit_rc_op(g, cur_ty, old, false);
         }
         LLVMBuildStore(g->builder, g->vals[in->field_set.val], ptr);
         return;

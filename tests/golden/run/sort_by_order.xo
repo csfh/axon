@@ -1,0 +1,33 @@
+; sort_by keeps what is equal in the order it had, for all sizes and orders.
+/ std/collection
+/ std/io
+
+~ x = 7
+~ wrong = 0
+* size: 0..70 {
+  * kind: 0..3 {
+    ~ xs = [(0, 0)]
+    * i: 1..size {
+      ~ x = (x * 1103515245 + 12345) % 2147483648
+      $ key = [x / 1000 % 9, i / 7, -i, 5]
+      ~ xs[] = (key[kind], i)
+    }
+    $ out = collection.from(xs).sort_by((a, b) {
+      ^ a.0 < b.0
+    }).items
+    ? out.len != xs.len {
+      ~ wrong = wrong + 1
+    }
+    * i: 1..out.len - 1 {
+      $ a = out[i - 1]
+      $ b = out[i]
+      ? a.0 > b.0 || a.0 == b.0 && a.1 >= b.1 {
+        ~ wrong = wrong + 1
+      }
+    }
+  }
+}
+io.print(wrong)
+io.print(collection.from([3, 1, 2]).sort_by((a, b) {
+  ^ a > b
+}).items)

@@ -57,6 +57,13 @@ $ sorted = (xs, less) {
     ~ runs[] = x
   }
   $ n = runs.len
+  ~ ordered = 1
+  * ordered < n && !less(runs[ordered], runs[ordered - 1]) {
+    ~ ordered = ordered + 1
+  }
+  ? ordered >= n {
+    ^ runs
+  }
   ~ width = 1
   * width < n {
     ~ to = empty_like(xs)
@@ -72,16 +79,22 @@ $ sorted = (xs, less) {
       }
       ~ i = start
       ~ k = mid
+      ; Runs that are in order already are taken as one, and not compared any further.
+      ? k < end && !less(runs[k], runs[k - 1]) {
+        ~ mid = end
+        ~ k = end
+      }
       * i < mid || k < end {
         ; On a tie the left one goes first, which keeps the sort stable.
-        ? i < mid && (k >= end || !less(runs[k], runs[i])) {
-          ~ to[] = runs[i]
-          ~ i = i + 1
-        }
-        : {
-          ~ to[] = runs[k]
+        ~ at = i
+        ? k < end && (i >= mid || less(runs[k], runs[i])) {
+          ~ at = k
           ~ k = k + 1
         }
+        : {
+          ~ i = i + 1
+        }
+        ~ to[] = runs[at]
       }
       ~ start = end
     }

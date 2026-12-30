@@ -77,10 +77,10 @@ typedef enum : uint8_t {
      *   - `IR_STR_BUILD`: allocates a new string from literal/hole parts (also `+`).
      *   - `IR_STR_LEN`: byte length of a `str` (`i64`).
      *   - `IR_STR_GET`: bounds-checked byte read `s[i]` (`ui8`).
-     *   - `IR_STR_SLICE`: UTF-8-validated half-open slice `result(str, str)` sharing owner.
+     *   - `IR_STR_SLICE`: half-open slice `result(str, str)` sharing owner, UTF-8-validated; or of `bytes`.
      *   - `IR_STR_CASE`: ASCII `to_lower` (subop 0) / `to_upper` (subop 1), region/RC.
      *   - `IR_STR_REPEAT`: linear-time `repeat(s, n)`, region/RC.
-     *   - `IR_STR_JOIN`: single-pass `join(parts, sep)`, region/RC.
+     *   - `IR_STR_JOIN`: single-pass `join(parts, sep)`, region/RC, also of `bytes`.
      *   - `IR_STR_PARSE_INT` / `IR_STR_PARSE_FLOAT`: strict numeric parse to `result`.
      */
     IR_STR_BUILD,
@@ -232,6 +232,8 @@ enum : uint8_t {
     IR_F_STDERR = 1u << 1,       /* IR_PRINT: report unhandled error payload to stderr */
     IR_F_JOIN_DISCARD = 1u << 2, /* IR_JOIN_FRAME_EXIT: wait for children, discard child errors */
     IR_F_MOVED = 1u << 3,        /* IR_RELEASE_SLOT: a value took the count; only clear the slot */
+                                 /* IR_STR_BUILD: takes the count of its first part */
+                                 /* IR_{FIELD,LIST}_SET: the new value took the count of the old one */
     IR_F_BY_ADDRESS = 1u << 4,   /* IR_BINOP `==` on lists: the same list, not equal ones */
     IR_F_COPY_MORE = 1u << 5,    /* IR_COPY: the next in the block is for the same task */
     IR_F_COPY_IN_TURN = 1u << 6, /* IR_COPY: only copy in a turn with a sync value */

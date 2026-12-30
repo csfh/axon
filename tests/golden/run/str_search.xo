@@ -1,0 +1,31 @@
+; std/str: searching, splitting, and replacing.
+/ std/io
+/ std/str
+
+* p: [('hello', 'll'), ('hello', ''), ('', ''), ('', 'a'), ('a', 'ab'), ('hello', 'lo!'), ('aab', 'ab')] {
+  io.print(str.contains(p.0, p.1))
+}
+io.print(str.contains(b'hello world', b'lo w'))
+io.print((str.starts_with(b'hello', b'he'), str.ends_with(b'hello', b'he'), str.ends_with('lo', 'hello')))
+
+; Contracts may use them.
+$ host = (address) [
+  ? str.contains(address, '@') && str.trim(address) == address,
+  ? !str.starts_with(address, '@') && !str.ends_with(address, '@')
+] {
+  ^ str.split(address, '@')[1]
+}
+io.print(host('ada@example.com'))
+
+* p: [('a,b,,c,', ','), ('', ','), ('abc', ''), ('aaa', 'aa'), ('a, b, c', ', '), ('abc', 'abcd')] {
+  io.print(str.split(p.0, p.1))
+}
+io.print(str.replace('a-b-a', 'a', 'XX'))
+io.print(str.replace('aaa', 'aa', 'b'))
+io.print(str.replace('hi', '', 'x'))
+
+; A search that starts well at each byte.
+$ many = str.repeat('a', 1000000)
+$ almost = "{str.repeat('a', 10000)}b"
+io.print(str.contains(many, almost))
+io.print(str.split(many, almost).len)

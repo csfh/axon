@@ -9,6 +9,7 @@
  */
 
 #include "smt/internal.h"
+#include "types/rtcall.h"
 
 #include <string.h>
 
@@ -571,7 +572,8 @@ bool smt_analyze_effects(smt_program_t *prog) {
                     return false;
                 }
                 fx->reads_heap = fx->reads_heap || reads_heap(mod, in);
-                fx->nondet = fx->nondet || in->op == IR_NOW_MS || in->op == IR_RTCALL ||
+                fx->nondet = fx->nondet || in->op == IR_NOW_MS ||
+                             (in->op == IR_RTCALL && !rtcall_is_pure(rtcall_get(in->rtcall.id))) ||
                              in->op == IR_CCALL || in->op == IR_C_LOAD ||
                              in->op == IR_CALL_INDIRECT || in->op == IR_SPAWN ||
                              in->op == IR_SYNC || in->op == IR_JOIN ||

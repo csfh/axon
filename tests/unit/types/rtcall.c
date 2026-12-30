@@ -19,12 +19,15 @@ static void test_rows(void) {
         CHECK(rtcall_find((str_t){.ptr = call->name, .len = strlen(call->name)}) == n);
         for (uint32_t i = 0; i < call->nargs; i++) {
             CHECK(call->args[i] == TYPE_STR || call->args[i] == TYPE_I64 ||
+                  call->args[i] == TYPE_UI8 ||
                   call->args[i] == TYPE_DURATION || call->args[i] == RTCALL_ARG_INTS ||
-                  call->args[i] == RTCALL_ARG_PTR);
+                  call->args[i] == RTCALL_ARG_PTR || call->args[i] == RTCALL_ARG_TEXT);
         }
         n++;
     }
     CHECK(n > 0);
+    CHECK(rtcall_is_pure(rtcall_get(rtcall_find(STR("str_find")))));
+    CHECK(!rtcall_is_pure(rtcall_get(rtcall_find(STR("fs_read")))));
 }
 
 static void test_types_agree(void) {

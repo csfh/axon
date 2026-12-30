@@ -33,6 +33,14 @@ void *xo_heap_resize(void *at, size_t old_size, size_t size);
 void xo_heap_leave(void);
 
 void *xo_rc_resize(void *payload, size_t size);
+/* A block for a string of `used` bytes that is likely to grow, with room for `room`. */
+char *xo_rc_alloc_growing(size_t used, size_t room);
+/*
+ * Lets the string of `len` bytes at `payload`, the start of its block, grow to `total`. Returns
+ * where it is then, with one count for the longer string, or nullptr if it has to be copied. If
+ * this `takes` the count of the shorter one and there is no other, the block may move.
+ */
+char *xo_rc_grow(void *payload, size_t len, size_t total, bool takes);
 
 /* Says that threads of tasks are about to start, or that all of them have ended. */
 void xo_rt_share(bool on);
@@ -40,10 +48,28 @@ void xo_rt_share(bool on);
  * ends calls this too, to give back what it has not used. */
 void xo_rt_mem_share(bool on);
 
-/* NaN prints as `nan`: its sign says nothing, and depends on how code was compiled. */
-static inline double xo_unsigned_nan(double val) {
-    return val != val ? (double)NAN : val;
-}
+/*
+ * Numbers as text (runtime/xo_num.c). `xo_num_i64`, `_ui64` and `_float` write up to
+ * XO_NUM_ROOM characters to `to`, without a NUL, and return the length.
+ * - `xo_num_digits` tells how many digits `val` has, and `xo_num_put` writes just these `n`.
+ * - `xo_num_float` writes the shortest text that is read as the same f64, or f32 with `is_f32`,
+ *   but whole numbers in full up to 17 digits, or 9. Larger ones, and those below 0.0001, have an
+ *   exponent, as printf("%g") writes it. NaN never has a sign.
+ * - `xo_num_shortest` finds just the digits, for a `val` above 0 and not infinite, without zeros at
+ *   the end, and the power of ten of the first.
+ * - `xo_num_read` gives the double nearest to `digits * 10^power`, or false if it cannot.
+ */
+static constexpr size_t XO_NUM_ROOM = 32;
+size_t xo_num_digits(uint64_t val);
+void xo_num_put(char *to, uint64_t val, size_t n);
+size_t xo_num_i64(char *to, int64_t val);
+size_t xo_num_ui64(char *to, uint64_t val);
+size_t xo_num_float(char *to, double val, bool is_f32);
+void xo_num_shortest(double val, bool is_f32, uint64_t *digits, int *power);
+bool xo_num_read(uint64_t digits, int power, double *out);
+
+/* Where in `ptr[i..len)` the next `"` or `\` is, or `len`. */
+int64_t xo_find_escape(const char *ptr, int64_t i, int64_t len);
 
 /* Room for `extra` more bytes at the end of `sb`, which the caller fills and counts. */
 void xo_strbuf_grow(xo_strbuf_t *sb, size_t extra);

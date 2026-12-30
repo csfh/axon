@@ -259,13 +259,15 @@ static type_id_t check_rtcall(checker_t *k, node_id_t id, const ast_node_t *node
     const rtcall_t *call = rtcall_get(rtcall_find(name));
     node_list_t args = ast_kids(k->c->ast, id);
     bool any_err = call == nullptr || args.len != call->nargs;
+    type_id_t text = TYPE_NONE; /* of the first argument that is text */
     for (uint32_t i = 0; i < args.len; i++) {
         type_id_t want = any_err ? TYPE_NONE : rtcall_arg_type(&k->c->types, call, i);
-        type_id_t aty = (want == TYPE_I64 && ck_int_literal(k, args.items[i]) != NODE_NONE)
-                            ? ck_check_literal_as(k, args.items[i], TYPE_I64)
+        type_id_t aty = (type_is_int(want) && ck_int_literal(k, args.items[i]) != NODE_NONE)
+                            ? ck_check_literal_as(k, args.items[i], want)
                             : ck_check_expr(k, args.items[i]);
         if (aty == TYPE_UNKNOWN) {
             ck_saw_unknown(k);
+            text = want == RTCALL_ARG_TEXT && text == TYPE_NONE ? TYPE_UNKNOWN : text;
         } else if (aty == TYPE_ERROR) {
             any_err = true;
         } else if (want == RTCALL_ARG_PTR) {
@@ -275,6 +277,25 @@ static type_id_t check_rtcall(checker_t *k, node_id_t id, const ast_node_t *node
                        ck_tname(k, aty, ab));
                 any_err = true;
             }
+        } else if (want == RTCALL_ARG_TEXT) {
+            char ab[64];
+            char wb[64];
+            if (!type_is_str_like(aty)) {
+                REPORT(k, args.items[i], "expected str or bytes, got %s", ck_tname(k, aty, ab));
+                any_err = true;
+            } else if (text == TYPE_NONE) {
+                text = aty;
+            } else if (text != TYPE_UNKNOWN && aty != text) {
+                REPORT(k, args.items[i], "expected %s, got %s: str and bytes do not mix",
+                       ck_tname(k, text, wb), ck_tname(k, aty, ab));
+                any_err = true;
+            }
+        } else if (want == TYPE_UI8 && aty != TYPE_UI8) {
+            char ab[64];
+            REPORT(k, args.items[i],
+                   type_is_int(aty) ? "expected a byte, got %s: cast it with <ui8>"
+                                    : "expected a byte (ui8), got %s", ck_tname(k, aty, ab));
+            any_err = true;
         } else if (want != TYPE_NONE && aty != want) {
             char ab[64];
             char wb[64];
@@ -285,6 +306,9 @@ static type_id_t check_rtcall(checker_t *k, node_id_t id, const ast_node_t *node
     }
     if (any_err) {
         return TYPE_ERROR;
+    }
+    if (call->ret == RTCALL_TEXT) {
+        return text;
     }
     type_id_t type = rtcall_type(&k->c->types, call);
     if (type == TYPE_NONE) {
@@ -485,6 +509,11 @@ type_id_t ck_call_value(checker_t *k, node_id_t id, str_t name, type_id_t callee
     bool any_unknown = false;
     for (uint32_t i = 0; i < args.len; i++) {
         type_id_t type = k->arg_types.items[base + nrecv + i];
+        if (i < 32 && (info->byte_params >> i & 1) != 0 &&
+            ck_int_literal(k, args.items[i]) != NODE_NONE) {
+            type = ck_check_literal_as(k, args.items[i], TYPE_UI8);
+            k->arg_types.items[base + nrecv + i] = type;
+        }
         if (type == TYPE_UNIT) {
             /* A parameter is a binding, and a unit value cannot be bound. */
             REPORT(k, args.items[i], "cannot pass a value of type unit to '%.*s'", STR_ARG(name));
@@ -731,6 +760,7 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
         if (str_eq_cstr(mname, "json_text")) {
             return check_json_text(k, args);
         }
+        bool is_len = str_eq_cstr(mname, "str_len");
         bool is_slice = str_eq_cstr(mname, "str_slice");
         bool is_repeat = str_eq_cstr(mname, "str_repeat");
         bool is_join = str_eq_cstr(mname, "str_join");
@@ -741,10 +771,13 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
             ck_set_oom(k);
             return TYPE_ERROR;
         }
+        /* These take bytes too, and give bytes for them. */
+        bool any_text = is_len || is_slice || is_join;
+        type_id_t text = TYPE_STR;
         bool any_err = false;
         bool any_unk = false;
         for (uint32_t i = 0; i < args.len; i++) {
-            type_id_t want = TYPE_STR;
+            type_id_t want = text;
             if (is_slice && i >= 1) {
                 want = TYPE_I64;
             } else if (is_repeat && i == 1) {
@@ -759,11 +792,26 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
                 any_err = true;
             } else if (aty == TYPE_UNKNOWN) {
                 any_unk = true;
-            } else if (aty != want) {
+                text = any_text && i == 0 ? TYPE_UNKNOWN : text;
+            } else if (any_text && i == 0 &&
+                       (is_join ? type_is_list(&k->c->types, aty) &&
+                                      type_list_elem(&k->c->types, aty) == TYPE_BYTES
+                                : aty == TYPE_BYTES)) {
+                text = TYPE_BYTES;
+            } else if (want != TYPE_UNKNOWN && aty != want) {
                 char ab[64];
                 char wb[64];
-                REPORT(k, args.items[i], "'runtime.%.*s' expects %s, got %s", STR_ARG(mname),
-                       ck_tname(k, want, wb), ck_tname(k, aty, ab));
+                ck_tname(k, aty, ab);
+                if (any_text && i == 0) {
+                    REPORT(k, args.items[i], "expected %s, got %s",
+                           is_join ? "[str] or [bytes]" : "str or bytes", ab);
+                } else if (is_join) {
+                    REPORT(k, args.items[i], "expected %s, got %s: str and bytes do not mix",
+                           ck_tname(k, want, wb), ab);
+                } else {
+                    REPORT(k, args.items[i], "'runtime.%.*s' expects %s, got %s", STR_ARG(mname),
+                           ck_tname(k, want, wb), ab);
+                }
                 any_err = true;
             }
         }
@@ -773,8 +821,14 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
         if (any_err) {
             return TYPE_ERROR;
         }
+        if (is_len) {
+            return TYPE_I64;
+        }
+        if (text == TYPE_UNKNOWN) {
+            return TYPE_UNKNOWN;
+        }
         if (is_slice) {
-            type_id_t rty = type_result(&k->c->types, TYPE_STR, TYPE_STR);
+            type_id_t rty = type_result(&k->c->types, text, TYPE_STR);
             if (rty == TYPE_NONE) {
                 ck_set_oom(k);
                 return TYPE_ERROR;
@@ -789,7 +843,7 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
             }
             return rty;
         }
-        return TYPE_STR;
+        return text;
     }
     const ast_node_t *callee_node = ast_get(k->c->ast, node->a);
     if (callee_node != nullptr &&

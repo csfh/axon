@@ -229,6 +229,25 @@ static void report_unary_tag(resolver_t *r, node_id_t id, const ast_node_t *node
 }
 
 
+/* Notes the parameters of the current function that `call` takes as a byte (fn_info_t). */
+static void note_byte_params(resolver_t *r, const rtcall_t *call, node_list_t args) {
+    if (r->fn == nullptr || r->fn->fn == 0 || r->out->fn_index[r->fn->fn] >= r->out->fns.len) {
+        return;
+    }
+    node_list_t params = ast_kids(r->ast, r->fn->fn);
+    for (uint32_t i = 0; i < args.len && i < call->nargs; i++) {
+        symbol_id_t sym = r->out->symbol_of[args.items[i]];
+        if (call->args[i] != TYPE_UI8 || sym >= r->out->symbols.len) {
+            continue;
+        }
+        for (uint32_t p = 0; p < params.len && p < 32; p++) {
+            if (r->out->symbols.items[sym].decl == params.items[p]) {
+                r->out->fns.items[r->out->fn_index[r->fn->fn]].byte_params |= UINT32_C(1) << p;
+            }
+        }
+    }
+}
+
 void sc_resolve_expr(resolver_t *r, node_id_t id) {
     const ast_node_t *node = ast_get(r->ast, id);
     if (node == nullptr || r->out->oom) {
@@ -473,6 +492,7 @@ void sc_resolve_expr(resolver_t *r, node_id_t id) {
                                        args.len, args.len == 1 ? "was" : "were");
                             }
                         } else if (str_eq_cstr(mname, "json_text") ||
+                                   str_eq_cstr(mname, "str_len") ||
                                    str_eq_cstr(mname, "str_slice") ||
                                    str_eq_cstr(mname, "str_to_lower") ||
                                    str_eq_cstr(mname, "str_to_upper") ||
@@ -519,6 +539,9 @@ void sc_resolve_expr(resolver_t *r, node_id_t id) {
                         }
                         for (uint32_t i = 0; i < args.len; i++) {
                             sc_resolve_expr(r, args.items[i]);
+                        }
+                        if ((r->out->flags[id] & RESOLVE_F_RTCALL) != 0) {
+                            note_byte_params(r, rtcall_get(rtcall_find(mname)), args);
                         }
                         break;
                     }

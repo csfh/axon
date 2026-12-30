@@ -72,12 +72,12 @@ $ or = (x, other) {
 
 ; The offset of a byte at or after `from`, or `end` when there is none before it.
 $ index_of = (s, byte, from, end) {
-  ^ min(or(str.find_byte(s, byte, from), end), end)
+  ^ min(or(str.find_byte(s, <ui8> byte, from), end), end)
 }
 
 ; Where the line that holds t[at], or ends there, starts.
 $ line_start = (t, end_byte, at, start) {
-  ^ max(or(str.find_last_byte(t, end_byte, at), -1) + 1, start)
+  ^ max(or(str.find_last_byte(t, <ui8> end_byte, at), -1) + 1, start)
 }
 
 ; The end of the line `n` lines on from the one that starts at `from`.

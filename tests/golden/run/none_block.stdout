@@ -1,0 +1,13 @@
+axb: 1
+found 1
+end of axb
+1 3
+both
+zx: 1
+found 1
+end of zx
+1 21
+ok(unit)
+ok(unit)
+err("parse failed")
+0 0

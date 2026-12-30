@@ -1,0 +1,25 @@
+; std/str is about text: a list or a number is an error, and so is str mixed with bytes.
+; A byte is a ui8: a number has to fit, and a value of another type needs a cast.
+/ std/io
+/ std/str
+
+io.print(str.contains([1, 2, 3], [2, 3]))
+io.print(str.contains('abc', 98))
+io.print(str.starts_with([1, 2], [1]))
+io.print(str.ends_with(['a', 'b'], 'b'))
+io.print(str.len([1, 2]))
+io.print(str.is_empty(['a']))
+io.print(str.get([1, 2], 0))
+io.print(str.cat(1, 2))
+io.print(str.split([1, 2], [2]))
+io.print(str.join([1, 2], ','))
+io.print(str.contains('abc', b'b'))
+io.print(str.find(b'abc', 'b', 0))
+io.print(str.replace(b'abc', b'b', 'x'))
+io.print(str.to_lower(b'ABC'))
+$ semicolon = 59
+io.print(str.count_byte('a;b', 315, 0, 3))
+io.print(str.find_byte('a;b', -1, 0))
+io.print(str.find_last_byte('a;b', semicolon, 3))
+io.print(str.of_byte(256))
+io.print(str.of_byte(';'))

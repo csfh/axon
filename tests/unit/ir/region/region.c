@@ -505,7 +505,7 @@ static void test_infer_loop_promotes_and_early_exits_destroy_region(void) {
 
     b.cur_bb = body;
     emit_scope_enter(&b, 1);
-    /* Allocation stored outside loop -> promoted to scope 0! */
+    /* Replaced each round by the next one, so it is counted and not kept in scope 0. */
     ir_val_t p_out = emit_alloc(&b, TYPE_I64);
     emit_store(&b, saved, p_out);
     /* Inner-scope allocation in scope 2 with early exit paths (^, <, >). */
@@ -540,16 +540,13 @@ static void test_infer_loop_promotes_and_early_exits_destroy_region(void) {
     CHECK(ir_verify(&mod, &diags));
 
     const ir_fn_t *fn = &mod.fns.items[0];
-    /* Loop-body scope 1 has no region (p_out promoted to scope 0). */
+    /* Neither the loop body nor the scope around it has a region: p_out is counted. */
     CHECK(count_op(fn, IR_REGION_ENTER, 1) == 0);
-    CHECK(count_op(fn, IR_REGION_ENTER, 0) == 1);
-    /* Scope 0 exits on BOTH ret_bb and end. */
-    CHECK(count_op(fn, IR_REGION_EXIT, 0) == 2);
+    CHECK(count_op(fn, IR_REGION_ENTER, 0) == 0);
     /* Scope 2 exits on BOTH brk_bb (<) and cont_bb (> / loop back). */
     CHECK(count_op(fn, IR_REGION_ENTER, 2) == 1);
     CHECK(count_op(fn, IR_REGION_EXIT, 2) == 2);
-    CHECK(fn->slots.items[saved].alloc_kind == IR_ALLOC_REGION);
-    CHECK(fn->slots.items[saved].alloc_scope == 0);
+    CHECK(fn->slots.items[saved].alloc_kind == IR_ALLOC_RC);
     arena_destroy(arena);
 }
 

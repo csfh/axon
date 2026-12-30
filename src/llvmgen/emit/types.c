@@ -148,12 +148,13 @@ LLVMTypeRef lg_llvm_closure_type(LLVMContextRef ctx) {
     return LLVMStructTypeInContext(ctx, fields, 2, /*Packed=*/0);
 }
 
-/* `{ ptr data, i64 len, i64 cap }` matching `xo_strbuf_t`. */
+/* `{ ptr data, i64 len, i64 cap, room }` matching `xo_strbuf_room_t`. */
 LLVMTypeRef lg_llvm_strbuf_type(LLVMContextRef ctx) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(ctx);
-    LLVMTypeRef fields[3] = {ptr_ty, i64_ty, i64_ty};
-    return LLVMStructTypeInContext(ctx, fields, 3, /*Packed=*/0);
+    LLVMTypeRef room = LLVMArrayType2(LLVMInt8TypeInContext(ctx), XO_STRBUF_ROOM);
+    LLVMTypeRef fields[4] = {ptr_ty, i64_ty, i64_ty, room};
+    return LLVMStructTypeInContext(ctx, fields, 4, /*Packed=*/0);
 }
 
 /* Computes ABI (size, align) of an LLVM type under standard C/LP64 rules. */
@@ -688,17 +689,17 @@ static LLVMValueRef get_sum_rc_fn(LLVMContextRef ctx, LLVMModuleRef mod,
     return fn;
 }
 
-void lg_emit_rc_op_raw(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef builder,
+static void emit_rc_op(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef builder,
                        const type_table_t *types, const shape_info_array_t *shapes,
-                       type_id_t *const *sft, type_id_t ty, LLVMValueRef val,
-                       bool is_retain) {
+                       type_id_t *const *sft, type_id_t ty, LLVMValueRef val, bool is_retain,
+                       bool by_call) {
     const char *fn_name = is_retain ? "xo_rc_retain" : "xo_rc_release";
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
     if (type_is_str_like(ty)) {
         LLVMValueRef owner = LLVMBuildExtractValue(builder, val, 2, "owner");
         LLVMTypeRef fn_ty = nullptr;
         LLVMValueRef fn = lg_get_rt_helper(mod, ctx, fn_name, &ptr_ty, 1, &fn_ty);
-        llvmgen_emit_rc_update(ctx, mod, builder, owner, is_retain, fn, fn_ty);
+        llvmgen_emit_rc_update(ctx, mod, builder, owner, is_retain, fn, fn_ty, by_call);
         return;
     }
     if (type_is_closure(types, ty) ||
@@ -706,14 +707,14 @@ void lg_emit_rc_op_raw(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef bui
         LLVMValueRef env = LLVMBuildExtractValue(builder, val, 1, "cenv");
         LLVMTypeRef fn_ty = nullptr;
         LLVMValueRef fn = lg_get_rt_helper(mod, ctx, fn_name, &ptr_ty, 1, &fn_ty);
-        llvmgen_emit_rc_update(ctx, mod, builder, env, is_retain, fn, fn_ty);
+        llvmgen_emit_rc_update(ctx, mod, builder, env, is_retain, fn, fn_ty, by_call);
         return;
     }
     if (type_is_task(types, ty) || type_is_sync(types, ty)) {
         /* The pointer is itself the RC payload pointer. */
         LLVMTypeRef fn_ty = nullptr;
         LLVMValueRef fn = lg_get_rt_helper(mod, ctx, fn_name, &ptr_ty, 1, &fn_ty);
-        llvmgen_emit_rc_update(ctx, mod, builder, val, is_retain, fn, fn_ty);
+        llvmgen_emit_rc_update(ctx, mod, builder, val, is_retain, fn, fn_ty, by_call);
         return;
     }
     if (type_is_list(types, ty)) {
@@ -731,7 +732,7 @@ void lg_emit_rc_op_raw(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef bui
         LLVMValueRef owner = LLVMBuildLoad2(builder, ptr_ty, owner_ptr, "lowner");
         LLVMTypeRef fn_ty = nullptr;
         LLVMValueRef fn = lg_get_rt_helper(mod, ctx, fn_name, &ptr_ty, 1, &fn_ty);
-        llvmgen_emit_rc_update(ctx, mod, builder, owner, is_retain, fn, fn_ty);
+        llvmgen_emit_rc_update(ctx, mod, builder, owner, is_retain, fn, fn_ty, by_call);
         LLVMBuildBr(builder, end_bb);
 
         LLVMPositionBuilderAtEnd(builder, end_bb);
@@ -752,7 +753,7 @@ void lg_emit_rc_op_raw(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef bui
         LLVMValueRef owner = LLVMBuildLoad2(builder, ptr_ty, owner_ptr, "mowner");
         LLVMTypeRef fn_ty = nullptr;
         LLVMValueRef fn = lg_get_rt_helper(mod, ctx, fn_name, &ptr_ty, 1, &fn_ty);
-        llvmgen_emit_rc_update(ctx, mod, builder, owner, is_retain, fn, fn_ty);
+        llvmgen_emit_rc_update(ctx, mod, builder, owner, is_retain, fn, fn_ty, by_call);
         LLVMBuildBr(builder, end_bb);
 
         LLVMPositionBuilderAtEnd(builder, end_bb);
@@ -764,7 +765,7 @@ void lg_emit_rc_op_raw(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef bui
             type_id_t ety = ts->elems[i];
             if (lg_type_is_rc_cap_raw(types, shapes, sft, ety, 0)) {
                 LLVMValueRef ev = LLVMBuildExtractValue(builder, val, i, "rctup");
-                lg_emit_rc_op_raw(ctx, mod, builder, types, shapes, sft, ety, ev, is_retain);
+                emit_rc_op(ctx, mod, builder, types, shapes, sft, ety, ev, is_retain, by_call);
             }
         }
         return;
@@ -784,11 +785,24 @@ void lg_emit_rc_op_raw(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef bui
                 type_id_t fty = sft[sid][f];
                 if (lg_type_is_rc_cap_raw(types, shapes, sft, fty, 0)) {
                     LLVMValueRef fv = LLVMBuildExtractValue(builder, val, f, "rcfld");
-                    lg_emit_rc_op_raw(ctx, mod, builder, types, shapes, sft, fty, fv, is_retain);
+                    emit_rc_op(ctx, mod, builder, types, shapes, sft, fty, fv, is_retain,
+                               by_call);
                 }
             }
         }
     }
+}
+
+void lg_emit_rc_op_raw(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef builder,
+                       const type_table_t *types, const shape_info_array_t *shapes,
+                       type_id_t *const *sft, type_id_t ty, LLVMValueRef val,
+                       bool is_retain) {
+    emit_rc_op(ctx, mod, builder, types, shapes, sft, ty, val, is_retain, false);
+}
+
+void lg_emit_rc_op(gen_t *g, type_id_t ty, LLVMValueRef val, bool is_retain) {
+    emit_rc_op(g->ctx, g->mod, g->builder, g->ir->types, g->ir->shapes, g->ir->shape_field_types,
+               ty, val, is_retain, g->rc_by_call);
 }
 
 /* Emits (once) `internal void @xo.list.drop.<list_ty>(ptr %payload)` for RC lists. */

@@ -30,7 +30,7 @@ entry:
   %slot.13 = alloca ptr, align 8
   %region.11 = alloca [288 x i8], align 16
   %region.12 = alloca [288 x i8], align 16
-  %strbuf = alloca { ptr, i64, i64 }, align 8
+  %strbuf = alloca { ptr, i64, i64, [104 x i8] }, align 8
   %strlen = alloca i64, align 8
   call void @xo_region_init(ptr %region.11)
   store %xo.shape.0 { float 0.000000e+00, float 2.000000e+00 }, ptr %slot.10, align 4
@@ -59,19 +59,25 @@ if.end:                                           ; preds = %if.next, %if.then
 
 if.then:                                          ; preds = %entry
   call void @xo_region_init(ptr %region.12)
-  %load12 = load %xo.shape.1, ptr %slot.11, align 4
-  store %xo.shape.1 %load12, ptr %c.union, align 4
+  %load14 = load %xo.shape.1, ptr %slot.11, align 4
+  store %xo.shape.1 %load14, ptr %c.union, align 4
   %c.member = load %xo.shape.2, ptr %c.union, align 4
-  %fld13 = extractvalue %xo.shape.2 %c.member, 1
-  call void @xo_strbuf_init(ptr %strbuf)
-  %zext14 = zext i16 %fld13 to i64
-  call void @xo_strbuf_ui64(ptr %strbuf, i64 %zext14)
-  %sbuf15 = call ptr @xo_strbuf_finish_region(ptr %strbuf, ptr %region.12, ptr %strlen)
-  %slen16 = load i64, ptr %strlen, align 4
-  %s017 = insertvalue { ptr, i64, ptr } undef, ptr %sbuf15, 0
-  %s118 = insertvalue { ptr, i64, ptr } %s017, i64 %slen16, 1
-  %s219 = insertvalue { ptr, i64, ptr } %s118, ptr null, 2
-  call void @xo.1({ ptr, i64, ptr } %s219)
+  %fld15 = extractvalue %xo.shape.2 %c.member, 1
+  %sbroom16 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 3
+  %sbf17 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 0
+  store ptr %sbroom16, ptr %sbf17, align 8
+  %sbf18 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 1
+  store i64 0, ptr %sbf18, align 4
+  %sbf19 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 2
+  store i64 104, ptr %sbf19, align 4
+  %zext20 = zext i16 %fld15 to i64
+  call void @xo_strbuf_ui64(ptr %strbuf, i64 %zext20)
+  %sbuf21 = call ptr @xo_strbuf_finish_region(ptr %strbuf, ptr %region.12, ptr %strlen)
+  %slen22 = load i64, ptr %strlen, align 4
+  %s023 = insertvalue { ptr, i64, ptr } undef, ptr %sbuf21, 0
+  %s124 = insertvalue { ptr, i64, ptr } %s023, i64 %slen22, 1
+  %s225 = insertvalue { ptr, i64, ptr } %s124, ptr null, 2
+  call void @xo.1({ ptr, i64, ptr } %s225)
   call void @xo_region_destroy(ptr %region.12)
   br label %if.end
 
@@ -97,7 +103,13 @@ c.null8:                                          ; preds = %c.there
 c.there9:                                         ; preds = %c.there
   %c.elem = getelementptr i8, ptr %load7, i64 3
   %c.value11 = load i1, ptr %c.elem, align 1
-  call void @xo_strbuf_init(ptr %strbuf)
+  %sbroom = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 3
+  %sbf = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 0
+  store ptr %sbroom, ptr %sbf, align 8
+  %sbf12 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 1
+  store i64 0, ptr %sbf12, align 4
+  %sbf13 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 2
+  store i64 104, ptr %sbf13, align 4
   call void @xo_strbuf_f32(ptr %strbuf, float %fld)
   call void @xo_strbuf_bytes(ptr %strbuf, ptr @.str.0, i64 1)
   call void @xo_strbuf_f32(ptr %strbuf, float %fld6)
@@ -140,9 +152,6 @@ declare ptr @things_keys(ptr) #0
 
 ; Function Attrs: nounwind
 declare void @xo_c_null(ptr) #0
-
-; Function Attrs: nounwind
-declare void @xo_strbuf_init(ptr) #0
 
 ; Function Attrs: nounwind
 declare void @xo_strbuf_f32(ptr, float) #0

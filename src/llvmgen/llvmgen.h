@@ -310,6 +310,17 @@ void llvmgen_fn_symbol(const uint8_t hash[XO_BLAKE3_OUT_LEN], char buf[70]);
                                                   const char **err_out, xo_profile_t *prof);
 
 /*
+ * The objects of `fns[0..njobs)` in `objs`, compiled on as many threads as there are processors,
+ * this one among them. They are those of a hot swap if there are `fn_slots`. Returns false and
+ * sets `*err_out` to the first error, in the order of `fns`, if one cannot be compiled.
+ */
+[[nodiscard]] bool llvmgen_emit_fn_objects(arena_t *arena, const ir_module_t *ir,
+                                           const uint8_t (*hashes)[XO_BLAKE3_OUT_LEN],
+                                           const uint32_t *fn_slots, const uint32_t *fns,
+                                           size_t njobs, llvmgen_obj_t *objs,
+                                           const char **err_out, xo_profile_t *prof);
+
+/*
  * Emits a tiny per-invocation glue PIC object calling `xo.h.<main_hex>`:
  *   - `for_jit == true`: emits `xo.main_print` (and `xo.main_bench` when
  *     `with_bench`) only when `<main>` returns `str`, `[T]`, or a shape

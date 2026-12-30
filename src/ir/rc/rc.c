@@ -20,9 +20,15 @@
  *
  * The last read of a slot moves its count to the value and clears the slot, and
  * the last use of a union moves its count to the payload.
+ *
+ * A string that a longer one starts with, as in `~ s = s + x`, gives its count to
+ * that (IR_F_MOVED on IR_STR_BUILD) if this is its last use. If it is the only one,
+ * the longer string takes its memory, and only the end has to be written.
  */
 
 #include "ir/rc/internal.h"
+
+#include "ir/bitset.h"
 
 #include <stdint.h>
 
@@ -35,6 +41,7 @@ typedef struct value_t {
     uint32_t takes;       /* uses that take a count */
     uint32_t last_take;
     uint32_t last_borrow; /* or where it is defined */
+    uint32_t borrow_before; /* the same, for the uses before that one */
     uint32_t end;         /* the last borrow of it or of a value it backs */
     bool owned;
     bool counted;         /* owned, and comes with its count */
@@ -53,7 +60,8 @@ typedef struct pass_t {
     const bool *slot_rc;
     const bool *const *param_borrowed;
     value_t *vals;
-    bool *live;            /* [block * slots + slot]: read before it is written, from the start */
+    uint64_t *live;        /* for each block, the slots that are read before they are written */
+    size_t slot_words;     /* of one block in `live` */
     uint32_t *slot_end;    /* the last borrow of values that a slot backs, in this block */
     bool *cleared;         /* slots that are known to be empty, in this block */
     ir_inst_array_t out;
@@ -117,25 +125,50 @@ static bool reads_slot(const pass_t *p, size_t b, uint32_t i, ir_slot_id_t s) {
             return false;
         }
     }
-    size_t ns = p->fn->slots.len;
     return (blk->term.kind == IR_TERM_BR || blk->term.kind == IR_TERM_COND_BR) &&
-           (p->live[blk->term.target * ns + s] ||
-            (blk->term.kind == IR_TERM_COND_BR && p->live[blk->term.else_bb * ns + s]));
+           (bitset_test(&p->live[blk->term.target * p->slot_words], s) ||
+            (blk->term.kind == IR_TERM_COND_BR &&
+             bitset_test(&p->live[blk->term.else_bb * p->slot_words], s)));
 }
 
-static void find_live_slots(pass_t *p) {
-    size_t ns = p->fn->slots.len;
+static bool find_live_slots(pass_t *p) {
+    size_t nb = p->fn->blocks.len;
+    size_t nw = p->slot_words;
+    uint64_t *written = arena_alloc_zeroed(p->arena, nb * nw * sizeof *written); /* before a read */
+    if (written == nullptr) {
+        return false;
+    }
+    for (size_t b = 0; b < nb; b++) {
+        const ir_block_t *blk = &p->fn->blocks.items[b];
+        for (uint32_t i = 0; i < blk->inst_count; i++) {
+            const ir_inst_t *in = inst_at(p, blk, i);
+            ir_slot_id_t read = slot_read(in);
+            if (owns_slot(p, read) && !bitset_test(&written[b * nw], read)) {
+                bitset_set(&p->live[b * nw], read);
+            }
+            if (in->op == IR_STORE_SLOT && owns_slot(p, in->slot_op.slot) &&
+                !bitset_test(&p->live[b * nw], in->slot_op.slot)) {
+                bitset_set(&written[b * nw], in->slot_op.slot);
+            }
+        }
+    }
     for (bool changed = true; changed;) {
         changed = false;
-        for (size_t b = p->fn->blocks.len; b-- > 0;) {
-            for (ir_slot_id_t s = 0; s < ns; s++) {
-                if (!p->live[b * ns + s] && owns_slot(p, s) && reads_slot(p, b, 0, s)) {
-                    p->live[b * ns + s] = true;
-                    changed = true;
+        for (size_t b = nb; b-- > 0;) {
+            const ir_term_t *term = &p->fn->blocks.items[b].term;
+            ir_block_id_t to[2] = {term->target, term->else_bb};
+            uint32_t n = term->kind == IR_TERM_BR ? 1 : term->kind == IR_TERM_COND_BR ? 2 : 0;
+            for (uint32_t k = 0; k < n; k++) {
+                for (size_t w = 0; w < nw; w++) {
+                    uint64_t more = p->live[to[k] * nw + w] & ~written[b * nw + w] &
+                                    ~p->live[b * nw + w];
+                    p->live[b * nw + w] |= more;
+                    changed = changed || more != 0;
                 }
             }
         }
     }
+    return true;
 }
 
 static bool find_uses(pass_t *p, const ir_block_t *blk) {
@@ -149,7 +182,8 @@ static bool find_uses(pass_t *p, const ir_block_t *blk) {
             if (p->uses.items[u].takes) {
                 v->takes++;
                 v->last_take = i;
-            } else {
+            } else if (v->last_borrow != i) {
+                v->borrow_before = v->last_borrow;
                 v->last_borrow = i;
             }
         }
@@ -157,6 +191,7 @@ static bool find_uses(pass_t *p, const ir_block_t *blk) {
             p->vals[in->result] = (value_t){
                 .type = in->type,
                 .last_borrow = i,
+                .borrow_before = i,
                 .backing = IR_VAL_NONE,
                 .slot = NOWHERE,
             };
@@ -197,6 +232,165 @@ static bool stays_backed(const pass_t *p, const ir_block_t *blk, uint32_t i, con
         }
     }
     return true;
+}
+
+/* The string that the one which `in` builds starts with, or IR_VAL_NONE. */
+static ir_val_t starts_with(const pass_t *p, const ir_inst_t *in) {
+    if (in->op != IR_STR_BUILD || in->str_build.kind != IR_ALLOC_RC ||
+        in->str_build.part_count < 2) {
+        return IR_VAL_NONE;
+    }
+    const ir_str_part_t *parts = &p->fn->str_parts.items[in->str_build.part_start];
+    if (!parts[0].is_hole || parts[0].type != in->type || parts[0].json != TYPE_NONE ||
+        !is_counted(p, parts[0].val)) {
+        return IR_VAL_NONE;
+    }
+    for (uint32_t k = 1; k < in->str_build.part_count; k++) {
+        if (parts[k].is_hole && parts[k].val == parts[0].val) {
+            return IR_VAL_NONE;
+        }
+    }
+    return parts[0].val;
+}
+
+/* Lets a string that is built at `i` take the count of the one it starts with, if that comes
+ * with one and is not used again. */
+static void take_start(pass_t *p, size_t b, uint32_t i) {
+    const ir_block_t *blk = &p->fn->blocks.items[b];
+    ir_val_t start = starts_with(p, inst_at(p, blk, i));
+    if (start == IR_VAL_NONE || p->vals[start].takes > 0 || p->vals[start].last_borrow != i) {
+        return;
+    }
+    uint32_t def = i;
+    while (def > 0 && inst_at(p, blk, def)->result != start) {
+        def--;
+    }
+    const ir_inst_t *from = inst_at(p, blk, def);
+    switch (from->op) {
+    case IR_LOAD_SLOT:
+        if (!owns_slot(p, from->slot_op.slot) || reads_slot(p, b, def + 1, from->slot_op.slot)) {
+            return;
+        }
+        break;
+    case IR_FIELD_GET:
+    case IR_TUPLE_GET:
+    case IR_LIST_GET:
+    case IR_UNION_UNWRAP:
+        return; /* only borrowed */
+    default:
+        break;
+    }
+    value_t *v = &p->vals[start];
+    v->takes = 1;
+    v->last_take = i;
+    v->last_borrow = v->borrow_before;
+    p->fn->insts.items[blk->first_inst + i].flags |= IR_F_MOVED;
+}
+
+/* The instruction before `i` that defines `v`, or NOWHERE. */
+static uint32_t find_def(const pass_t *p, const ir_block_t *blk, uint32_t i, ir_val_t v) {
+    while (i-- > 0) {
+        if (inst_at(p, blk, i)->result == v) {
+            return i;
+        }
+    }
+    return NOWHERE;
+}
+
+/* Whether `a` and `b`, both used after `i`, are known to be the same number or list. */
+static bool is_same(const pass_t *p, const ir_block_t *blk, uint32_t i, ir_val_t a, ir_val_t b) {
+    if (a == b) {
+        return true;
+    }
+    uint32_t at_a = find_def(p, blk, i, a);
+    uint32_t at_b = find_def(p, blk, i, b);
+    if (at_a == NOWHERE || at_b == NOWHERE) {
+        return false;
+    }
+    const ir_inst_t *x = inst_at(p, blk, at_a);
+    const ir_inst_t *y = inst_at(p, blk, at_b);
+    if (x->op != y->op || x->type != y->type) {
+        return false;
+    }
+    switch (x->op) {
+    case IR_CONST_INT:
+        return x->ival == y->ival;
+    case IR_LOAD_SLOT:
+        for (uint32_t k = at_a < at_b ? at_a : at_b; k < at_a || k < at_b; k++) {
+            if (rc_inst_may_clobber_slot(inst_at(p, blk, k), x->slot_op.slot)) {
+                return false;
+            }
+        }
+        return x->slot_op.slot == y->slot_op.slot;
+    case IR_FIELD_GET:
+        return x->field_get.field_index == y->field_get.field_index &&
+               is_same(p, blk, i, x->field_get.base, y->field_get.base);
+    case IR_BINOP:
+        return x->tok_op == y->tok_op && is_same(p, blk, i, x->binop.lhs, y->binop.lhs) &&
+               is_same(p, blk, i, x->binop.rhs, y->binop.rhs);
+    default:
+        return false;
+    }
+}
+
+/* Whether `v`, which is defined before `i`, is the field that `set` writes. */
+static bool is_field(const pass_t *p, const ir_block_t *blk, uint32_t i, ir_val_t v,
+                     const ir_inst_t *set) {
+    /* Follows the path of the field from its end back to the slot. */
+    for (uint32_t left = set->field_set.path_len;; left--) {
+        i = find_def(p, blk, i, v);
+        if (i == NOWHERE) {
+            return false;
+        }
+        const ir_inst_t *from = inst_at(p, blk, i);
+        if (left == 0) {
+            return from->op == IR_LOAD_SLOT && from->slot_op.slot == set->field_set.slot;
+        }
+        if (from->op != IR_FIELD_GET ||
+            p->fn->field_paths.items[set->field_set.path_start + left - 1] !=
+                from->field_get.field_index) {
+            return false;
+        }
+        v = from->field_get.base;
+    }
+}
+
+/*
+ * The same for `~ x.f = x.f + y` and `~ xs[i] = xs[i] + y`, where the string at `i` starts with
+ * one that is replaced by it right after. The count goes from that place to the new string, and
+ * then back.
+ */
+static void take_place(pass_t *p, size_t b, uint32_t i) {
+    const ir_block_t *blk = &p->fn->blocks.items[b];
+    const ir_inst_t *in = inst_at(p, blk, i);
+    ir_val_t start = starts_with(p, in);
+    if (start == IR_VAL_NONE || (in->flags & IR_F_MOVED) != 0 || i + 1 >= blk->inst_count ||
+        p->vals[in->result].takes != 1) {
+        return;
+    }
+    const value_t *v = &p->vals[start];
+    const ir_inst_t *set = inst_at(p, blk, i + 1);
+    if (v->owned || v->takes > 0) {
+        return;
+    }
+    if (set->op == IR_FIELD_SET) {
+        if (set->field_set.val != in->result || !owns_slot(p, set->field_set.slot) || v->in_list ||
+            v->slot != set->field_set.slot || !is_field(p, blk, i, start, set)) {
+            return;
+        }
+    } else if (set->op == IR_LIST_SET) {
+        uint32_t def = find_def(p, blk, i, start);
+        const ir_inst_t *get = def != NOWHERE ? inst_at(p, blk, def) : nullptr;
+        if (set->list_set.val != in->result || get == nullptr || get->op != IR_LIST_GET ||
+            !is_same(p, blk, i, get->binop.lhs, set->list_set.list) ||
+            !is_same(p, blk, i, get->binop.rhs, set->list_set.index)) {
+            return;
+        }
+    } else {
+        return;
+    }
+    p->fn->insts.items[blk->first_inst + i].flags |= IR_F_MOVED;
+    p->fn->insts.items[blk->first_inst + i + 1].flags |= IR_F_MOVED;
 }
 
 /* Decides who holds the count of the value defined at `i`. */
@@ -264,9 +458,13 @@ static bool rewrite_block(pass_t *p, size_t b) {
         return false;
     }
     for (uint32_t i = 0; i < blk->inst_count; i++) {
+        take_start(p, b, i);
+    }
+    for (uint32_t i = 0; i < blk->inst_count; i++) {
         if (is_counted(p, inst_at(p, blk, i)->result)) {
             classify(p, b, i);
         }
+        take_place(p, b, i);
     }
     /* The values to release after each instruction. */
     ir_val_t *release = arena_alloc(p->arena, (blk->inst_count + 1) * sizeof *release);
@@ -349,15 +547,16 @@ static bool insert_rc_for_fn(pass_t *p) {
     }
     size_t ns = fn->slots.len + 1;
     p->vals = arena_alloc_zeroed(p->arena, (fn->nvalues + 1) * sizeof *p->vals);
-    p->live = arena_alloc_zeroed(p->arena, fn->blocks.len * ns * sizeof *p->live);
+    p->slot_words = bitset_words(ns);
+    p->live = arena_alloc_zeroed(p->arena, fn->blocks.len * p->slot_words * sizeof *p->live);
     p->slot_end = arena_alloc(p->arena, ns * sizeof *p->slot_end);
     p->cleared = arena_alloc(p->arena, ns * sizeof *p->cleared);
     if (p->vals == nullptr || p->live == nullptr || p->slot_end == nullptr ||
         p->cleared == nullptr ||
-        !array_reserve(p->arena, &p->out, fn->insts.len + fn->slots.len * 4 + 16)) {
+        !array_reserve(p->arena, &p->out, fn->insts.len + fn->slots.len * 4 + 16) ||
+        !find_live_slots(p)) {
         return false;
     }
-    find_live_slots(p);
     for (size_t b = 0; b < fn->blocks.len; b++) {
         if (!rewrite_block(p, b)) {
             return false;

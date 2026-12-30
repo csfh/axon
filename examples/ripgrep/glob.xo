@@ -41,7 +41,7 @@ $ class = (g, from, strict) {
       ~ hi = <i64> (g[i + 1])
       ~ i = i + 2
       ? lo > hi {
-        ! "invalid range; '{str.of_byte(lo)}' > '{str.of_byte(hi)}'"
+        ! "invalid range; '{str.of_byte(<ui8> lo)}' > '{str.of_byte(<ui8> hi)}'"
       }
     }
     ~ out = out + range(lo, util.min(hi, 46)) + range(util.max(lo, 48), hi)

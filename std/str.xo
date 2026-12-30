@@ -1,5 +1,9 @@
 ; std/str - String inspection, slicing, transformation, splitting, and parsing.
 ;
+; Everything here is about text, and a list is an error. What searches, cuts, or joins
+; takes str or bytes, but not both at once, and gives what it got. Upper and lower case,
+; repeat, numbers, and encodings are for str only.
+;
 ; Public API:
 ;   \ from, len, is_empty, cat, contains, starts_with, ends_with, get, slice,
 ;     trim, to_lower, to_upper, split, replace, join, repeat, parse_int,
@@ -12,61 +16,32 @@ $ from = (x) {
 }
 
 $ len = (s) {
-  ^ s.len
+  ^ runtime.str_len(s)
 }
 
 $ is_empty = (s) {
-  ^ s.len == 0
+  ^ runtime.str_len(s) == 0
 }
 
 $ cat = (a, b) {
+  $ _ = runtime.str_len(a) ; no numbers
   ^ a + b
 }
 
-$ matches_at = (hay, off, needle) {
-  ~ i = 0
-  * i < needle.len {
-    ? hay[off + i] != needle[i] {
-      ^ _
-    }
-    ~ i = i + 1
-  }
-  ^ |
-}
-
 $ starts_with = (s, prefix) {
-  ? prefix.len > s.len {
-    ^ _
-  }
-  ^ matches_at(s, 0, prefix)
+  ^ runtime.str_at(s, prefix, 0) == 1
 }
 
 $ ends_with = (s, suffix) {
-  ? suffix.len > s.len {
-    ^ _
-  }
-  ^ matches_at(s, s.len - suffix.len, suffix)
+  ^ runtime.str_at(s, suffix, s.len - suffix.len) == 1
 }
 
-$ contains = (hay, needle) {
-  ? needle.len == 0 {
-    ^ |
-  }
-  ? needle.len > hay.len {
-    ^ _
-  }
-  ~ i = 0
-  * i + needle.len <= hay.len {
-    ? matches_at(hay, i, needle) {
-      ^ |
-    }
-    ~ i = i + 1
-  }
-  ^ _
+$ contains = (s, needle) {
+  ^ runtime.str_find(s, needle, 0) >= 0
 }
 
 $ get = (s, i) {
-  ? i < 0 || i >= s.len {
+  ? i < 0 || i >= runtime.str_len(s) {
     ! 'out of bounds'
   }
   ^ s[i]
@@ -82,7 +57,7 @@ $ slice_or_empty = (s, start, end) {
       ^ part
     }
     ! _ {
-      ^ ''
+      ^ runtime.str_cut(s, 0, 0)
     }
   }
 }
@@ -111,9 +86,10 @@ $ to_upper = (s) {
   ^ runtime.str_to_upper(s)
 }
 
-$ empty_str_list = () {
+; An empty list for parts of `s`.
+$ no_parts = (s) {
   ? _ {
-    ^ ['']
+    ^ [s]
   }
   ^ []
 }
@@ -122,18 +98,13 @@ $ split = (s, sep) {
   ? sep.len == 0 {
     ^ [s]
   }
-  ~ out = empty_str_list()
+  ~ out = no_parts(s)
   ~ start = 0
-  ~ i = 0
-  * i + sep.len <= s.len {
-    ? matches_at(s, i, sep) {
-      ~ out[] = slice_or_empty(s, start, i)
-      ~ i = i + sep.len
-      ~ start = i
-    }
-    : {
-      ~ i = i + 1
-    }
+  ~ at = runtime.str_find(s, sep, 0)
+  * at >= 0 {
+    ~ out[] = slice_or_empty(s, start, at)
+    ~ start = at + sep.len
+    ~ at = runtime.str_find(s, sep, start)
   }
   ~ out[] = slice_or_empty(s, start, s.len)
   ^ out
@@ -171,7 +142,7 @@ $ find = (s, needle, start) {
   ^ i
 }
 
-; Offset of the first byte equal to `b` (an i64) at or after `start`, or none.
+; Offset of the first byte equal to `b` (a ui8, as s[i] is) at or after `start`, or none.
 $ find_byte = (s, b, start) {
   $ i = runtime.str_find_byte(s, b, start)
   ? i < 0 {
@@ -180,7 +151,7 @@ $ find_byte = (s, b, start) {
   ^ i
 }
 
-; Offset of the last byte equal to `b` (an i64) before `end`, or none.
+; Offset of the last byte equal to `b` (a ui8) before `end`, or none.
 $ find_last_byte = (s, b, end) {
   $ i = runtime.str_find_last_byte(s, b, end)
   ? i < 0 {
@@ -189,7 +160,7 @@ $ find_last_byte = (s, b, end) {
   ^ i
 }
 
-; How many bytes in s[start..end) equal `b` (an i64).
+; How many bytes in s[start..end) equal `b` (a ui8).
 $ count_byte = (s, b, start, end) {
   ^ runtime.str_count_byte(s, b, start, end)
 }
@@ -197,17 +168,10 @@ $ count_byte = (s, b, start, end) {
 ; s[start..end), clamped to the string. Unlike slice() it copies, and may cut a
 ; character in two.
 $ cut = (s, start, end) {
-  | runtime.str_cut(s, start, end) {
-    $ part {
-      ^ part
-    }
-    ! _ {
-      ^ ''
-    }
-  }
+  ^ runtime.str_cut(s, start, end)
 }
 
-; The string of one byte, an i64.
+; The string of one byte, a ui8.
 $ of_byte = (b) {
   | runtime.str_of_byte(b) {
     $ s {

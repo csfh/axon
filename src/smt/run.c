@@ -9,6 +9,7 @@
  */
 
 #include "smt/internal.h"
+#include "types/rtcall.h"
 
 #include <inttypes.h>
 #include <math.h>
@@ -2118,8 +2119,28 @@ static bool exec_fn(run_ctx_t *ctx, const ir_fn_t *fn, const run_val_t *args, ui
                     stop_run(ctx, SMT_RUN_INCONCLUSIVE);
                 }
                 break;
+            case IR_RTCALL: {
+                const rtcall_t *call = rtcall_get(in->rtcall.id);
+                if (!rtcall_is_pure(call)) {
+                    stop_run(ctx, SMT_RUN_INCONCLUSIVE);
+                    break;
+                }
+                run_val_t text = vals[in->rtcall.args[0]];
+                run_val_t b = vals[in->rtcall.args[1]];
+                int64_t c = (int64_t)vals[in->rtcall.args[2]].u;
+                int64_t len = (int64_t)text.str.len;
+                if (strcmp(call->name, "str_cut") == 0) {
+                    int64_t from = (int64_t)b.u < 0 ? 0 : (int64_t)b.u;
+                    int64_t to = c > len ? len : c;
+                    out.str.ptr = from < to ? text.str.ptr + from : "";
+                    out.str.len = from < to ? (size_t)(to - from) : 0;
+                } else {
+                    out.u = (uint64_t)(strcmp(call->name, "str_find") == 0 ? xo_str_find : xo_str_at)(
+                        text.str.ptr, len, b.str.ptr, (int64_t)b.str.len, c);
+                }
+                break;
+            }
             case IR_NOW_MS:
-            case IR_RTCALL:
             case IR_CCALL:
             case IR_C_LOAD:
             case IR_C_MEMBER:

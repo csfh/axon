@@ -1,0 +1,89 @@
+; A string that only one place holds grows in place. Nothing else may see that.
+/ std/collections/map
+/ std/io
+
+$ add = (s, x) {
+  ^ s + x
+}
+$ keep = (s) {
+  ~ r = s
+  ~ r = r + '!'
+  ^ r
+}
+
+~ s = 'a'
+~ s = s + 'b'
+~ was = s
+~ s = s + 'c'
+~ s = s + s
+io.print("{s} {was}")
+
+; A slice shares the memory of the whole.
+~ t = "one two{s.len}"
+$ all = t
+~ t = t + ' three'
+~ t = "{t}, {t}"
+io.print("{t} | {all}")
+
+; Through functions, whether or not the caller still needs its own.
+~ u = 'x'
+* i: 0..3 {
+  $ old = u
+  ~ u = add(u, "{i}")
+  io.print("{old} {u} {keep(u)} {add(u, u)}")
+}
+
+; In fields, also of copies.
+% box {
+  ~ text = ''
+  ~ note = 'n'
+}
+@ box {
+  $ put = (s) {
+    ~ .text = .text + s
+  }
+}
+~ b = box{}
+~ c = b
+* i: 0..2 {
+  ~ b.text = b.text + 'b'
+  ~ c = b
+  ~ b = b.put("{i}")
+  ~ b.note = b.note + b.text
+  ~ b.text = "{b.text}{b.note}"
+}
+io.print(b)
+io.print(c)
+
+; In lists, which are shared, while their strings are not.
+~ xs = ['p', "q{s.len}"]
+$ first = xs[0]
+$ second = xs[1]
+* i: 0..3 {
+  ~ xs[i % 2] = xs[i % 2] + 'x'
+  ~ xs[1] = "{xs[1]}{xs[0]}"
+  ~ xs[0] = xs[1] + '-'
+}
+io.print(xs)
+io.print("{first} {second}")
+
+; In maps, which hold what they were given.
+$ m = map.make()
+~ v = 'v'
+* i: 0..3 {
+  m.put(i, v)
+  ~ v = v + "{i}"
+}
+io.print(m)
+
+; Many times: this took minutes when each round copied the string.
+~ long = ''
+~ o = box{}
+~ ys = ['']
+* _: 1..200000 {
+  ~ long = long + 'x'
+  ~ o.text = o.text + 'y'
+  ~ ys[0] = ys[0] + 'z'
+  ~ long = add(long, 'w')
+}
+io.print((long.len, o.text.len, ys[0].len))

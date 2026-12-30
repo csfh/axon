@@ -261,6 +261,8 @@ ir_val_t lw_lower_const_expr(lower_t *l, node_id_t id, type_id_t int_hint, type_
 
 /* lower_interp.c */
 ir_val_t lw_lower_interp_string(lower_t *l, node_id_t id);
+/* Lowers a `+` of two texts of type `type`. */
+ir_val_t lw_lower_text_sum(lower_t *l, node_id_t id, type_id_t type);
 
 /* lower_shapes.c */
 ir_val_t lw_lower_named_struct(lower_t *l, node_id_t id, const ast_node_t *node, type_id_t ty);

@@ -64,6 +64,23 @@ static bool infer_fn(arena_t *arena, ir_module_t *mod, ir_fn_t *fn,
             place_ls[a] = create_ls[a];
         }
     }
+    /* The condition of a loop runs each round, but is in the scope around the loop. What it makes is
+     * counted, so that it is freed each round (only tests make an IR_ALLOC, which has no counts). */
+    for (size_t li = 0; li < ctx.loops.len; li++) {
+        const loop_info_t *loop = &ctx.loops.items[li];
+        for (uint32_t b = 0; b < fn->blocks.len; b++) {
+            const ir_block_t *blk = &fn->blocks.items[b];
+            for (uint32_t i = 0; bitset_test(loop->body_blocks, b) && i < blk->inst_count; i++) {
+                uint32_t a = inst_alloc_idx[blk->first_inst + i];
+                if (a != UINT32_MAX && create_ls[a] != UINT32_MAX &&
+                    fn->insts.items[blk->first_inst + i].op != IR_ALLOC &&
+                    !bitset_test(loop->body_scopes, create_ls[a])) {
+                    place_kind[a] = IR_ALLOC_RC;
+                    place_ls[a] = UINT32_MAX;
+                }
+            }
+        }
+    }
 
     size_t ns = fn->slots.len;
     uint32_t *slot_ls = ns > 0 ? arena_alloc(arena, ns * sizeof *slot_ls) : nullptr;
@@ -79,9 +96,9 @@ static bool infer_fn(arena_t *arena, ir_module_t *mod, ir_fn_t *fn,
     size_t nw = bitset_words(nalloc);
     size_t nv = fn->nvalues > 0 ? fn->nvalues : 1;
     size_t nsa = ns > 0 ? ns : 1;
-    uint64_t *pts_val = arena_alloc_zeroed(arena, nv * nw * sizeof(uint64_t));
-    uint64_t *pts_slot = arena_alloc_zeroed(arena, nsa * nw * sizeof(uint64_t));
-    uint64_t *stored_pts = arena_alloc_zeroed(arena, nalloc * nw * sizeof(uint64_t));
+    uint64_t **pts_val = arena_alloc_zeroed(arena, nv * sizeof *pts_val);
+    uint64_t **pts_slot = arena_alloc_zeroed(arena, nsa * sizeof *pts_slot);
+    uint64_t **stored_pts = arena_alloc_zeroed(arena, nalloc * sizeof *stored_pts);
     bool *is_rc_val = arena_alloc_zeroed(arena, nv * sizeof(bool));
     bool *is_rc_slot = arena_alloc_zeroed(arena, nsa * sizeof(bool));
     if (pts_val == nullptr || pts_slot == nullptr || stored_pts == nullptr ||
@@ -89,11 +106,38 @@ static bool infer_fn(arena_t *arena, ir_module_t *mod, ir_fn_t *fn,
         return false;
     }
 
-    /* Seed every allocating instruction's result with its own allocation bit. */
+    /* A number does not refer to an allocation, not even to that of the list that it was in. */
+    bool any_raw = false;
+    for (uint32_t a = 0; a < nalloc; a++) {
+        any_raw = any_raw || fn->insts.items[alloc_inst[a]].op == IR_ALLOC; /* of any type */
+    }
+    for (uint32_t i = 0; i < ninst; i++) {
+        const ir_inst_t *in = &fn->insts.items[i];
+        if (in->result < fn->nvalues && (any_raw || ir_type_is_rc_capable(mod, in->type))) {
+            pts_val[in->result] = bitset_alloc(arena, nalloc);
+            if (pts_val[in->result] == nullptr) {
+                return false;
+            }
+        }
+    }
+    for (size_t s = 0; s < ns; s++) {
+        if (any_raw || ir_type_is_rc_capable(mod, fn->slots.items[s].type)) {
+            pts_slot[s] = bitset_alloc(arena, nalloc);
+            if (pts_slot[s] == nullptr) {
+                return false;
+            }
+        }
+    }
     for (uint32_t a = 0; a < nalloc; a++) {
         const ir_inst_t *in = &fn->insts.items[alloc_inst[a]];
-        if (in->result < fn->nvalues) {
-            bitset_set(&pts_val[in->result * nw], a);
+        bool holds = in->op == IR_ALLOC || in->op == IR_LIST_NEW || in->op == IR_MAP_NEW ||
+                     in->op == IR_CLOSURE_NEW;
+        stored_pts[a] = holds ? bitset_alloc(arena, nalloc) : nullptr;
+        if (holds && stored_pts[a] == nullptr) {
+            return false;
+        }
+        if (in->result < fn->nvalues && pts_val[in->result] != nullptr) {
+            bitset_set(pts_val[in->result], a);
         }
     }
     /* Parameters and captures of RC-capable types may carry external RC-owned values. */
@@ -153,10 +197,7 @@ static bool infer_fn(arena_t *arena, ir_module_t *mod, ir_fn_t *fn,
         bool any = false;
         bool rc = false;
         uint32_t joined_ls = UINT32_MAX;
-        for (uint32_t a = 0; a < nalloc; a++) {
-            if (!bitset_test(&pts_slot[s * nw], a)) {
-                continue;
-            }
+        BITSET_EACH(a, pts_slot[s], nalloc) {
             any = true;
             if (place_kind[a] == IR_ALLOC_RC) {
                 rc = true;

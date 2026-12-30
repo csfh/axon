@@ -19,5 +19,5 @@ unknown mapped([i64], fn)
   collection.xo:39: a call of a function value: the preconditions of an unknown function cannot be checked
 ok      add(i64, i64): 0 obligations
 unknown collection.reduce(i64, fn)
-  std_list.xo:71: precondition of 'add': ? acc == 0, called at collection.xo:157: cannot be proven; the library calls it with any value
+  std_list.xo:71: precondition of 'add': ? acc == 0, called at collection.xo:170: cannot be proven; the library calls it with any value
 11 ok, 0 failed, 5 unknown

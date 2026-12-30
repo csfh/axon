@@ -83,6 +83,76 @@ static void free_rows(gen_t *g, const ir_fn_t *fn) {
     }
 }
 
+/* How many counts change where a value of type `ty` is retained or released. */
+static uint32_t rc_updates(const gen_t *g, type_id_t ty) {
+    const type_table_t *types = g->ir->types;
+    if (!ir_type_is_rc_capable(g->ir, ty)) {
+        return 0;
+    }
+    uint32_t n = 0;
+    if (type_is_tuple(types, ty)) {
+        const tuple_sig_t *ts = type_tuple_sig(types, ty);
+        for (uint32_t i = 0; ts != nullptr && i < ts->nelems; i++) {
+            n += rc_updates(g, ts->elems[i]);
+        }
+        return n;
+    }
+    if (type_is_shape(types, ty)) {
+        shape_id_t s = type_shape_id(types, ty);
+        for (uint32_t f = 0; s < g->ir->shapes->len && f < g->ir->shapes->items[s].nfields; f++) {
+            n += rc_updates(g, g->ir->shape_field_types[s][f]);
+        }
+        return n;
+    }
+    return 1;
+}
+
+/*
+ * Tells for each block whether counts are changed by calls there: in the main function, which runs
+ * once, and in one that does so in many places, but not in loops, where it is done most often, unless
+ * there are very many of them too. A block is taken to be in a loop if a later one goes back to it or to one before it.
+ */
+static bool *find_rc_by_call(gen_t *g, const ir_fn_t *fn) {
+    const uint32_t many = fn->id == 0 ? 0 : 32;
+    static constexpr uint32_t MANY_IN_LOOPS = 128;
+    size_t nb = fn->blocks.len;
+    bool *by_call = arena_alloc_zeroed(g->arena, (nb + 1) * sizeof *by_call);
+    int32_t *starts = arena_alloc_zeroed(g->arena, (nb + 1) * sizeof *starts);
+    if (by_call == nullptr || starts == nullptr) {
+        g->oom = true;
+        return nullptr;
+    }
+    for (size_t b = 0; b < nb; b++) {
+        const ir_term_t *term = &fn->blocks.items[b].term;
+        ir_block_id_t to[2] = {term->target, term->else_bb};
+        uint32_t n = term->kind == IR_TERM_BR ? 1 : term->kind == IR_TERM_COND_BR ? 2 : 0;
+        for (uint32_t k = 0; k < n; k++) {
+            if (to[k] <= b) {
+                starts[to[k]]++;
+                starts[b + 1]--;
+            }
+        }
+    }
+    uint32_t updates[2] = {0}; /* outside of loops, and in them */
+    int32_t depth = 0;
+    for (size_t b = 0; b < nb; b++) {
+        depth += starts[b];
+        by_call[b] = depth == 0;
+        const ir_block_t *blk = &fn->blocks.items[b];
+        for (uint32_t i = 0; i < blk->inst_count; i++) {
+            const ir_inst_t *in = &fn->insts.items[blk->first_inst + i];
+            if (in->op == IR_RETAIN || in->op == IR_RELEASE ||
+                (in->op == IR_RELEASE_SLOT && (in->flags & IR_F_MOVED) == 0)) {
+                updates[depth > 0] += rc_updates(g, in->aux_type);
+            }
+        }
+    }
+    for (size_t b = 0; b < nb; b++) {
+        by_call[b] = updates[0] + updates[1] > many && (by_call[b] || updates[1] > MANY_IN_LOOPS);
+    }
+    return by_call;
+}
+
 void lg_emit_fn(gen_t *g, const ir_fn_t *fn) {
     g->fn = fn;
     g->cur_fn = g->fn_vals[fn->id];
@@ -91,6 +161,7 @@ void lg_emit_fn(gen_t *g, const ir_fn_t *fn) {
     g->main_has_return = false;
     g->strbuf_alloca = nullptr;
     g->strlen_alloca = nullptr;
+    g->texts_alloca = nullptr;
     g->rows_alloca = nullptr;
     g->c_types = nullptr;
     g->c_homes = nullptr;
@@ -122,6 +193,7 @@ void lg_emit_fn(gen_t *g, const ir_fn_t *fn) {
     /* Check whether fn uses synthetic IR_ALLOC (non-list) pointers or IR_STR_BUILD. */
     bool has_raw_alloc = false;
     bool has_str_build = false;
+    uint32_t max_texts = 0;
     for (size_t i = 0; i < fn->insts.len; i++) {
         if (fn->insts.items[i].op == IR_ALLOC && !type_is_list(g->ir->types, fn->insts.items[i].type)) {
             has_raw_alloc = true;
@@ -131,6 +203,10 @@ void lg_emit_fn(gen_t *g, const ir_fn_t *fn) {
                    (fn->insts.items[i].op == IR_PRINT &&
                     (fn->insts.items[i].flags & IR_F_STDERR) != 0)) {
             has_str_build = true;
+        }
+        if (fn->insts.items[i].op == IR_STR_BUILD) {
+            uint32_t n = lg_text_parts(fn, &fn->insts.items[i]);
+            max_texts = n > max_texts ? n : max_texts;
         }
     }
     if (has_raw_alloc && fn->slots.len > 0 && fn->nvalues > 0) {
@@ -253,6 +329,10 @@ void lg_emit_fn(gen_t *g, const ir_fn_t *fn) {
     if (has_str_build) {
         g->strbuf_alloca = LLVMBuildAlloca(g->builder, lg_llvm_strbuf_type(g->ctx), "strbuf");
         g->strlen_alloca = LLVMBuildAlloca(g->builder, LLVMInt64TypeInContext(g->ctx), "strlen");
+        if (max_texts > 2) {
+            g->texts_alloca = LLVMBuildAlloca(
+                g->builder, LLVMArrayType2(lg_llvm_text_type(g->ctx), max_texts), "texts");
+        }
     }
 
     bool is_main = !g->per_fn_mode && fn->id == 0;
@@ -296,8 +376,13 @@ void lg_emit_fn(gen_t *g, const ir_fn_t *fn) {
         }
     }
 
+    const bool *rc_by_call = find_rc_by_call(g, fn);
+    if (rc_by_call == nullptr) {
+        return;
+    }
     for (size_t b = 0; b < fn->blocks.len && !g->oom && g->error == nullptr; b++) {
         const ir_block_t *blk = &fn->blocks.items[b];
+        g->rc_by_call = rc_by_call[b];
         if (b > 0) {
             LLVMPositionBuilderAtEnd(g->builder, g->blocks[b]);
         }

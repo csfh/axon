@@ -521,36 +521,14 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
         if (op == TOK_AMP_AMP || op == TOK_PIPE_PIPE) {
             return lower_logical_binary(l, node->a, node->b, op == TOK_AMP_AMP);
         }
+        type_id_t op_ty = lw_cur_type_of(l, node->a);
+        if (op == TOK_PLUS && (op_ty == TYPE_STR || op_ty == TYPE_BYTES)) {
+            return lw_lower_text_sum(l, id, op_ty);
+        }
         ir_val_t lhs = lw_lower_expr(l, node->a);
         ir_val_t rhs = lw_lower_expr(l, node->b);
         if (l->oom || l->error != nullptr) {
             return IR_VAL_NONE;
-        }
-        type_id_t op_ty = lw_cur_type_of(l, node->a);
-        if (op == TOK_PLUS && (op_ty == TYPE_STR || op_ty == TYPE_BYTES)) {
-            uint32_t part_start = (uint32_t)l->fn->str_parts.len;
-            ir_str_part_t p0 = {
-                .is_hole = true, .val = lhs, .type = op_ty, .json = TYPE_NONE};
-            ir_str_part_t p1 = {
-                .is_hole = true, .val = rhs, .type = op_ty, .json = TYPE_NONE};
-            if (!array_push(l->arena, &l->fn->str_parts, p0) ||
-                !array_push(l->arena, &l->fn->str_parts, p1)) {
-                l->oom = true;
-                return IR_VAL_NONE;
-            }
-            ir_inst_t in = {
-                .op = IR_STR_BUILD,
-                .tok_op = TOK_EOF,
-                .type = op_ty,
-                .aux_type = TYPE_NONE,
-                .str_build = {
-                    .part_start = part_start,
-                    .part_count = 2,
-                    .kind = IR_ALLOC_NONE,
-                    .scope_id = UINT32_MAX,
-                },
-            };
-            return lw_emit_inst(l, in, true);
         }
         return lw_emit_binop(l, op, op_ty, ty, lhs, rhs);
     }
@@ -833,6 +811,17 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
                 };
                 return lw_emit_inst(l, in, true);
             }
+            if (str_eq_cstr(mname, "str_len")) {
+                ir_inst_t in = {
+                    .op = IR_STR_LEN,
+                    .tok_op = TOK_EOF,
+                    .type = TYPE_I64,
+                    .aux_type = lw_cur_type_of(l, arg_nodes.items[0]),
+                    .unop = {.operand = lw_lower_expr(l, arg_nodes.items[0])},
+                };
+                if (l->oom || l->error != nullptr) return IR_VAL_NONE;
+                return lw_emit_inst(l, in, true);
+            }
             if (str_eq_cstr(mname, "str_slice")) {
                 ir_val_t sv = lw_lower_expr(l, arg_nodes.items[0]);
                 ir_val_t st = lw_lower_expr(l, arg_nodes.items[1]);
@@ -842,7 +831,7 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
                     .op = IR_STR_SLICE,
                     .tok_op = TOK_EOF,
                     .type = ty,
-                    .aux_type = TYPE_STR,
+                    .aux_type = lw_cur_type_of(l, arg_nodes.items[0]),
                     .str_slice = {.str = sv, .start = st, .end = en},
                 };
                 return lw_emit_inst(l, in, true);
@@ -891,7 +880,7 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
                 ir_inst_t in = {
                     .op = IR_STR_JOIN,
                     .tok_op = TOK_EOF,
-                    .type = TYPE_STR,
+                    .type = ty,
                     .aux_type = pty,
                     .str_alloc = {
                         .a = pv,

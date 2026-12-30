@@ -1,0 +1,77 @@
+; An unbound effect block that stops at `none` leaves the function as a bare `^` does. If the
+; function gives no value anywhere, it gives unit.
+/ std/io
+/ std/str
+
+$ show = (s) {
+  & {
+    $ i = str.find(s, 'x', 0)
+    io.print("{s}: {i}")
+  }
+}
+show('axb')
+show('ab')
+
+$ more = (s) {
+  & {
+    $ i = str.find(s, 'x', 0)
+    io.print("found {i}")
+  }
+  io.print("end of {s}")
+}
+more('axb')
+more('ab')
+
+$ early = (s) {
+  ? s.len == 0 {
+    ^
+  }
+  & {
+    $ i = str.find(s, 'x', 0)
+    $ k = str.find(s, 'y', i)
+    io.print("{i} {k}")
+  }
+  io.print('both')
+}
+early('')
+early('axby')
+early('ax')
+
+$ outer = (s) {
+  show(s)
+  more(s)
+}
+outer('zx')
+
+; With an error too.
+$ both = (s) {
+  & {
+    $ i = str.find(s, '1', 0)
+    $ n = str.parse_int(s)
+    io.print("{i} {n}")
+  }
+}
+$ try = (s) {
+  & done = {
+    both(s)
+  }
+  io.print(done)
+}
+try('21')
+try('22')
+try('1x')
+
+% seen {
+  ~ n = 0
+}
+@ seen {
+  $ look = (s) {
+    & {
+      $ i = str.find(s, 'x', 0)
+      io.print("{.n} {i}")
+    }
+  }
+}
+$ s = seen{}
+s.look('x')
+s.look('y')

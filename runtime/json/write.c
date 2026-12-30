@@ -7,10 +7,8 @@
 
 #include "json/json.h"
 
-#include <float.h>
 #include <math.h>
 #include <stdio.h>
-#include <stdlib.h>
 
 /* Text of which something is not UTF-8 gets this character in the place of it. */
 static const char NO_CHAR[] = "\xEF\xBF\xBD";
@@ -82,73 +80,25 @@ void xo_strbuf_json_duration(xo_strbuf_t *sb, int64_t ns) {
     xo_strbuf_bytes(sb, "\"", 1);
 }
 
-/* Whether reading `text` gives `val` again, which a float is rounded to from an f64. */
-static bool gives(double read, double val, bool is_f32) {
-    return is_f32 ? (float)read == (float)val : read == val;
-}
-
 /*
  * The fewest digits that are read as `val`, which is more than 0: writes them to `digits`,
  * without zeros at either end, and returns where the point goes, counted from the first.
  */
 static int shortest(double val, bool is_f32, char digits[24]) {
-    static const double tens[] = {1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,
-                                  1e8,  1e9,  1e10, 1e11, 1e12, 1e13, 1e14, 1e15,
-                                  1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22};
-    /* Most numbers have few digits behind the point. An integer below 2^53 divided by one
-     * of these powers of ten is rounded once, just as when it is read from text. */
-    for (int k = 0; k < (int)(sizeof tens / sizeof tens[0]); k++) {
-        double scaled = val * tens[k];
-        if (scaled >= 0x1p53) {
-            break;
-        }
-        /* The nearest integer, without nearbyint(): the runtime links without -lm. */
-        double whole = (double)(uint64_t)scaled;
-        double rest = scaled - whole;
-        whole += rest > 0.5 || (rest == 0.5 && ((uint64_t)scaled & 1) != 0) ? 1 : 0;
-        if (whole >= 0x1p53) {
-            break;
-        }
-        if (whole > 0 && gives(whole / tens[k], val, is_f32)) {
-            int zeros = 0;
-            uint64_t left = (uint64_t)whole;
-            for (; left % 10 == 0; left /= 10) {
-                zeros++;
-            }
-            int n = 0;
-            for (uint64_t rest = left; rest > 0; rest /= 10) {
-                n++;
-            }
-            digits[n] = '\0';
-            for (int i = n - 1; i >= 0; i--, left /= 10) {
-                digits[i] = (char)('0' + left % 10);
-            }
-            return n + zeros - k;
-        }
+    uint64_t found = 0;
+    int power = 0;
+    if (val < 0x1p53 && val == (double)(uint64_t)val) {
+        found = (uint64_t)val;
+        power = (int)xo_num_digits(found) - 1;
+    } else {
+        xo_num_shortest(val, is_f32, &found, &power);
     }
-    /* As many digits as any number of the type needs, if it is not a tiny one. */
-    int few = is_f32 ? (val < (double)FLT_MIN ? 1 : FLT_DIG) : (val < DBL_MIN ? 1 : DBL_DIG);
-    int most = is_f32 ? FLT_DECIMAL_DIG : DBL_DECIMAL_DIG;
-    char text[40];
-    for (int n = few;; n++) {
-        snprintf(text, sizeof text, "%.*e", n - 1, val);
-        if (n == most || gives(strtod(text, nullptr), val, is_f32)) {
-            break;
-        }
-    }
-    /* d.ddde[+-]dd */
-    char *e = strchr(text, 'e');
-    int n = 0;
-    for (const char *at = text; at < e; at++) {
-        if (*at >= '0' && *at <= '9') {
-            digits[n++] = *at;
-        }
-    }
+    size_t n = xo_num_ui64(digits, found);
     while (digits[n - 1] == '0') {
         n--;
     }
     digits[n] = '\0';
-    return (int)strtol(e + 1, nullptr, 10) + 1;
+    return power + 1;
 }
 
 /* Writes a number as JavaScript does. */

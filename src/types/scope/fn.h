@@ -98,6 +98,12 @@ typedef struct fn_info_t {
     bool is_map_make;
 
     /*
+     * The parameters (bit i for the i-th) that go to a runtime call as a `ui8`, which only the
+     * standard library does. An integer literal that is passed for one takes that type.
+     */
+    uint32_t byte_params;
+
+    /*
      * True when the checker cannot know the function's return type:
      * `^ value` only in unreachable code, or code that can run where the pass
      * stopped at its depth limit. The resolve pass reports why, and every

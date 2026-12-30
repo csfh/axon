@@ -4,8 +4,6 @@
 
 #include "xo_internal.h"
 
-#include <float.h>
-#include <inttypes.h>
 #include <pthread.h>
 #include <string.h>
 
@@ -20,24 +18,45 @@ void xo_print_unlock(void) {
     pthread_mutex_unlock(&xo_print_mu);
 }
 
+/* Writes the `n` characters of `text`, and with `line` a newline after them. */
+static void write_num(FILE *out, char text[XO_NUM_ROOM + 1], size_t n, bool line) {
+    text[n] = '\n';
+    (void)fwrite(text, 1, n + line, out);
+}
+
+static void write_i64(FILE *out, int64_t val, bool line) {
+    char text[XO_NUM_ROOM + 1];
+    write_num(out, text, xo_num_i64(text, val), line);
+}
+
+static void write_ui64(FILE *out, uint64_t val, bool line) {
+    char text[XO_NUM_ROOM + 1];
+    write_num(out, text, xo_num_ui64(text, val), line);
+}
+
+static void write_float(FILE *out, double val, bool is_f32, bool line) {
+    char text[XO_NUM_ROOM + 1];
+    write_num(out, text, xo_num_float(text, val, is_f32), line);
+}
+
 void xo_fprint_i64(FILE *out, int64_t val) {
-    fprintf(out, "%" PRId64 "\n", val);
+    write_i64(out, val, true);
 }
 
 void xo_fprint_ui64(FILE *out, uint64_t val) {
-    fprintf(out, "%" PRIu64 "\n", val);
+    write_ui64(out, val, true);
 }
 
 void xo_fprint_f32(FILE *out, float val) {
-    fprintf(out, "%.*g\n", FLT_DECIMAL_DIG, xo_unsigned_nan(val));
+    write_float(out, (double)val, true, true);
 }
 
 void xo_fprint_f64(FILE *out, double val) {
-    fprintf(out, "%.*g\n", DBL_DECIMAL_DIG, xo_unsigned_nan(val));
+    write_float(out, val, false, true);
 }
 
 void xo_fprint_bool(FILE *out, uint8_t val) {
-    fprintf(out, "%s\n", (val & 1u) != 0 ? "|" : "_");
+    (void)fwrite((val & 1u) != 0 ? "|\n" : "_\n", 1, 2, out);
 }
 
 void xo_write_str(const char *s) {
@@ -53,87 +72,59 @@ void xo_write_bytes(const char *ptr, int64_t len) {
 }
 
 void xo_write_str_quoted(const char *ptr, int64_t len) {
-    fputc('"', xo_out());
+    FILE *out = xo_out();
+    (void)fputc('"', out);
     if (ptr != nullptr && len > 0) {
-        for (int64_t i = 0; i < len; i++) {
-            unsigned char c = (unsigned char)ptr[i];
-            if (c == '"' || c == '\\') {
-                fputc('\\', xo_out());
-            }
-            fputc((int)c, xo_out());
+        /* Up to each character that needs a backslash, and that one with what follows it. */
+        int64_t from = 0;
+        for (int64_t i = xo_find_escape(ptr, 0, len); i < len; i = xo_find_escape(ptr, i + 1, len)) {
+            (void)fwrite(ptr + from, 1, (size_t)(i - from), out);
+            (void)fputc('\\', out);
+            from = i;
         }
+        (void)fwrite(ptr + from, 1, (size_t)(len - from), out);
     }
-    fputc('"', xo_out());
+    (void)fputc('"', out);
 }
 
-static void write_prefixed_escaped(char prefix, const char *ptr, int64_t len) {
-    fputc(prefix, xo_out());
-    fputc('"', xo_out());
-    if (ptr != nullptr && len > 0) {
-        for (int64_t i = 0; i < len; i++) {
-            unsigned char c = (unsigned char)ptr[i];
-            if (c == '"' || c == '\\') {
-                fputc('\\', xo_out());
-                fputc((int)c, xo_out());
-            } else if (c < 0x20 || c > 0x7e) {
-                fprintf(xo_out(), "\\x%02x", (unsigned int)c);
-            } else {
-                fputc((int)c, xo_out());
-            }
-        }
-    }
-    fputc('"', xo_out());
+/* What is rare or short is written to a buffer first. */
+static void write_buffer(xo_strbuf_t *sb) {
+    (void)fwrite(sb->data, 1, sb->len, xo_out());
+    xo_strbuf_destroy(sb);
 }
 
 void xo_write_bytes_lit(const char *ptr, int64_t len) {
-    write_prefixed_escaped('b', ptr, len);
+    xo_strbuf_t sb = {0};
+    xo_strbuf_bytes_lit(&sb, ptr, len);
+    write_buffer(&sb);
 }
 
 void xo_write_locator_lit(const char *ptr, int64_t len) {
-    write_prefixed_escaped('p', ptr, len);
+    xo_strbuf_t sb = {0};
+    xo_strbuf_locator_lit(&sb, ptr, len);
+    write_buffer(&sb);
 }
 
 void xo_write_duration(int64_t ns) {
-    if (ns == 0) {
-        fputs("0s", xo_out());
-        return;
-    }
-    uint64_t mag = 0;
-    if (ns < 0) {
-        fputc('-', xo_out());
-        mag = (uint64_t)(-(ns + 1)) + 1u;
-    } else {
-        mag = (uint64_t)ns;
-    }
-    if (mag % UINT64_C(3600000000000) == 0) {
-        fprintf(xo_out(), "%" PRIu64 "h", mag / UINT64_C(3600000000000));
-    } else if (mag % UINT64_C(60000000000) == 0) {
-        fprintf(xo_out(), "%" PRIu64 "m", mag / UINT64_C(60000000000));
-    } else if (mag % UINT64_C(1000000000) == 0) {
-        fprintf(xo_out(), "%" PRIu64 "s", mag / UINT64_C(1000000000));
-    } else if (mag % UINT64_C(1000000) == 0) {
-        fprintf(xo_out(), "%" PRIu64 "ms", mag / UINT64_C(1000000));
-    } else if (mag % UINT64_C(1000) == 0) {
-        fprintf(xo_out(), "%" PRIu64 "us", mag / UINT64_C(1000));
-    } else {
-        fprintf(xo_out(), "%" PRIu64 "ns", mag);
-    }
+    xo_strbuf_t sb = {0};
+    xo_strbuf_duration(&sb, ns);
+    write_buffer(&sb);
 }
 
 void xo_write_i64(int64_t val) {
-    fprintf(xo_out(), "%" PRId64, val);
+    write_i64(xo_out(), val, false);
 }
 
 void xo_write_ui64(uint64_t val) {
-    fprintf(xo_out(), "%" PRIu64, val);
+    write_ui64(xo_out(), val, false);
 }
 
 void xo_write_f32(float val) {
-    fprintf(xo_out(), "%.*g", FLT_DECIMAL_DIG, xo_unsigned_nan(val));
+    write_float(xo_out(), (double)val, true, false);
 }
 
 void xo_write_f64(double val) {
-    fprintf(xo_out(), "%.*g", DBL_DECIMAL_DIG, xo_unsigned_nan(val));
+    write_float(xo_out(), val, false, false);
 }
 
 void xo_write_bool(uint8_t val) {

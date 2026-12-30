@@ -1,10 +1,13 @@
 /*
  * ir/bitset.h - Sets of small numbers, as bits in an arena.
+ *
+ * To bitset_next(), BITSET_EACH() and bitset_or(), nullptr is a set that stays empty.
  */
 
 #ifndef XO_IR_BITSET_H
 #define XO_IR_BITSET_H
 
+#include <stdbit.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -33,7 +36,30 @@ static inline bool bitset_set(uint64_t *bs, size_t bit) {
     return true;
 }
 
+/* The first bit from `from` on that is set, or `nbits`. */
+static inline uint32_t bitset_next(const uint64_t *bs, uint32_t nbits, uint32_t from) {
+    if (bs == nullptr || from >= nbits) {
+        return nbits;
+    }
+    size_t w = from / 64;
+    uint64_t word = bs[w] & (UINT64_MAX << (from % 64));
+    while (word == 0) {
+        if (++w >= bitset_words(nbits)) {
+            return nbits;
+        }
+        word = bs[w];
+    }
+    return (uint32_t)(w * 64) + (uint32_t)stdc_trailing_zeros(word);
+}
+
+/* For each bit `i` that is set. */
+#define BITSET_EACH(i, bs, nbits) \
+    for (uint32_t i = 0; (i = bitset_next(bs, nbits, i)) < (nbits); i++)
+
 static inline bool bitset_or(uint64_t *dst, const uint64_t *src, size_t nwords) {
+    if (dst == nullptr || src == nullptr) {
+        return false;
+    }
     bool changed = false;
     for (size_t i = 0; i < nwords; i++) {
         uint64_t next = dst[i] | src[i];

@@ -331,7 +331,8 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                             (in->flags & IR_F_UNCHECKED) != 0 ? " unchecked" : "");
                     break;
                 case IR_LIST_SET:
-                    fprintf(out, "list.set %s %%%" PRIu32 ", %%%" PRIu32 ", %%%" PRIu32 "%s",
+                    fprintf(out, "list.%s %s %%%" PRIu32 ", %%%" PRIu32 ", %%%" PRIu32 "%s",
+                            (in->flags & IR_F_MOVED) != 0 ? "put" : "set",
                             type_name(mod->types, in->aux_type, a, sizeof a),
                             in->list_set.list, in->list_set.index, in->list_set.val,
                             (in->flags & IR_F_UNCHECKED) != 0 ? " unchecked" : "");
@@ -375,7 +376,8 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                         if (!p.is_hole) {
                             fprintf(out, "str %" PRIu32, p.str_id);
                         } else {
-                            fprintf(out, "%s%s %%%" PRIu32, p.json != TYPE_NONE ? "json " : "",
+                            fprintf(out, "%s%s%s %%%" PRIu32, p.json != TYPE_NONE ? "json " : "",
+                                    k == 0 && (in->flags & IR_F_MOVED) != 0 ? "take " : "",
                                     type_name(mod->types, p.type, a, sizeof a), p.val);
                         }
                     }
@@ -513,7 +515,8 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                     break;
                 }
                 case IR_FIELD_SET: {
-                    fprintf(out, "field.set slot %" PRIu32, in->field_set.slot);
+                    fprintf(out, "field.%s slot %" PRIu32,
+                            (in->flags & IR_F_MOVED) != 0 ? "put" : "set", in->field_set.slot);
                     type_id_t cur_ty = fn->slots.items[in->field_set.slot].type;
                     for (uint32_t p = 0; p < in->field_set.path_len; p++) {
                         shape_id_t sid = type_shape_id(mod->types, cur_ty);

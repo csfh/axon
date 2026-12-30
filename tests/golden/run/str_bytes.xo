@@ -1,0 +1,53 @@
+; std/str takes bytes as well where it searches, cuts, and joins.
+/ std/io
+/ std/str
+
+$ data = b"key=\x80\xff;b=2;;"
+io.print((str.len(data), str.is_empty(data), str.is_empty(b'')))
+io.print((str.contains(data, b"\xff"), str.starts_with(data, b'key'), str.ends_with(data, b';;')))
+io.print(str.find(data, b';', 0))
+io.print(str.find(data, b';', 14))
+io.print(str.find_byte(data, 255, 0))
+io.print(str.find_last_byte(data, 61, 13))
+io.print(str.count_byte(data, 59, 0, 100))
+io.print(str.split(data, b';'))
+io.print(str.split(data, b'no'))
+io.print(str.split(data, b''))
+io.print(str.replace(data, b';', b' | '))
+io.print(str.replace(data, b"\x80\xff", b''))
+io.print(str.join([b'a', b"\xfe", b'c'], b', '))
+io.print(str.cat(b'ab', b"\x00"))
+io.print(str.trim(b"  \t a b \n"))
+io.print(str.cut(data, 4, 6))
+io.print(str.cut(data, 4, 400))
+io.print(str.cut(data, 9, 2))
+io.print(str.get(data, 5))
+io.print(str.get(data, 50))
+
+; A slice of bytes may start and end anywhere, one of a str only between characters.
+io.print(str.slice(b"\xc3\xa9", 1, 2))
+io.print(str.slice("\xc3\xa9", 1, 2))
+io.print(str.slice(data, 3, 2))
+io.print(str.slice(data, 0, 100))
+io.print(str.slice(data, 4, 4))
+
+; Parts keep the bytes that they are cut from.
+$ parts = (n) {
+  $ all = b"{n}:{n * n}:{n * n * n}"
+  ^ str.split(all, b':')
+}
+~ kept = [b'']
+* n: 1..200 {
+  ~ kept[] = parts(n)[2]
+}
+io.print("{kept.len} {kept[7]} {kept[200]}")
+
+; A byte is a ui8, as s[i] is, or a plain number.
+$ row = 'name;age;city'
+$ sep = row[4]
+$ tally = str.count_byte
+io.print(str.split(row, str.of_byte(sep)))
+io.print((str.count_byte(row, sep, 0, row.len), str.count_byte(row, 59, 0, row.len), tally(data, 0xff, 0, 99)))
+io.print((str.find_byte(row, sep, 5), str.find_last_byte(row, (59), 8), str.find_byte(data, data[5], 0)))
+$ big = 315
+io.print(str.count_byte(row, <ui8> big, 0, row.len))

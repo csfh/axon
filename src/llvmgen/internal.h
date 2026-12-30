@@ -72,12 +72,14 @@ typedef struct gen_t {
     lg_place_t *places;          /* where each value was read from */
     uint32_t *slot_writes;       /* how often each slot was written so far */
     LLVMBasicBlockRef *blocks;   /* one LLVM basic block per ir_block_t */
+    bool rc_by_call;             /* counts are changed by calls in the current block */
     array_t(uint32_t) region_ids;
     array_t(LLVMValueRef) region_allocas;
     array_t(uint32_t) join_frame_ids;
     array_t(LLVMValueRef) join_frame_allocas;
     LLVMValueRef strbuf_alloca;  /* entry-block xo_strbuf_t (when fn has IR_STR_BUILD) */
     LLVMValueRef strlen_alloca;  /* entry-block i64 out-len (when fn has IR_STR_BUILD) */
+    LLVMValueRef texts_alloca;   /* for the parts of an IR_STR_BUILD of more than two texts */
     type_id_t *c_types;          /* of each value, or NULL until a call to C needs them */
     LLVMValueRef *c_homes;       /* per slot, what C gets the address of, or NULL */
     array_t(LLVMValueRef) c_rooms; /* for texts passed to C: the n-th one of any call */
@@ -153,6 +155,12 @@ void lg_emit_rc_op_raw(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef bui
                        const type_table_t *types, const shape_info_array_t *shapes,
                        type_id_t *const *sft, type_id_t ty, LLVMValueRef val,
                        bool is_retain);
+/* The same where the builder of `g` is, in the way that is best for the block. */
+void lg_emit_rc_op(gen_t *g, type_id_t ty, LLVMValueRef val, bool is_retain);
+/* The type of xo_text_t of the runtime. */
+LLVMTypeRef lg_llvm_text_type(LLVMContextRef ctx);
+/* How many parts the string that `in` builds has if all are texts, or else 0. */
+uint32_t lg_text_parts(const ir_fn_t *fn, const ir_inst_t *in);
 /* Sets up LLVM for this machine, once. Any thread may call it. */
 void lg_init_native_target(void);
 /*

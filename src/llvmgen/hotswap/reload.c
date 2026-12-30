@@ -251,6 +251,13 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
 
     /* Compile or load from v8/hs/ cache before creating/mutating any ORC state. */
     if (ok && n_compile > 0) {
+        uint32_t *fns = arena_alloc(arena, n_compile * sizeof *fns);
+        llvmgen_obj_t *objs = arena_alloc_zeroed(arena, n_compile * sizeof *objs);
+        size_t njobs = 0;
+        if (fns == nullptr || objs == nullptr) {
+            hs_set_err_buf(err_buf, err_cap, "out of memory");
+            ok = false;
+        }
         for (size_t f = 0; f < nfns && ok; f++) {
             if (!need_compile[f]) {
                 continue;
@@ -273,13 +280,18 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
                 continue;
             }
             st.cache_misses++;
-            const char *cerr = nullptr;
-            if (!llvmgen_emit_fn_object_hotswap(arena, &ir, (uint32_t)f, hashes, fn_slots,
-                                                &obj_bytes[f], &obj_sizes[f], &cerr, nullptr)) {
-                hs_set_err_buf(err_buf, err_cap, cerr != nullptr ? cerr : "hot-swap codegen failed");
-                ok = false;
-                break;
-            }
+            fns[njobs++] = (uint32_t)f;
+        }
+        const char *cerr = nullptr;
+        if (ok && !llvmgen_emit_fn_objects(arena, &ir, hashes, fn_slots, fns, njobs, objs, &cerr,
+                                           nullptr)) {
+            hs_set_err_buf(err_buf, err_cap, cerr != nullptr ? cerr : "hot-swap codegen failed");
+            ok = false;
+        }
+        for (size_t i = 0; i < njobs && ok; i++) {
+            uint32_t f = fns[i];
+            obj_bytes[f] = objs[i].bytes;
+            obj_sizes[f] = objs[i].size;
             if (cache_enabled) {
                 (void)xo_cache_put_hs(arena, hashes[f], obj_bytes[f], obj_sizes[f]);
             }

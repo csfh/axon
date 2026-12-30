@@ -22,6 +22,8 @@
  *      `min(online CPUs, 16)` threads (at least 1).
  *    - Queue capacity is `XO_TASK_QUEUE_CAP` (1024), stored as an intrusive
  *      doubly-linked list under `g_pool_mu` for O(1) push, pop, and steal.
+ *    - A new task wakes one worker, unless one is on its way already. A worker that
+ *      takes a task wakes the next if more are queued.
  *    - If the queue is full (or no worker could start), the spawner runs the
  *      new task inline.
  *    - Joining or frame-waiting on a queued task steals it in O(1) and runs it
@@ -147,6 +149,8 @@ static size_t g_threads_cap = 0;
 static xo_task_t *g_q_head = nullptr;
 static xo_task_t *g_q_tail = nullptr;
 static size_t g_q_len = 0;
+static uint32_t g_nsleeping = 0; /* workers without a task */
+static bool g_waking = false;     /* one of them was woken, and did not get to run yet */
 static size_t g_active_tasks = 0;
 static uint64_t g_complete_seq = 0;
 static xo_failed_list_t g_failed_detached = {0};
@@ -261,6 +265,17 @@ static xo_task_t *queue_pop_head_locked(void) {
     return t;
 }
 
+/*
+ * Whether to signal `g_pool_cv` for what is in the queue, once `g_pool_mu` is unlocked. Only one
+ * worker is woken at a time, and it wakes the next one if there is more. Many tasks take less time
+ * than that, so that a few workers can do them all, and the others are left alone.
+ */
+static bool should_wake_locked(void) {
+    bool wake = g_q_head != nullptr && g_nsleeping > 0 && !g_waking;
+    g_waking = g_waking || wake;
+    return wake;
+}
+
 /* Runs the body of a task. Returns whether a stop ended it before its time. */
 static bool run_body(xo_task_t *t) {
     /*
@@ -338,14 +353,21 @@ static void *thread_main(void *arg) {
     pthread_mutex_lock(&g_pool_mu);
     while (arg == nullptr) {
         while (g_q_head == nullptr && !g_pool_stopping) {
+            g_nsleeping++;
             pthread_cond_wait(&g_pool_cv, &g_pool_mu);
+            g_nsleeping--;
+            g_waking = false;
         }
         if (g_q_head == nullptr && g_pool_stopping) {
             break;
         }
         xo_task_t *t = queue_pop_head_locked();
         t->state = TASK_STATE_RUNNING;
+        bool wake = should_wake_locked();
         pthread_mutex_unlock(&g_pool_mu);
+        if (wake) {
+            pthread_cond_signal(&g_pool_cv);
+        }
 
         execute_task(t);
 
@@ -584,8 +606,11 @@ void *xo_task_spawn(xo_task_runner_fn runner, void *env) {
     ensure_pool_started_locked();
     if (g_nworkers > 0 && g_q_len < XO_TASK_QUEUE_CAP && !g_pool_stopping) {
         queue_push_tail_locked(t);
-        pthread_cond_signal(&g_pool_cv);
+        bool wake = should_wake_locked();
         pthread_mutex_unlock(&g_pool_mu);
+        if (wake) {
+            pthread_cond_signal(&g_pool_cv);
+        }
     } else {
         /* Bounded queue is full (or no worker available): run inline immediately. */
         t->state = TASK_STATE_RUNNING;

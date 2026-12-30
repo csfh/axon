@@ -1,0 +1,17 @@
+one, 2oneone<one!>
+note x
+note y
+note z
+note w
+xyzw3
+one
+|one|
+b"\x00\xffone\x00\xff-"
+b"\x00\xffone\x00\xff-"one8
+p"tmp/one"/one
+s,s0,s,s01,s,s0,s,s012,s,s0,s,s01,s,s0,s,s0123
+b-bb-b-bbb-b-bb-b-bbbb-b-bb-b-bbb-b-bb-b-bbbbb
+["xyxyxyxsxyxyxyxsxyxyxyxsxyxs,s0xyxyxyxsxyxyxyxsxyxyxyxsxyxs,s0xyxyxyxsxyxyxyxsxyxyxyxsxyxs,s0xyxyxyxsxyxs,s0,s,s01xyxyxyxsxyxyxyxsxyxyxyxsxyxs,s0xyxyxyxsxyx", "yxyxsxyxyxyxsxyxs,s0xyxyxyxsxyxyxyxsxyxyxyxsxyxs,s0xyxyxyxsxyxs,s0,s,s01xyxyxyxsxyxyxyxsxyxyxyxsxyxs,s0xyxyxyxsxyxyxyxsxyxyxyxsxyxs,s0xyxyxyxsxyxyxyxsxyxyxyxsxyxs,s0xyxyxyxsxyxs,s0,s,s01xyxyxyxsxyxyxyxsxyxyxyxsxyxs,s0xyxyxyxsxyxs,s0,s,s01,s,s0,s,s012"]
+2288902
+600000
+400000

@@ -22,12 +22,25 @@ static LLVMValueRef get_mode(LLVMModuleRef mod, LLVMContextRef ctx) {
 
 void llvmgen_emit_rc_update(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef builder,
                             LLVMValueRef owner, bool is_retain, LLVMValueRef slow_fn,
-                            LLVMTypeRef slow_ty) {
+                            LLVMTypeRef slow_ty, bool by_call) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
     LLVMTypeRef i8_ty = LLVMInt8TypeInContext(ctx);
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(ctx);
     LLVMTypeRef cnt_ty = LLVMIntTypeInContext(ctx, (unsigned)(sizeof(size_t) * 8));
     LLVMValueRef cur_fn = LLVMGetBasicBlockParent(LLVMGetInsertBlock(builder));
+
+    LLVMValueRef is_null = LLVMBuildICmp(builder, LLVMIntEQ, owner, LLVMConstNull(ptr_ty),
+                                         "rcnull");
+    if (by_call) {
+        LLVMBasicBlockRef call_bb = LLVMAppendBasicBlockInContext(ctx, cur_fn, "rc.call");
+        LLVMBasicBlockRef next_bb = LLVMAppendBasicBlockInContext(ctx, cur_fn, "rc.done");
+        LLVMBuildCondBr(builder, is_null, next_bb, call_bb);
+        LLVMPositionBuilderAtEnd(builder, call_bb);
+        LLVMBuildCall2(builder, slow_ty, slow_fn, &owner, 1, "");
+        LLVMBuildBr(builder, next_bb);
+        LLVMPositionBuilderAtEnd(builder, next_bb);
+        return;
+    }
 
     LLVMBasicBlockRef mode_bb = LLVMAppendBasicBlockInContext(ctx, cur_fn, "rc.mode");
     LLVMBasicBlockRef plain_bb = LLVMAppendBasicBlockInContext(ctx, cur_fn, "rc.plain");
@@ -37,8 +50,6 @@ void llvmgen_emit_rc_update(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRe
     LLVMBasicBlockRef slow_bb = LLVMAppendBasicBlockInContext(ctx, cur_fn, "rc.slow");
     LLVMBasicBlockRef done_bb = LLVMAppendBasicBlockInContext(ctx, cur_fn, "rc.done");
 
-    LLVMValueRef is_null = LLVMBuildICmp(builder, LLVMIntEQ, owner, LLVMConstNull(ptr_ty),
-                                         "rcnull");
     LLVMBuildCondBr(builder, is_null, done_bb, mode_bb);
 
     /* `xo_rc_header_t.count` lies before what `owner` points to. */

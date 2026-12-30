@@ -1,0 +1,61 @@
+; A string can grow in place even while others still have it, since they only see their part.
+/ std/collections/map
+/ std/io
+/ std/str
+
+% state {
+  ~ out = ''
+  ~ n = 0
+}
+$ step = (s, i) {
+  ~ next = s
+  ~ next.out = next.out + "{i % 10}"
+  ~ next.n = next.n + 1
+  ^ next
+}
+$ checked = (s, i) {
+  ? i < 0 {
+    ! 'negative'
+  }
+  ^ s + 'r'
+}
+~ s = state{}
+~ t = ('t', 0)
+~ r = ''
+$ m = map.make()
+m.put('k', 'm')
+* i: 0..79999 {
+  ~ s = step(s, i)
+  ~ t = (t.0 + 't', i)
+  | checked(r, i) {
+    $ v {
+      ~ r = v
+    }
+    ! e {
+      io.print(e)
+    }
+  }
+  | m.get('k') {
+    $ v {
+      m.put('k', v + 'm')
+    }
+    : {
+      io.print('no k')
+    }
+  }
+}
+io.print("{s.out.len} {s.n} {t.0.len} {r.len} {m.get('k')}".len)
+io.print(str.cut(s.out, 79990, 80000))
+
+; Two that start the same: only one of them can go on where the first ends.
+$ base = str.repeat('=', 400)
+$ first = base + '1'
+$ a = first + 'a'
+$ b = first + 'b'
+$ c = a + 'c'
+$ d = a + 'd' + first
+io.print(str.cut(first, 398, first.len))
+io.print(str.cut(a, 398, a.len))
+io.print(str.cut(b, 398, b.len))
+io.print(str.cut(c, 398, c.len))
+io.print("{str.cut(d, 398, 406)} {d.len}")

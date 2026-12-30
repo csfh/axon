@@ -14,9 +14,12 @@
  * Without an owner (static literals and region values) there is nothing to do. The count
  * is updated in place, and atomically only while tasks run (`xo_rt_rc_mode`). While updates
  * are being counted, `slow_fn(owner)` does it: `xo_rc_retain` or `xo_rc_release`.
+ *
+ * With `by_call` that function always does it. This is a little slower, but LLVM takes a long
+ * time for a function with hundreds of the other kind.
  */
 void llvmgen_emit_rc_update(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef builder,
                             LLVMValueRef owner, bool is_retain, LLVMValueRef slow_fn,
-                            LLVMTypeRef slow_ty);
+                            LLVMTypeRef slow_ty, bool by_call);
 
 #endif

@@ -4,10 +4,13 @@
 
 #include "xo_internal.h"
 
-#include <float.h>
-#include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* Whether the text is still in the room of an xo_strbuf_room_t. */
+static bool is_in_room(const xo_strbuf_t *sb) {
+    return sb->data == (const char *)(sb + 1);
+}
 
 [[gnu::noinline]] void xo_strbuf_grow(xo_strbuf_t *sb, size_t extra) {
     if (extra > SIZE_MAX - sb->len) {
@@ -22,26 +25,30 @@
         }
         new_cap *= 2;
     }
-    size_t old_cap = sb->cap;
+    bool in_room = is_in_room(sb);
+    size_t old_cap = in_room ? 0 : sb->cap;
     xo_rt_mem_resize(old_cap, new_cap);
-    char *grown = xo_heap_resize(sb->data, old_cap, new_cap);
+    char *grown = xo_heap_resize(in_room ? nullptr : sb->data, old_cap, new_cap);
     if (grown == nullptr) {
         xo_rt_mem_resize(new_cap, old_cap);
         xo_rt_fatal("out of memory growing string buffer");
+    }
+    if (in_room) {
+        memcpy(grown, sb->data, sb->len);
     }
     sb->data = grown;
     sb->cap = new_cap;
 }
 
 static void strbuf_release_buf(xo_strbuf_t *sb) {
-    size_t old_cap = sb->cap;
-    xo_heap_free(sb->data, old_cap);
+    size_t old_cap = is_in_room(sb) ? 0 : sb->cap;
+    if (old_cap > 0) {
+        xo_heap_free(sb->data, old_cap);
+        xo_rt_mem_release(old_cap);
+    }
     sb->data = nullptr;
     sb->len = 0;
     sb->cap = 0;
-    if (old_cap > 0) {
-        xo_rt_mem_release(old_cap);
-    }
 }
 
 void xo_strbuf_init(xo_strbuf_t *sb) {
@@ -99,14 +106,14 @@ void xo_strbuf_str_quoted(xo_strbuf_t *sb, const char *ptr, int64_t len) {
     }
     xo_strbuf_bytes(sb, "\"", 1);
     if (ptr != nullptr && len > 0) {
-        for (int64_t i = 0; i < len; i++) {
-            unsigned char c = (unsigned char)ptr[i];
-            if (c == '"' || c == '\\') {
-                xo_strbuf_bytes(sb, "\\", 1);
-            }
-            char ch = (char)c;
-            xo_strbuf_bytes(sb, &ch, 1);
+        /* Up to each character that needs a backslash, and that one with what follows it. */
+        int64_t from = 0;
+        for (int64_t i = xo_find_escape(ptr, 0, len); i < len; i = xo_find_escape(ptr, i + 1, len)) {
+            xo_strbuf_bytes(sb, ptr + from, i - from);
+            xo_strbuf_bytes(sb, "\\", 1);
+            from = i;
         }
+        xo_strbuf_bytes(sb, ptr + from, len - from);
     }
     xo_strbuf_bytes(sb, "\"", 1);
 }
@@ -118,20 +125,20 @@ static void strbuf_prefixed_escaped(xo_strbuf_t *sb, char prefix, const char *pt
     char head[2] = {prefix, '"'};
     xo_strbuf_bytes(sb, head, 2);
     if (ptr != nullptr && len > 0) {
+        static const char hex[] = "0123456789abcdef";
+        int64_t from = 0; /* what is not written yet */
         for (int64_t i = 0; i < len; i++) {
             unsigned char c = (unsigned char)ptr[i];
-            if (c == '"' || c == '\\') {
-                char esc[2] = {'\\', (char)c};
-                xo_strbuf_bytes(sb, esc, 2);
-            } else if (c < 0x20 || c > 0x7e) {
-                char hex[5];
-                snprintf(hex, sizeof hex, "\\x%02x", (unsigned int)c);
-                xo_strbuf_bytes(sb, hex, 4);
-            } else {
-                char ch = (char)c;
-                xo_strbuf_bytes(sb, &ch, 1);
+            if (c >= 0x20 && c <= 0x7e && c != '"' && c != '\\') {
+                continue;
             }
+            xo_strbuf_bytes(sb, ptr + from, i - from);
+            from = i + 1;
+            bool plain = c == '"' || c == '\\';
+            char esc[4] = {'\\', plain ? (char)c : 'x', hex[c >> 4], hex[c & 15]};
+            xo_strbuf_bytes(sb, esc, plain ? 2 : 4);
         }
+        xo_strbuf_bytes(sb, ptr + from, len - from);
     }
     xo_strbuf_bytes(sb, "\"", 1);
 }
@@ -152,34 +159,24 @@ void xo_strbuf_duration(xo_strbuf_t *sb, int64_t ns) {
         xo_strbuf_bytes(sb, "0s", 2);
         return;
     }
-    char buf[48];
-    uint64_t mag = 0;
-    const char *sign = "";
-    if (ns < 0) {
-        sign = "-";
-        mag = (uint64_t)(-(ns + 1)) + 1u;
-    } else {
-        mag = (uint64_t)ns;
+    static const struct {
+        uint64_t ns;
+        const char *name;
+    } units[] = {
+        {UINT64_C(3600000000000), "h"}, {UINT64_C(60000000000), "m"}, {UINT64_C(1000000000), "s"},
+        {UINT64_C(1000000), "ms"},      {UINT64_C(1000), "us"},       {1, "ns"},
+    };
+    uint64_t mag = ns < 0 ? -(uint64_t)ns : (uint64_t)ns;
+    size_t u = 0;
+    while (mag % units[u].ns != 0) {
+        u++;
     }
-    int n = 0;
-    if (mag % UINT64_C(3600000000000) == 0) {
-        n = snprintf(buf, sizeof buf, "%s%" PRIu64 "h", sign, mag / UINT64_C(3600000000000));
-    } else if (mag % UINT64_C(60000000000) == 0) {
-        n = snprintf(buf, sizeof buf, "%s%" PRIu64 "m", sign, mag / UINT64_C(60000000000));
-    } else if (mag % UINT64_C(1000000000) == 0) {
-        n = snprintf(buf, sizeof buf, "%s%" PRIu64 "s", sign, mag / UINT64_C(1000000000));
-    } else if (mag % UINT64_C(1000000) == 0) {
-        n = snprintf(buf, sizeof buf, "%s%" PRIu64 "ms", sign, mag / UINT64_C(1000000));
-    } else if (mag % UINT64_C(1000) == 0) {
-        n = snprintf(buf, sizeof buf, "%s%" PRIu64 "us", sign, mag / UINT64_C(1000));
-    } else {
-        n = snprintf(buf, sizeof buf, "%s%" PRIu64 "ns", sign, mag);
-    }
-    if (n > 0) {
-        xo_strbuf_bytes(sb, buf, n);
-    }
+    xo_strbuf_bytes(sb, "-", ns < 0 ? 1 : 0);
+    xo_strbuf_ui64(sb, mag / units[u].ns);
+    xo_strbuf_str(sb, units[u].name);
 }
 
+/* Room for as much as a number may take would make short texts grow for nothing. */
 void xo_strbuf_i64(xo_strbuf_t *sb, int64_t val) {
     if (val < 0) {
         xo_strbuf_bytes(sb, "-", 1);
@@ -188,29 +185,19 @@ void xo_strbuf_i64(xo_strbuf_t *sb, int64_t val) {
 }
 
 void xo_strbuf_ui64(xo_strbuf_t *sb, uint64_t val) {
-    char buf[20];
-    char *at = buf + sizeof buf;
-    do {
-        *--at = (char)('0' + val % 10);
-        val /= 10;
-    } while (val > 0);
-    xo_strbuf_bytes(sb, at, buf + sizeof buf - at);
+    size_t n = xo_num_digits(val);
+    xo_num_put(xo_strbuf_room(sb, n), val, n);
+    sb->len += n;
 }
 
 void xo_strbuf_f32(xo_strbuf_t *sb, float val) {
-    char buf[64];
-    int n = snprintf(buf, sizeof buf, "%.*g", FLT_DECIMAL_DIG, xo_unsigned_nan(val));
-    if (n > 0) {
-        xo_strbuf_bytes(sb, buf, n);
-    }
+    char text[XO_NUM_ROOM];
+    xo_strbuf_bytes(sb, text, (int64_t)xo_num_float(text, (double)val, true));
 }
 
 void xo_strbuf_f64(xo_strbuf_t *sb, double val) {
-    char buf[64];
-    int n = snprintf(buf, sizeof buf, "%.*g", DBL_DECIMAL_DIG, xo_unsigned_nan(val));
-    if (n > 0) {
-        xo_strbuf_bytes(sb, buf, n);
-    }
+    char text[XO_NUM_ROOM];
+    xo_strbuf_bytes(sb, text, (int64_t)xo_num_float(text, val, false));
 }
 
 void xo_strbuf_bool(xo_strbuf_t *sb, uint8_t val) {
@@ -248,6 +235,13 @@ char *xo_strbuf_finish_rc(xo_strbuf_t *sb, int64_t *out_len) {
     memcpy(out, sb->data, len);
     strbuf_release_buf(sb);
     *out_len = (int64_t)len;
+    return out;
+}
+
+char *xo_strbuf_finish_append(const char *a, int64_t alen, void *owner, uint8_t takes,
+                              xo_strbuf_t *sb, int64_t *out_len) {
+    char *out = xo_str_append(a, alen, owner, takes, sb->data, (int64_t)sb->len, out_len);
+    strbuf_release_buf(sb);
     return out;
 }
 

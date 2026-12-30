@@ -34,6 +34,24 @@ int32_t xo_str_cmp(const char *a, int64_t alen, const char *b, int64_t blen) {
     return 0;
 }
 
+int64_t xo_find_escape(const char *ptr, int64_t i, int64_t len) {
+    /* A byte is 0 in a word if taking 1 from it borrows from the bit above it. */
+    static constexpr uint64_t ONES = UINT64_C(0x0101010101010101);
+    for (; len - i >= 8; i += 8) {
+        uint64_t word = 0;
+        memcpy(&word, ptr + i, sizeof word);
+        uint64_t quote = word ^ ONES * '"';
+        uint64_t slash = word ^ ONES * '\\';
+        if ((((quote - ONES) & ~quote) | ((slash - ONES) & ~slash)) & ONES << 7) {
+            break;
+        }
+    }
+    while (i < len && ptr[i] != '"' && ptr[i] != '\\') {
+        i++;
+    }
+    return i;
+}
+
 static uint64_t checked_cat_len(int64_t alen, int64_t blen) {
     if (alen < 0 || blen < 0 || (uint64_t)alen > (uint64_t)INT64_MAX - (uint64_t)blen) {
         xo_rt_fatal("string concatenation length overflow");
@@ -78,6 +96,78 @@ char *xo_str_cat_rc(const char *a, int64_t alen, const char *b, int64_t blen, in
         memcpy(out + alen, b, (size_t)blen);
     }
     return out;
+}
+
+static size_t total_len(const xo_text_t *parts, int64_t n) {
+    int64_t total = 0;
+    for (int64_t i = 0; i < n; i++) {
+        total = (int64_t)checked_cat_len(total, parts[i].len);
+    }
+    return (size_t)total;
+}
+
+/* Writes the texts from `out` on. */
+static void put_parts(char *out, const xo_text_t *parts, int64_t n) {
+    for (int64_t i = 0; i < n; i++) {
+        if (parts[i].len > 0) {
+            memcpy(out, parts[i].ptr, (size_t)parts[i].len);
+            out += parts[i].len;
+        }
+    }
+}
+
+char *xo_str_cat_parts(xo_region_t *r, const xo_text_t *parts, int64_t n, int64_t *out_len) {
+    size_t total = total_len(parts, n);
+    *out_len = (int64_t)total;
+    if (total == 0) {
+        return nullptr;
+    }
+    char *out = r != nullptr ? xo_region_alloc(r, total, 1) : xo_rc_alloc(total, 1, nullptr);
+    put_parts(out, parts, n);
+    return out;
+}
+
+/* From this length on, a string that is added to gets room for more. */
+static constexpr int64_t GROWS_FROM = 256;
+
+char *xo_str_append_parts(void *owner, uint8_t takes, const xo_text_t *parts, int64_t n,
+                          int64_t *out_len) {
+    size_t total = total_len(parts, n);
+    size_t len = (size_t)parts[0].len;
+    *out_len = (int64_t)total;
+    bool grows = owner != nullptr && parts[0].len >= GROWS_FROM;
+    if (owner == parts[0].ptr && owner != nullptr && (takes || grows)) {
+        char *out = xo_rc_grow(owner, len, total, takes);
+        char *end = out + len;
+        for (int64_t i = 1; i < n && out != nullptr; i++) {
+            /* In `x.f = x.f + x.f`, this is the first part again, which may have moved. */
+            xo_text_t part = {.ptr = parts[i].ptr == parts[0].ptr ? out : parts[i].ptr,
+                              .len = parts[i].len};
+            put_parts(end, &part, 1);
+            end += part.len;
+        }
+        if (out != nullptr) {
+            return out;
+        }
+    }
+    char *out = nullptr;
+    if (grows && total - len <= len / 4) {
+        /* What was added is small, so this is likely to happen again. */
+        out = xo_rc_alloc_growing(total, total + total / 4);
+        put_parts(out, parts, n);
+    } else {
+        out = xo_str_cat_parts(nullptr, parts, n, out_len);
+    }
+    if (takes) {
+        xo_rc_release(owner);
+    }
+    return out;
+}
+
+char *xo_str_append(const char *a, int64_t alen, void *owner, uint8_t takes, const char *b,
+                    int64_t blen, int64_t *out_len) {
+    const xo_text_t parts[2] = {{.ptr = a, .len = alen}, {.ptr = b, .len = blen}};
+    return xo_str_append_parts(owner, takes, parts, 2, out_len);
 }
 
 /*
@@ -271,6 +361,14 @@ bool xo_str_parse_int(const char *ptr, int64_t len, int64_t *out) {
     }
     uint64_t limit = neg ? ((uint64_t)INT64_MAX + 1u) : (uint64_t)INT64_MAX;
     uint64_t acc = 0;
+    /* As many digits as always fit. */
+    for (int64_t safe = len - i < 18 ? len : i + 18; i < safe; i++) {
+        uint32_t d = (uint32_t)(unsigned char)ptr[i] - '0';
+        if (d > 9) {
+            return false;
+        }
+        acc = acc * 10u + d;
+    }
     for (; i < len; i++) {
         unsigned char c = (unsigned char)ptr[i];
         if (c < '0' || c > '9') {
@@ -307,37 +405,49 @@ bool xo_str_parse_float(const char *ptr, int64_t len, double *out) {
     if (ptr[i] == '+' || ptr[i] == '-') {
         i++;
     }
-    bool saw_digit = false;
-    while (i < len && ptr[i] >= '0' && ptr[i] <= '9') {
-        saw_digit = true;
-        i++;
+    /* The digits as one number, if they fit, and how many of them are behind the point. */
+    uint64_t digits = 0;
+    int64_t behind = 0;
+    int64_t start = i;
+    for (; i < len && ptr[i] >= '0' && ptr[i] <= '9'; i++) {
+        digits = digits * 10 + (uint64_t)(ptr[i] - '0');
     }
+    int64_t count = i - start;
     if (i < len && ptr[i] == '.') {
-        i++;
-        while (i < len && ptr[i] >= '0' && ptr[i] <= '9') {
-            saw_digit = true;
-            i++;
+        start = ++i;
+        for (; i < len && ptr[i] >= '0' && ptr[i] <= '9'; i++) {
+            digits = digits * 10 + (uint64_t)(ptr[i] - '0');
         }
+        behind = i - start;
+        count += behind;
     }
-    if (!saw_digit) {
+    if (count == 0) {
         return false;
     }
-    if (i < len && (ptr[i] == 'e' || ptr[i] == 'E')) {
+    bool has_power = i < len && (ptr[i] == 'e' || ptr[i] == 'E');
+    int64_t power = 0;
+    if (has_power) {
         i++;
+        bool down = i < len && ptr[i] == '-';
         if (i < len && (ptr[i] == '+' || ptr[i] == '-')) {
             i++;
         }
-        bool saw_exp_digit = false;
-        while (i < len && ptr[i] >= '0' && ptr[i] <= '9') {
-            saw_exp_digit = true;
-            i++;
+        start = i;
+        for (; i < len && ptr[i] >= '0' && ptr[i] <= '9'; i++) {
+            power = power < 100000 ? power * 10 + (ptr[i] - '0') : power;
         }
-        if (!saw_exp_digit) {
+        if (i == start) {
             return false;
         }
+        power = down ? -power : power;
     }
     if (i != len) {
         return false;
+    }
+    power -= behind;
+    if (count <= 19 && power > -100 && power < 100 && xo_num_read(digits, (int)power, out)) {
+        *out = ptr[0] == '-' ? -*out : *out;
+        return true;
     }
     char stack_buf[128];
     char *buf = stack_buf;

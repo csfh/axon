@@ -1,0 +1,46 @@
+; What follows from a search in a text, and what does not.
+/ std/io
+/ std/str
+
+$ second = (s) {
+  ? str.starts_with(s, 'ab') {
+    ^ <i64> s[1]
+  }
+  ^ 0
+}
+
+$ last_but_one = (s) {
+  ? str.ends_with(s, 'ab') {
+    ^ <i64> s[s.len - 2]
+  }
+  ^ 0
+}
+
+$ too_far = (s) {
+  ? str.contains(s, 'ab') {
+    ^ <i64> s[2]
+  }
+  ^ 0
+}
+
+$ domain_len = (address) [
+  ? str.contains(address, '@'),
+  ^ . >= 0
+] {
+  ^ address.len - 1
+}
+
+$ short = (s) [
+  ^ .len <= 3
+] {
+  ^ str.cut(s, -1, 3)
+}
+
+$ shorter = (s) [
+  ^ .len <= 2
+] {
+  ^ str.cut(s, 1, 4)
+}
+
+io.print("{short('abcd')} {shorter('abc')}")
+io.print(second('abc') + last_but_one('ab') + too_far('abc') + domain_len('a@b'))

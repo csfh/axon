@@ -3,7 +3,6 @@ source_filename = "tests/golden/emit/c_calls.xo"
 
 @.str.0 = private unnamed_addr constant [4 x i8] c"blue"
 @c.str = private unnamed_addr constant [5 x i8] c"blue\00"
-@xo_rt_rc_mode = external global i8
 @.str.1 = private unnamed_addr constant [4 x i8] c"box "
 
 ; Function Attrs: nounwind
@@ -55,40 +54,13 @@ c.freed:                                          ; preds = %c.free, %entry
   %c.part6 = insertvalue { i32, ptr } %c.ret4, ptr %c.out5, 1
   %owner = extractvalue { ptr, i64, ptr } %call, 2
   %rcnull = icmp eq ptr %owner, null
-  br i1 %rcnull, label %rc.done, label %rc.mode
+  br i1 %rcnull, label %rc.done, label %rc.call
 
-rc.mode:                                          ; preds = %c.freed
-  %rchdr = getelementptr i8, ptr %owner, i64 -32
-  %rcmode = load i8, ptr @xo_rt_rc_mode, align 1
-  switch i8 %rcmode, label %rc.slow [
-    i8 0, label %rc.plain
-    i8 1, label %rc.atomic
-  ]
-
-rc.plain:                                         ; preds = %rc.mode
-  %rcplain = load i64, ptr %rchdr, align 4
-  %rcnext = add i64 %rcplain, -1
-  store i64 %rcnext, ptr %rchdr, align 4
-  br label %rc.check
-
-rc.atomic:                                        ; preds = %rc.mode
-  %0 = atomicrmw add ptr %rchdr, i64 -1 acq_rel, align 8
-  br label %rc.check
-
-rc.check:                                         ; preds = %rc.atomic, %rc.plain
-  %rcprev = phi i64 [ %rcplain, %rc.plain ], [ %0, %rc.atomic ]
-  %rcedge = icmp ule i64 %rcprev, 1
-  br i1 %rcedge, label %rc.edge, label %rc.done
-
-rc.edge:                                          ; preds = %rc.check
-  call void @xo_rc_release_last(ptr %owner, i64 %rcprev)
-  br label %rc.done
-
-rc.slow:                                          ; preds = %rc.mode
+rc.call:                                          ; preds = %c.freed
   call void @xo_rc_release(ptr %owner)
   br label %rc.done
 
-rc.done:                                          ; preds = %rc.slow, %rc.edge, %rc.check, %c.freed
+rc.done:                                          ; preds = %rc.call, %c.freed
   %tfld7 = extractvalue { i32, ptr } %c.part6, 0
   %tfld8 = extractvalue { i32, ptr } %c.part6, 1
   store ptr %tfld8, ptr %slot.11, align 8
@@ -118,11 +90,17 @@ rc.done:                                          ; preds = %rc.slow, %rc.edge, 
 define { ptr, i64, ptr } @xo.1(i64 %0) #0 {
 entry:
   %slot.0 = alloca i64, align 8
-  %strbuf = alloca { ptr, i64, i64 }, align 8
+  %strbuf = alloca { ptr, i64, i64, [104 x i8] }, align 8
   %strlen = alloca i64, align 8
   store i64 %0, ptr %slot.0, align 4
   %load = load i64, ptr %slot.0, align 4
-  call void @xo_strbuf_init(ptr %strbuf)
+  %sbroom = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 3
+  %sbf = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 0
+  store ptr %sbroom, ptr %sbf, align 8
+  %sbf1 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 1
+  store i64 0, ptr %sbf1, align 4
+  %sbf2 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 2
+  store i64 104, ptr %sbf2, align 4
   call void @xo_strbuf_bytes(ptr %strbuf, ptr @.str.1, i64 4)
   call void @xo_strbuf_i64(ptr %strbuf, i64 %load)
   %sbuf = call ptr @xo_strbuf_finish_rc(ptr %strbuf, ptr %strlen)
@@ -190,9 +168,6 @@ declare void @xo_c_take(ptr) #0
 declare void @xo_rc_release(ptr) #0
 
 ; Function Attrs: nounwind
-declare void @xo_rc_release_last(ptr, i64) #0
-
-; Function Attrs: nounwind
 declare i1 @things_size(ptr, ptr) #0
 
 ; Function Attrs: nounwind
@@ -206,9 +181,6 @@ declare i1 @things_not(i1) #0
 
 ; Function Attrs: nounwind
 declare void @things_nothing() #0
-
-; Function Attrs: nounwind
-declare void @xo_strbuf_init(ptr) #0
 
 ; Function Attrs: nounwind
 declare void @xo_strbuf_bytes(ptr, ptr, i64) #0

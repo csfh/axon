@@ -129,11 +129,8 @@ static uint8_t read_fd(int fd, size_t hint, bool is_size, size_t max, xo_str_t *
             if (next < len + (size_t)n) {
                 next = len + (size_t)n;
             }
-            char *grown = xo_rc_alloc(next, 1, nullptr);
-            memcpy(grown, buf, len);
-            memcpy(grown + len, extra, (size_t)n);
-            xo_rc_release(buf);
-            buf = grown;
+            buf = xo_rc_resize(buf, next);
+            memcpy(buf + len, extra, (size_t)n);
             cap = next;
             len += (size_t)n;
             continue;
@@ -159,6 +156,9 @@ static uint8_t read_fd(int fd, size_t hint, bool is_size, size_t max, xo_str_t *
         xo_rc_release(buf);
         *out = (xo_str_t){0};
         return 1;
+    }
+    if (cap - len > len / 4) {
+        buf = xo_rc_resize(buf, len); /* the text may be kept for long */
     }
     *out = (xo_str_t){.ptr = buf, .len = (int64_t)len, .owner = buf};
     return 1;
@@ -220,7 +220,13 @@ uint8_t xo_fs_map(const char *path, int64_t path_len, xo_str_t *out) {
 }
 
 uint8_t xo_io_read(xo_str_t *out) {
-    return read_fd(STDIN_FILENO, 65536, false, (size_t)INT64_MAX, out);
+    size_t hint = 65536;
+    struct stat st;
+    if (fstat(STDIN_FILENO, &st) == 0 && S_ISREG(st.st_mode)) {
+        off_t at = lseek(STDIN_FILENO, 0, SEEK_CUR);
+        hint = at >= 0 && at < st.st_size ? (size_t)(st.st_size - at) : 0;
+    }
+    return read_fd(STDIN_FILENO, hint, false, (size_t)INT64_MAX, out);
 }
 
 /*
@@ -615,10 +621,17 @@ int64_t xo_str_find(const char *ptr, int64_t len, const char *needle, int64_t ne
     return hit != nullptr ? hit - ptr : -1;
 }
 
+/* 1 if `needle` is at offset `at`, or else 0. */
+int64_t xo_str_at(const char *ptr, int64_t len, const char *needle, int64_t needle_len,
+                  int64_t at) {
+    return at >= 0 && at <= len && needle_len <= len - at &&
+           (needle_len == 0 || memcmp(ptr + at, needle, (size_t)needle_len) == 0);
+}
+
 /* Offset of the first byte equal to `byte` at or after `from`, or -1. */
 int64_t xo_str_find_byte(const char *ptr, int64_t len, int64_t byte, int64_t from) {
     from = from < 0 ? 0 : from;
-    if (from >= len || byte < 0 || byte > 255) {
+    if (from >= len) {
         return -1;
     }
     const char *hit = memchr(ptr + from, (int)byte, (size_t)(len - from));
@@ -628,7 +641,7 @@ int64_t xo_str_find_byte(const char *ptr, int64_t len, int64_t byte, int64_t fro
 /* Offset of the last byte equal to `byte` before `end`, or -1. */
 int64_t xo_str_find_last_byte(const char *ptr, int64_t len, int64_t byte, int64_t end) {
     end = end > len ? len : end;
-    if (end <= 0 || byte < 0 || byte > 255) {
+    if (end <= 0) {
         return -1;
     }
     const char *hit = memrchr(ptr, (int)byte, (size_t)end);
@@ -642,7 +655,7 @@ __attribute__((target_clones("arch=x86-64-v4", "arch=x86-64-v3", "default")))
 int64_t xo_str_count_byte(const char *ptr, int64_t len, int64_t byte, int64_t start,
                           int64_t end) {
     int64_t n = 0;
-    if (byte < 0 || byte > 255 || !clamp_range(len, &start, &end)) {
+    if (!clamp_range(len, &start, &end)) {
         return 0;
     }
     /* A count in one byte, of a fixed number, is what the compiler can make fast. */
@@ -660,10 +673,9 @@ int64_t xo_str_count_byte(const char *ptr, int64_t len, int64_t byte, int64_t st
 }
 
 /* `ptr[start..end)`, clamped to the string, wherever that cuts characters. */
-uint8_t xo_str_cut(const char *ptr, int64_t len, int64_t start, int64_t end, xo_str_t *out) {
+void xo_str_cut(const char *ptr, int64_t len, int64_t start, int64_t end, xo_str_t *out) {
     *out = clamp_range(len, &start, &end) ? xo_rc_str(ptr + start, (size_t)(end - start))
                                           : (xo_str_t){0};
-    return 1;
 }
 
 /* The string of a single byte. */

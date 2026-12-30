@@ -1,0 +1,78 @@
+9223372036854775807
+-9223372036854775808
+0
+18446744073709551615
+0
+-0
+0.1
+0.5
+1
+-2.5
+100
+123456.789
+0.0001
+1e-05
+10000000000000000
+1e+17
+1.2345678901234568e+17
+5e-324
+2.2250738585072014e-308
+1.7976931348623157e+308
+1e+22
+1e+23
+0.3
+0.6666666666666666
+inf
+cannot read inf
+nan
+cannot read nan
+0.1
+[0.30000000000000004, 0.3333333333333333, 19.99, 72057594037927936, 5.684341886080802e-14]
+[19.99, 0.33333334, 123456792]
+0.1 0.1 (0.1, [0.1])
+[16777216, 1e-07, 3.4e+38]
+ok(1)
+ok(2.5)
+ok(-0)
+ok(0.5)
+ok(5)
+ok(1000)
+ok(0.001)
+ok(1.2345678901234567e+19)
+ok(0.12345678901234568)
+ok(9007199254740992)
+err("parse failed")
+ok(0)
+err("parse failed")
+err("parse failed")
+err("parse failed")
+err("parse failed")
+err("parse failed")
+err("parse failed")
+err("parse failed")
+err("parse failed")
+err("parse failed")
+ok(9223372036854775807)
+ok(-9223372036854775808)
+err("parse failed")
+err("parse failed")
+ok(12)
+ok(7)
+err("parse failed")
+err("parse failed")
+err("parse failed")
+err("parse failed")
+90s
+90s
+2h
+2h
+1500ms
+1500ms
+7us
+7us
+-90s
+-90s
+0s
+0s
+[b"a\"b\\\\c", b"\\x00\\xff~"]
+["a\"b", "back\\slash", "plain and long enough for whole words"]

@@ -51,6 +51,7 @@ typedef enum : uint8_t {
     RTCALL_RES_INTS, /* result([i64], str) */
     RTCALL_OPT_STR,  /* option(str) */
     RTCALL_BYTES,    /* bytes */
+    RTCALL_TEXT,     /* the type of the first RTCALL_ARG_TEXT */
 } rtcall_ret_t;
 
 /* Stands for `[i64]` in `rtcall_t.args`: the ids of lists differ from program to program. */
@@ -59,6 +60,11 @@ static constexpr type_id_t RTCALL_ARG_INTS = TYPE_NONE;
 /* Stands for any pointer of a C library there. */
 static constexpr type_id_t RTCALL_ARG_PTR = TYPE_UNIT;
 
+/* Stands for `str` or `bytes` there. All of these in one call have the same type. */
+static constexpr type_id_t RTCALL_ARG_TEXT = TYPE_BYTES;
+
+/* The types that all runtime calls take: `str`, `i64`, `duration`, and `ui8`, which C gets as an
+ * `int64_t`, and the ones above. */
 typedef struct rtcall_t {
     const char *name;   /* `runtime.<name>` */
     const char *symbol; /* C function in runtime/ */
@@ -79,6 +85,9 @@ const rtcall_t *rtcall_get(uint32_t id);
 /* Whether what the call opens has to be open in other threads too. A program with such a call
  * starts with `net_share`: otherwise the threads of tasks have a table of files of their own. */
 bool rtcall_shares_files(const rtcall_t *call);
+
+/* Whether it gives the same for the same arguments, and does nothing else: contracts may call it. */
+bool rtcall_is_pure(const rtcall_t *call);
 
 /* The xo type of argument `i`, or TYPE_NONE when out of memory. */
 type_id_t rtcall_arg_type(type_table_t *types, const rtcall_t *call, uint32_t i);

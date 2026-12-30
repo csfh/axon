@@ -1,0 +1,45 @@
+; Tasks that add to the same string at the same time each get their own.
+/ std/io
+/ std/str
+
+$ grow = (base, mark, rounds) {
+  ~ s = base
+  * i: 1..rounds {
+    ~ s = s + mark
+    ? i % 7 == 0 {
+      ~ s = s + "{i}"
+    }
+  }
+  ^ s
+}
+$ check = (s, base, mark, rounds) {
+  ~ want = 0
+  * i: 1..rounds {
+    ~ want = want + 1
+    ? i % 7 == 0 {
+      ~ want = want + "{i}".len
+    }
+  }
+  ~ marks = str.count_byte(s, mark[0], base.len, s.len)
+  ^ s.len == base.len + want && marks == rounds && str.starts_with(s, base)
+}
+~ bad = 0
+* r: 1..300 {
+  ~ base = str.repeat('=', 280)
+  ~ base = base + '-'
+  ~ keep = base
+  ~ keep = keep + '.'
+  + a = grow(base, 'a', r)
+  + b = grow(base, 'b', r)
+  + c = grow(base, 'c', r)
+  + d = grow(keep, 'd', r)
+  $ e = grow(base, 'e', r)
+  - ra = a
+  - rb = b
+  - rc = c
+  - rd = d
+  ? !(check(ra, base, 'a', r) && check(rb, base, 'b', r) && check(rc, base, 'c', r) && check(rd, keep, 'd', r) && check(e, base, 'e', r)) {
+    ~ bad = bad + 1
+  }
+}
+io.print("bad {bad}")

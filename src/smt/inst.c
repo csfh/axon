@@ -8,6 +8,7 @@
  */
 
 #include "smt/internal.h"
+#include "types/rtcall.h"
 
 #include <inttypes.h>
 #include <string.h>
@@ -43,6 +44,38 @@ static void opaque(smt_frame_t *f, const ir_inst_t *in, const char *why) {
     const char *lossy = smt_facts(f->e, &f->st, term, in->type, SMT_FACT_INVARIANTS, f->pc);
     f->st.doubt = either(f->st.doubt, lossy);
     f->vals[in->result] = (smt_sym_t){.term = term, .doubt = why};
+}
+
+/* A call of the runtime. The pure ones search and cut text, which SMT-LIB can do too. */
+static void exec_rtcall(smt_frame_t *f, const ir_inst_t *in) {
+    const rtcall_t *call = rtcall_get(in->rtcall.id);
+    if (in->result == IR_VAL_NONE) {
+        return;
+    }
+    if (!rtcall_is_pure(call)) {
+        opaque(f, in, "depends on a runtime call");
+        return;
+    }
+    arena_t *arena = f->e->arena;
+    smt_sym_t text = value(f, in->rtcall.args[0]);
+    smt_sym_t b = value(f, in->rtcall.args[1]);
+    smt_sym_t c = value(f, in->rtcall.args[2]);
+    const char *term = nullptr;
+    if (strcmp(call->name, "str_find") == 0) {
+        term = smt_fmt(arena, "(str.indexof %s %s (ite (< %s 0) 0 %s))", text.term, b.term, c.term,
+                       c.term);
+    } else if (strcmp(call->name, "str_cut") == 0) {
+        /* str.substr stops at the end of the text, and is empty for no length or less. */
+        const char *from = smt_fmt(arena, "(ite (< %s 0) 0 %s)", b.term, b.term);
+        term = smt_fmt(arena, "(str.substr %s %s (- %s %s))", text.term, from, c.term, from);
+    } else {
+        /* Out of range, str.substr is empty, and so may the part be. */
+        term = smt_fmt(arena,
+                       "(ite (and (<= 0 %s (- (str.len %s) (str.len %s)))"
+                       " (= (str.substr %s %s (str.len %s)) %s)) 1 0)",
+                       c.term, text.term, b.term, text.term, c.term, b.term, b.term);
+    }
+    define(f, in, term, either(either(text.doubt, b.doubt), c.doubt));
 }
 
 /* `goal` must hold here, or the program traps: `what` holds, else `broken`. */
@@ -1233,9 +1266,7 @@ void smt_exec(smt_frame_t *f, const ir_inst_t *in) {
         opaque(f, in, "depends on the clock");
         break;
     case IR_RTCALL:
-        if (in->result != IR_VAL_NONE) {
-            opaque(f, in, "depends on a runtime call");
-        }
+        exec_rtcall(f, in);
         break;
     case IR_C_LOAD:
         opaque(f, in, "depends on what is at a C pointer");

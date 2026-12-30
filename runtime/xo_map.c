@@ -319,12 +319,14 @@ void xo_map_rehash(xo_map_t *m, int64_t new_bucket_cap, uint64_t entry_size) {
     if (m == nullptr || new_bucket_cap <= 0) {
         return;
     }
-    int32_t *new_buckets = nullptr;
-    size_t bbytes = xo_mul_size((size_t)new_bucket_cap, sizeof(int32_t));
-    if (m->region != nullptr) {
-        new_buckets = xo_region_alloc(m->region, bbytes, alignof(int32_t));
-    } else {
-        new_buckets = map_buf_alloc(bbytes, alignof(int32_t));
+    /* As many as before go in the same place: the entries tell all that is in them. */
+    int32_t *new_buckets = m->buckets;
+    bool moves = new_buckets == nullptr || new_bucket_cap != m->bucket_cap;
+    if (moves) {
+        size_t bbytes = xo_mul_size((size_t)new_bucket_cap, sizeof(int32_t));
+        new_buckets = m->region != nullptr
+                          ? xo_region_alloc(m->region, bbytes, alignof(int32_t))
+                          : map_buf_alloc(bbytes, alignof(int32_t));
     }
     init_buckets(new_buckets, new_bucket_cap);
     uint64_t mask = (uint64_t)(new_bucket_cap - 1);
@@ -352,7 +354,7 @@ void xo_map_rehash(xo_map_t *m, int64_t new_bucket_cap, uint64_t entry_size) {
         write_idx++;
     }
     m->used = write_idx;
-    if (m->region == nullptr) {
+    if (moves && m->region == nullptr) {
         map_buf_free(m->buckets);
     }
     m->buckets = new_buckets;
@@ -488,6 +490,18 @@ int32_t xo_map_cmp(const xo_map_t *a, const xo_map_t *b, uint64_t entry_size, ui
     return order;
 }
 
+/* Copies one key or value. Most have one of these sizes, and a call for each costs more. */
+static inline void copy_field(uint8_t *to, const uint8_t *from, uint64_t size) {
+    switch (size) {
+    case 0: break;
+    case 1: *to = *from; break;
+    case 4: memcpy(to, from, 4); break;
+    case 8: memcpy(to, from, 8); break;
+    case 24: memcpy(to, from, 24); break;
+    default: memcpy(to, from, (size_t)size); break;
+    }
+}
+
 static xo_list_t *snapshot_single_field(const xo_map_t *m, uint64_t entry_size, uint64_t field_off,
                                         uint64_t field_size, uint64_t field_align,
                                         void (*elem_retain_fn)(void *p),
@@ -506,9 +520,7 @@ static xo_list_t *snapshot_single_field(const xo_map_t *m, uint64_t entry_size, 
             continue;
         }
         uint8_t *elem = dst + (size_t)out_i * (size_t)field_size;
-        if (field_size > 0) {
-            memcpy(elem, ep + field_off, (size_t)field_size);
-        }
+        copy_field(elem, ep + field_off, field_size);
         if (elem_retain_fn != nullptr) {
             elem_retain_fn(elem);
         }
@@ -557,12 +569,8 @@ xo_list_t *xo_map_entries(const xo_map_t *m, uint64_t entry_size, uint64_t key_o
         if (pair_size > 0) {
             memset(pair, 0, (size_t)pair_size);
         }
-        if (key_size > 0) {
-            memcpy(pair, ep + key_off, (size_t)key_size);
-        }
-        if (val_size > 0) {
-            memcpy(pair + pair_val_off, ep + val_off, (size_t)val_size);
-        }
+        copy_field(pair, ep + key_off, key_size);
+        copy_field(pair + pair_val_off, ep + val_off, val_size);
         if (key_retain_fn != nullptr) {
             key_retain_fn(pair);
         }

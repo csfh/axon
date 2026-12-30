@@ -98,7 +98,7 @@ bodies of those that it calls (up to 60 instructions each and 300 in all) as
 a change to one of them compiles its callers again, as any change to a callee does.
 Hot swap (`--watch`) leaves this out, since it can replace each function by itself.
 
-Entries live at `$XO_CACHE_DIR/v21/fn/<hh>/<64-hex>.o` (default
+Entries live at `$XO_CACHE_DIR/v22/fn/<hh>/<64-hex>.o` (default
 `$XDG_CACHE_HOME/xo` or `$HOME/.cache/xo`). Pass `--no-cache` or set
 `XO_NO_CACHE=1` to bypass the cache. `xo cache stats` reports both new `.o`
 entries and any leftover legacy `v1/*.xoc` files; `xo cache clear` deletes
@@ -303,10 +303,14 @@ The rules it enforces:
   `\r`, `\\`, `\"`, `\{`, `\}`, and `\xHH`/`\XHH`, and split unescaped `{expr}`
   holes in a later pass. Hole expressions may be any printable type (integers,
   floats, `bool`, `str`, shapes, lists, tuples, maps) and format identically to
-  `io.print(x)`. Strings support `==`, `!=`, `===`, `!==` (byte-wise via
+  `io.print(x)`. A float is written with the fewest digits that read back as the same float
+  (`0.1`, `0.3333333333333333`, `1e+23`), a whole one in full up to 17 digits, or 9 for `f32`.
+  Strings support `==`, `!=`, `===`, `!==` (byte-wise via
   `xo_str_eq`), unsigned byte-wise lexicographic `<`, `<=`, `>`, `>=` (via
   `xo_str_cmp`), `+` concatenation on two `str` values (no implicit
-  conversion), `s.len` (`i64`), bounds-checked byte indexing `s[i]` (`ui8` /
+  conversion; a sum of several, also with interpolated ones, is built as one
+  string, and one that grows as in `~ s = s + x` is continued in place, so that
+  takes time for `x` only), `s.len` (`i64`), bounds-checked byte indexing `s[i]` (`ui8` /
   `byte`, trapping on negative or out-of-range indices; `~ s[i] = v` is
   rejected because strings are immutable), `* b: s { ... }` byte iteration,
   `match` with `:` default, `#` constants (literals only), and shape fields.
@@ -395,7 +399,15 @@ The rules it enforces:
   `from`, `len`, `is_empty`, `cat`, `contains`, `starts_with`, `ends_with`,
   `get`, `slice`, `trim`, `to_lower`, `to_upper`, `split`, `replace`, `join`,
   `repeat`, `parse_int`, `parse_float`, `find`, `find_byte`, `find_last_byte`, `count_byte`, `cut`,
-  `of_byte`, and `decode`.
+  `of_byte`, and `decode`. All but `from` take text only, no lists.
+  What searches, cuts, or joins (`len`, `is_empty`, `cat`, `contains`, `starts_with`,
+  `ends_with`, `get`, `slice`, `trim`, `split`, `replace`, `join`, `find`, `find_byte`,
+  `find_last_byte`, `count_byte`, `cut`) takes `str` or `bytes`, but not both at once, and
+  gives what it got. The others are for `str`. A byte (for `find_byte`, `find_last_byte`,
+  `count_byte`, and `of_byte`) is a `ui8`, as `s[i]` gives it, or a plain number up to 255.
+  A `slice` of a `str` may not cut a character in
+  two, one of `bytes` may start and end anywhere. Contracts may call `contains`,
+  `starts_with`, `ends_with`, `find`, `cut`, and `trim`.
   `std/list` exports `len`, `is_empty`, `get`, `contains`, and `sort` for lists
   of any element type. They leave the list they are given as it is.
   `std/collection` has the rest, as methods that can be chained:
@@ -928,8 +940,8 @@ src/syntax/    `spec`, `lexer/{lexer,scan}`, `parser/{parser,nodes,expr,stmt,con
 src/fmt/       `xo fmt`: `tokens` (spaces) and `fmt` (lines and comments)
 src/types/     `types/{types,literal,string}`, `rtcall`, `mathfn`, `scope/{table,expr,const,stmt,scope,interp,reach,shapes}`, `check/{sym,expr,expr_list,stmt,stdlist,specialize,diag,interp,print,shapes,methods,check}` (umbrella headers stay at `src/types/{types,scope,check}.h`)
 src/ir/        `ir/{types,inst,module}.h` (re-exported by `ir.h`), `lower/`, `tasks/` (what tasks may change, and the copies they get), `joins`, `region/`, `rc/`, `borrow`, `presize`, `inline/`, `bounds/`, `hash/`, `verify/`, and `print`
-src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,map_table,fn,object}`, `ops`, `order`, `print/{fmt,compound}`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, and `aot`
-runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_rows`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_copy`, `xo_sync`, `xo_sys`, `xo_fs`, `xo_c` (text for C, and what is at its pointers), public `xo_rt.h`), `json/`: `read` and `write` (the calls of `std/json`), `net/`: `dial` (waiting, names, connecting) and `net` (the calls of `std/net`), `http/`: `url`, `message`, `tls`, `client`, and `server` (the calls of `std/http`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
+src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,map_table,fn,object}`, `ops`, `order`, `print/{fmt,compound}`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, `parallel`, and `aot`
+runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_rows`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_num` (numbers from and to text), `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_copy`, `xo_sync`, `xo_sys`, `xo_fs`, `xo_c` (text for C, and what is at its pointers), public `xo_rt.h`), `json/`: `read` and `write` (the calls of `std/json`), `net/`: `dial` (waiting, names, connecting) and `net` (the calls of `std/net`), `http/`: `url`, `message`, `tls`, `client`, and `server` (the calls of `std/http`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
 tests/unit/    unit tests mirroring every `.c` file under `src/` and `runtime/` (`tests/unit/<dir>/<name>.c`)
 tests/golden/  golden test suites and fixtures (`lex`, `parse`, `fmt`, `check`, `ir`, `emit`, `run`, `verify`, `*.sh`)
 tests/         shared harness (`test.h`, `run_suites.sh`) and CLI/cache/watch/mem_limit/verify integration tests (`{cli,cache,watch,mem_limit,verify,ripgrep}.sh`); the verify ones that need a solver are skipped without `z3`

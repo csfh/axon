@@ -456,9 +456,7 @@ bool lg_emit_map_inst(gen_t *g, const ir_inst_t *in, LLVMValueRef *out_val) {
         LLVMBuildCondBr(g->builder, is_ok, ok_bb, err_bb);
 
         LLVMPositionBuilderAtEnd(g->builder, ok_bb);
-        lg_emit_rc_op_raw(g->ctx, g->mod, g->builder, g->ir->types, g->ir->shapes,
-                          g->ir->shape_field_types,
-                          in->aux_type, mval, true);
+        lg_emit_rc_op(g, in->aux_type, mval, true);
         LLVMBuildStore(g->builder, LLVMConstInt(i8_ty, 0, 0),
                        LLVMBuildStructGEP2(g->builder, res_ty, res_slot, 0, "mseed.okt"));
         LLVMBuildStore(g->builder, mval,
@@ -521,9 +519,7 @@ bool lg_emit_map_inst(gen_t *g, const ir_inst_t *in, LLVMValueRef *out_val) {
             return true;
         }
         /* Produce a +1 owned reference for the fluent return value. */
-        lg_emit_rc_op_raw(g->ctx, g->mod, g->builder, g->ir->types, g->ir->shapes,
-                          g->ir->shape_field_types,
-                          in->type, mval, true);
+        lg_emit_rc_op(g, in->type, mval, true);
         out = mval;
         break;
     }

@@ -273,6 +273,9 @@ static void check_pass(checker_t *k, fn_instance_t *inst) {
             ck_saw_unknown(k);
         }
     } else if (inst->is_option && !ck_is_main(inst)) {
+        if (!info->has_val_return && inst->ok_type == TYPE_UNKNOWN) {
+            inst->ok_type = TYPE_UNIT; /* a `none` ends it, as a bare `^` does */
+        }
         if (inst->ok_type == TYPE_UNKNOWN && !inst->returned_unknown && inst->returned_literal) {
             inst->ok_type = TYPE_I64;
         }

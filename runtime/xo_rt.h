@@ -8,8 +8,7 @@
  * identical output for every scalar and shape type:
  *   - signed integers:   decimal (PRId64)
  *   - unsigned integers: decimal (PRIu64)
- *   - f32:               %.*g with FLT_DECIMAL_DIG (round-trips IEEE-754 binary32)
- *   - f64:               %.*g with DBL_DECIMAL_DIG (round-trips IEEE-754 binary64)
+ *   - f32, f64:          the fewest digits that are read as the same float again
  *   - bool:              `|` for true (low bit 1), `_` for false (low bit 0)
  *   - str:               raw UTF-8 bytes (`xo_print_bytes`); double-quoted with
  *                        `\"` and `\\` escaped inside shapes and lists
@@ -372,6 +371,24 @@ xo_list_t *xo_map_entries(const xo_map_t *m, uint64_t entry_size, uint64_t key_o
 char *xo_str_cat_region(xo_region_t *r, const char *a, int64_t alen, const char *b, int64_t blen,
                         int64_t *out_len);
 char *xo_str_cat_rc(const char *a, int64_t alen, const char *b, int64_t blen, int64_t *out_len);
+
+/* A text that is only read. */
+typedef struct xo_text_t {
+    const char *ptr;
+    int64_t len;
+} xo_text_t;
+
+/* The same for `parts[0..n)`, one after the other: in `r`, or with a count if that is nullptr. */
+char *xo_str_cat_parts(xo_region_t *r, const xo_text_t *parts, int64_t n, int64_t *out_len);
+/*
+ * The same for `a`, or the first part, with the owner `owner`, or nullptr if it has none. The
+ * rest is written behind it if there is room and nobody else did so, so that a string that grows
+ * is not copied each time. If this `takes` the count of `a`, it can also make room.
+ */
+char *xo_str_append(const char *a, int64_t alen, void *owner, uint8_t takes, const char *b,
+                    int64_t blen, int64_t *out_len);
+char *xo_str_append_parts(void *owner, uint8_t takes, const xo_text_t *parts, int64_t n,
+                          int64_t *out_len);
 char *xo_str_case_region(xo_region_t *r, const char *ptr, int64_t len, uint8_t to_upper);
 char *xo_str_case_rc(const char *ptr, int64_t len, uint8_t to_upper);
 char *xo_str_repeat_region(xo_region_t *r, const char *ptr, int64_t len, int64_t n,
@@ -389,7 +406,7 @@ char *xo_str_join_rc(const xo_list_t *parts, const char *sep, int64_t sep_len, i
  * `finish_region` copies the finished bytes into `r` (owner = NULL);
  * `finish_rc` copies them into `xo_rc_alloc(len, 1, NULL)` (owner = ptr).
  * Both free the scratch buffer and return NULL with `*out_len = 0` for empty
- * strings.
+ * strings. `finish_append` puts them behind `a`, as xo_str_append() does.
  */
 typedef struct xo_strbuf_t {
     char *data;
@@ -399,6 +416,16 @@ typedef struct xo_strbuf_t {
 
 static_assert(sizeof(xo_strbuf_t) == 3 * sizeof(void *),
               "xo_strbuf_t ABI layout changed; update llvmgen strbuf type");
+
+/* One that has room for most texts right behind it, and gets memory only for longer ones. */
+static constexpr size_t XO_STRBUF_ROOM = 104;
+typedef struct xo_strbuf_room_t {
+    xo_strbuf_t sb; /* `data` is `room`, and `cap` its size */
+    char room[XO_STRBUF_ROOM];
+} xo_strbuf_room_t;
+
+static_assert(offsetof(xo_strbuf_room_t, room) == sizeof(xo_strbuf_t),
+              "xo_strbuf_room_t ABI layout changed; update xo_strbuf.c and llvmgen");
 
 void xo_strbuf_init(xo_strbuf_t *sb);
 void xo_strbuf_str(xo_strbuf_t *sb, const char *s);
@@ -414,6 +441,8 @@ void xo_strbuf_f64(xo_strbuf_t *sb, double val);
 void xo_strbuf_bool(xo_strbuf_t *sb, uint8_t val);
 char *xo_strbuf_finish_region(xo_strbuf_t *sb, xo_region_t *r, int64_t *out_len);
 char *xo_strbuf_finish_rc(xo_strbuf_t *sb, int64_t *out_len);
+char *xo_strbuf_finish_append(const char *a, int64_t alen, void *owner, uint8_t takes,
+                              xo_strbuf_t *sb, int64_t *out_len);
 void xo_strbuf_eprint_destroy(xo_strbuf_t *sb);
 void xo_strbuf_destroy(xo_strbuf_t *sb);
 
@@ -517,7 +546,7 @@ xo_list_t *xo_fs_stat(const char *path, int64_t path_len, void (*drop_fn)(void *
 uint8_t xo_os_run(const char *args, int64_t args_len, const char *input, int64_t input_len,
                   xo_str_t *out);
 int64_t xo_time_ns(void);
-uint8_t xo_str_cut(const char *ptr, int64_t len, int64_t start, int64_t end, xo_str_t *out);
+void xo_str_cut(const char *ptr, int64_t len, int64_t start, int64_t end, xo_str_t *out);
 uint8_t xo_str_of_byte(int64_t byte, xo_str_t *out);
 uint8_t xo_str_decode(const char *ptr, int64_t len, const char *from, int64_t from_len,
                       xo_str_t *out);
@@ -531,6 +560,8 @@ void xo_io_write(int64_t fd, const char *ptr, int64_t len, void *owner, int64_t 
 int64_t xo_io_is_tty(int64_t fd);
 int64_t xo_str_find(const char *ptr, int64_t len, const char *needle, int64_t needle_len,
                     int64_t from);
+int64_t xo_str_at(const char *ptr, int64_t len, const char *needle, int64_t needle_len,
+                  int64_t at);
 int64_t xo_str_find_byte(const char *ptr, int64_t len, int64_t byte, int64_t from);
 int64_t xo_str_find_last_byte(const char *ptr, int64_t len, int64_t byte, int64_t end);
 int64_t xo_str_count_byte(const char *ptr, int64_t len, int64_t byte, int64_t start,
