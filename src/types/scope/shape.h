@@ -179,6 +179,9 @@ typedef struct symbol_t {
     /* True when a later `~` gives it another value, or a C function with `&name`. */
     bool assigned;
 
+    /* True when something is appended to it, with `~ name[] = v`. */
+    bool appended;
+
     /*
      * True for `~ name` without a value: a C function gives it one, with `&name`, and the type
      * comes from the header. Until then it is all zeroes, and `empty` while the resolver has

@@ -1,0 +1,45 @@
+; What a list that starts empty cannot do.
+/ std/io
+
+; nothing is appended
+~ never = []
+io.print(never)
+
+; the first append decides
+~ mixed = []
+~ mixed[] = 1
+~ mixed[] = 'a'
+io.print(mixed)
+
+; nothing but the list itself says what it holds
+~ own = []
+~ own[] = own[0]
+io.print(own)
+~ nested = []
+~ nested[] = []
+io.print(nested)
+
+; an error in the append is the only message
+~ wrong = []
+~ wrong[] = missing
+~ bad = []
+~ bad[] = 1 + 'a'
+io.print(bad)
+$ nothing = () {
+}
+~ units = []
+~ units[] = nothing()
+io.print(units)
+
+; in a function, once and not for its caller too
+$ stuck = (x) {
+  ~ out = []
+  ~ out[] = out[x]
+  ^ out[0]
+}
+~ from = []
+~ from[] = stuck(0)
+io.print(from)
+
+$ fixed = []
+~ fixed[] = 1

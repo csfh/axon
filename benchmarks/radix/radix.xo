@@ -6,9 +6,7 @@
 # ROUNDS = 10
 
 $ radix_sort = (xs) {
-  ~ from = [0]
   ~ from = []
-  ~ to = [0]
   ~ to = []
   * x: xs {
     ~ from[] = x
@@ -43,7 +41,6 @@ $ radix_sort = (xs) {
   ^ from
 }
 
-~ data = [0]
 ~ data = []
 ~ state = 1
 * _: 0..N - 1 {

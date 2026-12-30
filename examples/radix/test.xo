@@ -8,7 +8,6 @@
 / ./radix
 
 $ random = (n, shift) {
-  ~ out = [0]
   ~ out = []
   ~ s = 88172645463325252
   * _: 1..n {
@@ -38,7 +37,6 @@ io.print("empty: {radix.sort(none)}, one: {radix.sort([7])}")
 io.print("random lists that differ from list.sort: {failed}")
 
 ; Stable: equal keys keep their order.
-~ pairs = [(0, 0)]
 ~ pairs = []
 ~ i = 0
 * x: random(5000, 60) {

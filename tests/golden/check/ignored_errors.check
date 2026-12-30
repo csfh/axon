@@ -11,7 +11,7 @@ instance 0 <main>() -> unit
   #20 ident: fn#9 sym 45 f
   #21 call: result(unit, str) -> instance 1
   #22 number: i64
-  #25 field: fn#427
+  #25 field: fn#420
   #27 call: result(unit, str) -> instance 2
   #28 string: str
   #30 bind_item: result(unit, str) $ sym 48 r slot 28:17
@@ -59,22 +59,22 @@ instance 0 <main>() -> unit
   #188 function: fn#188
   #198 bind_item: fn#200 $ sym 7 list slot 0:6
   #200 function: fn#200
-  #299 bind_item: fn#301 $ sym 8 stat slot 0:7
-  #301 function: fn#301
-  #357 bind_item: fn#359 $ sym 9 write slot 0:8
-  #359 function: fn#359
-  #371 bind_item: fn#373 $ sym 10 append slot 0:9
-  #373 function: fn#373
-  #385 bind_item: fn#387 $ sym 11 make_dir slot 0:10
-  #387 function: fn#387
-  #397 bind_item: fn#399 $ sym 12 rename slot 0:11
-  #399 function: fn#399
-  #411 bind_item: fn#413 $ sym 13 copy slot 0:12
-  #413 function: fn#413
-  #425 bind_item: fn#427 $ sym 14 remove slot 0:13
-  #427 function: fn#427
-  #437 bind_item: fn#439 $ sym 15 remove_all slot 0:14
-  #439 function: fn#439
+  #292 bind_item: fn#294 $ sym 8 stat slot 0:7
+  #294 function: fn#294
+  #350 bind_item: fn#352 $ sym 9 write slot 0:8
+  #352 function: fn#352
+  #364 bind_item: fn#366 $ sym 10 append slot 0:9
+  #366 function: fn#366
+  #378 bind_item: fn#380 $ sym 11 make_dir slot 0:10
+  #380 function: fn#380
+  #390 bind_item: fn#392 $ sym 12 rename slot 0:11
+  #392 function: fn#392
+  #404 bind_item: fn#406 $ sym 13 copy slot 0:12
+  #406 function: fn#406
+  #418 bind_item: fn#420 $ sym 14 remove slot 0:13
+  #420 function: fn#420
+  #430 bind_item: fn#432 $ sym 15 remove_all slot 0:14
+  #432 function: fn#432
 instance 1 f(i64) -> result(unit, str)
   #10 ident: i64 param sym 47 x slot 29:0
   #13 ident: i64 sym 47 x
@@ -82,9 +82,9 @@ instance 1 f(i64) -> result(unit, str)
   #15 binary: bool
   #18 string: str
 instance 2 remove(str) -> result(unit, str)
-  #428 ident: str param sym 42 path slot 26:0
-  #434 call: result(unit, str)
-  #435 ident: str sym 42 path
+  #421 ident: str param sym 42 path slot 26:0
+  #427 call: result(unit, str)
+  #428 ident: str sym 42 path
 instance 3 each([i64], fn#9) -> unit
   #41 ident: [i64] param sym 49 xs slot 31:0
   #42 ident: fn#9 param sym 50 g slot 31:1

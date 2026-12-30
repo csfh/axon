@@ -455,6 +455,24 @@ type_id_t ck_check_effect_rhs(checker_t *k, node_id_t expr_id, type_id_t hint);
  */
 void ck_check_expr_stmt(checker_t *k, node_id_t expr_id);
 type_id_t ck_check_effect_assigned(checker_t *k, node_id_t value, type_id_t target);
+/*
+ * Checks `value`, appended to `symbol`, when that holds a list that starts as `~ xs = []` and has
+ * no type yet: what is appended first gives it one. That is a hint for the next check, as other
+ * parts of the function may have used the list before. False when the list has a type, and
+ * nothing was checked then; `*first` says whether this is the append that decides.
+ */
+bool ck_append_type(checker_t *k, symbol_id_t symbol, node_id_t value, bool *first);
+/*
+ * Gives the list of `symbol` elements of the type `type` instead, which the value of its first
+ * append turned out to have since an earlier check. False when that is not possible.
+ */
+bool ck_append_retype(checker_t *k, symbol_id_t symbol, type_id_t type);
+/*
+ * For when no check finds out more. The first append can wait for the list itself, as in
+ * `~ xs[] = xs.len`: another one decides then, and without one it is an error. True if that
+ * settled something.
+ */
+bool ck_settle_empty_lists(checker_t *k);
 void ck_record_spawned_task(checker_t *k, symbol_id_t sym, type_id_t err_ty);
 void ck_propagate_callee_spawns(checker_t *k, const fn_instance_t *callee);
 void ck_clear_joined_sym(checker_t *k, symbol_id_t sym);

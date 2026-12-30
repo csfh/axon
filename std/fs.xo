@@ -59,7 +59,6 @@ $ real = (path) {
 $ list = (path) {
   | runtime.fs_list(path) {
     $ raw {
-      ~ out = [('', '')]
       ~ out = []
       * entry: raw {
         ; Each raw entry is a name and then the digit of its kind.

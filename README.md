@@ -327,7 +327,8 @@ The rules it enforces:
   list with `$` makes both the binding and its elements immutable (`~ xs[i] = v`
   and `~ xs[] = v` require `~` or a parameter). Empty `[]` adopts its element
   type from context (other operand, `~` target, return type, shape field, or
-  outer list literal). `xs.len` returns `i64`. `xs[i]` and `~ xs[i] = v` check
+  outer list literal), and `~ xs = []` from the value that is appended to it
+  first (`~ xs[] = v`). `xs.len` returns `i64`. `xs[i]` and `~ xs[i] = v` check
   bounds as unsigned against `len` and trap on negative or out-of-range
   indices; `~ xs[] = v` appends, growing capacity `0 -> 4 -> x2` from the
   list's owning region (or `realloc`/aligned alloc for RC lists).

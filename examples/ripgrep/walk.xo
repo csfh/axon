@@ -145,7 +145,7 @@ $ keep = (runs, file) {
     ~ at = 0
     * at < real.len && real != '/' {
       $ dir = join(str.cut(real, 0, at), '')
-      ~ names = util.strs()
+      ~ names = []
       * name: ['.git', '.rgignore', '.ignore', '.gitignore'] {
         ; That it is in a repository counts even when its globs do not.
         ? (.use_parents || name == '.git') && fs.kind(dir + name) != 'none' {
@@ -234,7 +234,7 @@ $ keep = (runs, file) {
     note(out.dirs, dir.path)
     | fs.list(dir.real) {
       $ entries {
-        ~ dots = util.strs()
+        ~ dots = []
         * (name, _): entries {
           ? name[0] == 46 {
             ~ dots[] = name
@@ -266,7 +266,7 @@ $ keep = (runs, file) {
           ~ trail = dir.trail
           ? .follow {
             $ target = util.or(fs.real(child), child)
-            ~ trail = util.strs()
+            ~ trail = []
             * t: dir.trail {
               ? t == target {
                 note(out.errors, loop_error(shown, dir.trail.len, trail.len))
@@ -427,7 +427,7 @@ $ loop_error = (path, depth, at) {
 ; A path without its last n parts.
 $ above = (path, n) {
   $ parts = str.split(path, '/')
-  ~ out = util.strs()
+  ~ out = []
   * i: 0..parts.len - 1 - n {
     ~ out[] = parts[i]
   }

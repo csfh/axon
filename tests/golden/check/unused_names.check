@@ -86,22 +86,22 @@ instance 0 <main>() -> unit
   #357 function: fn#357
   #367 bind_item: fn#369 $ sym 24 list slot 11:16
   #369 function: fn#369
-  #468 bind_item: fn#470 $ sym 25 stat slot 11:17
-  #470 function: fn#470
-  #526 bind_item: fn#528 $ sym 26 write slot 11:18
-  #528 function: fn#528
-  #540 bind_item: fn#542 $ sym 27 append slot 11:19
-  #542 function: fn#542
-  #554 bind_item: fn#556 $ sym 28 make_dir slot 11:20
-  #556 function: fn#556
-  #566 bind_item: fn#568 $ sym 29 rename slot 11:21
-  #568 function: fn#568
-  #580 bind_item: fn#582 $ sym 30 copy slot 11:22
-  #582 function: fn#582
-  #594 bind_item: fn#596 $ sym 31 remove slot 11:23
-  #596 function: fn#596
-  #606 bind_item: fn#608 $ sym 32 remove_all slot 11:24
-  #608 function: fn#608
+  #461 bind_item: fn#463 $ sym 25 stat slot 11:17
+  #463 function: fn#463
+  #519 bind_item: fn#521 $ sym 26 write slot 11:18
+  #521 function: fn#521
+  #533 bind_item: fn#535 $ sym 27 append slot 11:19
+  #535 function: fn#535
+  #547 bind_item: fn#549 $ sym 28 make_dir slot 11:20
+  #549 function: fn#549
+  #559 bind_item: fn#561 $ sym 29 rename slot 11:21
+  #561 function: fn#561
+  #573 bind_item: fn#575 $ sym 30 copy slot 11:22
+  #575 function: fn#575
+  #587 bind_item: fn#589 $ sym 31 remove slot 11:23
+  #589 function: fn#589
+  #599 bind_item: fn#601 $ sym 32 remove_all slot 11:24
+  #601 function: fn#601
 instance 1 print(i64) -> unit
   #119 ident: i64 param sym 11 x slot 1:0
   #125 call: unit

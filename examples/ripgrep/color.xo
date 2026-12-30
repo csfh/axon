@@ -120,7 +120,7 @@ $ palette = (specs) {
       }
       styles.put(parts[0], s)
     }
-    ~ codes = util.strs()
+    ~ codes = []
     * (_, s): styles.entries() {
       ~ codes[] = s.codes()
     }
@@ -179,7 +179,7 @@ $ prepare_link = (name, host_command) {
     $ wrong = 'error parsing flag --hyperlink-format: invalid hyperlink format: '
     $ variable = regex.compile('\{(\w*)\}', 'u')
     $ found = regex.find_all(variable, format, 0, format.len, 2)
-    ~ names = util.strs()
+    ~ names = []
     * i: 0..found.len / 4 - 1 {
       $ v = str.cut(format, found[i * 4 + 2], found[i * 4 + 3])
       ? !util.has(['path', 'line', 'column', 'host', 'wslprefix'], v) {

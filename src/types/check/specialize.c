@@ -69,6 +69,9 @@ static void check_pass(checker_t *k, fn_instance_t *inst) {
         ck_fill_u32(inst->join_err_types, inst->count, TYPE_NONE);
     }
     ck_fill_u32(inst->slot_types, inst->nslots, TYPE_NONE);
+    for (uint32_t i = 0; inst->empty_lists != nullptr && i < inst->nslots; i++) {
+        inst->empty_lists[i].state = EMPTY_LIST_NONE;
+    }
     inst->diags.len = 0;
     inst->saw_unknown = false;
     inst->returned_unknown = false;

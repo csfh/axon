@@ -442,6 +442,10 @@ void sc_resolve_field_assign(resolver_t *r, const ast_node_t *node) {
             r->out->symbol_of[root_id] = symbol;
             /* Others may see the change: lists and maps are references. */
             r->out->symbols.items[symbol].used = true;
+            const ast_node_t *target = ast_get(r->ast, node->a);
+            if (target->a == root_id && (target->flags & AST_F_APPEND) != 0) {
+                r->out->symbols.items[symbol].appended = true;
+            }
             /*
              * Lists are primitive types: binding a list with `$` makes both the
              * binding and its elements immutable, so `~ xs[0] = v` and `~ xs[] = v`

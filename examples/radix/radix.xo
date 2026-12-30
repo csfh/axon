@@ -2,9 +2,7 @@
 
 ; The elements by key(x), an i64, in ascending order. Leaves `xs` as it is.
 $ sort_by_key = (xs, key) {
-  ~ from = xs
   ~ from = []
-  ~ to = xs
   ~ to = []
   * x: xs {
     ~ from[] = x

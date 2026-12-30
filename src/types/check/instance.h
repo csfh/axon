@@ -100,6 +100,25 @@ typedef struct interp_instance_t {
 /* Arena-backed list of instance ids. A zeroed value is an empty list. */
 typedef array_t(instance_id_t) instance_id_array_t;
 
+/* What the latest check found out about a list that starts as `~ xs = []`. */
+typedef enum : uint8_t {
+    EMPTY_LIST_NONE,    /* the slot has no such list */
+    EMPTY_LIST_OPEN,    /* nothing was appended so far */
+    EMPTY_LIST_WAITS,   /* the type of what was appended first is not known yet */
+    EMPTY_LIST_FAILED,  /* there is an error in what was appended first */
+    EMPTY_LIST_DECIDED, /* the first append gave the type */
+} empty_list_state_t;
+
+typedef struct empty_list_t {
+    empty_list_state_t state;
+
+    /* How often the first append gave another type than in the check before. */
+    uint8_t changes;
+
+    /* The list has no type because of an error that is reported elsewhere. */
+    bool quiet;
+} empty_list_t;
+
 /*
  * One specialization of a function (or `<main>`) and its side tables.
  *
@@ -191,6 +210,15 @@ typedef struct fn_instance_t {
      * parameter slots agree on the widened type. Allocated lazily; NULL until needed.
      */
     type_id_t *slot_hints;
+
+    /*
+     * Per frame slot: how far the type of a list is known that starts as `~ xs = []`; see
+     * ck_append_type(). Allocated lazily; NULL while there is none.
+     */
+    empty_list_t *empty_lists;
+
+    /* Any append may decide the type of such a list, not just the first one. */
+    bool any_append;
 
     /* Number of entries in `slot_types`. */
     uint32_t nslots;

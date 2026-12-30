@@ -225,11 +225,11 @@ static void resolve_unknown_returns(checker_t *k) {
                 settled_quiet = true;
             }
         }
+        if (settled_quiet || ck_settle_empty_lists(k)) {
+            continue;
+        }
         if (!has_unknown || c->oom) {
             return;
-        }
-        if (settled_quiet) {
-            continue;
         }
         bool reported_field = false;
         for (size_t s = 0; s < c->names.shapes.len && !c->oom; s++) {

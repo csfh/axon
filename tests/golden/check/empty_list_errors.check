@@ -1,0 +1,107 @@
+instance 0 <main>() -> unit
+  #7 bind_item: <error> ~ sym 20 never slot 11:12
+  #9 list: <error>
+  #12 field: fn#159
+  #14 call: <error>
+  #15 ident: <error> sym 20 never
+  #17 bind_item: [i64] ~ sym 21 mixed slot 11:13
+  #19 list: [i64]
+  #21 ident: [i64] sym 21 mixed
+  #22 index: i64
+  #23 number: i64
+  #25 ident: [i64] sym 21 mixed
+  #26 index: i64
+  #27 string: str
+  #30 field: fn#159
+  #32 call: unit -> instance 1
+  #33 ident: [i64] sym 21 mixed
+  #35 bind_item: <error> ~ sym 22 own slot 11:14
+  #37 list: <error>
+  #39 ident: <error> sym 22 own
+  #41 ident: <error> sym 22 own
+  #42 index: <error>
+  #43 number: i64
+  #46 field: fn#159
+  #48 call: <error>
+  #49 ident: <error> sym 22 own
+  #51 bind_item: <error> ~ sym 23 nested slot 11:15
+  #53 list: <error>
+  #55 ident: <error> sym 23 nested
+  #57 list: <error>
+  #60 field: fn#159
+  #62 call: <error>
+  #63 ident: <error> sym 23 nested
+  #65 bind_item: <error> ~ sym 24 wrong slot 11:16
+  #67 list: <error>
+  #69 ident: <error> sym 24 wrong
+  #71 ident: <error>
+  #73 bind_item: <error> ~ sym 25 bad slot 11:17
+  #75 list: <error>
+  #77 ident: <error> sym 25 bad
+  #79 number: i64
+  #80 string: str
+  #81 binary: <error>
+  #84 field: fn#159
+  #86 call: <error>
+  #87 ident: <error> sym 25 bad
+  #89 bind_item: fn#91 $ sym 18 nothing slot 11:10
+  #91 function: fn#91
+  #94 bind_item: <error> ~ sym 26 units slot 11:18
+  #96 list: <error>
+  #98 ident: <error> sym 26 units
+  #100 ident: fn#91 sym 18 nothing
+  #101 call: unit -> instance 2
+  #104 field: fn#159
+  #106 call: <error>
+  #107 ident: <error> sym 26 units
+  #109 bind_item: fn#111 $ sym 19 stuck slot 11:11
+  #111 function: fn#111
+  #129 bind_item: <error> ~ sym 29 from slot 11:19
+  #131 list: <error>
+  #133 ident: <error> sym 29 from
+  #135 ident: fn#111 sym 19 stuck
+  #136 call: <error> -> instance 3
+  #137 number: i64
+  #140 field: fn#159
+  #142 call: <error>
+  #143 ident: <error> sym 29 from
+  #145 bind_item: <error> $ sym 30 fixed slot 11:20
+  #147 list: <error>
+  #149 ident: <error> sym 30 fixed
+  #151 number: i64
+  #157 bind_item: fn#159 $ sym 1 print slot 0:0
+  #159 function: fn#159
+  #169 bind_item: fn#171 $ sym 2 write slot 0:1
+  #171 function: fn#171
+  #186 bind_item: fn#188 $ sym 3 write_range slot 0:2
+  #188 function: fn#188
+  #203 bind_item: fn#205 $ sym 4 hold slot 0:3
+  #205 function: fn#205
+  #213 bind_item: fn#215 $ sym 5 held slot 0:4
+  #215 function: fn#215
+  #223 bind_item: fn#225 $ sym 6 eprint slot 0:5
+  #225 function: fn#225
+  #244 bind_item: fn#246 $ sym 7 read slot 0:6
+  #246 function: fn#246
+  #254 bind_item: fn#256 $ sym 8 read_lines slot 0:7
+  #256 function: fn#256
+  #264 bind_item: fn#266 $ sym 9 is_stdin_tty slot 0:8
+  #266 function: fn#266
+  #277 bind_item: fn#279 $ sym 10 is_stdout_tty slot 0:9
+  #279 function: fn#279
+instance 1 print([i64]) -> unit
+  #160 ident: [i64] param sym 11 x slot 1:0
+  #166 call: unit
+  #167 ident: [i64] sym 11 x
+instance 2 nothing() -> unit
+instance 3 stuck(i64) -> <error>
+  #112 ident: i64 param sym 27 x slot 13:0
+  #115 bind_item: <error> ~ sym 28 out slot 13:1
+  #117 list: <error>
+  #119 ident: <error> sym 28 out
+  #121 ident: <error> sym 28 out
+  #122 index: <error>
+  #123 ident: i64 sym 27 x
+  #125 ident: <error> sym 28 out
+  #126 index: <error>
+  #127 number: i64

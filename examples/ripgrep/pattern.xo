@@ -70,7 +70,7 @@ $ has_capital = (patterns, fixed) {
 
 ; `patterns` as one.
 $ combine = (o, patterns) {
-  ~ parts = util.strs()
+  ~ parts = []
   * p: patterns {
     ~ parts[] = "(?:{util.pick(o.is_on('fixed-strings'), regex.escape(p), p)})"
   }

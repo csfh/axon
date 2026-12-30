@@ -74,7 +74,7 @@ $ before_nul = (t, nul) {
 
 ; The lines of t[from..end) that are not in `hits`, at most `max` or all.
 $ others = (t, hits, from, end, end_byte, max) {
-  ~ out = util.ints()
+  ~ out = []
   ~ pos = from
   * i: 0..hits.len / 2 {
     ~ until = end
@@ -103,7 +103,7 @@ $ select = (job, t, from, end, max) {
 }
 
 $ take = (hits, n) {
-  ~ out = util.ints()
+  ~ out = []
   * i: 0..n * 2 - 1 {
     ~ out[] = hits[i]
   }

@@ -61,8 +61,8 @@ instance 0 <main>() -> unit
   #110 number: i64
   #111 number: i64
   #114 field: fn#253
-  #116 call: unit -> instance 15
-  #118 field: fn#705
+  #116 call: unit -> instance 14
+  #118 field: fn#691
   #120 call: [[i64]] -> instance 12
   #121 list: [i64]
   #122 number: i64
@@ -71,8 +71,8 @@ instance 0 <main>() -> unit
   #125 number: i64
   #128 field: fn#253
   #130 call: <error>
-  #132 field: fn#785
-  #134 call: <error> -> instance 16
+  #132 field: fn#769
+  #134 call: <error> -> instance 15
   #135 list: [i64]
   #136 number: i64
   #137 number: i64
@@ -80,33 +80,33 @@ instance 0 <main>() -> unit
   #141 field: fn#253
   #143 call: unit -> instance 2
   #145 field: fn#494
-  #147 call: bool -> instance 17
+  #147 call: bool -> instance 16
   #148 string: str
   #149 bytes: bytes
   #152 field: fn#253
   #154 call: <error>
-  #156 field: fn#862
-  #158 call: <error> -> instance 18
+  #156 field: fn#846
+  #158 call: <error> -> instance 17
   #159 bytes: bytes
   #160 string: str
   #161 number: i64
   #164 field: fn#253
-  #166 call: unit -> instance 24
-  #168 field: fn#799
-  #170 call: bytes -> instance 19
+  #166 call: unit -> instance 22
+  #168 field: fn#783
+  #170 call: bytes -> instance 18
   #171 bytes: bytes
   #172 bytes: bytes
   #173 string: str
   #176 field: fn#253
   #178 call: <error>
   #180 field: fn#667
-  #182 call: <error> -> instance 25
+  #182 call: <error> -> instance 23
   #183 bytes: bytes
-  #185 bind_item: i64 $ sym 114 semicolon slot 54:38
+  #185 bind_item: i64 $ sym 112 semicolon slot 52:37
   #187 number: i64
   #190 field: fn#253
   #192 call: <error>
-  #194 field: fn#940
+  #194 field: fn#924
   #196 call: <error>
   #197 string: str
   #198 number: <error>
@@ -114,7 +114,7 @@ instance 0 <main>() -> unit
   #200 number: i64
   #203 field: fn#253
   #205 call: <error>
-  #207 field: fn#888
+  #207 field: fn#872
   #209 call: <error>
   #210 string: str
   #211 number: <error>
@@ -122,20 +122,20 @@ instance 0 <main>() -> unit
   #213 number: i64
   #216 field: fn#253
   #218 call: <error>
-  #220 field: fn#914
-  #222 call: <error> -> instance 26
+  #220 field: fn#898
+  #222 call: <error> -> instance 24
   #223 string: str
-  #224 ident: i64 sym 114 semicolon
+  #224 ident: i64 sym 112 semicolon
   #225 number: i64
   #228 field: fn#253
   #230 call: <error>
-  #232 field: fn#974
+  #232 field: fn#958
   #234 call: <error>
   #235 number: <error>
   #238 field: fn#253
-  #240 call: unit -> instance 28
-  #242 field: fn#974
-  #244 call: str -> instance 27
+  #240 call: unit -> instance 26
+  #242 field: fn#958
+  #244 call: str -> instance 25
   #245 string: str
   #251 bind_item: fn#253 $ sym 1 print slot 0:0
   #253 function: fn#253
@@ -185,40 +185,38 @@ instance 0 <main>() -> unit
   #667 function: fn#667
   #677 bind_item: fn#679 $ sym 31 to_upper slot 11:23
   #679 function: fn#679
-  #689 bind_item: fn#691 $ sym 32 no_parts slot 11:24
+  #689 bind_item: fn#691 $ sym 32 split slot 11:24
   #691 function: fn#691
-  #703 bind_item: fn#705 $ sym 33 split slot 11:25
-  #705 function: fn#705
-  #783 bind_item: fn#785 $ sym 34 join slot 11:26
-  #785 function: fn#785
-  #797 bind_item: fn#799 $ sym 35 replace slot 11:27
-  #799 function: fn#799
-  #822 bind_item: fn#824 $ sym 36 repeat slot 11:28
-  #824 function: fn#824
-  #836 bind_item: fn#838 $ sym 37 parse_int slot 11:29
-  #838 function: fn#838
-  #848 bind_item: fn#850 $ sym 38 parse_float slot 11:30
-  #850 function: fn#850
-  #860 bind_item: fn#862 $ sym 39 find slot 11:31
-  #862 function: fn#862
-  #886 bind_item: fn#888 $ sym 40 find_byte slot 11:32
-  #888 function: fn#888
-  #912 bind_item: fn#914 $ sym 41 find_last_byte slot 11:33
-  #914 function: fn#914
-  #938 bind_item: fn#940 $ sym 42 count_byte slot 11:34
-  #940 function: fn#940
-  #956 bind_item: fn#958 $ sym 43 cut slot 11:35
+  #767 bind_item: fn#769 $ sym 33 join slot 11:25
+  #769 function: fn#769
+  #781 bind_item: fn#783 $ sym 34 replace slot 11:26
+  #783 function: fn#783
+  #806 bind_item: fn#808 $ sym 35 repeat slot 11:27
+  #808 function: fn#808
+  #820 bind_item: fn#822 $ sym 36 parse_int slot 11:28
+  #822 function: fn#822
+  #832 bind_item: fn#834 $ sym 37 parse_float slot 11:29
+  #834 function: fn#834
+  #844 bind_item: fn#846 $ sym 38 find slot 11:30
+  #846 function: fn#846
+  #870 bind_item: fn#872 $ sym 39 find_byte slot 11:31
+  #872 function: fn#872
+  #896 bind_item: fn#898 $ sym 40 find_last_byte slot 11:32
+  #898 function: fn#898
+  #922 bind_item: fn#924 $ sym 41 count_byte slot 11:33
+  #924 function: fn#924
+  #940 bind_item: fn#942 $ sym 42 cut slot 11:34
+  #942 function: fn#942
+  #956 bind_item: fn#958 $ sym 43 of_byte slot 11:35
   #958 function: fn#958
-  #972 bind_item: fn#974 $ sym 44 of_byte slot 11:36
-  #974 function: fn#974
-  #994 bind_item: fn#996 $ sym 45 decode slot 11:37
-  #996 function: fn#996
+  #978 bind_item: fn#980 $ sym 44 decode slot 11:36
+  #980 function: fn#980
 instance 1 contains([i64], [i64]) -> bool
-  #495 ident: [i64] param sym 55 s slot 18:0
-  #496 ident: [i64] param sym 56 needle slot 18:1
+  #495 ident: [i64] param sym 54 s slot 18:0
+  #496 ident: [i64] param sym 55 needle slot 18:1
   #502 call: <error>
-  #503 ident: [i64] sym 55 s
-  #504 ident: [i64] sym 56 needle
+  #503 ident: [i64] sym 54 s
+  #504 ident: [i64] sym 55 needle
   #505 number: i64
   #506 number: i64
   #507 binary: bool
@@ -227,302 +225,284 @@ instance 2 print(bool) -> unit
   #260 call: unit
   #261 ident: bool sym 11 x
 instance 3 contains(str, i64) -> bool
-  #495 ident: str param sym 55 s slot 18:0
-  #496 ident: i64 param sym 56 needle slot 18:1
+  #495 ident: str param sym 54 s slot 18:0
+  #496 ident: i64 param sym 55 needle slot 18:1
   #502 call: <error>
-  #503 ident: str sym 55 s
-  #504 ident: i64 sym 56 needle
+  #503 ident: str sym 54 s
+  #504 ident: i64 sym 55 needle
   #505 number: i64
   #506 number: i64
   #507 binary: bool
 instance 4 starts_with([i64], [i64]) -> bool
-  #455 ident: [i64] param sym 51 s slot 16:0
-  #456 ident: [i64] param sym 52 prefix slot 16:1
+  #455 ident: [i64] param sym 50 s slot 16:0
+  #456 ident: [i64] param sym 51 prefix slot 16:1
   #462 call: <error>
-  #463 ident: [i64] sym 51 s
-  #464 ident: [i64] sym 52 prefix
+  #463 ident: [i64] sym 50 s
+  #464 ident: [i64] sym 51 prefix
   #465 number: i64
   #466 number: i64
   #467 binary: bool
 instance 5 ends_with([str], str) -> bool
-  #472 ident: [str] param sym 53 s slot 17:0
-  #473 ident: str param sym 54 suffix slot 17:1
+  #472 ident: [str] param sym 52 s slot 17:0
+  #473 ident: str param sym 53 suffix slot 17:1
   #479 call: <error>
-  #480 ident: [str] sym 53 s
-  #481 ident: str sym 54 suffix
-  #482 ident: [str] sym 53 s
+  #480 ident: [str] sym 52 s
+  #481 ident: str sym 53 suffix
+  #482 ident: [str] sym 52 s
   #483 field: i64
-  #485 ident: str sym 54 suffix
+  #485 ident: str sym 53 suffix
   #486 field: i64
   #488 binary: i64
   #489 number: i64
   #490 binary: bool
 instance 6 len([i64]) -> <error>
-  #410 ident: [i64] param sym 47 s slot 13:0
+  #410 ident: [i64] param sym 46 s slot 13:0
   #416 call: <error>
-  #417 ident: [i64] sym 47 s
+  #417 ident: [i64] sym 46 s
 instance 7 is_empty([str]) -> bool
-  #422 ident: [str] param sym 48 s slot 14:0
+  #422 ident: [str] param sym 47 s slot 14:0
   #428 call: <error>
-  #429 ident: [str] sym 48 s
+  #429 ident: [str] sym 47 s
   #430 number: i64
   #431 binary: bool
 instance 8 get([i64], i64) -> result(i64, str)
-  #512 ident: [i64] param sym 57 s slot 19:0
-  #513 ident: i64 param sym 58 i slot 19:1
-  #516 ident: i64 sym 58 i
+  #512 ident: [i64] param sym 56 s slot 19:0
+  #513 ident: i64 param sym 57 i slot 19:1
+  #516 ident: i64 sym 57 i
   #517 number: i64
   #518 binary: bool
-  #519 ident: i64 sym 58 i
+  #519 ident: i64 sym 57 i
   #523 call: <error>
-  #524 ident: [i64] sym 57 s
+  #524 ident: [i64] sym 56 s
   #525 binary: bool
   #526 binary: bool
   #529 string: str
-  #531 ident: [i64] sym 57 s
+  #531 ident: [i64] sym 56 s
   #532 index: i64
-  #533 ident: i64 sym 58 i
+  #533 ident: i64 sym 57 i
 instance 9 print(result(i64, str)) -> unit
   #254 ident: result(i64, str) param sym 11 x slot 1:0
   #260 call: unit
   #261 ident: result(i64, str) sym 11 x
 instance 10 cat(i64, i64) -> i64
-  #436 ident: i64 param sym 49 a slot 15:0
-  #437 ident: i64 param sym 50 b slot 15:1
+  #436 ident: i64 param sym 48 a slot 15:0
+  #437 ident: i64 param sym 49 b slot 15:1
   #440 bind_item: <error>
   #445 call: <error>
-  #446 ident: i64 sym 49 a
-  #448 ident: i64 sym 49 a
-  #449 ident: i64 sym 50 b
+  #446 ident: i64 sym 48 a
+  #448 ident: i64 sym 48 a
+  #449 ident: i64 sym 49 b
   #450 binary: i64
 instance 11 print(i64) -> unit
   #254 ident: i64 param sym 11 x slot 1:0
   #260 call: unit
   #261 ident: i64 sym 11 x
 instance 12 split([i64], [i64]) -> [[i64]]
-  #706 ident: [i64] param sym 74 s slot 33:0
-  #707 ident: [i64] param sym 75 sep slot 33:1
-  #710 ident: [i64] sym 75 sep
-  #711 field: i64
-  #713 number: i64
-  #714 binary: bool
-  #717 list: [[i64]]
-  #718 ident: [i64] sym 74 s
-  #720 bind_item: [[i64]] ~ sym 76 out slot 33:2
-  #722 ident: fn#691 sym 32 no_parts
-  #723 call: [[i64]] -> instance 13
-  #724 ident: [i64] sym 74 s
-  #726 bind_item: i64 ~ sym 77 start slot 33:3
-  #728 number: i64
-  #730 bind_item: <error> ~ sym 78 at slot 33:4
-  #735 call: <error>
-  #736 ident: [i64] sym 74 s
-  #737 ident: [i64] sym 75 sep
-  #738 number: i64
-  #740 ident: <error> sym 78 at
-  #741 number: i64
-  #742 binary: bool
-  #745 ident: [[i64]] sym 76 out
-  #746 index: [i64]
-  #747 ident: fn#553 sym 27 slice_or_empty
-  #748 call: <error>
-  #749 ident: [i64] sym 74 s
-  #750 ident: i64 sym 77 start
-  #751 ident: <error> sym 78 at
-  #753 bind_item: i64 assign sym 77 start slot 33:3
-  #755 ident: <error> sym 78 at
-  #756 ident: [i64] sym 75 sep
-  #757 field: i64
-  #759 binary: <error>
-  #761 bind_item: <error> assign sym 78 at slot 33:4
-  #766 call: <error>
-  #767 ident: [i64] sym 74 s
-  #768 ident: [i64] sym 75 sep
-  #769 ident: i64 sym 77 start
-  #771 ident: [[i64]] sym 76 out
-  #772 index: [i64]
-  #773 ident: fn#553 sym 27 slice_or_empty
-  #774 call: <error> -> instance 14
-  #775 ident: [i64] sym 74 s
-  #776 ident: i64 sym 77 start
-  #777 ident: [i64] sym 74 s
-  #778 field: i64
-  #781 ident: [[i64]] sym 76 out
-instance 13 no_parts([i64]) -> [[i64]]
-  #692 ident: [i64] param sym 73 s slot 31:0
-  #695 false: bool
-  #698 list: [[i64]]
-  #699 ident: [i64] sym 73 s
-  #701 list: [[i64]]
-instance 14 slice_or_empty([i64], i64, i64) -> <error>
-  #554 ident: [i64] param sym 62 s slot 22:0
-  #555 ident: i64 param sym 63 start slot 22:1
-  #556 ident: i64 param sym 64 end slot 22:2
+  #692 ident: [i64] param sym 72 s slot 31:0
+  #693 ident: [i64] param sym 73 sep slot 31:1
+  #696 ident: [i64] sym 73 sep
+  #697 field: i64
+  #699 number: i64
+  #700 binary: bool
+  #703 list: [[i64]]
+  #704 ident: [i64] sym 72 s
+  #706 bind_item: <error> ~ sym 74 out slot 31:2
+  #708 list: <error>
+  #710 bind_item: i64 ~ sym 75 start slot 31:3
+  #712 number: i64
+  #714 bind_item: <error> ~ sym 76 at slot 31:4
+  #719 call: <error>
+  #720 ident: [i64] sym 72 s
+  #721 ident: [i64] sym 73 sep
+  #722 number: i64
+  #724 ident: <error> sym 76 at
+  #725 number: i64
+  #726 binary: bool
+  #729 ident: <error> sym 74 out
+  #731 ident: fn#553 sym 27 slice_or_empty
+  #732 call: <error>
+  #733 ident: [i64] sym 72 s
+  #734 ident: i64 sym 75 start
+  #735 ident: <error> sym 76 at
+  #737 bind_item: i64 assign sym 75 start slot 31:3
+  #739 ident: <error> sym 76 at
+  #740 ident: [i64] sym 73 sep
+  #741 field: i64
+  #743 binary: <error>
+  #745 bind_item: <error> assign sym 76 at slot 31:4
+  #750 call: <error>
+  #751 ident: [i64] sym 72 s
+  #752 ident: [i64] sym 73 sep
+  #753 ident: i64 sym 75 start
+  #755 ident: <error> sym 74 out
+  #757 ident: fn#553 sym 27 slice_or_empty
+  #758 call: <error> -> instance 13
+  #759 ident: [i64] sym 72 s
+  #760 ident: i64 sym 75 start
+  #761 ident: [i64] sym 72 s
+  #762 field: i64
+  #765 ident: <error> sym 74 out
+instance 13 slice_or_empty([i64], i64, i64) -> <error>
+  #554 ident: [i64] param sym 61 s slot 22:0
+  #555 ident: i64 param sym 62 start slot 22:1
+  #556 ident: i64 param sym 63 end slot 22:2
   #562 call: <error>
-  #563 ident: [i64] sym 62 s
-  #564 ident: i64 sym 63 start
-  #565 ident: i64 sym 64 end
-  #567 ident: <error> param sym 65 part slot 23:3
-  #570 ident: <error> sym 65 part
+  #563 ident: [i64] sym 61 s
+  #564 ident: i64 sym 62 start
+  #565 ident: i64 sym 63 end
+  #567 ident: <error> param sym 64 part slot 23:3
+  #570 ident: <error> sym 64 part
   #572 false: <error>
   #578 call: <error>
-  #579 ident: [i64] sym 62 s
+  #579 ident: [i64] sym 61 s
   #580 number: i64
   #581 number: i64
-instance 15 print([[i64]]) -> unit
+instance 14 print([[i64]]) -> unit
   #254 ident: [[i64]] param sym 11 x slot 1:0
   #260 call: unit
   #261 ident: [[i64]] sym 11 x
-instance 16 join([i64], str) -> <error>
-  #786 ident: [i64] param sym 79 parts slot 36:0
-  #787 ident: str param sym 80 sep slot 36:1
-  #793 call: <error>
-  #794 ident: [i64] sym 79 parts
-  #795 ident: str sym 80 sep
-instance 17 contains(str, bytes) -> bool
-  #495 ident: str param sym 55 s slot 18:0
-  #496 ident: bytes param sym 56 needle slot 18:1
+instance 15 join([i64], str) -> <error>
+  #770 ident: [i64] param sym 77 parts slot 34:0
+  #771 ident: str param sym 78 sep slot 34:1
+  #777 call: <error>
+  #778 ident: [i64] sym 77 parts
+  #779 ident: str sym 78 sep
+instance 16 contains(str, bytes) -> bool
+  #495 ident: str param sym 54 s slot 18:0
+  #496 ident: bytes param sym 55 needle slot 18:1
   #502 call: <error>
-  #503 ident: str sym 55 s
-  #504 ident: bytes sym 56 needle
+  #503 ident: str sym 54 s
+  #504 ident: bytes sym 55 needle
   #505 number: i64
   #506 number: i64
   #507 binary: bool
-instance 18 find(bytes, str, i64) -> <error>
-  #863 ident: bytes param sym 88 s slot 42:0
-  #864 ident: str param sym 89 needle slot 42:1
-  #865 ident: i64 param sym 90 start slot 42:2
-  #868 bind_item: <error> $ sym 91 i slot 42:3
-  #873 call: <error>
-  #874 ident: bytes sym 88 s
-  #875 ident: str sym 89 needle
-  #876 ident: i64 sym 90 start
-  #878 ident: <error> sym 91 i
-  #879 number: i64
-  #880 binary: bool
-  #884 ident: <error> sym 91 i
-instance 19 replace(bytes, bytes, str) -> bytes
-  #800 ident: bytes param sym 81 s slot 37:0
-  #801 ident: bytes param sym 82 from_s slot 37:1
-  #802 ident: str param sym 83 to_s slot 37:2
-  #805 ident: bytes sym 82 from_s
-  #806 field: i64
-  #808 number: i64
-  #809 binary: bool
-  #812 ident: bytes sym 81 s
-  #814 ident: fn#785 sym 34 join
-  #815 call: <error> -> instance 23
-  #816 ident: fn#705 sym 33 split
-  #817 call: [bytes] -> instance 20
-  #818 ident: bytes sym 81 s
-  #819 ident: bytes sym 82 from_s
-  #820 ident: str sym 83 to_s
-instance 20 split(bytes, bytes) -> [bytes]
-  #706 ident: bytes param sym 74 s slot 33:0
-  #707 ident: bytes param sym 75 sep slot 33:1
-  #710 ident: bytes sym 75 sep
-  #711 field: i64
-  #713 number: i64
-  #714 binary: bool
-  #717 list: [bytes]
-  #718 ident: bytes sym 74 s
-  #720 bind_item: [bytes] ~ sym 76 out slot 33:2
-  #722 ident: fn#691 sym 32 no_parts
-  #723 call: [bytes] -> instance 21
-  #724 ident: bytes sym 74 s
-  #726 bind_item: i64 ~ sym 77 start slot 33:3
-  #728 number: i64
-  #730 bind_item: i64 ~ sym 78 at slot 33:4
-  #735 call: i64
-  #736 ident: bytes sym 74 s
-  #737 ident: bytes sym 75 sep
-  #738 number: i64
-  #740 ident: i64 sym 78 at
-  #741 number: i64
-  #742 binary: bool
-  #745 ident: [bytes] sym 76 out
-  #746 index: bytes
-  #747 ident: fn#553 sym 27 slice_or_empty
-  #748 call: bytes -> instance 22
-  #749 ident: bytes sym 74 s
-  #750 ident: i64 sym 77 start
-  #751 ident: i64 sym 78 at
-  #753 bind_item: i64 assign sym 77 start slot 33:3
-  #755 ident: i64 sym 78 at
-  #756 ident: bytes sym 75 sep
-  #757 field: i64
-  #759 binary: i64
-  #761 bind_item: i64 assign sym 78 at slot 33:4
-  #766 call: i64
-  #767 ident: bytes sym 74 s
-  #768 ident: bytes sym 75 sep
-  #769 ident: i64 sym 77 start
-  #771 ident: [bytes] sym 76 out
-  #772 index: bytes
-  #773 ident: fn#553 sym 27 slice_or_empty
-  #774 call: bytes -> instance 22
-  #775 ident: bytes sym 74 s
-  #776 ident: i64 sym 77 start
-  #777 ident: bytes sym 74 s
-  #778 field: i64
-  #781 ident: [bytes] sym 76 out
-instance 21 no_parts(bytes) -> [bytes]
-  #692 ident: bytes param sym 73 s slot 31:0
-  #695 false: bool
-  #698 list: [bytes]
-  #699 ident: bytes sym 73 s
-  #701 list: [bytes]
-instance 22 slice_or_empty(bytes, i64, i64) -> bytes
-  #554 ident: bytes param sym 62 s slot 22:0
-  #555 ident: i64 param sym 63 start slot 22:1
-  #556 ident: i64 param sym 64 end slot 22:2
+instance 17 find(bytes, str, i64) -> <error>
+  #847 ident: bytes param sym 86 s slot 40:0
+  #848 ident: str param sym 87 needle slot 40:1
+  #849 ident: i64 param sym 88 start slot 40:2
+  #852 bind_item: <error> $ sym 89 i slot 40:3
+  #857 call: <error>
+  #858 ident: bytes sym 86 s
+  #859 ident: str sym 87 needle
+  #860 ident: i64 sym 88 start
+  #862 ident: <error> sym 89 i
+  #863 number: i64
+  #864 binary: bool
+  #868 ident: <error> sym 89 i
+instance 18 replace(bytes, bytes, str) -> bytes
+  #784 ident: bytes param sym 79 s slot 35:0
+  #785 ident: bytes param sym 80 from_s slot 35:1
+  #786 ident: str param sym 81 to_s slot 35:2
+  #789 ident: bytes sym 80 from_s
+  #790 field: i64
+  #792 number: i64
+  #793 binary: bool
+  #796 ident: bytes sym 79 s
+  #798 ident: fn#769 sym 33 join
+  #799 call: <error> -> instance 21
+  #800 ident: fn#691 sym 32 split
+  #801 call: [bytes] -> instance 19
+  #802 ident: bytes sym 79 s
+  #803 ident: bytes sym 80 from_s
+  #804 ident: str sym 81 to_s
+instance 19 split(bytes, bytes) -> [bytes]
+  #692 ident: bytes param sym 72 s slot 31:0
+  #693 ident: bytes param sym 73 sep slot 31:1
+  #696 ident: bytes sym 73 sep
+  #697 field: i64
+  #699 number: i64
+  #700 binary: bool
+  #703 list: [bytes]
+  #704 ident: bytes sym 72 s
+  #706 bind_item: [bytes] ~ sym 74 out slot 31:2
+  #708 list: [bytes]
+  #710 bind_item: i64 ~ sym 75 start slot 31:3
+  #712 number: i64
+  #714 bind_item: i64 ~ sym 76 at slot 31:4
+  #719 call: i64
+  #720 ident: bytes sym 72 s
+  #721 ident: bytes sym 73 sep
+  #722 number: i64
+  #724 ident: i64 sym 76 at
+  #725 number: i64
+  #726 binary: bool
+  #729 ident: [bytes] sym 74 out
+  #730 index: bytes
+  #731 ident: fn#553 sym 27 slice_or_empty
+  #732 call: bytes -> instance 20
+  #733 ident: bytes sym 72 s
+  #734 ident: i64 sym 75 start
+  #735 ident: i64 sym 76 at
+  #737 bind_item: i64 assign sym 75 start slot 31:3
+  #739 ident: i64 sym 76 at
+  #740 ident: bytes sym 73 sep
+  #741 field: i64
+  #743 binary: i64
+  #745 bind_item: i64 assign sym 76 at slot 31:4
+  #750 call: i64
+  #751 ident: bytes sym 72 s
+  #752 ident: bytes sym 73 sep
+  #753 ident: i64 sym 75 start
+  #755 ident: [bytes] sym 74 out
+  #756 index: bytes
+  #757 ident: fn#553 sym 27 slice_or_empty
+  #758 call: bytes -> instance 20
+  #759 ident: bytes sym 72 s
+  #760 ident: i64 sym 75 start
+  #761 ident: bytes sym 72 s
+  #762 field: i64
+  #765 ident: [bytes] sym 74 out
+instance 20 slice_or_empty(bytes, i64, i64) -> bytes
+  #554 ident: bytes param sym 61 s slot 22:0
+  #555 ident: i64 param sym 62 start slot 22:1
+  #556 ident: i64 param sym 63 end slot 22:2
   #562 call: result(bytes, str)
-  #563 ident: bytes sym 62 s
-  #564 ident: i64 sym 63 start
-  #565 ident: i64 sym 64 end
-  #567 ident: bytes param sym 65 part slot 23:3
-  #570 ident: bytes sym 65 part
+  #563 ident: bytes sym 61 s
+  #564 ident: i64 sym 62 start
+  #565 ident: i64 sym 63 end
+  #567 ident: bytes param sym 64 part slot 23:3
+  #570 ident: bytes sym 64 part
   #572 false: str
   #578 call: bytes
-  #579 ident: bytes sym 62 s
+  #579 ident: bytes sym 61 s
   #580 number: i64
   #581 number: i64
-instance 23 join([bytes], str) -> <error>
-  #786 ident: [bytes] param sym 79 parts slot 36:0
-  #787 ident: str param sym 80 sep slot 36:1
-  #793 call: <error>
-  #794 ident: [bytes] sym 79 parts
-  #795 ident: str sym 80 sep
-instance 24 print(bytes) -> unit
+instance 21 join([bytes], str) -> <error>
+  #770 ident: [bytes] param sym 77 parts slot 34:0
+  #771 ident: str param sym 78 sep slot 34:1
+  #777 call: <error>
+  #778 ident: [bytes] sym 77 parts
+  #779 ident: str sym 78 sep
+instance 22 print(bytes) -> unit
   #254 ident: bytes param sym 11 x slot 1:0
   #260 call: unit
   #261 ident: bytes sym 11 x
-instance 25 to_lower(bytes) -> <error>
-  #668 ident: bytes param sym 71 s slot 29:0
+instance 23 to_lower(bytes) -> <error>
+  #668 ident: bytes param sym 70 s slot 29:0
   #674 call: <error>
-  #675 ident: bytes sym 71 s
-instance 26 find_last_byte(str, i64, i64) -> <error>
-  #915 ident: str param sym 96 s slot 46:0
-  #916 ident: i64 param sym 97 b slot 46:1
-  #917 ident: i64 param sym 98 end slot 46:2
-  #920 bind_item: <error> $ sym 99 i slot 46:3
-  #925 call: <error>
-  #926 ident: str sym 96 s
-  #927 ident: i64 sym 97 b
-  #928 ident: i64 sym 98 end
-  #930 ident: <error> sym 99 i
-  #931 number: i64
-  #932 binary: bool
-  #936 ident: <error> sym 99 i
-instance 27 of_byte(str) -> str
-  #975 ident: str param sym 107 b slot 50:0
-  #981 call: <error>
-  #982 ident: str sym 107 b
-  #984 ident: <error> param sym 108 s slot 51:1
-  #987 ident: <error> sym 108 s
-  #989 false: <error>
-  #992 string: str
-instance 28 print(str) -> unit
+  #675 ident: bytes sym 70 s
+instance 24 find_last_byte(str, i64, i64) -> <error>
+  #899 ident: str param sym 94 s slot 44:0
+  #900 ident: i64 param sym 95 b slot 44:1
+  #901 ident: i64 param sym 96 end slot 44:2
+  #904 bind_item: <error> $ sym 97 i slot 44:3
+  #909 call: <error>
+  #910 ident: str sym 94 s
+  #911 ident: i64 sym 95 b
+  #912 ident: i64 sym 96 end
+  #914 ident: <error> sym 97 i
+  #915 number: i64
+  #916 binary: bool
+  #920 ident: <error> sym 97 i
+instance 25 of_byte(str) -> str
+  #959 ident: str param sym 105 b slot 48:0
+  #965 call: <error>
+  #966 ident: str sym 105 b
+  #968 ident: <error> param sym 106 s slot 49:1
+  #971 ident: <error> sym 106 s
+  #973 false: <error>
+  #976 string: str
+instance 26 print(str) -> unit
   #254 ident: str param sym 11 x slot 1:0
   #260 call: unit
   #261 ident: str sym 11 x

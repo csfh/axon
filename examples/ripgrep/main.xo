@@ -128,7 +128,7 @@ $ run = (args) {
         ! 'ripgrep requires at least one pattern to execute a search'
       }
       ~ patterns[] = rest[0]
-      ~ rest = util.strs()
+      ~ rest = []
       * i: 1..o.rest.len - 1 {
         ~ rest[] = o.rest[i]
       }

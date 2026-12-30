@@ -180,7 +180,7 @@ $ none = () {
 ; stand for the same are one regex.
 $ compile = (rules) {
   ~ out = none()
-  ~ sources = util.strs()
+  ~ sources = []
   & _ = {
     * i: 0..rules.len - 1 {
       $ (source, verdict) = rules[i]
@@ -190,7 +190,7 @@ $ compile = (rules) {
       }
       $ re = regex.compile("^(?:{str.join(sources, '|')})$", 'su')
       ~ out[] = (re, verdict)
-      ~ sources = util.strs()
+      ~ sources = []
     }
   }
   ^ out

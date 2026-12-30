@@ -18,7 +18,6 @@ $ fib_memo = (n) {
   ? n < 2 {
     ^ n
   }
-  ~ memo = [0]
   ~ memo = []
   * _: 0..n {
     ~ memo[] = -1

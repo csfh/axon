@@ -94,7 +94,7 @@ $ is_special = (byte) {
 ; What a replacement is made of: (text, -1) for text that stands as it is and
 ; ('', n) for group n. $1, $name, and ${name} stand for groups, $$ for a $.
 $ template = (re, text) {
-  ~ parts = [('', -1)]
+  ~ parts = []
   ~ from = 0
   & _ = {
     $ refs = compile('\$(?:(\$)|(\w+)|\{([^}]*)\})', 'u')

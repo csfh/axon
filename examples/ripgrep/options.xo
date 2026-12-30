@@ -239,7 +239,7 @@ $ meanings = () {
 
   ; The arguments of a flag that may be given more than once.
   $ all = (name) {
-    ~ out = util.strs()
+    ~ out = []
     * (flag, value): .given {
       ? flag == name {
         ~ out[] = value
@@ -368,7 +368,7 @@ $ undo = (o, name, kind) {
 ; Says that there is no such flag, and which have much of the same letters.
 $ unrecognized = (shown, flags) {
   $ parts = triples(util.after(shown, 2))
-  ~ similar = util.strs()
+  ~ similar = []
   * (flag, _): flags.entries() {
     $ others = triples(util.after(flag, 2))
     ~ both = 0
@@ -388,7 +388,7 @@ $ unrecognized = (shown, flags) {
 }
 
 $ triples = (text) {
-  ~ out = util.strs()
+  ~ out = []
   * i: 0..text.len - 3 {
     $ part = str.cut(text, i, i + 3)
     ? !util.has(out, part) {
@@ -497,7 +497,7 @@ $ none = () {
 
 ; The arguments in the user's settings file.
 $ configured = () {
-  ~ out = util.strs()
+  ~ out = []
   $ path = util.env('RIPGREP_CONFIG_PATH')
   ? path == '' {
     ^ out

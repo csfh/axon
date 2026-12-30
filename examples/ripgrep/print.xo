@@ -377,7 +377,7 @@ $ backward = (t, end_byte, from, n, start) {
     ; From here on what replaces a match is the match.
     ~ out = ''
     ~ pos = start
-    ~ spans = util.ints()
+    ~ spans = []
     * i: 0..(last - first) / step - 1 {
       $ at = first + i * step
       ~ out = out + str.cut(f.text, pos, f.matches[at])

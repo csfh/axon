@@ -116,7 +116,7 @@ $ after = (s, from) {
 
 ; The lines of a text, or its parts that end with another byte, without \r\n.
 $ lines = (text, end_byte) {
-  ~ out = strs()
+  ~ out = []
   ~ from = 0
   * from < text.len {
     $ end = index_of(text, end_byte, from, text.len)

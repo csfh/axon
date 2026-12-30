@@ -1,0 +1,161 @@
+; A list that starts empty gets its type from what is appended first.
+/ std/collections/map
+/ std/io
+/ std/list
+
+$ squares = (n) {
+  ~ out = []
+  * i: 1..n {
+    ~ out[] = i * i
+  }
+  ^ out
+}
+io.print(squares(4))
+io.print(squares(0))
+
+; one function, a type for each kind of argument
+$ copy = (xs) {
+  ~ out = []
+  * x: xs {
+    ~ out[] = x
+  }
+  ^ out
+}
+io.print(copy([1, 2]))
+io.print(copy(['a', 'b']))
+io.print(copy([[1.5], [2.5]]))
+$ small = <i32> 7
+io.print(copy([small]))
+
+; used before the append that decides
+~ seen = []
+* _: 1..3 {
+  ? seen.len > 0 {
+    io.print("last {seen[seen.len - 1]} of {seen.len}")
+  }
+  ~ seen[] = "n{seen.len}"
+}
+io.print(seen)
+
+; numbers after it take its type
+~ narrow = []
+~ narrow[] = small
+~ narrow[] = 8
+io.print(narrow)
+
+; emptied and filled again, and a new one on each turn
+~ turn = []
+* i: 1..2 {
+  ~ turn = []
+  ~ turn[] = i
+  ~ row = []
+  ~ row[] = (i, 'x')
+  io.print("{turn} {row}")
+}
+
+; the first append waits for a function that is still being checked
+$ countdown = (n) {
+  ? n == 0 {
+    ^ ['go']
+  }
+  ~ out = []
+  * s: countdown(n - 1) {
+    ~ out[] = s
+  }
+  ~ out[] = "{n}"
+  ^ out
+}
+io.print(countdown(3))
+
+; and for the list itself: the next one decides
+~ lens = []
+? lens.len > 0 {
+  ~ lens[] = lens[0]
+}
+~ lens[] = small
+~ lens[] = 1
+io.print(lens)
+
+; lists in lists, functions, maps, shapes, options in turn
+~ rows = []
+~ rows[] = []
+~ rows[] = [1, 2]
+~ rows[] = []
+io.print(rows)
+
+$ by = 10
+~ steps = []
+~ steps[] = (x) {
+  ^ x + by
+}
+~ steps[] = (x) {
+  ^ x * 2
+}
+~ value = 1
+* step: steps {
+  ~ value = step(value)
+}
+io.print(value)
+
+~ maps = []
+~ maps[] = map.make()
+maps[0].put('a', 1)
+io.print(maps)
+
+% point {
+  $ x = 0
+  $ y = 0
+}
+~ points = []
+~ points[] = point{ x: 1, y: 2 }
+~ points[] = point{ x: 3 }
+io.print(points[1].x + points[0].y)
+
+; in a closure, a task, and an effect block
+$ collect = (n) {
+  ~ own = []
+  * i: 1..n {
+    ~ own[] = i + by
+  }
+  ^ own
+}
+io.print(collect(2))
+$ parse = (n) {
+  ? n < 0 {
+    ! 'negative'
+  }
+  ^ n
+}
+& all = {
+  ~ got = []
+  * n: [3, 4] {
+    ~ got[] = parse(n)
+  }
+  ^ got
+}
+| all {
+  $ got {
+    io.print(got)
+  }
+  ! e {
+    io.print(e)
+  }
+}
+$ halves = (n) {
+  ~ parts = []
+  * i: 1..n {
+    ~ parts[] = 0.5 * <f64> i
+  }
+  ^ parts
+}
+~ tasks = []
+* n: 1..2 {
+  + t = halves(n)
+  ~ tasks[] = t
+}
+* t: tasks {
+  - part = t
+  io.print(part)
+}
+
+io.print(list.sort(squares(3)))

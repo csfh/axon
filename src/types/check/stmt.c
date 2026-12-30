@@ -29,25 +29,175 @@ void ck_check_block(checker_t *k, node_id_t id) {
     }
 }
 
+/* Makes room for the slot hints of `inst`. Returns false when out of memory. */
+static bool has_slot_hints(checker_t *k, fn_instance_t *inst) {
+    if (inst->slot_hints == nullptr) {
+        inst->slot_hints = ck_alloc_u32(k->c->arena, inst->nslots);
+        if (inst->slot_hints == nullptr) {
+            ck_set_oom(k);
+            return false;
+        }
+        ck_fill_u32(inst->slot_hints, inst->nslots, TYPE_NONE);
+    }
+    return true;
+}
+
 /* Records a widened type hint for a slot in the active instance and schedules a re-check. */
 static void record_slot_hint(checker_t *k, symbol_id_t symbol, type_id_t hint) {
     const symbol_t *sym = &k->c->names.symbols.items[symbol];
-    if (sym->fn != k->inst->key.fn.node || sym->slot.index >= k->inst->nslots) {
+    if (sym->fn != k->inst->key.fn.node || sym->slot.index >= k->inst->nslots ||
+        !has_slot_hints(k, k->inst)) {
         return;
-    }
-    if (k->inst->slot_hints == nullptr) {
-        k->inst->slot_hints = ck_alloc_u32(k->c->arena, k->inst->nslots);
-        if (k->inst->slot_hints == nullptr) {
-            ck_set_oom(k);
-            return;
-        }
-        ck_fill_u32(k->inst->slot_hints, k->inst->nslots, TYPE_NONE);
     }
     if (k->inst->slot_hints[sym->slot.index] != hint) {
         k->inst->slot_hints[sym->slot.index] = hint;
         k->field_progress = true;
         ck_saw_unknown(k);
     }
+}
+
+/* What is known of the list in the slot of `symbol`, or NULL when it does not start as `[]`. */
+static empty_list_t *empty_list(const checker_t *k, symbol_id_t symbol) {
+    if (symbol == SYMBOL_NONE || k->inst->empty_lists == nullptr) {
+        return nullptr;
+    }
+    const symbol_t *sym = &k->c->names.symbols.items[symbol];
+    if (sym->fn != k->inst->key.fn.node || sym->slot.index >= k->inst->nslots) {
+        return nullptr;
+    }
+    empty_list_t *list = &k->inst->empty_lists[sym->slot.index];
+    return list->state == EMPTY_LIST_NONE ? nullptr : list;
+}
+
+/*
+ * The type of the `[]` at `value` that `symbol` starts with, where `hint` is what an append gave
+ * it in an earlier check, or TYPE_NONE.
+ */
+static type_id_t check_empty_list(checker_t *k, symbol_id_t symbol, node_id_t value,
+                                  type_id_t hint) {
+    fn_instance_t *inst = k->inst;
+    uint32_t slot = k->c->names.symbols.items[symbol].slot.index;
+    if (inst->empty_lists == nullptr) {
+        inst->empty_lists =
+            arena_alloc_zeroed(k->c->arena, inst->nslots * sizeof *inst->empty_lists);
+        if (inst->empty_lists == nullptr) {
+            ck_set_oom(k);
+            return TYPE_ERROR;
+        }
+    }
+    inst->empty_lists[slot].state = EMPTY_LIST_OPEN;
+    if (hint == TYPE_NONE) {
+        ck_saw_unknown(k);
+        ck_set_type(k, value, TYPE_UNKNOWN);
+        return TYPE_UNKNOWN;
+    }
+    if (hint == TYPE_ERROR && inst->empty_lists[slot].quiet) {
+        ck_set_type(k, value, TYPE_ERROR);
+        return TYPE_ERROR;
+    }
+    return ck_check_expr_hint(k, value, hint);
+}
+
+/* Whether the list in `slot`, which starts as `[]`, still has no type. */
+static bool is_open(const fn_instance_t *inst, uint32_t slot) {
+    return inst->empty_lists[slot].state != EMPTY_LIST_NONE &&
+           (inst->slot_hints == nullptr || inst->slot_hints[slot] == TYPE_NONE);
+}
+
+/* The type of a list with nothing but `value`, which has the type `type`, or a sentinel. */
+static type_id_t list_of_one(checker_t *k, node_id_t value, type_id_t type) {
+    if (type == TYPE_UNIT) {
+        REPORT(k, value, "cannot store a value of type unit in a list");
+        return TYPE_ERROR;
+    }
+    if (!type_is_sentinel(type)) {
+        type = ck_unwrap_pending(k, ck_keep_fns(k, value, type, TYPE_NONE));
+    }
+    if (type_is_sentinel(type)) {
+        return type;
+    }
+    type_id_t list = type_list(&k->c->types, type);
+    if (list == TYPE_NONE) {
+        ck_set_oom(k);
+        return TYPE_ERROR;
+    }
+    return list;
+}
+
+bool ck_append_type(checker_t *k, symbol_id_t symbol, node_id_t value, bool *first) {
+    *first = false;
+    empty_list_t *list = empty_list(k, symbol);
+    if (list == nullptr) {
+        return false;
+    }
+    type_id_t held = ck_symbol_type(k, symbol);
+    if (!type_is_sentinel(held)) {
+        *first = list->state == EMPTY_LIST_OPEN;
+        list->state = EMPTY_LIST_DECIDED;
+        return false;
+    }
+    ck_saw_unknown(k);
+    if (held == TYPE_UNKNOWN && list->state != EMPTY_LIST_OPEN && !k->inst->any_append) {
+        /* An append before this one decides, and its type is not known. */
+        (void)ck_check_effect_assigned(k, value, TYPE_UNKNOWN);
+        return true;
+    }
+    type_id_t type = TYPE_UNKNOWN;
+    if (ck_is_empty_list(k, value)) {
+        ck_set_type(k, value, held);
+    } else {
+        type = list_of_one(k, value, ck_check_effect_rhs(k, value, TYPE_NONE));
+    }
+    if (held == TYPE_ERROR || type_is_sentinel(type)) {
+        list->state = type == TYPE_ERROR ? EMPTY_LIST_FAILED : EMPTY_LIST_WAITS;
+        return true;
+    }
+    list->state = EMPTY_LIST_DECIDED;
+    k->inst->slot_types[k->c->names.symbols.items[symbol].slot.index] = type;
+    record_slot_hint(k, symbol, type);
+    return true;
+}
+
+bool ck_append_retype(checker_t *k, symbol_id_t symbol, type_id_t type) {
+    enum { MAX_CHANGES = 8 };
+    empty_list_t *list = empty_list(k, symbol);
+    if (list == nullptr || k->inst->any_append || list->changes >= MAX_CHANGES ||
+        type == TYPE_UNIT || type_is_sentinel(type)) {
+        return false;
+    }
+    type_id_t held = type_list(&k->c->types, type);
+    if (held == TYPE_NONE) {
+        ck_set_oom(k);
+        return false;
+    }
+    list->changes++;
+    k->inst->slot_types[k->c->names.symbols.items[symbol].slot.index] = held;
+    record_slot_hint(k, symbol, held);
+    return true;
+}
+
+bool ck_settle_empty_lists(checker_t *k) {
+    bool settled = false;
+    for (size_t i = k->c->instances.len; i-- > 0 && !settled;) {
+        fn_instance_t *inst = k->c->instances.items[i];
+        for (uint32_t slot = 0; inst->empty_lists != nullptr && slot < inst->nslots; slot++) {
+            settled = settled || (inst->saw_unknown && is_open(inst, slot) && !inst->any_append);
+        }
+        inst->any_append = inst->any_append || settled;
+    }
+    /* What this one gives may be what the others wait for, so they get another check first. */
+    for (size_t i = k->c->instances.len; i-- > 0 && !settled;) {
+        fn_instance_t *inst = k->c->instances.items[i];
+        for (uint32_t slot = 0; inst->empty_lists != nullptr && slot < inst->nslots; slot++) {
+            if (inst->saw_unknown && is_open(inst, slot) && has_slot_hints(k, inst)) {
+                empty_list_t *list = &inst->empty_lists[slot];
+                list->quiet = list->state == EMPTY_LIST_FAILED;
+                inst->slot_hints[slot] = TYPE_ERROR;
+                settled = true;
+            }
+        }
+    }
+    return settled;
 }
 
 /* Reports at `at` when a value of type `value` cannot be stored in `target`. */
@@ -791,7 +941,10 @@ static void check_bind_item(checker_t *k, ast_kind_t stmt_kind, node_id_t id) {
         }
     }
     type_id_t type = TYPE_ERROR;
-    if (item->b != NODE_NONE) {
+    if (stmt_kind == AST_TILDE_BIND && symbol != SYMBOL_NONE && item->b != NODE_NONE &&
+        ck_is_empty_list(k, item->b) && k->c->names.symbols.items[symbol].appended) {
+        type = check_empty_list(k, symbol, item->b, shint);
+    } else if (item->b != NODE_NONE) {
         type = stmt_kind == AST_HASH_BIND ? ck_check_expr_hint(k, item->b, shint)
                                           : ck_check_effect_rhs(k, item->b, shint);
         if (stmt_kind == AST_HASH_BIND) {

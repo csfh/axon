@@ -361,6 +361,16 @@ void ck_check_field_assign(checker_t *k, const ast_node_t *node) {
         return;
     }
 
+    symbol_id_t appended = SYMBOL_NONE;
+    bool first = false;
+    if (cur->kind == AST_IDENT && path.len == 1 &&
+        (ast_get(k->c->ast, node->a)->flags & AST_F_APPEND) != 0) {
+        appended = k->c->names.symbol_of[cur_id];
+        if (ck_append_type(k, appended, node->b, &first)) {
+            return;
+        }
+    }
+
     /* Why the value at hand has a field on the way that cannot be set, and where. */
     const char *not_set = nullptr;
     node_id_t not_set_at = NODE_NONE;
@@ -489,7 +499,8 @@ void ck_check_field_assign(checker_t *k, const ast_node_t *node) {
             type_id_t unified = ck_unify_shape_types(k, node->b, cur_ty, val_ty);
             val_ty = unified == TYPE_ERROR || unified == TYPE_NONE ? val_ty : cur_ty;
         }
-        if (!type_is_sentinel(cur_ty) && !type_is_sentinel(val_ty) && val_ty != cur_ty) {
+        if (!type_is_sentinel(cur_ty) && !type_is_sentinel(val_ty) && val_ty != cur_ty &&
+            !(first && ck_append_retype(k, appended, val_ty))) {
             char a[32];
             char b[32];
             REPORT(k, node->b, "cannot assign %s to list element of type %s",

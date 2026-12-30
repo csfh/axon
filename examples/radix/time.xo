@@ -8,7 +8,6 @@
 / ./radix
 
 $ random = (n, shift) {
-  ~ out = [0]
   ~ out = []
   ~ s = 88172645463325252
   * _: 1..n {

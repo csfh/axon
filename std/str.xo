@@ -86,19 +86,11 @@ $ to_upper = (s) {
   ^ runtime.str_to_upper(s)
 }
 
-; An empty list for parts of `s`.
-$ no_parts = (s) {
-  ? _ {
-    ^ [s]
-  }
-  ^ []
-}
-
 $ split = (s, sep) {
   ? sep.len == 0 {
     ^ [s]
   }
-  ~ out = no_parts(s)
+  ~ out = []
   ~ start = 0
   ~ at = runtime.str_find(s, sep, 0)
   * at >= 0 {

@@ -4,7 +4,6 @@
 # LIMIT = 5000000
 
 $ primes_up_to = (limit) {
-  ~ is_prime = [|]
   ~ is_prime = []
   * i: 0..limit {
     ~ is_prime[] = i >= 2
@@ -22,7 +21,6 @@ $ primes_up_to = (limit) {
     ~ p = p + 1
   }
 
-  ~ primes = [0]
   ~ primes = []
   * i: 0..limit {
     ? is_prime[i] {

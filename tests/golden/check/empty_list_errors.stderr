@@ -1,0 +1,11 @@
+tests/golden/check/empty_list_errors.xo:5:11: error: cannot infer element type of empty list
+tests/golden/check/empty_list_errors.xo:11:13: error: cannot assign str to list element of type i64
+tests/golden/check/empty_list_errors.xo:15:9: error: cannot infer element type of empty list
+tests/golden/check/empty_list_errors.xo:18:12: error: cannot infer element type of empty list
+tests/golden/check/empty_list_errors.xo:24:13: error: undefined name 'missing'
+tests/golden/check/empty_list_errors.xo:26:11: error: mismatched operand types for '+': i64 and str (no implicit conversion)
+tests/golden/check/empty_list_errors.xo:31:13: error: cannot store a value of type unit in a list
+tests/golden/check/empty_list_errors.xo:36:11: error: cannot infer element type of empty list
+tests/golden/check/empty_list_errors.xo:41:12: note: in stuck(i64), called here
+tests/golden/check/empty_list_errors.xo:44:11: error: cannot infer element type of empty list
+tests/golden/check/empty_list_errors.xo:45:3: error: cannot assign to element of 'fixed': it is immutable, bound with '$'
