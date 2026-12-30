@@ -26,7 +26,7 @@ instance 0 <main>() -> unit
   #65 join: unit
   #66 ident: task(i64, never) sym 35 h_tmp
   #67 spawn: task(i64, never) $ sym 37 h_use slot 11:28 -> instance 6
-  #74 field: fn#252
+  #74 field: fn#251
   #76 call: unit -> instance 7
   #77 ident: task(i64, never) sym 37 h_use
   #79 bind_item: str $ sym 38 s_interp slot 11:29
@@ -45,61 +45,61 @@ instance 0 <main>() -> unit
   #99 function: fn#99
   #108 bind_item: fn#110 $ sym 19 joiner slot 11:11
   #110 function: fn#110
-  #119 bind_item: fn#121 $ sym 20 indirect_spawner slot 11:12
-  #121 function: fn#121
-  #127 bind_item: fn#129 $ sym 21 bad_c_call_spawn slot 11:13
-  #129 function: fn#129
-  #139 bind_item: fn#141 $ sym 22 bad_c_call_join slot 11:14
-  #141 function: fn#141
-  #151 bind_item: fn#153 $ sym 23 bad_c_call_indirect slot 11:15
-  #153 function: fn#153
-  #163 bind_item: fn#165 $ sym 24 bad_c_handle slot 11:16
-  #165 function: fn#165
-  #177 bind_item: i64 $ sym 46 c1 slot 11:32
-  #179 ident: fn#129 sym 21 bad_c_call_spawn
-  #180 call: i64 -> instance 8
-  #181 number: i64
-  #183 bind_item: i64 $ sym 47 c2 slot 11:33
-  #185 ident: fn#141 sym 22 bad_c_call_join
-  #186 call: i64 -> instance 11
-  #187 number: i64
-  #189 bind_item: i64 $ sym 48 c3 slot 11:34
-  #191 ident: fn#153 sym 23 bad_c_call_indirect
-  #192 call: i64 -> instance 13
-  #193 number: i64
-  #194 spawn: task(i64, never) $ sym 49 h_for_c slot 11:35 -> instance 15
-  #200 bind_item: i64 $ sym 50 c4 slot 11:36
-  #202 ident: fn#165 sym 24 bad_c_handle
-  #203 call: i64 -> instance 16
-  #204 ident: task(i64, never) sym 49 h_for_c
-  #206 bind_item: fn#208 $ sym 25 make_bad_clos slot 11:17
-  #208 function: fn#208
-  #237 bind_item: <error> $ sym 57 h_bad_clos slot 11:37
-  #239 ident: fn#208 sym 25 make_bad_clos
-  #240 call: <error> -> instance 17
-  #241 true: bool
-  #242 join: <error> $ sym 58 bad_fn slot 11:38
-  #244 ident: <error> sym 57 h_bad_clos
-  #250 bind_item: fn#252 $ sym 1 print slot 0:0
-  #252 function: fn#252
-  #262 bind_item: fn#264 $ sym 2 write slot 0:1
-  #264 function: fn#264
-  #279 bind_item: fn#281 $ sym 3 write_range slot 0:2
-  #281 function: fn#281
-  #296 bind_item: fn#298 $ sym 4 hold slot 0:3
-  #298 function: fn#298
-  #306 bind_item: fn#308 $ sym 5 held slot 0:4
-  #308 function: fn#308
-  #316 bind_item: fn#318 $ sym 6 eprint slot 0:5
-  #318 function: fn#318
-  #337 bind_item: fn#339 $ sym 7 read slot 0:6
-  #339 function: fn#339
-  #347 bind_item: fn#349 $ sym 8 read_lines slot 0:7
-  #349 function: fn#349
-  #357 bind_item: fn#359 $ sym 9 is_stdin_tty slot 0:8
-  #359 function: fn#359
-  #370 bind_item: fn#372 $ sym 10 is_stdout_tty slot 0:9
-  #372 function: fn#372
+  #118 bind_item: fn#120 $ sym 20 indirect_spawner slot 11:12
+  #120 function: fn#120
+  #126 bind_item: fn#128 $ sym 21 bad_c_call_spawn slot 11:13
+  #128 function: fn#128
+  #138 bind_item: fn#140 $ sym 22 bad_c_call_join slot 11:14
+  #140 function: fn#140
+  #150 bind_item: fn#152 $ sym 23 bad_c_call_indirect slot 11:15
+  #152 function: fn#152
+  #162 bind_item: fn#164 $ sym 24 bad_c_handle slot 11:16
+  #164 function: fn#164
+  #176 bind_item: i64 $ sym 46 c1 slot 11:32
+  #178 ident: fn#128 sym 21 bad_c_call_spawn
+  #179 call: i64 -> instance 8
+  #180 number: i64
+  #182 bind_item: i64 $ sym 47 c2 slot 11:33
+  #184 ident: fn#140 sym 22 bad_c_call_join
+  #185 call: i64 -> instance 11
+  #186 number: i64
+  #188 bind_item: i64 $ sym 48 c3 slot 11:34
+  #190 ident: fn#152 sym 23 bad_c_call_indirect
+  #191 call: i64 -> instance 13
+  #192 number: i64
+  #193 spawn: task(i64, never) $ sym 49 h_for_c slot 11:35 -> instance 15
+  #199 bind_item: i64 $ sym 50 c4 slot 11:36
+  #201 ident: fn#164 sym 24 bad_c_handle
+  #202 call: i64 -> instance 16
+  #203 ident: task(i64, never) sym 49 h_for_c
+  #205 bind_item: fn#207 $ sym 25 make_bad_clos slot 11:17
+  #207 function: fn#207
+  #236 bind_item: <error> $ sym 57 h_bad_clos slot 11:37
+  #238 ident: fn#207 sym 25 make_bad_clos
+  #239 call: <error> -> instance 17
+  #240 true: bool
+  #241 join: <error> $ sym 58 bad_fn slot 11:38
+  #243 ident: <error> sym 57 h_bad_clos
+  #249 bind_item: fn#251 $ sym 1 print slot 0:0
+  #251 function: fn#251
+  #261 bind_item: fn#263 $ sym 2 write slot 0:1
+  #263 function: fn#263
+  #278 bind_item: fn#280 $ sym 3 write_range slot 0:2
+  #280 function: fn#280
+  #295 bind_item: fn#297 $ sym 4 hold slot 0:3
+  #297 function: fn#297
+  #305 bind_item: fn#307 $ sym 5 held slot 0:4
+  #307 function: fn#307
+  #315 bind_item: fn#317 $ sym 6 eprint slot 0:5
+  #317 function: fn#317
+  #336 bind_item: fn#338 $ sym 7 read slot 0:6
+  #338 function: fn#338
+  #346 bind_item: fn#348 $ sym 8 read_lines slot 0:7
+  #348 function: fn#348
+  #356 bind_item: fn#358 $ sym 9 is_stdin_tty slot 0:8
+  #358 function: fn#358
+  #369 bind_item: fn#371 $ sym 10 is_stdout_tty slot 0:9
+  #371 function: fn#371
 instance 1 <task#18>() -> i64
   #24 number: i64
 instance 2 <task#29>() -> unit
@@ -114,48 +114,47 @@ instance 5 <task#56>() -> i64
 instance 6 <task#67>() -> i64
   #71 number: i64
 instance 7 print(task(i64, never)) -> unit
-  #253 ident: task(i64, never) param sym 11 x slot 1:0
-  #259 call: unit
-  #260 ident: task(i64, never) sym 11 x
+  #252 ident: task(i64, never) param sym 11 x slot 1:0
+  #258 call: unit
+  #259 ident: task(i64, never) sym 11 x
 instance 8 bad_c_call_spawn(i64) -> i64
-  #130 ident: i64 param sym 41 n slot 23:0
-  #133 ident: fn#99 sym 18 spawner
-  #134 call: bool -> instance 9
-  #137 ident: i64 sym 41 n
+  #129 ident: i64 param sym 41 n slot 23:0
+  #132 ident: fn#99 sym 18 spawner
+  #133 call: bool -> instance 9
+  #136 ident: i64 sym 41 n
 instance 9 spawner() -> bool
   #101 spawn: task(i64, never) -> instance 10
   #106 true: bool
 instance 10 <task#101>() -> i64
   #104 number: i64
 instance 11 bad_c_call_join(i64) -> i64
-  #142 ident: i64 param sym 42 n slot 24:0
-  #145 ident: fn#110 sym 19 joiner
-  #146 call: bool -> instance 12
-  #149 ident: i64 sym 42 n
+  #141 ident: i64 param sym 42 n slot 24:0
+  #144 ident: fn#110 sym 19 joiner
+  #145 call: bool -> instance 12
+  #148 ident: i64 sym 42 n
 instance 12 joiner() -> bool
-  #115 number: i64
-  #117 true: bool
+  #116 true: bool
 instance 13 bad_c_call_indirect(i64) -> i64
-  #154 ident: i64 param sym 43 n slot 25:0
-  #157 ident: fn#121 sym 20 indirect_spawner
-  #158 call: bool -> instance 14
-  #161 ident: i64 sym 43 n
+  #153 ident: i64 param sym 43 n slot 25:0
+  #156 ident: fn#120 sym 20 indirect_spawner
+  #157 call: bool -> instance 14
+  #160 ident: i64 sym 43 n
 instance 14 indirect_spawner() -> bool
-  #124 ident: fn#99 sym 18 spawner
-  #125 call: bool -> instance 9
-instance 15 <task#194>() -> i64
-  #198 number: i64
+  #123 ident: fn#99 sym 18 spawner
+  #124 call: bool -> instance 9
+instance 15 <task#193>() -> i64
+  #197 number: i64
 instance 16 bad_c_handle(task(i64, never)) -> i64
-  #166 ident: task(i64, never) param sym 44 h slot 26:0
-  #169 ident: task(i64, never) sym 44 h
-  #171 join: i64 $ sym 45 v slot 26:1
-  #173 ident: task(i64, never) sym 44 h
-  #175 ident: i64 sym 45 v
+  #165 ident: task(i64, never) param sym 44 h slot 26:0
+  #168 ident: task(i64, never) sym 44 h
+  #170 join: i64 $ sym 45 v slot 26:1
+  #172 ident: task(i64, never) sym 44 h
+  #174 ident: i64 sym 45 v
 instance 17 make_bad_clos(bool) -> <error>
-  #209 ident: bool param sym 51 flag slot 28:0
-  #211 spawn: <error> $ sym 56 h slot 28:1 -> instance 18
-  #235 ident: <error> sym 56 h
-instance 18 <task#211>() -> <error>
-  #215 ident: bool sym 52 flag
-  #218 function: fn#218
-  #226 function: fn#226
+  #208 ident: bool param sym 51 flag slot 28:0
+  #210 spawn: <error> $ sym 56 h slot 28:1 -> instance 18
+  #234 ident: <error> sym 56 h
+instance 18 <task#210>() -> <error>
+  #214 ident: bool sym 52 flag
+  #217 function: fn#217
+  #225 function: fn#225

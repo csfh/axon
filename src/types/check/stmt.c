@@ -2035,11 +2035,12 @@ static void check_stmt(checker_t *k, node_id_t id) {
                 node->a == NODE_NONE ? TYPE_UNIT : ck_check_effect_rhs(k, node->a, TYPE_NONE);
             if (eff->bound) {
                 effect_add_exit_type(k, eff, id, node->a, val_ty, false);
-            } else if (!eff->is_join && val_ty != TYPE_UNIT && val_ty != TYPE_NEVER &&
-                       val_ty != TYPE_ERROR && val_ty != TYPE_UNKNOWN) {
+            } else if (val_ty != TYPE_UNIT && val_ty != TYPE_NEVER && val_ty != TYPE_ERROR &&
+                       val_ty != TYPE_UNKNOWN) {
                 REPORT(k, node->a,
-                       "nothing uses the value of this block: name it with '& x = { ... }', "
-                       "or end the block with a '^' alone");
+                       "nothing uses the value of this block: name it with '%c x = { ... }', "
+                       "or end the block with a '^' alone",
+                       eff->is_join ? '-' : '&');
             }
             mark_spawned_maybe_bypassed(k, k->effects.len);
             break;

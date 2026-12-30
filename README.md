@@ -658,7 +658,8 @@ The rules it enforces:
     a fallible handle auto-unwraps `v : Ok` and stops `&` on error (infallible
     `task(result(...), never)` is not double-unwrapped); unbound `- h` and
     `- { ... }` propagate failure like unbound `&`, while bound `- r = { ... }`
-    is always an error boundary. Joining the same handle twice is a static error
+    is always an error boundary. As in an unbound `&`, `^ x` in `- { ... }` is a
+    compile error. Joining the same handle twice is a static error
     on a straight-line path and a runtime fatal (`xo runtime: task joined twice`)
     otherwise.
   - Join blocks (`- { ... }`, `- r = { ... }`) track ownership dynamically on a

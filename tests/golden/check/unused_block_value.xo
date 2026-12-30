@@ -1,4 +1,4 @@
-; A value that an effect block gives and nothing uses.
+; A value that an effect block or a join block gives and nothing uses.
 / std/io
 / std/fs
 
@@ -47,7 +47,34 @@ io.print(outer())
   }
 }
 
+- {
+  + io.print('task')
+  ^ 5
+}
+$ joins = (g) {
+  - {
+    & got = {
+      ^ g()
+    }
+    ^ got
+  }
+}
+joins(() {
+  ^ 1.5
+})
+
 ; These are fine.
+- {
+  + io.print('task')
+  ^
+}
+- _ = {
+  ^ 5
+}
+- six = {
+  ^ 6
+}
+io.print(six)
 calls(() {
   io.print('nothing')
 })

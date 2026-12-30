@@ -8,3 +8,6 @@ tests/golden/check/unused_block_value.xo:36:9: error: nothing uses the value of 
 tests/golden/check/unused_block_value.xo:42:10: note: in outer(), called here
 tests/golden/check/unused_block_value.xo:46:7: error: nothing uses the value of this block: name it with '& x = { ... }', or end the block with a '^' alone
 tests/golden/check/unused_block_value.xo:44:1: note: in <fn#97>(), called here
+tests/golden/check/unused_block_value.xo:52:5: error: nothing uses the value of this block: name it with '- x = { ... }', or end the block with a '^' alone
+tests/golden/check/unused_block_value.xo:59:7: error: nothing uses the value of this block: name it with '- x = { ... }', or end the block with a '^' alone
+tests/golden/check/unused_block_value.xo:62:1: note: in joins(fn#133), called here
