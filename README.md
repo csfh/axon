@@ -718,14 +718,31 @@ sqlite3.close(db)
 - **Numbers** have the width they have in C: `int` is `i32`, `float` is `f32`. A written
   number and a constant of a header take the type that C wants, so `10` is fine for a
   `float`. Variables need a cast.
-- **Text.** C gets a copy that ends in NUL, which is gone after the call. Text with a NUL in
-  it stops the program. A `const char *` that a function returns is an option of a text:
-  `none` for NULL.
+- **Text.** C gets a copy, which is gone after the call. In C a text ends at its first zero
+  byte, so a text with one in it cannot be passed: the call can fail, as those of `std/fs`
+  can. That is not so where the program shows that there is none: in a text written in the
+  program, in one made of such texts and numbers, and in a name for one of them. So
+  `sqlite3.open('shop.db', &db)` gives a status, and `sqlite3.open(path, &db)` a status or an
+  error:
+
+  ```
+  & {
+    $ status = sqlite3.open(path, &db)
+    ? status != sqlite3.OK {
+      ! "cannot open {path}"
+    }
+  }
+  ```
+
+  A `const char *` that a function returns is an option of a text: `none` for NULL.
 - **Results that C writes.** `&db` passes a variable, as in C. `~ db` without a value makes
   one whose type the header tells. Reading it before a call has written it is a compile
   error. A name bound with `$` can be passed where the header says `const`.
 - **Pointers** have the type of the header, so `stmt` in place of `db` is a compile error.
   `0` is NULL, also in `window == 0`. They can be kept, passed and compared, but not printed.
+  One that a function returns is an option, `none` for NULL, so an effect block or a match
+  takes it out: `$ keys = SDL.GetKeyboardState(0)`. Those that C writes with `&` or that are
+  in a struct are not.
 - **Behind a pointer.** `surface.w` reads a field and `keys[3]` an element. NULL stops the
   program with a message.
 - **Structs** work as shapes do: `SDL.FRect{ x: 10, w: 50 }`, `~ box.x = box.x + step`,

@@ -38,13 +38,36 @@ $ get = () {
 }
 io.print("{get()}")
 
-$ any = things.any(box)
-io.print("{any == 0} {things.done(box, things.KEEP)} {things.done(box, things.COPY)} {things.done(0, 0)}")
+; What a function returns is an option.
+$ show = (found) {
+  | found {
+    $ any {
+      io.print("{any == 0} {things.value(any)}")
+    }
+    : {
+      io.print('nothing')
+    }
+  }
+}
+show(things.any(box))
+show(things.any(0))
+$ value = (box) {
+  & found = {
+    $ any = things.any(box)
+    ^ things.value(any)
+  }
+  ^ found
+}
+io.print("{value(box)} {value(none)}")
+io.print("{things.done(box, things.KEEP)} {things.done(box, things.COPY)} {things.done(0, 0)}")
 
 $ open = (name) {
   ~ b
-  ? things.open(name, 1, &b) != things.OK {
-    ! 'no name'
+  & {
+    $ status = things.open(name, 1, &b)
+    ? status != things.OK {
+      ! 'no name'
+    }
   }
   ^ b
 }

@@ -25,8 +25,10 @@ static const char SOURCE[] = "/ c/things\n"
 static const char READS[] = "/ c/things\n"
                             "~ event\n"
                             "things.next_event(&event)\n"
-                            "$ picture = things.picture_of(1)\n"
-                            "^ <i64> event.type + <i64> picture.pixels[2] + <i64> picture.h\n";
+                            "& {\n"
+                            "  $ picture = things.picture_of(1)\n"
+                            "  ^ <i64> event.type + <i64> picture.pixels[2] + <i64> picture.h\n"
+                            "}\n";
 
 /* The module for `source`. Its `ok` is false if anything goes wrong. */
 static ir_module_t lower_text(arena_t *arena, const char *source) {

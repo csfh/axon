@@ -545,11 +545,16 @@ bool ck_c_const_fits(const checker_t *k, const struct c_const_t *value, type_id_
 type_id_t ck_c_const_type(checker_t *k, const struct c_const_t *value);
 /* Checks the literal `id` as the pointer type `type`: 0 is the pointer to nothing. */
 type_id_t ck_check_null(checker_t *k, node_id_t id, type_id_t type);
+/* Whether `type` is a pointer of C, or an option of one, as C functions return it. */
+bool ck_may_be_null(const checker_t *k, type_id_t type);
 /* Whether `id` is made of integer literals and constants of C headers only. */
 bool ck_is_written_int(const checker_t *k, node_id_t id);
 /* Checks `id` where C wants the number type `want`, which a written number takes. */
 type_id_t ck_check_c_number(checker_t *k, node_id_t id, type_id_t want);
 type_id_t ck_check_c_call(checker_t *k, node_id_t id, const ast_node_t *node);
+/* Reports the call `id` of a C function if it can fail, so that its `type` is a result, where a
+ * plain value has to be. Returns whether it did. */
+bool ck_reports_c_failure(checker_t *k, node_id_t id, type_id_t type);
 /* Puts the type of each field of `shape`, a struct or union of C, in `out`. */
 [[nodiscard]] bool ck_set_c_field_types(checker_t *k, const shape_info_t *shape, type_id_t *out);
 /* The struct or union of C that `type` is, or points to, or UINT32_MAX. */

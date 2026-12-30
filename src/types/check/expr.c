@@ -89,7 +89,7 @@ bool ck_check_pair(checker_t *k, node_id_t a, node_id_t b, bool equality, type_i
     type_id_t own = ck_adopts(k, literal, other) ? ck_check_literal_as(k, literal, other)
                     : (other == TYPE_UNKNOWN && is_int) || other == TYPE_ERROR
                         ? ck_literal_pending(k, literal)
-                    : type_is_c_ptr(&k->c->types, other) && equality && is_int
+                    : equality && is_int && ck_may_be_null(k, other)
                         ? ck_check_null(k, literal, other)
                         : ck_check_expr(k, literal);
     *left = literal_left ? own : other;
@@ -133,7 +133,8 @@ type_id_t ck_check_binary(checker_t *k, node_id_t id, const ast_node_t *node) {
      */
     type_id_t sides[2] = {left, right};
     for (int i = 0; i < 2; i++) {
-        if (!ck_check_operand(k, id, op, cls, sides[i])) {
+        if (ck_reports_c_failure(k, i == 0 ? node->a : node->b, sides[i]) ||
+            !ck_check_operand(k, id, op, cls, sides[i])) {
             return failed;
         }
     }

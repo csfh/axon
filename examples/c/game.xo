@@ -46,9 +46,8 @@ $ fill = (renderer, rect, color) {
   SDL.RenderFillRect(renderer, &rect)
 }
 
-; Plays until it is over. The result is how many were caught.
-$ play = (renderer) {
-  $ keys = SDL.GetKeyboardState(0)
+; Plays until it is over. The result is how many were caught. `keys` tells which keys are down.
+$ play = (renderer, keys) {
   ~ box = SDL.FRect{ x: 280, y: 440, w: 80, h: 16 }
   ~ drops = [drop()]
   ~ event
@@ -111,8 +110,11 @@ $ play = (renderer) {
 }
 ; Waits for the screen, so the loop does not run faster than that.
 SDL.SetRenderVSync(renderer, 1)
-$ caught = play(renderer)
-io.print("You caught {caught}.")
+& {
+  $ keys = SDL.GetKeyboardState(0)
+  $ caught = play(renderer, keys)
+  io.print("You caught {caught}.")
+}
 SDL.DestroyRenderer(renderer)
 SDL.DestroyWindow(window)
 SDL.Quit()

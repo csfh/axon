@@ -9,4 +9,7 @@ unknown filled()
   c_calls.xo:40: postcondition of 'filled': ^ . == 0, at c_calls.xo:44: cannot be proven; it depends on what a C function wrote to a list
 ok      length(): 1 obligation
 ok      found(): 3 obligations
-3 ok, 0 failed, 4 unknown
+unknown given()
+  c_calls.xo:79: postcondition of 'given': ^ . == 1, at c_calls.xo:86: cannot be proven; it depends on a C function
+ok      fits(str): 2 obligations
+4 ok, 0 failed, 5 unknown

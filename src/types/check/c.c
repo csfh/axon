@@ -11,6 +11,7 @@
 #include <inttypes.h>
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "cheader/cheader.h"
 #include "modules/loader.h"
@@ -83,11 +84,20 @@ type_id_t ck_c_const_pair(checker_t *k, node_id_t a, node_id_t b) {
                           ck_c_const_type(k, const_below(k, b)));
 }
 
-/* Checks the written integer `id` as the pointer type `type`: only 0 is one. */
+bool ck_may_be_null(const checker_t *k, type_id_t type) {
+    const type_table_t *types = &k->c->types;
+    return type_is_c_ptr(types, type) ||
+           (type_is_option(types, type) && type_is_c_ptr(types, type_option_elem(types, type)));
+}
+
 type_id_t ck_check_null(checker_t *k, node_id_t id, type_id_t type) {
     node_id_t at = ck_int_literal(k, id);
     literal_val_t value = {0};
-    if (at != id || ck_c_const(k, id) != nullptr ||
+    if (type_is_option(&k->c->types, type)) {
+        REPORT(k, id, "a pointer that C returned is an option, and 'none' if it is NULL: match it "
+                      "with '|'");
+        type = TYPE_ERROR;
+    } else if (at != id || ck_c_const(k, id) != nullptr ||
         type_eval_literal(k->c->ast, id, false, TYPE_NONE, &value) != LITERAL_OK || value.u != 0) {
         REPORT(k, id, "the only number that can stand for a pointer is 0, which is NULL");
         type = TYPE_ERROR;
@@ -285,6 +295,122 @@ static type_id_t check_list_arg(checker_t *k, node_id_t id, type_id_t held) {
     return result;
 }
 
+/* Where an expression is: in the file or in a hole of a text. */
+typedef struct text_at_t {
+    const ast_t *ast;
+    const symbol_id_t *symbol_of;
+    const uint32_t *flags;
+    const uint32_t *member_of;
+    /* The function whose types are those of the holes in the expression, or NULL. */
+    const fn_instance_t *inst;
+    bool in_hole;
+} text_at_t;
+
+static bool has_no_nul(const checker_t *k, text_at_t at, node_id_t id, uint32_t depth);
+
+/* has_no_nul() for the name `symbol`, which `inst` has in its frame. */
+static bool name_has_no_nul(const checker_t *k, const fn_instance_t *inst, symbol_id_t symbol,
+                            uint32_t depth) {
+    const resolve_t *names = &k->c->names;
+    const symbol_t *sym = &names->symbols.items[symbol];
+    if (sym->is_capture) {
+        const fn_info_t *fn = &names->fns.items[names->fn_index[sym->fn]];
+        for (uint32_t i = 0; i < fn->captures.len; i++) {
+            if (fn->captures.items[i].local_sym == symbol) {
+                symbol = fn->captures.items[i].root_sym;
+            }
+        }
+        sym = &names->symbols.items[symbol];
+        inst = nullptr;
+    }
+    const ast_t *ast = k->in_hole ? k->main_ast : k->c->ast;
+    const ast_node_t *item = ast_get(ast, sym->decl);
+    if (sym->assigned || sym->is_capture || item == nullptr || item->kind != AST_BIND_ITEM ||
+        ast_get(ast, item->a)->kind != AST_IDENT) {
+        return false;
+    }
+    /* `<main>` runs once, so its types are known. Another outer function can have several. */
+    if (inst == nullptr && sym->fn == k->c->instances.items[0]->key.fn.node) {
+        inst = k->c->instances.items[0];
+    }
+    text_at_t at = {.ast = ast,
+                    .symbol_of = k->in_hole ? k->main_symbol_of : names->symbol_of,
+                    .flags = k->in_hole ? k->main_flags : names->flags,
+                    .member_of = k->in_hole ? k->main_member_of : names->member_of,
+                    .inst = inst};
+    return has_no_nul(k, at, item->b, depth + 1);
+}
+
+/*
+ * Whether the text `id` can be seen to have no NUL in it: it is written in the program, or is made
+ * of such texts and of numbers.
+ */
+static bool has_no_nul(const checker_t *k, text_at_t at, node_id_t id, uint32_t depth) {
+    const ast_node_t *node = ast_get(at.ast, id);
+    if (node == nullptr || depth > 32) {
+        return false;
+    }
+    switch (node->kind) {
+    case AST_GROUP:
+        return has_no_nul(k, at, node->a, depth + 1);
+    case AST_NUMBER:
+        return true;
+    case AST_FIELD: {
+        if ((at.flags[id] & RESOLVE_F_C_CONST) == 0) {
+            return false;
+        }
+        const c_const_t *value = &c_table(k)->consts.items[at.member_of[id]];
+        return value->kind != C_CONST_TEXT || value->text.len == 0 ||
+               memchr(value->text.ptr, '\0', value->text.len) == nullptr;
+    }
+    case AST_IDENT:
+        return at.symbol_of[id] != SYMBOL_NONE &&
+               name_has_no_nul(k, at.inst, at.symbol_of[id], depth);
+    case AST_STRING:
+        break;
+    default:
+        return false;
+    }
+    interp_info_t **interps = k->in_hole ? k->main_interp_of : k->c->names.interp_of;
+    const interp_info_t *info = at.in_hole ? nullptr : interps[id];
+    if (info == nullptr) {
+        str_t text = {0};
+        return type_decode_string(k->c->arena, at.ast, id, &text) == STRING_OK &&
+               (text.len == 0 || memchr(text.ptr, '\0', text.len) == nullptr);
+    }
+    const interp_instance_t *types = nullptr;
+    if (at.inst != nullptr && at.inst->interp_types != nullptr) {
+        types = at.inst->interp_types[id - k->c->names.fns.items[at.inst->fn_info].lo];
+    }
+    for (uint32_t i = 0; i < info->npieces; i++) {
+        const interp_piece_t *piece = &info->pieces[i];
+        if (!piece->is_hole) {
+            if (piece->text.len > 0 &&
+                memchr(piece->text.ptr, '\0', piece->text.len) != nullptr) {
+                return false;
+            }
+            continue;
+        }
+        type_id_t type = types != nullptr ? types->holes[i].expr_type : TYPE_NONE;
+        text_at_t hole = {.ast = &piece->hole_ast, .symbol_of = piece->symbol_of,
+                          .flags = piece->flags, .member_of = piece->member_of,
+                          .inst = at.inst, .in_hole = true};
+        if (!type_is_numeric(type) && type != TYPE_BOOL && type != TYPE_DURATION &&
+            !has_no_nul(k, hole, piece->hole_expr, depth + 1)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* Whether `id`, an argument that was checked, is a text that may have a NUL in it. */
+static bool may_have_nul(const checker_t *k, node_id_t id) {
+    const resolve_t *names = &k->c->names;
+    text_at_t at = {.ast = k->c->ast, .symbol_of = names->symbol_of, .flags = names->flags,
+                    .member_of = names->member_of, .inst = k->inst, .in_hole = k->in_hole};
+    return !has_no_nul(k, at, id, 0);
+}
+
 /* Checks the argument at `id`. Returns TYPE_ERROR if it does not fit. */
 static type_id_t check_arg(checker_t *k, node_id_t id, const c_arg_t *arg) {
     type_table_t *types = &k->c->types;
@@ -322,6 +448,10 @@ static type_id_t check_arg(checker_t *k, node_id_t id, const c_arg_t *arg) {
         return target->kind == C_VOID || type_c_target(types, type) == TYPE_UNIT
                    ? type
                    : report_arg(k, id, arg, type, "");
+    }
+    if (ck_may_be_null(k, type)) {
+        return report_arg(k, id, arg, type,
+                          ": it is 'none' if C returned NULL, so match it with '|' first");
     }
     if (ck_is_callable_type(types, type) && target->kind == C_FN) {
         REPORT(k, id, "C cannot call functions of xo yet: '%.*s' takes one as argument %" PRIu32,
@@ -381,6 +511,7 @@ type_id_t ck_check_c_call(checker_t *k, node_id_t id, const ast_node_t *node) {
                      : name;
     bool failed = args.len != fn->nparams;
     bool unknown = false;
+    bool can_fail = false;
     for (uint32_t i = 0; i < args.len; i++) {
         type_id_t type;
         if (i < fn->nparams) {
@@ -391,6 +522,8 @@ type_id_t ck_check_c_call(checker_t *k, node_id_t id, const ast_node_t *node) {
                 return TYPE_ERROR;
             }
             type = check_arg(k, args.items[i], &arg);
+            can_fail = can_fail || (type == TYPE_STR && arg.use.is_text &&
+                                    may_have_nul(k, args.items[i]));
         } else {
             type = ck_check_expr(k, args.items[i]);
         }
@@ -400,10 +533,15 @@ type_id_t ck_check_c_call(checker_t *k, node_id_t id, const ast_node_t *node) {
     if (unknown) {
         ck_saw_unknown(k);
     }
-    type_id_t type = fn->ret.is_text ? type_option(&k->c->types, TYPE_STR)
-                                     : type_of_c(&k->c->types, fn->ret.type);
     if (failed || unknown) {
-        return failed ? TYPE_ERROR : type;
+        return failed ? TYPE_ERROR : TYPE_UNKNOWN;
+    }
+    type_id_t type = fn->ret.is_text ? TYPE_STR : type_of_c(&k->c->types, fn->ret.type);
+    if (type != TYPE_NONE && (fn->ret.is_text || type_is_c_ptr(&k->c->types, type))) {
+        type = type_option(&k->c->types, type);
+    }
+    if (type != TYPE_NONE && can_fail) {
+        type = type_result(&k->c->types, type, TYPE_STR);
     }
     type_id_t all = all_results(k, id, fn);
     if (type == TYPE_NONE || all == TYPE_NONE) {
@@ -593,4 +731,20 @@ type_id_t ck_check_c_field_value(checker_t *k, const shape_info_t *shape,
            STR_ARG(mem->name), STR_ARG(shape->name), type_name(types, want, wanted, sizeof wanted),
            type_name(types, type, got, sizeof got), hint);
     return TYPE_ERROR;
+}
+
+bool ck_reports_c_failure(checker_t *k, node_id_t id, type_id_t type) {
+    const ast_node_t *node = ast_get(k->c->ast, id);
+    while (node->kind == AST_GROUP) {
+        id = node->a;
+        node = ast_get(k->c->ast, id);
+    }
+    if (!type_is_result(&k->c->types, type) || node->kind != AST_CALL ||
+        (k->c->names.flags[id] & RESOLVE_F_C_CALL) == 0) {
+        return false;
+    }
+    str_t name = ast_node_text(k->c->ast, node->a);
+    REPORT(k, id, "'%.*s' can fail here, because its text may have a zero byte in it: give what it "
+                  "returns a name in '& { ... }' first, or match it with '|'", STR_ARG(name));
+    return true;
 }

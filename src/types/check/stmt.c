@@ -15,7 +15,7 @@
 /* Checks a condition, which must be bool. */
 static void check_cond(checker_t *k, node_id_t id) {
     type_id_t type = ck_check_expr(k, id);
-    if (!type_is_sentinel(type) && type != TYPE_BOOL) {
+    if (!type_is_sentinel(type) && type != TYPE_BOOL && !ck_reports_c_failure(k, id, type)) {
         char a[32];
         REPORT(k, id, "condition must be bool, found %s", ck_tname(k, type, a));
     }

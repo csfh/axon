@@ -6,8 +6,11 @@
 
 $ open = (name) {
   ~ box
-  ? things.open(name, 7, &box) != things.OK {
-    ! 'no name'
+  & {
+    $ status = things.open(name, 7, &box)
+    ? status != things.OK {
+      ! 'no name'
+    }
   }
   ^ box
 }
@@ -62,21 +65,27 @@ c.using(box, close, (box) {
 })
 io.print("open: {things.open_boxes()}")
 
-$ copies = c.using(things.make_text('ab', 2), free, (first) {
-  ^ c.using(string.strdup('cd'), free, (second) {
-    ^ (c.text(first), c.text(second))
+& {
+  $ made = things.make_text('ab', 2)
+  $ copies = c.using(made, free, (first) {
+    & both = {
+      $ other = string.strdup('cd')
+      ^ c.using(other, free, (second) {
+        ^ (c.text(first), c.text(second))
+      })
+    }
+    ^ both
   })
-})
-io.print(copies)
+  io.print(copies)
+}
 
 ; In a loop, with text that `use` makes.
 ~ texts = ''
 * i: 1..3 {
-  | c.using(things.make_text("{i}", <i32> i), free, c.text) {
-    $ text {
-      ~ texts = "{texts}{text} "
-    }
-    : {}
+  & {
+    $ made = things.make_text("{i}", <i32> i)
+    $ text = c.using(made, free, c.text)
+    ~ texts = "{texts}{text} "
   }
 }
 io.print(texts)

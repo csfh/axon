@@ -1,2 +1,11 @@
 1 195 195
 195
+err("the text for things.length has a zero byte in it")
+(15, 32, 16)
+(18, 38, 16)
+9
+(ok(18), ok(38), 16)
+(err("the text for things.length has a zero byte in it"), err("the text for things.length has a zero byte in it"), 16)
+ok(3)
+err("the text for things.length has a zero byte in it")
+ok(4) err("the text for things.length has a zero byte in it")

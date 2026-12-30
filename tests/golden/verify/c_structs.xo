@@ -34,7 +34,14 @@ $ in_union = () [
 $ behind = () [
   ^ . == 3
 ] {
-  ^ things.picture_of(1).w
+  | things.picture_of(1) {
+    $ picture {
+      ^ picture.w
+    }
+    : {
+      ^ 3
+    }
+  }
 }
 
 $ same = (picture) [
@@ -48,4 +55,7 @@ zero()
 written()
 in_union()
 behind()
-same(things.picture_of(1))
+& {
+  $ picture = things.picture_of(1)
+  same(picture)
+}

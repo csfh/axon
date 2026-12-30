@@ -222,7 +222,8 @@ program xo values: a text, a list, a shape. Those functions are then the only
 place where a wrong length or a freed pointer can hide.
 
 Turn the status that C returns into an error right away. The effect block
-around the calls then does the rest.
+around the calls then does the rest. In `open`, it also passes on the error of
+a `path` with a zero byte in it, which C would cut off there.
 
 ```xo
 / std/io
@@ -241,8 +242,11 @@ $ reason = (db) {
 
 $ open = (path) {
   ~ db
-  ? sqlite3.open(path, &db) != sqlite3.OK {
-    ! "cannot open {path}: {reason(db)}"
+  & {
+    $ status = sqlite3.open(path, &db)
+    ? status != sqlite3.OK {
+      ! "cannot open {path}: {reason(db)}"
+    }
   }
   ^ db
 }

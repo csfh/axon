@@ -45,15 +45,20 @@ io.print("{moved.who} {(1, moved.who)}")
 ~ shape.red = 1
 io.print("{shape.kind} {shape.blue}")
 
-~ picture = things.picture_of(1)
-~ picture.w = 3
-~ picture.pixels[0] = 3
-io.print("{picture.sizes} {picture.odd} {picture.nope} {picture[1].w} {picture['a']}")
+& {
+  ~ picture = things.picture_of(1)
+  ~ picture.w = 3
+  ~ picture.pixels[0] = 3
+  io.print("{picture.sizes} {picture.odd} {picture.nope} {picture[1].w} {picture['a']}")
+}
 
 ~ box
 $ status = things.open('a', 1, &box)
 io.print("{status} {box.value} {box[0]}")
-io.print("{things.any(box)[0]}")
+& {
+  $ any = things.any(box)
+  io.print("{any[0]}")
+}
 
 io.print(json.write(box))
 io.print(json.write(things.rect{ kind: 1 }))

@@ -1,0 +1,47 @@
+; A function that gives nothing, and stops at a none in an effect block.
+/ std/io
+
+$ positive = (n) {
+  ? n <= 0 {
+    ^
+  }
+  ^ n
+}
+$ show = (n) {
+  io.print("start {n}")
+  & {
+    $ x = positive(n)
+    io.print("{x} is positive")
+  }
+  io.print('end')
+}
+show(7)
+show(-1)
+$ last = (n) {
+  & {
+    $ x = positive(n)
+    io.print("last {x}")
+  }
+}
+last(1.5)
+last(0)
+$ twice = (n) {
+  last(n)
+  last(n - 1)
+}
+twice(1)
+
+% shelf {
+  ~ n = 0
+}
+@ shelf {
+  $ look = () {
+    & {
+      $ x = positive(.n)
+      io.print("found {x}")
+    }
+    io.print('looked')
+  }
+}
+shelf{ n: 4 }.look()
+shelf{ n: -4 }.look()

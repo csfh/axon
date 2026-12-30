@@ -16,7 +16,8 @@ struct things_box {
 
 int things_counter = 1;
 static int calls = 0;
-static int open_boxes = 0;
+/* Tasks open boxes at the same time. */
+static _Atomic int open_boxes = 0;
 
 int things_add(int a, int b) { return a + b; }
 int8_t things_i8(int8_t v) { return v; }

@@ -31,20 +31,20 @@ tests/golden/check/c_structs_errors.xo:43:45: error: xo cannot write to 'green' 
 tests/golden/check/c_structs_errors.xo:44:9: error: xo cannot write to a C union yet, and 'w' is in one
 tests/golden/check/c_structs_errors.xo:45:9: error: xo cannot write to 'red' yet: it is in a part of the C struct 'things_shape' that has no name
 tests/golden/check/c_structs_errors.xo:46:31: error: the C struct 'things_shape' has no field 'blue'
-tests/golden/check/c_structs_errors.xo:49:3: error: xo cannot write through a C pointer yet
-tests/golden/check/c_structs_errors.xo:50:3: error: xo cannot write through a C pointer yet
-tests/golden/check/c_structs_errors.xo:51:20: error: xo cannot use the field 'sizes' of the C struct 'things_picture': it has the C type 'int[4]'
-tests/golden/check/c_structs_errors.xo:51:36: error: xo cannot use the field 'odd' of the C struct 'things_picture': it has only some bits of a number
-tests/golden/check/c_structs_errors.xo:51:50: error: the C struct 'things_picture' has no field 'nope'
-tests/golden/check/c_structs_errors.xo:51:57: error: 'things_picture' cannot be a value, because some of its fields are only bits of a number
-tests/golden/check/c_structs_errors.xo:51:72: error: 'things_picture' cannot be a value, because some of its fields are only bits of a number
-tests/golden/check/c_structs_errors.xo:51:80: error: list index must be an integer, found str
-tests/golden/check/c_structs_errors.xo:55:25: error: the C header does not say what is in 'things_box'
-tests/golden/check/c_structs_errors.xo:55:33: error: cannot index a value of type things_box *: xo does not know what it points to
-tests/golden/check/c_structs_errors.xo:56:12: error: cannot index a value of type void *: xo does not know what it points to
+tests/golden/check/c_structs_errors.xo:50:5: error: xo cannot write through a C pointer yet
+tests/golden/check/c_structs_errors.xo:51:5: error: xo cannot write through a C pointer yet
+tests/golden/check/c_structs_errors.xo:52:22: error: xo cannot use the field 'sizes' of the C struct 'things_picture': it has the C type 'int[4]'
+tests/golden/check/c_structs_errors.xo:52:38: error: xo cannot use the field 'odd' of the C struct 'things_picture': it has only some bits of a number
+tests/golden/check/c_structs_errors.xo:52:52: error: the C struct 'things_picture' has no field 'nope'
+tests/golden/check/c_structs_errors.xo:52:59: error: 'things_picture' cannot be a value, because some of its fields are only bits of a number
+tests/golden/check/c_structs_errors.xo:52:74: error: 'things_picture' cannot be a value, because some of its fields are only bits of a number
+tests/golden/check/c_structs_errors.xo:52:82: error: list index must be an integer, found str
+tests/golden/check/c_structs_errors.xo:57:25: error: the C header does not say what is in 'things_box'
+tests/golden/check/c_structs_errors.xo:57:33: error: cannot index a value of type things_box *: xo does not know what it points to
+tests/golden/check/c_structs_errors.xo:60:14: error: cannot index a value of type void *: xo does not know what it points to
 std/json.xo:57:23: error: cannot write a C pointer as JSON
-tests/golden/check/c_structs_errors.xo:58:10: note: in write(things_box *), called here
+tests/golden/check/c_structs_errors.xo:63:10: note: in write(things_box *), called here
 std/json.xo:57:23: error: cannot write this as JSON, because it holds a C pointer
-tests/golden/check/c_structs_errors.xo:59:10: note: in write(things_rect), called here
+tests/golden/check/c_structs_errors.xo:64:10: note: in write(things_rect), called here
 std/json.xo:57:23: error: cannot write this as JSON, because it holds a C array or union
-tests/golden/check/c_structs_errors.xo:60:10: note: in write(things_event), called here
+tests/golden/check/c_structs_errors.xo:65:10: note: in write(things_event), called here

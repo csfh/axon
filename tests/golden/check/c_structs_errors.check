@@ -125,7 +125,7 @@ instance 0 <main>() -> unit
   #166 bind_item: things_labeled $ sym 118 m slot 83:42
   #174 number: i64
   #175 named_struct: things_labeled
-  #178 field: fn#438
+  #178 field: fn#450
   #180 call: unit -> instance 1
   #181 string: str
   #183 bind_item: things_point ~ sym 119 point slot 83:43
@@ -151,7 +151,7 @@ instance 0 <main>() -> unit
   #228 ident: <error>
   #231 call: <error>
   #232 ident: things_point sym 119 point
-  #235 field: fn#438
+  #235 field: fn#450
   #237 call: unit -> instance 1
   #238 string: str
   #240 bind_item: <error> ~ sym 122 tight slot 83:46
@@ -167,10 +167,10 @@ instance 0 <main>() -> unit
   #265 number: i64
   #267 ident: things_event sym 123 event
   #272 number: i64
-  #275 field: fn#438
+  #275 field: fn#450
   #277 call: unit -> instance 1
   #278 string: str
-  #281 field: fn#438
+  #281 field: fn#450
   #283 call: unit -> instance 2
   #284 ident: things_event sym 123 event
   #285 ident: things_event sym 123 event
@@ -178,7 +178,7 @@ instance 0 <main>() -> unit
   #288 bind_item: things_move_event $ sym 125 moved slot 83:49
   #290 ident: things_event sym 123 event
   #291 field: things_move_event
-  #295 field: fn#438
+  #295 field: fn#450
   #297 call: unit -> instance 1
   #298 string: str
   #300 bind_item: things_shape ~ sym 126 shape slot 83:50
@@ -190,146 +190,150 @@ instance 0 <main>() -> unit
   #320 number: i64
   #322 ident: things_shape sym 126 shape
   #325 number: i64
-  #328 field: fn#438
+  #328 field: fn#450
   #330 call: unit -> instance 1
   #331 string: str
-  #333 bind_item: things_picture * ~ sym 127 picture slot 83:51
-  #336 field: things_picture *
-  #338 call: things_picture *
-  #339 number: i32
-  #341 ident: things_picture * sym 127 picture
-  #344 number: i64
-  #346 ident: things_picture * sym 127 picture
-  #351 number: i64
-  #354 field: fn#438
-  #356 call: unit -> instance 1
-  #357 string: str
-  #359 bind_item: things_box * ~ sym 128 box slot 83:52
-  #362 bind_item: i32 $ sym 129 status slot 83:53
-  #365 field: (i32, things_box *)
-  #367 call: i32
-  #368 string: str
-  #369 number: i32
-  #370 ident: things_box * sym 128 box
-  #371 unary: things_box **
-  #374 field: fn#438
-  #376 call: unit -> instance 1
-  #377 string: str
-  #380 field: fn#438
-  #382 call: unit -> instance 1
-  #383 string: str
-  #386 field: fn#438
-  #388 call: <error>
-  #390 field: fn#683
-  #392 call: <error> -> instance 3
-  #393 ident: things_box * sym 128 box
-  #396 field: fn#438
-  #398 call: <error>
-  #400 field: fn#683
-  #402 call: <error> -> instance 4
-  #409 number: i8
-  #410 named_struct: things_rect
-  #413 field: fn#438
-  #415 call: <error>
-  #417 field: fn#683
-  #419 call: <error> -> instance 5
-  #420 ident: things_event sym 123 event
-  #423 field: fn#438
-  #425 call: unit -> instance 1
-  #427 field: fn#683
-  #429 call: str -> instance 6
-  #430 ident: things_point sym 119 point
-  #436 bind_item: fn#438 $ sym 1 print slot 0:0
-  #438 function: fn#438
-  #448 bind_item: fn#450 $ sym 2 write slot 0:1
+  #335 bind_item: things_picture * ~ sym 127 picture slot 84:51
+  #338 field: things_picture *
+  #340 call: option(things_picture *)
+  #341 number: i32
+  #343 ident: things_picture * sym 127 picture
+  #346 number: i64
+  #348 ident: things_picture * sym 127 picture
+  #353 number: i64
+  #356 field: fn#450
+  #358 call: unit -> instance 1
+  #359 string: str
+  #361 bind_item: things_box * ~ sym 128 box slot 83:52
+  #364 bind_item: i32 $ sym 129 status slot 83:53
+  #367 field: (i32, things_box *)
+  #369 call: i32
+  #370 string: str
+  #371 number: i32
+  #372 ident: things_box * sym 128 box
+  #373 unary: things_box **
+  #376 field: fn#450
+  #378 call: unit -> instance 1
+  #379 string: str
+  #383 bind_item: void * $ sym 130 any slot 85:54
+  #386 field: void *
+  #388 call: option(void *)
+  #389 ident: things_box * sym 128 box
+  #392 field: fn#450
+  #394 call: unit -> instance 1
+  #395 string: str
+  #398 field: fn#450
+  #400 call: <error>
+  #402 field: fn#695
+  #404 call: <error> -> instance 3
+  #405 ident: things_box * sym 128 box
+  #408 field: fn#450
+  #410 call: <error>
+  #412 field: fn#695
+  #414 call: <error> -> instance 4
+  #421 number: i8
+  #422 named_struct: things_rect
+  #425 field: fn#450
+  #427 call: <error>
+  #429 field: fn#695
+  #431 call: <error> -> instance 5
+  #432 ident: things_event sym 123 event
+  #435 field: fn#450
+  #437 call: unit -> instance 1
+  #439 field: fn#695
+  #441 call: str -> instance 6
+  #442 ident: things_point sym 119 point
+  #448 bind_item: fn#450 $ sym 1 print slot 0:0
   #450 function: fn#450
-  #465 bind_item: fn#467 $ sym 3 write_range slot 0:2
-  #467 function: fn#467
-  #482 bind_item: fn#484 $ sym 4 hold slot 0:3
-  #484 function: fn#484
-  #492 bind_item: fn#494 $ sym 5 held slot 0:4
-  #494 function: fn#494
-  #502 bind_item: fn#504 $ sym 6 eprint slot 0:5
-  #504 function: fn#504
-  #523 bind_item: fn#525 $ sym 7 read slot 0:6
-  #525 function: fn#525
-  #533 bind_item: fn#535 $ sym 8 read_lines slot 0:7
-  #535 function: fn#535
-  #543 bind_item: fn#545 $ sym 9 is_stdin_tty slot 0:8
-  #545 function: fn#545
-  #556 bind_item: fn#558 $ sym 10 is_stdout_tty slot 0:9
-  #558 function: fn#558
-  #584 bind_item: i64 # sym 26 NULL slot 11:18
-  #586 number: i64
-  #588 bind_item: i64 # sym 27 BOOL slot 11:19
-  #590 number: i64
-  #592 bind_item: i64 # sym 28 INT slot 11:20
-  #594 number: i64
-  #596 bind_item: i64 # sym 29 NUMBER slot 11:21
+  #460 bind_item: fn#462 $ sym 2 write slot 0:1
+  #462 function: fn#462
+  #477 bind_item: fn#479 $ sym 3 write_range slot 0:2
+  #479 function: fn#479
+  #494 bind_item: fn#496 $ sym 4 hold slot 0:3
+  #496 function: fn#496
+  #504 bind_item: fn#506 $ sym 5 held slot 0:4
+  #506 function: fn#506
+  #514 bind_item: fn#516 $ sym 6 eprint slot 0:5
+  #516 function: fn#516
+  #535 bind_item: fn#537 $ sym 7 read slot 0:6
+  #537 function: fn#537
+  #545 bind_item: fn#547 $ sym 8 read_lines slot 0:7
+  #547 function: fn#547
+  #555 bind_item: fn#557 $ sym 9 is_stdin_tty slot 0:8
+  #557 function: fn#557
+  #568 bind_item: fn#570 $ sym 10 is_stdout_tty slot 0:9
+  #570 function: fn#570
+  #596 bind_item: i64 # sym 26 NULL slot 11:18
   #598 number: i64
-  #600 bind_item: i64 # sym 30 STR slot 11:22
+  #600 bind_item: i64 # sym 27 BOOL slot 11:19
   #602 number: i64
-  #604 bind_item: i64 # sym 31 STR_ESCAPED slot 11:23
+  #604 bind_item: i64 # sym 28 INT slot 11:20
   #606 number: i64
-  #608 bind_item: i64 # sym 32 LIST slot 11:24
+  #608 bind_item: i64 # sym 29 NUMBER slot 11:21
   #610 number: i64
-  #612 bind_item: i64 # sym 33 OBJECT slot 11:25
+  #612 bind_item: i64 # sym 30 STR slot 11:22
   #614 number: i64
-  #616 bind_item: i64 # sym 34 NAME_ESCAPED slot 11:26
+  #616 bind_item: i64 # sym 31 STR_ESCAPED slot 11:23
   #618 number: i64
-  #620 bind_item: i64 # sym 35 NAME_DEAD slot 11:27
+  #620 bind_item: i64 # sym 32 LIST slot 11:24
   #622 number: i64
-  #624 bind_item: i64 # sym 36 MISSING slot 11:28
+  #624 bind_item: i64 # sym 33 OBJECT slot 11:25
   #626 number: i64
-  #647 bind_item: fn#649 $ sym 18 parse slot 11:10
-  #649 function: fn#649
-  #681 bind_item: fn#683 $ sym 19 write slot 11:11
-  #683 function: fn#683
-  #701 bind_item: fn#703 $ sym 20 pretty slot 11:12
-  #703 function: fn#703
-  #725 bind_item: fn#727 $ sym 21 text_of slot 11:13
-  #727 function: fn#727
-  #782 bind_item: fn#784 $ sym 22 or_empty slot 11:14
-  #784 function: fn#784
-  #800 bind_item: fn#802 $ sym 23 count slot 11:15
-  #802 function: fn#802
-  #834 bind_item: fn#836 $ sym 24 after slot 11:16
-  #836 function: fn#836
-  #873 bind_item: fn#875 $ sym 25 none_like slot 11:17
-  #875 function: fn#875
+  #628 bind_item: i64 # sym 34 NAME_ESCAPED slot 11:26
+  #630 number: i64
+  #632 bind_item: i64 # sym 35 NAME_DEAD slot 11:27
+  #634 number: i64
+  #636 bind_item: i64 # sym 36 MISSING slot 11:28
+  #638 number: i64
+  #659 bind_item: fn#661 $ sym 18 parse slot 11:10
+  #661 function: fn#661
+  #693 bind_item: fn#695 $ sym 19 write slot 11:11
+  #695 function: fn#695
+  #713 bind_item: fn#715 $ sym 20 pretty slot 11:12
+  #715 function: fn#715
+  #737 bind_item: fn#739 $ sym 21 text_of slot 11:13
+  #739 function: fn#739
+  #794 bind_item: fn#796 $ sym 22 or_empty slot 11:14
+  #796 function: fn#796
+  #812 bind_item: fn#814 $ sym 23 count slot 11:15
+  #814 function: fn#814
+  #846 bind_item: fn#848 $ sym 24 after slot 11:16
+  #848 function: fn#848
+  #885 bind_item: fn#887 $ sym 25 none_like slot 11:17
+  #887 function: fn#887
 instance 1 print(str) -> unit
-  #439 ident: str param sym 11 x slot 1:0
-  #445 call: unit
-  #446 ident: str sym 11 x
+  #451 ident: str param sym 11 x slot 1:0
+  #457 call: unit
+  #458 ident: str sym 11 x
 instance 2 print(bool) -> unit
-  #439 ident: bool param sym 11 x slot 1:0
-  #445 call: unit
-  #446 ident: bool sym 11 x
+  #451 ident: bool param sym 11 x slot 1:0
+  #457 call: unit
+  #458 ident: bool sym 11 x
 instance 3 write(things_box *) -> <error>
-  #684 ident: things_box * param sym 40 x slot 15:0
-  #690 call: <error>
-  #691 ident: things_box * sym 40 x
-  #697 list: [i64]
-  #698 number: i64
-  #699 named_struct: value([i64])
+  #696 ident: things_box * param sym 40 x slot 15:0
+  #702 call: <error>
+  #703 ident: things_box * sym 40 x
+  #709 list: [i64]
+  #710 number: i64
+  #711 named_struct: value([i64])
 instance 4 write(things_rect) -> <error>
-  #684 ident: things_rect param sym 40 x slot 15:0
-  #690 call: <error>
-  #691 ident: things_rect sym 40 x
-  #697 list: [i64]
-  #698 number: i64
-  #699 named_struct: value([i64])
+  #696 ident: things_rect param sym 40 x slot 15:0
+  #702 call: <error>
+  #703 ident: things_rect sym 40 x
+  #709 list: [i64]
+  #710 number: i64
+  #711 named_struct: value([i64])
 instance 5 write(things_event) -> <error>
-  #684 ident: things_event param sym 40 x slot 15:0
-  #690 call: <error>
-  #691 ident: things_event sym 40 x
-  #697 list: [i64]
-  #698 number: i64
-  #699 named_struct: value([i64])
+  #696 ident: things_event param sym 40 x slot 15:0
+  #702 call: <error>
+  #703 ident: things_event sym 40 x
+  #709 list: [i64]
+  #710 number: i64
+  #711 named_struct: value([i64])
 instance 6 write(things_point) -> str
-  #684 ident: things_point param sym 40 x slot 15:0
-  #690 call: str
-  #691 ident: things_point sym 40 x
-  #697 list: [i64]
-  #698 number: i64
-  #699 named_struct: value([i64])
+  #696 ident: things_point param sym 40 x slot 15:0
+  #702 call: str
+  #703 ident: things_point sym 40 x
+  #709 list: [i64]
+  #710 number: i64
+  #711 named_struct: value([i64])
