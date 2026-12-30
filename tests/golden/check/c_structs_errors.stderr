@@ -3,7 +3,7 @@ tests/golden/check/c_structs_errors.xo:8:27: error: duplicate field 'x' in 'thin
 tests/golden/check/c_structs_errors.xo:9:24: error: field 'x' of the C struct 'things_point' has type f32, got i64: cast it with <f32>
 tests/golden/check/c_structs_errors.xo:10:26: error: literal '300' is out of range for i8
 tests/golden/check/c_structs_errors.xo:10:35: error: field 'at' of the C struct 'things_rect' has type things_point, got things_key_event
-tests/golden/check/c_structs_errors.xo:11:31: error: field 'who' of the C struct 'things_move_event' has type i8 *, got str: it only holds a pointer, and C would not find the text
+tests/golden/check/c_structs_errors.xo:11:31: error: field 'who' of the C struct 'things_move_event' is a char *, which only points to a text: make a copy that stays there for C, such as with strdup, and free it later
 tests/golden/check/c_structs_errors.xo:12:31: error: the only number that can stand for a pointer is 0, which is NULL
 tests/golden/check/c_structs_errors.xo:13:21: error: xo cannot write to a C union yet, and 'type' is in one
 tests/golden/check/c_structs_errors.xo:14:14: error: 'things_picture' cannot be a value, because some of its fields are only bits of a number
@@ -25,7 +25,7 @@ tests/golden/check/c_structs_errors.xo:37:9: error: xo cannot write to a C union
 tests/golden/check/c_structs_errors.xo:38:25: error: xo cannot use the field 'space' of the C union 'things_event': it has the C type 'unsigned char[64]'
 tests/golden/check/c_structs_errors.xo:38:33: error: cannot interpolate a value of type things_event: it has a C pointer, array or union in it
 tests/golden/check/c_structs_errors.xo:40:10: error: operator '==' is not supported on things_event (contains non-comparable variant)
-tests/golden/check/c_structs_errors.xo:43:12: error: cannot interpolate a value of type i8 *
+tests/golden/check/c_structs_errors.xo:43:12: error: cannot interpolate a value of type char *
 tests/golden/check/c_structs_errors.xo:43:24: error: cannot interpolate a value of type things_labeled: it has a C pointer, array or union in it
 tests/golden/check/c_structs_errors.xo:45:34: error: xo cannot write to a C union yet, and 'radius' is in one
 tests/golden/check/c_structs_errors.xo:45:45: error: xo cannot write to 'green' yet: it is in a part of the C struct 'things_shape' that has no name

@@ -467,6 +467,12 @@ void sc_resolve_expr(resolver_t *r, node_id_t id) {
                                 REPORT(r, id, "'runtime.before' takes 2 arguments, but %" PRIu32 " %s given",
                                        args.len, args.len == 1 ? "was" : "were");
                             }
+                        } else if (str_eq_cstr(mname, "first")) {
+                            r->out->flags[id] |= RESOLVE_F_FIRST;
+                            if (args.len != 2) {
+                                REPORT(r, id, "'runtime.first' takes 2 arguments, but %" PRIu32 " %s given",
+                                       args.len, args.len == 1 ? "was" : "were");
+                            }
                         } else if (str_eq_cstr(mname, "sort_numbers")) {
                             r->out->flags[id] |= RESOLVE_F_SORT_NUMBERS;
                             if (args.len != 2) {

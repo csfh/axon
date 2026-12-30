@@ -234,8 +234,11 @@ static type_id_t check_ref(checker_t *k, node_id_t id, const c_arg_t *arg) {
         return arg->want;
     }
     char got[64];
+    char want[64];
     REPORT(k, id, "'%.*s' takes a pointer to %s as argument %" PRIu32 ", but '%.*s' is %s",
-           STR_ARG(arg->name), target->name, arg->number, STR_ARG(name),
+           STR_ARG(arg->name),
+           target->kind == C_NUM ? type_name(types, held, want, sizeof want) : target->name,
+           arg->number, STR_ARG(name),
            type_name(types, type, got, sizeof got));
     return TYPE_ERROR;
 }
@@ -579,10 +582,16 @@ type_id_t ck_check_c_field_value(checker_t *k, const shape_info_t *shape,
     char wanted[64];
     char name[32];
     char hint[96] = "";
+    if (type == TYPE_STR && type_is_c_ptr(types, want)) {
+        REPORT(k, value,
+               "field '%.*s' of the C struct '%.*s' is a %s, which only points to a text: make a "
+               "copy that stays there for C, such as with strdup, and free it later",
+               STR_ARG(mem->name), STR_ARG(shape->name),
+               type_name(types, want, wanted, sizeof wanted));
+        return TYPE_ERROR;
+    }
     if (type_is_numeric(type) && type_is_numeric(want)) {
         snprintf(hint, sizeof hint, ": cast it with <%s>", ck_tname(k, want, name));
-    } else if (type == TYPE_STR && type_is_c_ptr(types, want)) {
-        snprintf(hint, sizeof hint, ": it only holds a pointer, and C would not find the text");
     }
     REPORT(k, value, "field '%.*s' of the C struct '%.*s' has type %s, got %s%s",
            STR_ARG(mem->name), STR_ARG(shape->name), type_name(types, want, wanted, sizeof wanted),

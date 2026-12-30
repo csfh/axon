@@ -725,11 +725,7 @@ static bool ignores(const checker_t *k, node_id_t name) {
     return node != nullptr && node->kind == AST_FALSE;
 }
 
-/*
- * Checks an expression that is a statement. An error that it can give would be lost without
- * a word. `none` may be ignored, as with `m.remove(k)`.
- */
-static void check_expr_stmt(checker_t *k, node_id_t expr_id) {
+void ck_check_expr_stmt(checker_t *k, node_id_t expr_id) {
     type_id_t type = ck_check_effect_rhs(k, expr_id, TYPE_NONE);
     if (!type_is_result(&k->c->types, type)) {
         return;
@@ -1837,7 +1833,7 @@ static void check_stmt(checker_t *k, node_id_t id) {
         ck_check_shape_methods(k, id);
         break;
     case AST_EXPR_STMT:
-        check_expr_stmt(k, node->a);
+        ck_check_expr_stmt(k, node->a);
         break;
     case AST_TILDE_BIND:
     case AST_DOLLAR_BIND:

@@ -123,7 +123,7 @@ static void test_functions(void) {
     CHECK(function(h, "uname")->ret.is_text);
     CHECK(!function(h, "data")->ret.is_text && function(h, "data")->ret.to_const);
     CHECK(!function(h, "make_text")->ret.is_text);
-    CHECK(strcmp(type_text(function(h, "make_text")->ret), "i8 *") == 0);
+    CHECK(strcmp(type_text(function(h, "make_text")->ret), "char *") == 0);
     CHECK(strcmp(type_text(function(h, "all")->params[5]), "bool *") == 0);
     CHECK(strcmp(type_text(function(h, "next_color")->ret), "ui32") == 0);
     CHECK(table->types.items[function(h, "done")->params[1].type].kind == C_PTR);

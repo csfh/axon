@@ -713,6 +713,17 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
         }
         return TYPE_BOOL;
     }
+    if ((k->c->names.flags[id] & RESOLVE_F_FIRST) != 0) {
+        node_list_t args = ast_kids(k->c->ast, id);
+        type_id_t first = args.len > 0 ? ck_check_expr(k, args.items[0]) : TYPE_ERROR;
+        if (first == TYPE_UNKNOWN) {
+            ck_saw_unknown(k);
+        }
+        if (args.len > 1) {
+            ck_check_expr_stmt(k, args.items[1]);
+        }
+        return first;
+    }
     if ((k->c->names.flags[id] & RESOLVE_F_SYNC) != 0) {
         return check_sync(k, id, node);
     }

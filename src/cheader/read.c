@@ -336,8 +336,10 @@ static c_type_id_t type_of(reader_t *r, cx_type_t type) {
     cx_type_t canon = r->cx->getCanonicalType(type);
     type_id_t num = number_type(r, canon);
     if (num != TYPE_NONE) {
-        c_type_t made = {.kind = C_NUM, .num = (uint8_t)num, .name = NUMBER_NAMES[num]};
-        return intern(table, NUMBER_NAMES[num], made);
+        /* `char *` is not the same as `int8_t *`, and messages about text should say `char`. */
+        bool is_char = canon.kind == CXT_CHAR_S || canon.kind == CXT_CHAR_U;
+        const char *name = is_char ? "char" : NUMBER_NAMES[num];
+        return intern(table, name, (c_type_t){.kind = C_NUM, .num = (uint8_t)num, .name = name});
     }
     switch (canon.kind) {
     case CXT_VOID:

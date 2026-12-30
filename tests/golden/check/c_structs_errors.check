@@ -31,7 +31,7 @@ shape things_rect
 shape things_move_event
   ~ field type: ui32
   ~ field to: things_point
-  ~ field who: i8 *
+  ~ field who: char *
 shape things_event
   ~ field : things_event
 shape value

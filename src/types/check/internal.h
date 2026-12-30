@@ -449,6 +449,11 @@ bool ck_adopts(const checker_t *k, node_id_t id, type_id_t type);
 type_id_t ck_literal_pending(checker_t *k, node_id_t id);
 type_id_t ck_check_assigned(checker_t *k, node_id_t value, type_id_t target);
 type_id_t ck_check_effect_rhs(checker_t *k, node_id_t expr_id, type_id_t hint);
+/*
+ * Checks an expression that is a statement. An error that it can give would be lost without
+ * a word. `none` may be ignored, as with `m.remove(k)`.
+ */
+void ck_check_expr_stmt(checker_t *k, node_id_t expr_id);
 type_id_t ck_check_effect_assigned(checker_t *k, node_id_t value, type_id_t target);
 void ck_record_spawned_task(checker_t *k, symbol_id_t sym, type_id_t err_ty);
 void ck_propagate_callee_spawns(checker_t *k, const fn_instance_t *callee);

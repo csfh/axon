@@ -732,7 +732,24 @@ sqlite3.close(db)
   the list.
 - **`std/c`** has what headers do not tell. `c.text(p)` is the text at a `char *`, which some
   functions return for you to free, and which structs have. `c.bytes(p, n)` is a copy of `n`
-  bytes at a pointer.
+  bytes at a pointer. `c.using(p, free, use)` calls `use` with `p`, then `free`, and gives
+  what `use` gave.
+
+xo never frees what a library made. With `c.using` that happens also when something fails in
+between, where a `!` or an effect block would leave the function before it gets to the end:
+
+```
+$ finalize = (stmt) {
+  sqlite3.finalize(stmt)
+}
+
+$ price = c.using(stmt, finalize, (stmt) {
+  ? sqlite3.step(stmt) != sqlite3.ROW {
+    ! 'not found'
+  }
+  ^ sqlite3.column_int(stmt, 0)
+})
+```
 
 **What can go wrong.** xo cannot see what C does with memory. These crash a program, or give
 it wrong values, and nothing warns you:
