@@ -1,0 +1,70 @@
+; A value that an effect block gives and nothing uses.
+/ std/io
+/ std/fs
+
+& {
+  ^ 5
+}
+& {
+  ^ fs.read('a.txt')
+}
+
+$ find = (xs, want) {
+  * x: xs {
+    & {
+      ? x == want {
+        ^ x
+      }
+      io.print(x)
+    }
+  }
+}
+find([1, 2], 2)
+
+$ calls = (g) {
+  & {
+    ^ g()
+  }
+}
+calls(() {
+  ^ 'text'
+})
+
+$ outer = () {
+  & got = {
+    & {
+      ^ 1
+    }
+    ^ 2
+  }
+  ^ got
+}
+io.print(outer())
+
++ {
+  & {
+    ^ [1]
+  }
+}
+
+; These are fine.
+calls(() {
+  io.print('nothing')
+})
+& {
+  $ text = fs.read('a.txt')
+  ? text == '' {
+    ^
+  }
+  io.print('some')
+}
+& {
+  ^ io.print('nothing either')
+}
+& _ = {
+  ^ 5
+}
+& five = {
+  ^ 5
+}
+io.print(five)

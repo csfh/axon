@@ -20,8 +20,7 @@ $ mismatch_explicit = (n) {
     ! 1
   }
   & {
-    $ v = fail_str(n)
-    ^ v
+    $ _ = fail_str(n)
   }
   ^ n
 }
@@ -30,8 +29,7 @@ $ mismatch_explicit = (n) {
 $ mismatch_two = (n) {
   & {
     $ a = fail_str(n)
-    $ b = fail_int(a)
-    ^ b
+    $ _ = fail_int(a)
   }
   ^ n
 }

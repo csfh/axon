@@ -148,8 +148,7 @@ $ code_op = (n) {
 ; Unbound propagation inside a function makes it result-shaped
 $ prop_val = (a, b) {
   & {
-    $ q = div(a, b)
-    ^ q
+    $ _ = div(a, b)
   }
   ^ a + b
 }
@@ -167,7 +166,7 @@ $ inner_bound_keeps_plain = (n) {
       $ q = div(10, n)
       ^ q
     }
-    ^ caught
+    $ _ = caught
   }
   ^ 7
 }
@@ -175,8 +174,7 @@ $ inner_bound_keeps_plain = (n) {
 ; Nested blocks: unbound inside bound stops outer bound block
 & _ = {
   & {
-    $ q = div(10, 0)
-    ^ q
+    $ _ = div(10, 0)
   }
   ^ 99
 }

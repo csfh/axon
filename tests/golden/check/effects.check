@@ -126,37 +126,36 @@ instance 0 <main>() -> unit
   #314 number: i64
   #316 bind_item: fn#318 $ sym 4 prop_val slot 0:4
   #318 function: fn#318
-  #338 bind_item: fn#340 $ sym 5 prop_unit slot 0:5
-  #340 function: fn#340
-  #350 bind_item: fn#352 $ sym 6 inner_bound_keeps_plain slot 0:6
-  #352 function: fn#352
-  #373 effect: result(i64, str) $ sym 51 _ slot 0:36
-  #379 bind_item: i64 $ sym 50 q slot 37:35
+  #336 bind_item: fn#338 $ sym 5 prop_unit slot 0:5
+  #338 function: fn#338
+  #348 bind_item: fn#350 $ sym 6 inner_bound_keeps_plain slot 0:6
+  #350 function: fn#350
+  #373 effect: result(i64, str) $ sym 49 _ slot 0:35
+  #379 bind_item: i64
   #381 ident: fn#44 sym 0 div
   #382 call: result(i64, str) -> instance 1
   #383 number: i64
   #384 number: i64
-  #386 ident: i64 sym 50 q
-  #388 number: i64
-  #390 bind_item: fn#392 $ sym 7 double_unbound slot 0:7
-  #392 function: fn#392
-  #406 bind_item: result(i64, str)
-  #408 ident: fn#318 sym 4 prop_val
-  #409 call: result(i64, str) -> instance 7
-  #410 number: i64
-  #411 number: i64
-  #413 bind_item: result(unit, str)
-  #415 ident: fn#340 sym 5 prop_unit
-  #416 call: result(unit, str) -> instance 8
-  #417 number: i64
-  #419 bind_item: i64
-  #421 ident: fn#352 sym 6 inner_bound_keeps_plain
-  #422 call: i64 -> instance 9
-  #423 number: i64
-  #425 bind_item: result(i64, str)
-  #427 ident: fn#392 sym 7 double_unbound
-  #428 call: result(i64, str) -> instance 10
-  #429 number: i64
+  #386 number: i64
+  #388 bind_item: fn#390 $ sym 7 double_unbound slot 0:7
+  #390 function: fn#390
+  #404 bind_item: result(i64, str)
+  #406 ident: fn#318 sym 4 prop_val
+  #407 call: result(i64, str) -> instance 7
+  #408 number: i64
+  #409 number: i64
+  #411 bind_item: result(unit, str)
+  #413 ident: fn#338 sym 5 prop_unit
+  #414 call: result(unit, str) -> instance 8
+  #415 number: i64
+  #417 bind_item: i64
+  #419 ident: fn#350 sym 6 inner_bound_keeps_plain
+  #420 call: i64 -> instance 9
+  #421 number: i64
+  #423 bind_item: result(i64, str)
+  #425 ident: fn#390 sym 7 double_unbound
+  #426 call: result(i64, str) -> instance 10
+  #427 number: i64
 instance 1 div(i64, i64) -> result(i64, str)
   #45 ident: i64 param sym 10 a slot 3:0
   #46 ident: i64 param sym 11 b slot 3:1
@@ -204,34 +203,34 @@ instance 6 f(i64) -> i64
 instance 7 prop_val(i64, i64) -> result(i64, str)
   #319 ident: i64 param sym 43 a slot 29:0
   #320 ident: i64 param sym 44 b slot 29:1
-  #325 bind_item: i64 $ sym 45 q slot 30:2
+  #325 bind_item: i64
   #327 ident: fn#44 sym 0 div
   #328 call: result(i64, str) -> instance 1
   #329 ident: i64 sym 43 a
   #330 ident: i64 sym 44 b
-  #332 ident: i64 sym 45 q
-  #334 ident: i64 sym 43 a
-  #335 ident: i64 sym 44 b
-  #336 binary: i64
+  #332 ident: i64 sym 43 a
+  #333 ident: i64 sym 44 b
+  #334 binary: i64
 instance 8 prop_unit(i64) -> result(unit, str)
-  #341 ident: i64 param sym 46 n slot 31:0
-  #346 ident: fn#62 sym 1 validate
-  #347 call: result(unit, str) -> instance 3
-  #348 ident: i64 sym 46 n
+  #339 ident: i64 param sym 45 n slot 31:0
+  #344 ident: fn#62 sym 1 validate
+  #345 call: result(unit, str) -> instance 3
+  #346 ident: i64 sym 45 n
 instance 9 inner_bound_keeps_plain(i64) -> i64
-  #353 ident: i64 param sym 47 n slot 33:0
-  #357 effect: result(i64, str) $ sym 49 caught slot 34:2
-  #361 bind_item: i64 $ sym 48 q slot 35:1
-  #363 ident: fn#44 sym 0 div
-  #364 call: result(i64, str) -> instance 1
-  #365 number: i64
-  #366 ident: i64 sym 47 n
-  #368 ident: i64 sym 48 q
-  #370 ident: result(i64, str) sym 49 caught
+  #351 ident: i64 param sym 46 n slot 33:0
+  #355 effect: result(i64, str) $ sym 48 caught slot 34:2
+  #359 bind_item: i64 $ sym 47 q slot 35:1
+  #361 ident: fn#44 sym 0 div
+  #362 call: result(i64, str) -> instance 1
+  #363 number: i64
+  #364 ident: i64 sym 46 n
+  #366 ident: i64 sym 47 q
+  #368 bind_item: result(i64, str)
+  #370 ident: result(i64, str) sym 48 caught
   #372 number: i64
 instance 10 double_unbound(i64) -> result(i64, str)
-  #393 ident: i64 param sym 52 n slot 38:0
-  #400 ident: fn#62 sym 1 validate
-  #401 call: result(unit, str) -> instance 3
-  #402 ident: i64 sym 52 n
-  #404 ident: i64 sym 52 n
+  #391 ident: i64 param sym 50 n slot 38:0
+  #398 ident: fn#62 sym 1 validate
+  #399 call: result(unit, str) -> instance 3
+  #400 ident: i64 sym 50 n
+  #402 ident: i64 sym 50 n

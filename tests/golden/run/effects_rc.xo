@@ -39,7 +39,7 @@ $ prop_rc = (n) {
     $ inner_s = "inner:{n}"
     $ p = make_packet(inner_s, n)
     io.print(p.tag)
-    ^ p
+    ^
   }
   ^ outer_xs
 }
@@ -111,8 +111,7 @@ io.print(prop_rc(-2))
   & {
     $ s2 = "lvl2:{2}"
     $ l2 = [s2, "b"]
-    $ fail = make_str(l2[0], -9)
-    ^ fail
+    $ _ = make_str(l2[0], -9)
   }
   ^ l1[0]
 }

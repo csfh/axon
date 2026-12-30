@@ -1,0 +1,153 @@
+shape info
+  $ field kind: str (default)
+  $ field size: i64 (default)
+  $ field device: i64 (default)
+  $ field modified: i64 (default)
+  $ field accessed: i64 (default)
+  $ field created: i64 (default)
+instance 0 <main>() -> unit
+  #14 number: i64
+  #19 field: fn#316
+  #21 call: result(str, str) -> instance 1
+  #22 string: str
+  #24 bind_item: fn#26 $ sym 63 find slot 39:25
+  #26 function: fn#26
+  #50 ident: fn#26 sym 63 find
+  #51 call: unit -> instance 2
+  #52 list: [i64]
+  #53 number: i64
+  #54 number: i64
+  #55 number: i64
+  #57 bind_item: fn#59 $ sym 64 calls slot 39:26
+  #59 function: fn#59
+  #68 ident: fn#59 sym 64 calls
+  #69 call: unit -> instance 4
+  #70 function: fn#70
+  #75 bind_item: fn#77 $ sym 65 outer slot 39:27
+  #77 function: fn#77
+  #92 field: fn#168
+  #94 call: unit -> instance 3
+  #95 ident: fn#77 sym 65 outer
+  #96 call: i64 -> instance 6
+  #97 spawn: task(unit, never) -> instance 7
+  #105 ident: fn#59 sym 64 calls
+  #106 call: unit -> instance 8
+  #107 function: fn#107
+  #118 bind_item: str $ sym 71 text slot 55:28
+  #121 field: fn#316
+  #123 call: result(str, str) -> instance 1
+  #124 string: str
+  #126 ident: str sym 71 text
+  #127 string: str
+  #128 binary: bool
+  #133 field: fn#168
+  #135 call: unit -> instance 10
+  #136 string: str
+  #141 field: fn#168
+  #143 call: unit -> instance 10
+  #144 string: str
+  #145 effect: i64 $ sym 72 _ slot 39:29
+  #149 number: i64
+  #150 effect: i64 $ sym 73 five slot 39:30
+  #154 number: i64
+  #157 field: fn#168
+  #159 call: unit -> instance 3
+  #160 ident: i64 sym 73 five
+  #166 bind_item: fn#168 $ sym 1 print slot 0:0
+  #168 function: fn#168
+  #178 bind_item: fn#180 $ sym 2 write slot 0:1
+  #180 function: fn#180
+  #195 bind_item: fn#197 $ sym 3 write_range slot 0:2
+  #197 function: fn#197
+  #212 bind_item: fn#214 $ sym 4 hold slot 0:3
+  #214 function: fn#214
+  #222 bind_item: fn#224 $ sym 5 held slot 0:4
+  #224 function: fn#224
+  #232 bind_item: fn#234 $ sym 6 eprint slot 0:5
+  #234 function: fn#234
+  #253 bind_item: fn#255 $ sym 7 read slot 0:6
+  #255 function: fn#255
+  #263 bind_item: fn#265 $ sym 8 read_lines slot 0:7
+  #265 function: fn#265
+  #273 bind_item: fn#275 $ sym 9 is_stdin_tty slot 0:8
+  #275 function: fn#275
+  #286 bind_item: fn#288 $ sym 10 is_stdout_tty slot 0:9
+  #288 function: fn#288
+  #314 bind_item: fn#316 $ sym 18 read slot 11:10
+  #316 function: fn#316
+  #328 bind_item: fn#330 $ sym 19 read_upto slot 11:11
+  #330 function: fn#330
+  #342 bind_item: fn#344 $ sym 20 map slot 11:12
+  #344 function: fn#344
+  #354 bind_item: fn#356 $ sym 21 kind_name slot 11:13
+  #356 function: fn#356
+  #391 bind_item: fn#393 $ sym 22 kind slot 11:14
+  #393 function: fn#393
+  #405 bind_item: fn#407 $ sym 23 real slot 11:15
+  #407 function: fn#407
+  #417 bind_item: fn#419 $ sym 24 list slot 11:16
+  #419 function: fn#419
+  #511 bind_item: fn#513 $ sym 25 stat slot 11:17
+  #513 function: fn#513
+  #569 bind_item: fn#571 $ sym 26 write slot 11:18
+  #571 function: fn#571
+  #583 bind_item: fn#585 $ sym 27 append slot 11:19
+  #585 function: fn#585
+  #597 bind_item: fn#599 $ sym 28 make_dir slot 11:20
+  #599 function: fn#599
+  #609 bind_item: fn#611 $ sym 29 rename slot 11:21
+  #611 function: fn#611
+  #623 bind_item: fn#625 $ sym 30 copy slot 11:22
+  #625 function: fn#625
+  #637 bind_item: fn#639 $ sym 31 remove slot 11:23
+  #639 function: fn#639
+  #649 bind_item: fn#651 $ sym 32 remove_all slot 11:24
+  #651 function: fn#651
+instance 1 read(str) -> result(str, str)
+  #317 ident: str param sym 33 path slot 12:0
+  #323 call: result(str, str)
+  #324 ident: str sym 33 path
+  #325 number: i64
+  #326 unary: i64
+instance 2 find([i64], i64) -> unit
+  #27 ident: [i64] param sym 66 xs slot 42:0
+  #28 ident: i64 param sym 67 want slot 42:1
+  #31 ident: i64 param sym 68 x slot 43:2
+  #32 ident: [i64] sym 66 xs
+  #37 ident: i64 sym 68 x
+  #38 ident: i64 sym 67 want
+  #39 binary: bool
+  #42 ident: i64 sym 68 x
+  #45 field: fn#168
+  #47 call: unit -> instance 3
+  #48 ident: i64 sym 68 x
+instance 3 print(i64) -> unit
+  #169 ident: i64 param sym 11 x slot 1:0
+  #175 call: unit
+  #176 ident: i64 sym 11 x
+instance 4 calls(fn#70) -> unit
+  #60 ident: fn#70 param sym 69 g slot 46:0
+  #65 ident: fn#70 sym 69 g
+  #66 call: str -> instance 5
+instance 5 <fn#70>() -> str
+  #73 string: str
+instance 6 outer() -> i64
+  #79 effect: i64 $ sym 70 got slot 49:0
+  #85 number: i64
+  #87 number: i64
+  #89 ident: i64 sym 70 got
+instance 7 <task#97>() -> unit
+  #102 list: [i64]
+  #103 number: i64
+instance 8 calls(fn#107) -> unit
+  #60 ident: fn#107 param sym 69 g slot 46:0
+  #65 ident: fn#107 sym 69 g
+  #66 call: unit -> instance 9
+instance 9 <fn#107>() -> unit
+  #111 field: fn#168
+  #113 call: unit -> instance 10
+  #114 string: str
+instance 10 print(str) -> unit
+  #169 ident: str param sym 11 x slot 1:0
+  #175 call: unit
+  #176 ident: str sym 11 x

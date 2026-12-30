@@ -29,7 +29,7 @@ static const char READS[] = "/ c/things\n"
                             "things.next_event(&event)\n"
                             "& {\n"
                             "  $ picture = things.picture_of(1)\n"
-                            "  ^ <i64> event.type + <i64> picture.pixels[2] + <i64> picture.h\n"
+                            "  $ _ = <i64> event.type + <i64> picture.pixels[2] + <i64> picture.h\n"
                             "}\n";
 
 /* The module for `source`. Its `ok` is false if anything goes wrong. */

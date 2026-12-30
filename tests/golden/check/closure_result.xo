@@ -82,8 +82,7 @@ $ make_eff_two = (n) {
 $ unwrap_clo_eff = (n) {
   & {
     $ g = make_ord(n)
-    $ v = g(9)
-    ^ v
+    $ _ = g(9)
   }
   $ h = (x) {
     ^ x + n
