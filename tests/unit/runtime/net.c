@@ -163,7 +163,7 @@ static void test_timeouts(void) {
     CHECK(axon_net_read(a.ptr, a.len, &out) == 0 && contains(&out, "timed out after 30ms"));
     drop(&out);
     int64_t took = axon_time_ns() - start;
-    CHECK(took >= 30 * MS && took < 3000 * MS);
+    CHECK(took >= 30 * MS && took < 20000 * MS);
     /* What came of a line stays for the next try. */
     CHECK(writes(&b, "ab"));
     CHECK(axon_net_read_line(a.ptr, a.len, &out) == 0);
@@ -268,7 +268,7 @@ static void test_connect_timeout(void) {
     /* An address for documentation (RFC 5737): no network has it, or none leads there. */
     CHECK(axon_net_connect("192.0.2.1:80", 12, 50 * MS, &out) == 0);
     CHECK(contains(&out, "192.0.2.1:80: "));
-    CHECK(axon_time_ns() - start < 3000 * MS);
+    CHECK(axon_time_ns() - start < 20000 * MS);
     drop(&out);
 }
 

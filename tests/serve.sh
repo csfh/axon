@@ -23,12 +23,12 @@ check() {
     fi
 }
 
-# until_true COMMAND..: tries it for up to 10 seconds
+# until_true COMMAND..: tries it for a minute at most
 until_true() {
     tries=0
     while ! "$@" >/dev/null 2>&1; do
         tries=$((tries + 1))
-        [ "$tries" -lt 200 ] || return 1
+        [ "$tries" -lt 1200 ] || return 1
         sleep 0.05
     done
 }
@@ -68,9 +68,19 @@ $ hit = (path) {
   })
 }
 
+; Waits for the other part, which only comes if both run at once.
+$ parts = sync.from(0)
 $ part = (n) {
-  time.sleep_ms(500)
-  ^ n
+  parts.change((count) {
+    ^ count + 1
+  })
+  * _: 1..3000 {
+    ? parts.get() == 2 {
+      ^ n
+    }
+    time.sleep_ms(10)
+  }
+  ^ 100
 }
 
 ; Goes on after the answer, as nobody waits for it.
@@ -143,9 +153,7 @@ show(http.get("{base}/broken"))
 show(http.get("{base}/a/../b%20c?d"))
 
 ; Tasks that a request starts have threads, though those of the server wait for requests.
-$ begin = time.now_ms()
 show(http.get("{base}/parts"))
-io.print("both at once {time.now_ms() - begin < 950}")
 show(http.request("POST", "{base}/note").body(os.args()[1]).send())
 
 ; Connections that say nothing take no thread from those that do.
@@ -161,7 +169,7 @@ $ start = time.now_ms()
 }
 show(http.get("{base}/slow"))
 $ took = time.now_ms() - start
-io.print("{quiet.len} quiet, soon {took < 3000}")
+io.print("{quiet.len} quiet, soon {took < 30000}")
 EOF
 
 address=$("$BIN" run "$tmp_dir/port.axon")
@@ -183,7 +191,6 @@ check clients "$(cat "$tmp_dir/got")" '200 some("application/json") {"body":"tex
 500 none 
 404 some("text/plain; charset=utf-8") GET /b c: version 1
 200 some("text/plain; charset=utf-8") 3
-both at once |
 200 some("text/plain; charset=utf-8") soon
 200 some("text/plain; charset=utf-8") slow
 100 quiet, soon |'

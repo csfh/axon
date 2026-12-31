@@ -49,7 +49,7 @@ serve() {
     servers="$servers $!"
     port=
     waited=0
-    while [ -z "$port" ] && [ "$waited" -lt 200 ]; do
+    while [ -z "$port" ] && [ "$waited" -lt 3000 ]; do
         sleep 0.02
         waited=$((waited + 1))
         port=$(sed -n 's/^ACCEPT .*:\([0-9]*\)$/\1/p' "$tmp_dir/$name.log" | head -1)

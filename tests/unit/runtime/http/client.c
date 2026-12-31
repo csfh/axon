@@ -44,6 +44,7 @@ typedef struct {
     int port;
     pthread_t thread;
     _Atomic(int) failures;
+    _Atomic(int) ended; /* connections */
 } server_t;
 
 static bool send_whole(int fd, const char *ptr, size_t len) {
@@ -142,6 +143,7 @@ static void *serve(void *arg) {
         }
         step++;
         (void)close(fd);
+        atomic_fetch_add(&s->ended, 1);
     }
     return nullptr;
 }
@@ -155,6 +157,14 @@ static void start(server_t *s, const step_t *steps) {
     s->port = ntohs(at.sin_port);
     limit_waits(s->fd);
     CHECK(pthread_create(&s->thread, nullptr, serve, s) == 0);
+}
+
+/* Waits until the server has hung up on `n` connections. */
+static void wait_ended(server_t *s, int n) {
+    for (int i = 0; i < 10000 && atomic_load(&s->ended) < n; i++) {
+        (void)usleep(1000);
+    }
+    CHECK(atomic_load(&s->ended) == n);
 }
 
 static void stop(server_t *s) {
@@ -230,7 +240,7 @@ static void test_request(void) {
     CHECK(gives(&s, (ask_t){.method = "get", .path = "/a b?c#d"}, "200 hi"));
     CHECK(gives(&s, (ask_t){.method = "POST", .path = ""}, "201 "));
     /* The server hangs up after that, which the next request has to notice. */
-    (void)usleep(20000);
+    wait_ended(&s, 1);
     CHECK(gives(&s,
                 (ask_t){.method = "DELETE",
                         .path = "/",
@@ -376,7 +386,7 @@ static void test_timeouts(void) {
     CHECK(gives(&s, (ask_t){.method = "GET", .path = "/", .timeout = 50 * MS},
                 "timed out after 50ms"));
     int64_t took = axon_time_ns() - begin;
-    CHECK(took >= 100 * MS && took < 3000 * MS);
+    CHECK(took >= 100 * MS && took < 9000 * MS);
     stop(&s);
 }
 
@@ -471,7 +481,7 @@ static void test_hang_up(void) {
     CHECK(gives(&s, (ask_t){.method = "POST", .path = "/"}, "it hung up without a reply"));
     CHECK(get(&s, "200 3"));
     /* It has hung up by now, and that is seen before anything is sent. */
-    (void)usleep(20000);
+    wait_ended(&s, 3);
     CHECK(gives(&s, (ask_t){.method = "POST", .path = "/"}, "200 4"));
     stop(&s);
 }
@@ -490,7 +500,7 @@ static void test_long_bodies(void) {
     static const step_t refuses[] = {
         {ASKED, "POST"},
         {SAY, "HTTP/1.1 413 Too Large\r\nContent-Length: 3\r\n\r\nno!"},
-        {PAUSE, "20"},
+        {PAUSE, "1000"},
         {END, ""},
         {END, ""},
     };

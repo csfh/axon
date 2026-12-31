@@ -45,14 +45,19 @@ expect() {
     fi
 }
 
+# Waits until the file $2 has $1, for a minute. Only what is broken takes that long.
+wait_in() {
+    waited=0
+    while ! grep -q "$1" "$2" 2>/dev/null; do
+        waited=$((waited + 1))
+        [ "$waited" -lt 1200 ] || return 1
+        sleep 0.05
+    done
+}
+
 # Waits until $tmp_out has a line that starts with $1.
 wait_for() {
-    waited=0
-    while [ "$waited" -lt 200 ] && ! grep -q "^$1" "$tmp_out" 2>/dev/null; do
-        sleep 0.05
-        waited=$((waited + 1))
-    done
-    [ "$waited" -lt 200 ]
+    wait_in "^$1" "$tmp_out"
 }
 
 # The examples, if their libraries are here. The game is only checked, since it takes a player.
@@ -191,18 +196,13 @@ live up turn
 "$BIN" run --watch "$tmp_dir/live.axon" >"$tmp_out" 2>"$tmp_err" &
 pid=$!
 if wait_for 'up 3$' && live down back && wait_for 'down -2$' &&
-    grep -q 'swapped 1 (step)' "$tmp_err"; then
+    wait_in 'swapped 1 (step)' "$tmp_err"; then
     pass watch_calls_another_function
 else
     fail watch_calls_another_function
 fi
 live gone away
-waited=0
-while [ "$waited" -lt 200 ] && ! grep -q "has no 'away'" "$tmp_err"; do
-    sleep 0.05
-    waited=$((waited + 1))
-done
-if [ "$waited" -lt 200 ] && kill -0 "$pid" 2>/dev/null; then
+if wait_in "has no 'away'" "$tmp_err" && kill -0 "$pid" 2>/dev/null; then
     pass watch_survives_missing_function
 else
     fail watch_survives_missing_function

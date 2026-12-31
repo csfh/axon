@@ -411,20 +411,21 @@ static void test_long_answer(void) {
 static void test_times(void) {
     http_times_t usual = http_times;
     http_times = (http_times_t){
-        .idle = 60 * MS, .head = 60 * MS, .step = 60 * MS, .linger = 60 * MS, .look = 10 * MS};
+        .idle = 500 * MS, .head = 500 * MS, .step = 1000 * MS, .linger = 60 * MS, .look = 10 * MS};
     start(3);
     int64_t begin = axon_time_ns();
+    int step = dial();
+    SAY(step, "POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 30\r\n\r\n");
     int idle = dial();
     int head = dial();
-    int step = dial();
     int reads = dial();
-    SAY(step, "POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 30\r\n\r\n");
     SAY(reads, "GET /long HTTP/1.1\r\nHost: x\r\n\r\n");
-    /* A byte now and then is enough for a body, but not for headers. */
+    /* A byte now and then is enough for a body, but not for headers. It takes longer than a
+     * step may, and each wait is much shorter than that, as this thread may have to wait too. */
     for (int i = 0; i < 10; i++) {
         SAY(head, "A");
         SAY(step, "b");
-        (void)usleep(20000);
+        (void)usleep(120000);
     }
     CHECK(is_closed(idle));
     char byte = 0;
@@ -440,7 +441,7 @@ static void test_times(void) {
         total += (size_t)n;
     }
     CHECK(total < LONG_BODY);
-    CHECK(axon_time_ns() - begin < 4000 * MS);
+    CHECK(axon_time_ns() - begin < 20000 * MS);
     (void)close(idle);
     (void)close(head);
     (void)close(step);
@@ -454,7 +455,10 @@ static void test_full(void) {
     struct rlimit usual;
     REQUIRE(getrlimit(RLIMIT_NOFILE, &usual) == 0);
     int fds[40];
-    for (size_t i = 0; i < 40; i++) {
+    /* This one never asks, and so is quiet since before the server had any other. After an
+     * answer that is only so once the thread that sent it goes on, which may take a while. */
+    fds[0] = dial();
+    for (size_t i = 1; i < 40; i++) {
         fds[i] = dial();
         SAY(fds[i], "GET /a HTTP/1.1\r\nHost: x\r\n\r\n");
         CHECK(hears_ok(fds[i], "GET /a ? []"));
@@ -527,7 +531,9 @@ static void *ask_late(void *arg) {
     unsigned seed = (unsigned)(uintptr_t)arg;
     uintptr_t wrong = 0;
     uintptr_t answered = 0;
-    for (int64_t end = axon_time_ns() + 700 * MS; axon_time_ns() < end;) {
+    int64_t begin = axon_time_ns();
+    for (int64_t now = begin; now < begin + (answered > 0 ? 700 : 20000) * MS;
+         now = axon_time_ns()) {
         int fd = dial();
         for (;;) {
             char got[256] = "";

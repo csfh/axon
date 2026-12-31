@@ -125,6 +125,13 @@ $ pieces = (address) {
   ^ r
 }
 
+; Sends more than a line may have. The other end may close before all of it is sent.
+$ fill = (conn) {
+  & _ = {
+    conn.write(str.repeat('y', 1200000))
+  }
+}
+
 $ failures = (server) {
   $ address = server.address()
   & _ = {
@@ -160,7 +167,7 @@ $ failures = (server) {
     ; A line that never ends.
     $ long = net.connect(address)
     $ sink = server.accept()
-    + long.write(str.repeat('y', 1200000))
+    + fill(long)
     | sink.read_line() {
       $ _ {
       }
