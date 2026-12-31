@@ -1,44 +1,95 @@
 # xo
 
-xo is a small programming language with a compiler written in C23 that uses
-LLVM as its backend. The grammar has significant newlines and statements that
-start with a sigil: `$`, `#`, and `~` bindings/assignments, `?` conditionals,
-`*` loops, `|` matches, `&` effect blocks, and `+` / `-` to spawn and join
-tasks. The full grammar is in [`NORTHSTAR.md`](NORTHSTAR.md#grammar).
+xo, short for **Axon**, is a small programming language that compiles to native code. You
+write no types, and the compiler finds them. Statements start with a sign instead of a
+keyword.
 
-The compiler is written in clean-room C23 with arena allocation and LLVM-C as
-the backend. The base library, lexer, parser, checker (`xo check`: name
-resolution and per-specialization type inference into side tables keyed by AST
-node id), typed CFG IR (`xo ir`), and LLVM code generator/ORC LLJIT runner
-(`xo run`, `xo llvm`, `xo build`) are in place.
+```
+/ std/io
 
-## Architecture
+% point {
+  $ x = 0
+  $ y = 0
+}
 
-- **Dynamic feel:** no type annotations required everywhere; return types and
-  untagged integer literals are inferred.
-- **Julia-style specialization:** each function is checked and compiled on
-  first call for the concrete argument types it receives.
-- **Single LLVM-C backend:** powers both `xo run` (in-process ORC LLJIT) and
-  `xo build` (ahead-of-time object emission linked with `cc`/`lld`).
-- **Pipeline:**
-  - **Current:** `lex` → `parse` → `check` → `ir` → `region` → `verify` →
-    `cache` (per-function BLAKE3 content-addressed PIC `.o` cache with
-    `xo.h.<hex>` symbols and a tiny per-invocation glue object) → `llvmgen`
-    straight to LLVM-C (typed non-SSA CFG with lexical scope markers, region
-    inference/escape analysis, per-scope bump arenas, refcount fallback with
-    explicit `retain`/`release`, lists, ranges, `for-in`, interpolated
-    strings, pre-sizing of lists filled in loops, IR leaf inlining, and elimination of
-    bounds checks, also for rows and for indexes like `i - 1` or `(i + k) % n`, and of
-    the checks for room when appending, in range loops and in `while` loops that count
-    by one). Loops that walk down the columns of a list of lists (`m[k][j]` with `k`
-    in the inner loop) first note where the elements of each row are, if there are at
-    least 64 rows and 16 columns. That takes 8 bytes per row until the function
-    returns. Functions are compiled on all processors at once.
-  - **Later:** Erlang-style live hot swap through a function-pointer table
-    (the `xo.h.<64-hex>` symbols give each specialized function a stable
-    per-function identity to slot into that table).
+@ point {
+  $ plus = (other) {
+    ^ point{ x: .x + other.x, y: .y + other.y }
+  }
+}
 
-## Usage
+$ half = (n) [? n >= 0] {
+  ? n % 2 != 0 {
+    ! "{n} is odd"
+  }
+  ^ n / 2
+}
+
+$ p = point{ x: 1, y: 2 }.plus(point{ x: 3, y: 4 })
+io.print(p)                      ; point{ x: 4, y: 6 }
+
+* n: [4, 5] {
+  | half(n) {
+    $ h {
+      io.print("half of {n} is {h}")
+    }
+    ! problem {
+      io.print(problem)          ; 5 is odd
+    }
+  }
+}
+```
+
+- **No type annotations.** Each function is checked and compiled for the types it is called
+  with, as in Julia. Nothing is converted behind your back.
+- **Errors are values.** `!` returns one, `&` blocks stop at the first, and one that nothing
+  looks at is a compile error.
+- **Tasks** start with `+` and are joined with `-`. They cannot change each other's lists and
+  maps.
+- **Contracts** in `[ ... ]` are checked while a program runs, and `xo verify` tries to prove
+  them for every input.
+- **C libraries** work from their headers: `/ c/sqlite3`.
+- **Live code swapping:** `xo run --watch` replaces functions while the program runs, as in
+  Erlang.
+- **A standard library** with files, JSON, regular expressions, HTTP, and more.
+
+The compiler is written in C23 and uses LLVM for `xo run` and `xo build` alike. The code is
+version 0.1.0, and the language still changes.
+
+[Getting started](#getting-started) · [Commands](#commands) · [The language](#the-language) ·
+[Standard library](#standard-library) · [C libraries](#c-libraries) · [Contracts](#contracts) ·
+[How it works](#how-it-works) · [Working on xo](#working-on-xo)
+
+## Getting started
+
+You need:
+
+- Linux
+
+- A C23 compiler (GCC or Clang)
+- LLVM, with `llvm-config` on your `PATH` (developed against LLVM 23)
+- GNU Make
+- For programs that import `c/..`: libclang (package `clang`, or `libclang-dev` on Debian and
+  Ubuntu) and `pkg-config`. Nothing else needs them.
+- [`just`](https://github.com/casey/just) (optional)
+
+- For `xo verify`: [`z3`](https://github.com/Z3Prover/z3) on your `PATH`
+- For programs that use `https`: OpenSSL 3 or 4, which is loaded when a program first needs it
+
+```sh
+make                             # build/xo, and build/runtime/xo_rt.o for `xo build`
+build/xo run examples/fib.xo     # compile and run a program
+build/xo build examples/fib.xo   # make the executable ./fib
+```
+
+If `llvm-config` isn't on your `PATH`, point the build at it:
+`make LLVM_CONFIG=/path/to/llvm-config`.
+
+[`examples/`](examples/) has programs to start from: `fib.xo`, `shapes.xo`, `tasks.xo`,
+`maps.xo`, two that use C libraries in `c/`, and a port of ripgrep. How to write xo that
+looks like the rest is in [`docs/idiomatic.md`](docs/idiomatic.md).
+
+## Commands
 
 ```sh
 xo run [-p|--profile] [--json] [--no-cache] [--watch] [--mem-limit <limit>] <file> [-- <args>]
@@ -57,59 +108,62 @@ xo syntax [-o <file>]                                        # emit a TextMate g
 xo version                                                   # print the xo and LLVM versions
 ```
 
-Passing `-p` / `--profile` to `xo run` or `xo build` writes a stage-by-stage
-timing breakdown (and single-run region/RC allocation counters for `xo run`) to
-`stderr` while keeping program output on `stdout`. `xo bench` compiles once,
-runs one normal unmuted execution (muted under `--json`), warms up, and runs
-auto-calibrated (or `-n <N>`) batched iterations to report `min`, `median`,
-`mean`, `p95`, `max`, `runs/s`, compile total, and per-run allocation counters.
-`--json` emits single-line JSON (`stderr` for `-p`, `stdout` for `xo bench`).
-`xo run`, `xo bench`, and `xo build` share a Unison-style per-function compile
-cache of relocatable PIC `.o` files keyed by a canonical 32-byte BLAKE3 hash of
-each verified function's normalized `xo IR` (signature without function name,
-structural types including shape names and field names/types/order, canonical
-slots/values/blocks/scopes, region/RC placement, instruction flags, float bit
-patterns preserving NaN payloads, string literal bytes, and callee hashes) plus
-the compiler/target salt (schema version, object format version, `xo` and LLVM
-versions, target triple, CPU, features, `default<O2>`, pointer width, and
-endianness — intentionally excluding JIT/AOT mode). Source paths, comments,
-formatting, local/parameter/function names, import aliases, and unrelated
-functions are ignored.
+### Running and building
 
-Direct and mutual recursion are handled by decomposing the call graph into
-Tarjan SCCs in reverse topological order. Multi-function SCCs order their
-members deterministically by preliminary digest with bounded neighbor-rank
-refinement; every member hash includes the SCC-wide sorted external callee
-hashes and a shared SCC digest over all ordered member signatures, so editing
-any member (or an external callee of any member) invalidates the entire SCC and
-its transitive callers while unrelated and unchanged imported `std/` functions
-remain cache hits.
+`xo run` compiles a program in memory and runs it. `xo build` writes an executable to
+`./<name>`, or to `-o <out>`, which it links with `CC` (`cc` if that is not set). Both use the
+same compiler, so a program does the same either way. All commands print errors as `xo check`
+does, and exit 1 if there are any.
 
-Each cached object defines `xo.h.<64-hex>` with external linkage, calls other
-xo functions as `xo.h.<callee_hex>`, and keeps printers, formatters,
-list drop/eq helpers, and string globals internal/private so objects never
-collide at link or JIT time. A small uncached per-invocation glue object emits
-`xo.main_print`/`xo.main_bench` (JIT, only when `<main>` returns `str`, `[T]`,
-or a shape) or C `main()` (AOT).
+The statements at the top of the file are the program. Nothing is printed by itself: output
+goes through `io.print(x)` of `/ std/io`. A `^` at the top level gives the exit status: 0
+without a value, an integer as itself (its low 8 bits), and 1 for a value of another type.
 
-So that `default<O2>` can inline small functions, an object is compiled with the
-bodies of those that it calls (up to 60 instructions each and 300 in all) as
-`available_externally`: they are never emitted into it. Its hash covers theirs, so
-a change to one of them compiles its callers again, as any change to a callee does.
-Hot swap (`--watch`) leaves this out, since it can replace each function by itself.
+A program ends with a trap when an integer is divided by zero (or its type's minimum by
+`-1`), and when a list index is out of bounds. Shift counts are masked to the width of the
+number, casts from floats to integers stop at the ends of the integer type, and `!=` is true
+for NaN. Runaway recursion ends with `xo runtime: stack overflow` and status 1.
 
-Entries live at `$XO_CACHE_DIR/v23/fn/<hh>/<64-hex>.o` (default
-`$XDG_CACHE_HOME/xo` or `$HOME/.cache/xo`). Pass `--no-cache` or set
-`XO_NO_CACHE=1` to bypass the cache. `xo cache stats` reports both new `.o`
-entries and any leftover legacy `v1/*.xoc` files; `xo cache clear` deletes
-both. `xo hash <file>` prints `fn <id> <name> <64-hex>` for every specialized
-function (`<main>` for fn 0). `xo run -p` / `xo build -p` report
-`cache <H> hit, <M> miss`, and `--json` includes `"hash"` (`<main>` digest),
-`"cache_hits"`, `"cache_misses"`, and `"cache_hit"` (true when every needed
-object was a hit). Use the release binary (`build/xo`, `-O2`) rather than the
-sanitized debug binary (`build/debug/xo`) for realistic timings.
+### Changing a program while it runs
 
-`xo fmt` lays out `.xo` files the one way there is (`src/fmt/fmt.h` has the
+`xo run --watch` watches the file and the modules it imports. When you save one, it compiles
+the functions that changed and puts them in the place of the old ones. Variables keep their
+values, and a call that is still running finishes with the old code:
+
+```
+$ xo run --watch examples/hotswap.xo
+[watch] gen 0: watching 1 file(s), 4 function(s) (cache 0 hit / 4 miss, 13.3 ms)
+v1 tick=0
+v1 tick=1
+[watch] gen 1: swapped 1 (step), added 0, unchanged 3, cache 0 hit / 1 miss (8.6 ms)
+v2 tick=2
+```
+
+If the new code has an error, that is printed and the old code goes on. The code at the top
+level is already running, so a change to it needs a restart. A server made with `http.serve` can be changed this way too.
+
+### Measuring
+
+`-p` (or `--profile`) with `xo run` or `xo build` prints to `stderr` how long each stage took,
+and for `xo run` also what was allocated. `xo bench` compiles once, runs the program normally
+once, warms up, and then runs it in batches with its output muted. It reports `min`, `median`,
+`mean`, `p95`, `max`, `runs/s`, the compile time, and the allocations of one run. `-n <N>` sets
+the number of runs. `--json` prints one line of JSON, to `stderr` with `-p` and to `stdout` with
+`xo bench`, where it mutes that first run too. Use the release binary (`build/xo`) for this, not
+the one with sanitizers (`build/debug/xo`).
+
+### Memory limit
+
+`xo run` and `xo bench` stop a program that uses more than half of the available memory, as
+Linux or its cgroup reports it, with a floor of 256 MiB where there is that much. Another limit
+comes from `--mem-limit <limit>` or else `XO_MEM_LIMIT`: `512M`, `2G`, `50%`, or `0`, `off`, or
+`unlimited` for none. Executables made by `xo build` have no limit unless `XO_MEM_LIMIT` is set.
+With glibc, a program keeps memory it has freed for its next large lists: up to 256 MiB in the
+main thread, and about 64 MiB in each worker thread that had some. The limit counts only what is
+in use.
+
+### Formatting and editors
+
 rules), and prints the names of those it changed. There are no settings. It
 keeps your line breaks: it never splits a long line and never joins short ones.
 Without arguments it formats every `.xo` file in the current folder and below,
@@ -119,85 +173,67 @@ A file with a syntax error is left alone, and so is one where the result would
 not be the same program, which `xo fmt` checks before it writes.
 
 `xo syntax [-o <file>]` prints a TextMate JSON grammar (`source.xo`,
-`.tmLanguage.json`) generated directly from the compiler's lexical tables
-(`src/syntax/spec.h`) for use in VS Code, Cursor, Shiki, JetBrains TextMate
-Bundles, Sublime Text, and GitHub Linguist. Pass `-o xo.tmLanguage.json` to
-write it to a file instead of `stdout`.
 
-`xo ir` runs `lex` -> `parse` -> `check` -> `ir_lower` -> `ir_infer_regions` ->
-`ir_verify` and
-prints a deterministic text dump of the typed CFG (deduplicated string pool
-entries with unambiguous `\xHH` escapes including NUL, function headers, typed
-frame slots with owning `scope` ids and optional `region`/`rc` placement, basic
-blocks with `scope.enter` / `scope.exit` and optional `region.enter` /
-`region.exit` markers, block-local `%val` instructions, and terminators; the
-format is documented in `src/ir/ir.h`).
+`xo syntax` prints a TextMate grammar (`source.xo`) made from the tables of the lexer
+(`src/syntax/spec.h`), for VS Code, Cursor, Shiki, JetBrains, Sublime Text, and GitHub
+Linguist. `-o xo.tmLanguage.json` writes it to a file.
 
-`xo run` runs the full pipeline (`lex` -> `parse` -> `check` -> `ir` -> `region` -> `verify` -> `llvmgen`
--> `LLVMVerifyModule` -> `default<O2>` -> ORC LLJIT). There is no global scope
-and no free `print`; output goes through `/ std/io` and `io.print(x)` (which
-uses `std/io.xo` embedded via C23 `#embed` and calls the privileged
-`runtime.print_value(x)` intrinsic). Top-level `^` never auto-prints; it infers
-the process exit code: `unit` (no `^` or bare `^`) exits `0`, signed/unsigned
-integers exit with their value (low 8 bits for POSIX status), and any other
-type exits `1` (after releasing any RC-owned return value). `xo llvm` prints
-the verified LLVM IR module before optimization. `xo build` emits a C `main()`
-wrapper calling `xo.0` and returning the same inferred exit code, optimizes with
-`default<O2>`, emits a PIC native object file, and links it with `CC` (default
-`cc`) and `build/runtime/xo_rt.o` into `./<stem>` (or `-o <out>`).
+### Looking inside
 
-`xo run`, `xo run --watch`, and `xo bench` track live and peak heap bytes across
-regions, RC objects, list buffers, and scratch string builders, defaulting to a
-memory cap of 50% of available Linux/cgroup v2 RAM (floored at 256 MiB when at
-least 256 MiB is available). Pass `--mem-limit <limit>` or set `XO_MEM_LIMIT`
-(`512M`, `2G`, `50%`, or `0` / `off` / `unlimited` to disable; `--mem-limit`
-overrides `XO_MEM_LIMIT`). Executables produced by `xo build` run uncapped by
-default and honor `XO_MEM_LIMIT` when set. With glibc, a program keeps memory it
-has freed for its next large lists: up to 256 MiB in the main thread, and about
-64 MiB in each worker thread that had some. The cap counts only what is in use.
-Non-ASan builds also install a `sigaltstack` guard that reports
-`xo runtime: stack overflow` and exits `1` on runaway recursion.
-All three print diagnostics with notes exactly as `xo check` does and exit 1
-on any error. Integer division and remainder trap on zero (and signed
-`INT_MIN / -1`, `INT_MIN % -1`); shift counts are masked to `bit_width - 1`;
-float-to-int casts saturate (`llvm.fptosi.sat` / `llvm.fptoui.sat`); float
-`!=` and `!==` are unordered (`fcmp une`); out-of-bounds or negative list
-indexing (`list.get` / `list.set`) traps with `llvm.trap`.
+`xo lex`, `xo parse`, `xo check`, `xo ir`, and `xo llvm` print what each stage of the compiler
+made of a program: the tokens, the syntax tree, each function with the types found for it, the
+typed IR (the format is described in `src/ir/ir.h`), and the LLVM IR before optimization.
+`xo hash` prints the content hash of each function, by which the [cache](#compile-cache) knows
+it.
 
-`xo check` treats the file's top-level statements as an implicit `<main>`
-function and checks each function when it is first called, once per
-distinct tuple of argument types (a *specialization*). It prints every
-instance with the type of each expression it checked; the format is
-documented at the top of `src/types/check.c`. Today the checker covers
-integers (`i8`..`i64`, `ui8`..`ui64`, `byte`), floats (`f32`, `f64`), `bool`,
-literal and interpolated strings (`str`), tuples (`(T0, T1, ...)`, `.0`/`.1`
-projection, destructuring), lists (`[T]`, indexing, `[]` append, `.len`,
-structural equality), hash maps (`/ std/collections/map`), inclusive integer
-ranges (`a..b` as `for-in` iterables), `for-in` loops, `/ std/io`
-(`io.print(x)`), named shapes (`%`, `@`, `name{ ... }`, field access/assignment, methods, `.`,
-structural equality, match arms, `#` constants), anonymous `{ k: v }` objects,
-`bytes` (`b'...'`/`b"..."`), `duration` (`5s`, `10ms`, `100us`, `2m`, `1h`),
-`locator` (`p'...'`/`p"..."`), indexed-element assignment paths
-(`~ pts[i].x = v`, `~ xss[i][j] = v`, `~ pts[i].tags[] = v`), bindings,
-conditionals, loops, value/option/result/union matches, `option(T)` functions,
-`&` effect blocks (`& { ... }` and `& name = { ... }`), `+` spawn and `-` join
-tasks, and direct/method calls, with no implicit conversions. First-class `..`
-range values and list arithmetic/ordering operators are still reported as not
-supported yet.
+### Environment variables
 
-The rules it enforces:
+| Variable | Sets |
+| --- | --- |
+| `XO_CACHE_DIR` | where the cache is (`$XDG_CACHE_HOME/xo` or `$HOME/.cache/xo` if not set) |
+| `XO_NO_CACHE=1` | no cache, as with `--no-cache` |
+| `XO_MEM_LIMIT` | the memory limit, see above |
+| `XO_STD_DIR` | a folder to read the standard library from, in place of the one in the compiler |
+| `XO_RUNTIME_OBJ` | the `xo_rt.o` that `xo build` links |
+| `XO_LIBCLANG` | the libclang that reads C headers |
+| `CC` | what `xo build` links with |
+
+## The language
+
+The full grammar is in [`NORTHSTAR.md`](NORTHSTAR.md#grammar). Newlines end statements, `;`
+starts a comment, and the first sign of a line says what the line does:
+
+| Sign | Does | Sign | Does |
+| --- | --- | --- | --- |
+| `$` | binds a name for good | `^` | returns a value |
+| `~` | binds a name that can change, or changes it | `!` | returns an error |
+| `#` | binds a constant | `<` `>` | leaves a loop, or goes on with its next round |
+| `%` | makes a shape | `&` | runs a block that stops at the first error |
+| `@` | adds members to a shape | `+` | starts a task |
+| `?` `:` | if, and else | `-` | waits for a task |
+| `*` | loops | `/` | imports a module |
+| `\|` | matches a value | `\` | exports names |
+
+`|` is true and `_` is false.
+
+There are integers (`i8` to `i64`, `ui8` to `ui64`, and `byte`, which is `ui8`), floats (`f32`,
+`f64`), `bool`, `str`, `bytes`, `locator`, `duration`, lists, tuples, maps, objects, shapes,
+functions, and tasks. A function that may give nothing returns an `option(T)`, one that may
+fail a `result(Ok, Err)`, and one that returns different shapes a union of them. Not supported
+yet are ranges as values, and arithmetic and ordering with lists.
+
+### Functions
 
 - `^ value` returns. In a function, mixing valued `^ expr` with a bare `^` or
   falling off the end produces `option(T)` (or `result(option(T), Err)` when
   combined with `!`); values print as `some(v)` or `none`, match via `|` with
   both `$ v { ... }` and `: { ... }` arms, and support structural `==`/`!=`.
-  Top-level scripts remain non-option (`^` sets the process exit code: `unit`
-  -> `0`, integers -> value, anything else -> `1`, without printing).
+  At the top level, `^` sets the exit status instead.
 - A return type is inferred from the `^` values using a simple fixpoint
   pass. The first concrete `^` sets the type and every other `^` must
-  match it; untagged literals adopt that type (integers defaulting to
-  `i64` if no concrete `^` decides it). If a function's return type
-  still cannot be determined after the fixpoint settles (for example
+  match it, except that different shapes make a union. Untagged literals
+  adopt that type (integers defaulting to `i64` if no concrete `^` decides
+  it). If a function's return type still cannot be determined after the fixpoint settles (for example
   `^ f()`), it is reported once as "cannot infer" and gets an error type
   so callers do not cascade.
 - Nested functions and lambdas capture outer `$`, `~`, and parameter
@@ -212,6 +248,10 @@ The rules it enforces:
   place, as in `[f, g]`: these take arguments of one type, which is found from
   their calls, and return one type. So do the functions that a recursion wraps
   turn by turn.
+- A value of type unit cannot be bound or passed.
+
+### Names
+
 - A name is bound before it is used. Function bodies may call each other
   in any order, so recursion and mutual recursion work, but the code
   around a function sees it only from its binding on: `$ a = b()` before
@@ -226,6 +266,25 @@ The rules it enforces:
 - `#` binds a compile-time constant: a `SCREAMING_SNAKE_CASE` name and a
   value made of literals, other constants, function literals, operators,
   and casts.
+- A name that nothing uses is a compile error: a value, a function, a constant, a
+  module, a loop variable, and what a match or a tuple gives. So is a value that is
+  only ever replaced (`src/types/scope/unused.c`). Parameters may stay unused, since
+  callers decide how many there are, and what a module exports counts as used. `_`
+  stands where a name must be and nobody needs it:
+
+  ```
+  * _: 1..3 { ... }              ; three times
+  * (name, _): pairs { ... }
+  | find(x) {
+    $ _ { ... }                  ; there is one, whichever it is
+    : { ... }
+  }
+  & _ = { ... }                  ; stops at an error, and the program goes on
+  - _ = task                     ; waits, and ignores what it gives
+  ```
+
+### Numbers and durations
+
 - An untagged literal adopts the type of the other operand, the matched
   value, the `~` target, or the return type, and must fit it: with `n` an
   `i8`, `n + 1` is fine and `n + 200` is not. A minus directly on the literal
@@ -236,7 +295,80 @@ The rules it enforces:
   a decimal point never becomes an integer. Variables adopt nothing, two
   explicit widths never mix, and a width tag carries the sign (`<i32> -32`,
   not `-<i32> 32`).
-- A value of type unit cannot be bound or passed.
+- `duration` (`us`, `ms`, `s`, `m`, `h`, e.g. `100us`, `5010ms`, `5s`, `2m`,
+  `1h`, `0x10s`) is an `i64` nanosecond count supporting `+`, `-`, unary `-`,
+  equality, ordering, `match`, `#` constants, map keys, and shape fields,
+  printing with the largest exact unit (`0s`, `5010ms`, `5s`, `2m`, `1h`, or
+  `ns` with a leading `-` when negative). Durations never mix with integers.
+
+### Text and bytes
+
+- Strings (`str`) are immutable `{ ptr, i64 len, ptr owner }` UTF-8 fat slices,
+  where `len` is the byte length. `owner` is `NULL` for static constant-pool
+  literals and region-allocated strings, and points to an `xo_rc_alloc` payload
+  for RC-allocated strings (and slices sharing an RC source), so
+  `xo_rc_retain`/`xo_rc_release` are no-ops on `NULL`. Pure `'...'` strings
+  keep raw bytes and never interpolate; rich `"..."` strings decode `\n`, `\t`,
+  `\r`, `\\`, `\"`, `\{`, `\}`, and `\xHH`/`\XHH`, and split unescaped `{expr}`
+  holes in a later pass. Hole expressions may be any printable type (integers,
+  floats, `bool`, `str`, shapes, lists, tuples, maps) and format identically to
+  `io.print(x)`. A float is written with the fewest digits that read back as the same float
+  (`0.1`, `0.3333333333333333`, `1e+23`), a whole one in full up to 17 digits, or 9 for `f32`.
+  Strings support `==`, `!=`, `===`, `!==` (byte-wise via
+  `xo_str_eq`), unsigned byte-wise lexicographic `<`, `<=`, `>`, `>=` (via
+  `xo_str_cmp`), `+` concatenation on two `str` values (no implicit
+  conversion; a sum of several, also with interpolated ones, is built as one
+  string, and one that grows as in `~ s = s + x` is continued in place, so that
+  takes time for `x` only), `s.len` (`i64`), bounds-checked byte indexing `s[i]` (`ui8` /
+  `byte`, trapping on negative or out-of-range indices; `~ s[i] = v` is
+  rejected because strings are immutable), `* b: s { ... }` byte iteration,
+  `match` with `:` default, `#` constants (literals only), and shape fields.
+- `bytes` (`b'...'` pure, `b"..."` rich with escapes and `{expr}`
+  interpolation) and `locator` (`p'...'` pure, `p"..."` rich) share the
+  `{ ptr, i64 len, ptr owner }` fat-slice representation and region/RC rules of
+  `str`. Both support `.len`, byte-wise `==`/`!=`/`===`/`!==`, unsigned
+  byte-wise `<`/`<=`/`>`/`>=`, `match`, `#` constants, map keys, and shape
+  fields, printing as `b"..."` and `p"..."` with `"`, `\`, and non-printable
+  bytes escaped as `\xHH`. `bytes` additionally supports `+` concatenation,
+  bounds-checked byte indexing `b[i] -> ui8` (immutable), and `* x: b` byte
+  iteration. Neither converts implicitly to or from `str`.
+
+### Lists, tuples, and loops
+
+- Lists (`[T]`) are primitive reference-semantic heap objects (`xo_list_t`:
+  `{ data, len, cap, owner, region }`). Binding, assignment, passing,
+  returning, and storing in a shape field copy the reference; copying a shape
+  that holds a list shares that list. Because lists are primitive, binding a
+  list with `$` makes both the binding and its elements immutable (`~ xs[i] = v`
+  and `~ xs[] = v` require `~` or a parameter). Empty `[]` adopts its element
+  type from context (other operand, `~` target, return type, shape field, or
+  outer list literal), and `~ xs = []` from the value that is appended to it
+  first (`~ xs[] = v`). `xs.len` returns `i64`. `xs[i]` and `~ xs[i] = v` check
+  bounds as unsigned against `len` and trap on negative or out-of-range
+  indices; `~ xs[] = v` appends, growing capacity `0 -> 4 -> x2` from the
+  list's owning region (or `realloc`/aligned alloc for RC lists).
+  `~ obj.f[] = v` and `~ .f[i] = v` follow the normal field-write mutability
+  rules. Lists support structural `==`/`!=`/`===`/`!==`, including lists of
+  comparable shapes.
+- Tuples (`(T0, T1, ...)`) are immutable stack value types of two or more
+  elements (no trailing comma; single `(expr)` remains grouping). Elements are
+  projected by 0-based index (`t.0`, `t.1`, nested `t.0.1`) or destructured via
+  `$ (a, b) = expr`, `~ (a, b) = expr` (declaring new mutable bindings or
+  reassigning existing `~`/parameter bindings), and `* (k, v): xs { ... }`,
+  with `_` discard and nested patterns (`#` constant destructuring is rejected).
+  Tuples print/interpolate as `(e0, e1)` (with strings quoted), support
+  element-wise structural `==`/`!=`/`===`/`!==`, and may be used as map keys
+  when all element types are valid map keys.
+- Inclusive integer ranges (`a..b`) are valid only as `for-in` iterables;
+  descending ranges iterate zero times, and iteration guards against overflow
+  at the integer type's maximum (`cur < end` before incrementing).
+- `for-in` (`* x: iterable { ... }`) binds `x` immutably in the loop body
+  scope (no shadowing). Over a list, length is re-read on each check so appends
+  during the loop are visible. `<`, `>`, and `^` exit the body scope (and its
+  per-iteration region) cleanly.
+
+### Shapes and objects
+
 - Named shapes (`% name { ... }`) are file-scope stack value types (copied on
   binding, assignment, argument passing, and return; no heap allocation). `@`
   blocks add members in any order relative to `%`. A shape body holds
@@ -286,300 +418,9 @@ The rules it enforces:
   empty), and every field is mutable (`~`). They support field access/writes,
   structural equality, match value arms, and `#` constants, and have no methods
   or invariants.
-- `bytes` (`b'...'` pure, `b"..."` rich with escapes and `{expr}`
-  interpolation) and `locator` (`p'...'` pure, `p"..."` rich) share the
-  `{ ptr, i64 len, ptr owner }` fat-slice representation and region/RC rules of
-  `str`. Both support `.len`, byte-wise `==`/`!=`/`===`/`!==`, unsigned
-  byte-wise `<`/`<=`/`>`/`>=`, `match`, `#` constants, map keys, and shape
-  fields, printing as `b"..."` and `p"..."` with `"`, `\`, and non-printable
-  bytes escaped as `\xHH`. `bytes` additionally supports `+` concatenation,
-  bounds-checked byte indexing `b[i] -> ui8` (immutable), and `* x: b` byte
-  iteration. Neither converts implicitly to or from `str`.
-- `duration` (`us`, `ms`, `s`, `m`, `h`, e.g. `100us`, `5010ms`, `5s`, `2m`,
-  `1h`, `0x10s`) is an `i64` nanosecond count supporting `+`, `-`, unary `-`,
-  equality, ordering, `match`, `#` constants, map keys, and shape fields,
-  printing with the largest exact unit (`0s`, `5010ms`, `5s`, `2m`, `1h`, or
-  `ns` with a leading `-` when negative). Durations never mix with integers.
-- Strings (`str`) are immutable `{ ptr, i64 len, ptr owner }` UTF-8 fat slices,
-  where `len` is the byte length. `owner` is `NULL` for static constant-pool
-  literals and region-allocated strings, and points to an `xo_rc_alloc` payload
-  for RC-allocated strings (and slices sharing an RC source), so
-  `xo_rc_retain`/`xo_rc_release` are no-ops on `NULL`. Pure `'...'` strings
-  keep raw bytes and never interpolate; rich `"..."` strings decode `\n`, `\t`,
-  `\r`, `\\`, `\"`, `\{`, `\}`, and `\xHH`/`\XHH`, and split unescaped `{expr}`
-  holes in a later pass. Hole expressions may be any printable type (integers,
-  floats, `bool`, `str`, shapes, lists, tuples, maps) and format identically to
-  `io.print(x)`. A float is written with the fewest digits that read back as the same float
-  (`0.1`, `0.3333333333333333`, `1e+23`), a whole one in full up to 17 digits, or 9 for `f32`.
-  Strings support `==`, `!=`, `===`, `!==` (byte-wise via
-  `xo_str_eq`), unsigned byte-wise lexicographic `<`, `<=`, `>`, `>=` (via
-  `xo_str_cmp`), `+` concatenation on two `str` values (no implicit
-  conversion; a sum of several, also with interpolated ones, is built as one
-  string, and one that grows as in `~ s = s + x` is continued in place, so that
-  takes time for `x` only), `s.len` (`i64`), bounds-checked byte indexing `s[i]` (`ui8` /
-  `byte`, trapping on negative or out-of-range indices; `~ s[i] = v` is
-  rejected because strings are immutable), `* b: s { ... }` byte iteration,
-  `match` with `:` default, `#` constants (literals only), and shape fields.
-- Lists (`[T]`) are primitive reference-semantic heap objects (`xo_list_t`:
-  `{ data, len, cap, owner, region }`). Binding, assignment, passing,
-  returning, and storing in a shape field copy the reference; copying a shape
-  that holds a list shares that list. Because lists are primitive, binding a
-  list with `$` makes both the binding and its elements immutable (`~ xs[i] = v`
-  and `~ xs[] = v` require `~` or a parameter). Empty `[]` adopts its element
-  type from context (other operand, `~` target, return type, shape field, or
-  outer list literal), and `~ xs = []` from the value that is appended to it
-  first (`~ xs[] = v`). `xs.len` returns `i64`. `xs[i]` and `~ xs[i] = v` check
-  bounds as unsigned against `len` and trap on negative or out-of-range
-  indices; `~ xs[] = v` appends, growing capacity `0 -> 4 -> x2` from the
-  list's owning region (or `realloc`/aligned alloc for RC lists).
-  `~ obj.f[] = v` and `~ .f[i] = v` follow the normal field-write mutability
-  rules. Lists support structural `==`/`!=`/`===`/`!==`, including lists of
-  comparable shapes.
-- Tuples (`(T0, T1, ...)`) are immutable stack value types of two or more
-  elements (no trailing comma; single `(expr)` remains grouping). Elements are
-  projected by 0-based index (`t.0`, `t.1`, nested `t.0.1`) or destructured via
-  `$ (a, b) = expr`, `~ (a, b) = expr` (declaring new mutable bindings or
-  reassigning existing `~`/parameter bindings), and `* (k, v): xs { ... }`,
-  with `_` discard and nested patterns (`#` constant destructuring is rejected).
-  Tuples print/interpolate as `(e0, e1)` (with strings quoted), support
-  element-wise structural `==`/`!=`/`===`/`!==`, and may be used as map keys
-  when all element types are valid map keys.
-- Hash maps (`/ std/collections/map`) are standard-library reference-semantic
-  heap objects (`xo_map_t`: compact insertion-ordered entry table plus a
-  power-of-two open-addressed index table hashed by kind and value;
-  there is no map-literal syntax, keeping `{ k: v }` reserved for objects). The
-  compiler makes the code that finds, puts, and removes entries for each map type
-  (`src/llvmgen/emit/map_table.c`); the runtime makes room.
-  Because maps are standard-library types rather than primitive types, `$ m`
-  only prevents reassigning `m` itself (`~ m = other` requires `~ m`), and
-  mutating methods (`put`, `remove`, `seed`) are allowed through `$`.
-  `$ m = map.make()` specializes per call site from key/value operations in the checker's fixpoint
-  pass (an untouched empty map settles to `map(i64, i64)`), and
-  `map.from_indexed(xs)` keys a list by `i64` index. Valid keys are integers,
-  `bool`, `str`, tuples of valid keys, and unions of valid keys (mixed keys such
-  as `1` and `'1'` on one map widen `K` automatically and stay distinct).
-  Methods: `m.put(k, v)` (fluent, returns `m`), `m.get(k)` -> `option(V)`,
-  `m.remove(k)` -> `option(V)`, `m.has(k)` -> `bool`, `m.len()` -> `i64`,
-  `m.is_empty()` -> `bool`, `m.seed(k0, k1)` -> `result(map(K, V), str)`
-  (`ok(m)` when empty, `err("cannot reseed non-empty map")` otherwise; see below),
-  `m.keys()` -> `[K]`, `m.values()` -> `[V]`, `m.entries()` / `m.to_list()` ->
-  `[(K, V)]`, `m.hash_key(k)` -> `ui64`, and `m.bucket_index(k)` -> `i64`.
-  Maps allocate in the enclosing region when non-escaping without RC elements
-  and promote to RC otherwise, print/interpolate in deterministic insertion
-  order (`map{}` / `map{ "a": 1, "b": 2 }`), and support order-independent
-  structural `==`/`!=`/`===`/`!==` when `V` is comparable.
-  Keys are hashed with a few multiplications (after wyhash), which is fast, but
-  lets anyone who picks the keys pick ones that collide and make the map slow. A
-  map that stores keys from strangers should call `m.seed(k0, k1)` first, in a `&` block, with
-  secret random numbers: from then on it uses SipHash-2-4 with those, which is
-  slower. Only `hash_key` and `bucket_index` give other values for it.
-- Inclusive integer ranges (`a..b`) are valid only as `for-in` iterables;
-  descending ranges iterate zero times, and iteration guards against overflow
-  at the integer type's maximum (`cur < end` before incrementing).
-- `for-in` (`* x: iterable { ... }`) binds `x` immutably in the loop body
-  scope (no shadowing). Over a list, length is re-read on each check so appends
-  during the loop are visible. `<`, `>`, and `^` exit the body scope (and its
-  per-iteration region) cleanly.
-- Heap lifetime and RC ownership: non-escaping lists and interpolated strings
-  live in the innermost enclosing scope's `xo_region_t` bump arena and are
-  freed in bulk on `region.exit`. Values that escape (returned, stored into
-  an outer scope or across a loop, passed to an escaping parameter, or
-  containers receiving RC-capable elements) promote to `xo_rc_alloc`. For
-  values that may be RC-owned, the compiler inserts explicit `retain`,
-  `release`, `release.slot`, and `clear.slot` IR instructions
-  (`src/ir/rc/rc.c`): producers yield 1 owned ref, and what is read from a
-  slot, field, or list is only borrowed until something keeps it. The last read
-  of a slot moves its ref out and clears the slot, returns transfer ownership to
-  the caller, overwrites release the old value, and scope exits release owned
-  RC slots (zeroed on entry and on release to prevent double-frees). Counts are
-  updated atomically only while threads of tasks run (`xo_rt_rc_mode`), so a program
-  without tasks does not pay for them. Memory for
-  these values comes from `runtime/xo_heap.c`, where each thread keeps what it
-  frees, since tasks often free what another thread allocated.
-- Modules (`/` import, `\` export): each import binds its last path segment
-  (`/ std/io` binds `io`, `/ ./math` binds `math`). Relative imports resolve to
-  `<path>.xo` or a directory module (sorted `*.xo` files with unioned exports).
-  Private names stay module-local; only `\ name` / `\ a, b` exports are visible
-  via `mod.name` (or `mod.shape{ ... }`). Standard library modules (`std/io`,
-  `std/str`, `std/list`, `std/collection`, `std/os`, `std/fs`, `std/time`, `std/math`, `std/json`, `std/net`, `std/http`, `std/sync`, `std/c`, `std/regex`, `std/collections/map`) are versioned with the compiler
-  and embedded via C23 `#embed` (override with `XO_STD_DIR`). `std/str` exports
-  `from`, `len`, `is_empty`, `cat`, `contains`, `starts_with`, `ends_with`,
-  `get`, `slice`, `trim`, `to_lower`, `to_upper`, `split`, `replace`, `join`,
-  `repeat`, `parse_int`, `parse_float`, `find`, `find_byte`, `find_last_byte`, `count_byte`, `cut`,
-  `of_byte`, and `decode`. All but `from` take text only, no lists.
-  What searches, cuts, or joins (`len`, `is_empty`, `cat`, `contains`, `starts_with`,
-  `ends_with`, `get`, `slice`, `trim`, `split`, `replace`, `join`, `find`, `find_byte`,
-  `find_last_byte`, `count_byte`, `cut`) takes `str` or `bytes`, but not both at once, and
-  gives what it got. The others are for `str`. A byte (for `find_byte`, `find_last_byte`,
-  `count_byte`, and `of_byte`) is a `ui8`, as `s[i]` gives it, or a plain number up to 255.
-  A `slice` of a `str` may not cut a character in
-  two, one of `bytes` may start and end anywhere. Contracts may call `contains`,
-  `starts_with`, `ends_with`, `find`, `cut`, and `trim`.
-  `std/list` exports `len`, `is_empty`, `get`, `contains`, and `sort` for lists
-  of any element type. They leave the list they are given as it is.
-  `std/collection` has the rest, as methods that can be chained:
-  `collection.from(xs)` wraps a list in a collection with `len`, `is_empty`,
-  `get`, `first`, `last`, `contains`, `map`, `filter`, `reduce`, `sort`,
-  `sort_by`, and `reverse`, and `.items` is the list
-  inside. `sort` orders everything that `==` compares: tuples and shapes by the
-  first field that differs, lists by the first element that does, `_` before `|`,
-  `none` before any value, and NaN last (`src/llvmgen/order.c`). It sorts numbers
-  and durations with a radix sort in the runtime (`runtime/xo_sort.c`), and
-  everything else, like `sort_by`, with a merge sort. Both sorts are
-  stable, and `get` returns an option instead of trapping. An argument that does
-  not fit is reported at the call (`src/types/check/stdlist.c`):
 
-  ```
-  $ pairs = [(2, 'b'), (1, 'a')]
-  list.sort(pairs)               ; [(1, "a"), (2, "b")]
-  collection.from([5, 3, 8]).filter((x) {
-    ^ x > 4
-  }).sort_by((a, b) {
-    ^ a > b                      ; whether a must come before b
-  }).map((x) {
-    ^ "#{x}"
-  }).items                       ; ["#8", "#5"]
-  collection.from([1, 2, 3]).reduce(0, (acc, x) {   ; 6
-    ^ acc + x
-  })
-  ```
+### Errors and effect blocks
 
-  `std/io` also writes without a newline (`write`, `write_range`), writes to
-  stderr (`eprint`), reads stdin (`read`, `read_lines`), and collects what a task
-  writes (`hold`, `held`); `std/os` has `args`,
-  `env`, `run`, and `limit_threads`; `std/fs` has `read`, `read_upto`, `map`, `list`, `kind`,
-  `stat`, and `real`, and changes files with `write`, `append`, `make_dir`, `rename`,
-  `copy`, `remove`, and `remove_all`; failures are `result` errors.
-  `std/json` has `parse`, `write`, and `pretty`. What `parse` returns is read with
-  `get`, `at`, `str`, `int`, `float`, `bool`, `items`, `fields`, `has`, `len`, and
-  `kind`; `get` and `at` never fail, and a field that is missing is an error where
-  a value is taken out. `write` takes any value without functions, tasks, results,
-  and `bytes` in it: shapes, objects, and maps with `str` keys become objects, `none`
-  becomes `null`, and a duration becomes a string:
-
-  ```
-  & user = {
-    $ v = json.parse(text)
-    $ name = v.get("name").str()
-    $ city = v.get("address").get("city").str()   ; err("'address' is missing")
-    ^ { name: name, city: city }
-  }
-  json.write({ name: "Ann", tags: ["a", "b"] })   ; {"name":"Ann","tags":["a","b"]}
-  ```
-
-  The compiler makes the code that writes a type, as it does for `io.print`
-  (`src/llvmgen/print/fmt.c`), and the parser is in `runtime/json/`.
-  `std/net` has TCP connections: `connect` gives one, and `listen` a server whose
-  `accept` waits for the next. A connection has `read`, `read_line`, `write`,
-  `timeout`, `address`, and `close`, and closes by itself when nothing uses it
-  anymore. Reading gives an option that is `none` when the other side has finished,
-  which ends an `&` block:
-
-  ```
-  $ echo = (conn) {
-    & {
-      * {
-        $ line = conn.read_line()
-        conn.write("you said {line}\n")
-      }
-    }
-  }
-  & {
-    $ server = net.listen("localhost:9000")
-    * {
-      $ conn = server.accept()
-      + echo(conn)
-    }
-  }
-  ```
-
-  Waiting blocks a thread, so at most as many tasks as there are threads can wait
-  for connections at once (`runtime/net/`).
-  `std/http` asks web servers. `get` and `post` give a reply with `status`, `body`,
-  and `header(name)`; `request` makes one step by step, with `header`, `query`,
-  `body`, `timeout`, and `send`:
-
-  ```
-  & name = {
-    $ r = http.get("https://api.example.com/users/1")
-    $ v = json.parse(r.body)
-    $ name = v.get("name").str()
-    ^ name
-  }
-  $ asking = http.request("POST", "https://api.example.com/users").timeout(5s)
-  $ typed = asking.header("Content-Type", "application/json")
-  io.print(typed.body(json.write({ name: "Ann" })).send())
-  ```
-
-  A status such as 404 is a normal reply, and an `err` means that there was none. A
-  request gives up after 30 seconds unless it says otherwise. GET and HEAD go where a
-  page was moved to, up to 10 times, and leave `Authorization` and `Cookie` out when
-  that is another server. Connections are kept for the next request
-  (`runtime/http/client.c`). For `https` the runtime loads the OpenSSL of the computer
-  (version 3 or 4) when a program first needs it, and always checks the certificate;
-  `SSL_CERT_FILE` names other authorities to trust (`runtime/http/tls.c`).
-
-  `http.serve` answers requests with what a function returns for each. A request has
-  `method`, `path`, `query(name)`, `header(name)`, and `body`:
-
-  ```
-  & {
-    http.serve("localhost:8080", (req) {
-      ? req.path == "/hello" {
-        ^ http.json({ hello: "world" })
-      }
-      ? req.path == "/" {
-        ^ http.reply(200, "<h1>Hello</h1>").header("Content-Type", "text/html")
-      }
-      ^ http.reply(404, "not found")
-    })
-  }
-  ```
-
-  It only returns when it cannot listen, and the `&` block then ends the program with the
-  reason. Each request runs in a task, which starts when all of it has arrived: some threads
-  watch all connections together, and the one that gets a request answers it
-  (`runtime/http/server.c`), so clients that are slow or silent take none from the others.
-  There are as many of these as other tasks have (up to 16), and so many requests are
-  answered at once; more wait. `path` has `%20` and the like replaced, and never has `..` in
-  it. A body can have 10 MB and all headers 64 KB; connections are closed after 60 seconds
-  without a request. `xo run --watch` swaps the code of a server while it runs. It speaks
-  HTTP/1.1 without encryption, for which it needs a server such as Caddy in front.
-  `std/sync` holds what several tasks change, such as what a server counts. `sync.from(value)`
-  makes a sync value from a list, map, number, text, or shape. `use(f)` runs `f` on what is
-  inside while other tasks wait for their turn, and returns what `f` returns; `change(f)`
-  puts what `f` returns inside; and `get()` returns a copy:
-
-  ```
-  $ visits = sync.from(0)
-  $ paths = sync.from([""])
-  & {
-    http.serve("localhost:8080", (req) {
-      $ visit = visits.change((n) {
-        ^ n + 1
-      })
-      paths.use((xs) {
-        ~ xs[] = req.path
-      })
-      ^ http.reply(200, "visit {visit}, paths: {paths.get()}")
-    })
-  }
-  ```
-
-  Lists and maps are copied on their way in and out, so nothing outside can still change
-  what is inside (`src/ir/tasks/sync.c`). A turn cannot start a task, wait for one, or use a
-  sync value, because tasks could then wait for each other forever: that is a compile error,
-  or ends the program where the compiler cannot see it (`runtime/xo_sync.c`).
-  `std/regex` has
-  `compile`, `has`, `find`, `find_all`, `lines`, `replace`, and more on top of
-  the engine in `runtime/regex/`, in the syntax of Perl. These are rows of one
-  table of runtime calls
-  (`src/types/rtcall.c`) that share one IR instruction. `std/math` has `min`,
-  `max`, `clamp`, `abs`, and `sign` for numbers of any type, and for floats rounding,
-  roots, powers, logarithms, and angles; those are another instruction, with the
-  table in `src/types/mathfn.c`. `/ runtime` is restricted to
-  embedded `std/` sources. There is no free `print`; import `/ std/io` and call
-  `io.print(x)`.
 - `&` effect blocks (`& { ... }` and `& name = { ... }`) create a nested scope
   that auto-unwraps calls and method calls of type `result(Ok, Err)`,
   `option(T)`, and `result(option(T), Err)` in `$` bindings, `~` assignments,
@@ -596,22 +437,6 @@ The rules it enforces:
   the enclosing function, or to stderr with exit status 1 at the top level.
   It has nobody to give a value to, so `^ x` in it is a compile error, and `^`
   alone ends it.
-- A name that nothing uses is a compile error: a value, a function, a constant, a
-  module, a loop variable, and what a match or a tuple gives. So is a value that is
-  only ever replaced (`src/types/scope/unused.c`). Parameters may stay unused, since
-  callers decide how many there are, and what a module exports counts as used. `_`
-  stands where a name must be and nobody needs it:
-
-  ```
-  * _: 1..3 { ... }              ; three times
-  * (name, _): pairs { ... }
-  | find(x) {
-    $ _ { ... }                  ; there is one, whichever it is
-    : { ... }
-  }
-  & _ = { ... }                  ; stops at an error, and the program goes on
-  - _ = task                     ; waits, and ignores what it gives
-  ```
 - An error that nothing looks at is a compile error: a call that can fail cannot
   be a statement on its own outside an effect block. `$ _ = f()` ignores what
   `f` gives, whatever it is. In an effect block it still stops at an error, as
@@ -623,6 +448,9 @@ The rules it enforces:
   & { fs.remove("old.tmp") }    ; an error ends the program, or the function around it
   $ _ = fs.remove("old.tmp")    ; fine if it was not there
   ```
+
+### Tasks
+
 - `+` spawn and `-` join tasks run concurrently on a lazy pthread worker pool
   (`min(online CPUs, 16)`, bounded queue with inline helping to avoid deadlock):
   - Spawn forms: `+ name = { ... }`, `+ name = () { ... }`,
@@ -642,6 +470,9 @@ The rules it enforces:
     ```
     $ add = (xs, x) {
       ~ xs[] = x
+    }
+    $ first = (xs) {
+      ^ xs[0]
     }
     ~ xs = [1, 2]
     + h = first(xs)
@@ -672,6 +503,9 @@ The rules it enforces:
     failed. Before process exit, the runtime waits for all remaining tasks; if
     any detached task failed and the exit code would otherwise be 0, each
     failure is printed to stderr in completion order and the process exits 1.
+
+### Compile errors
+
 - Code that can never run is an error: anything after a `^`, a `!`, a `<`
   or a `>` in the same block, after an if / else chain or a match none of
   whose branches reaches its end, or after a `*` loop with no condition
@@ -691,6 +525,286 @@ Calls with the same argument types share one instance, so the note names
 the first of them. A chain of more than 8 calls shows the first 7 and the
 outermost, and says how many it leaves out. Errors reported by the resolve
 pass (such as unreachable code) have no notes.
+
+### Modules
+
+`/` imports a module and binds the last part of its path: `/ std/io` binds `io`, and `/ ./math`
+binds `math`. A path that starts with `.` is a file next to this one, `<path>.xo`, or a folder,
+whose `.xo` files then make one module together. Only the names that a module exports with
+`\ name` or `\ a, b` can be seen from outside, as `mod.name` or `mod.shape{ ... }`. `/ runtime` is for the standard library alone.
+
+## Standard library
+
+The modules come with the compiler and are built into it.
+
+| Module | For |
+| --- | --- |
+| [`std/io`](#stdio-stdos-stdfs-and-stdtime) | printing, and reading stdin |
+| [`std/os`](#stdio-stdos-stdfs-and-stdtime) | arguments, environment, other programs |
+| [`std/fs`](#stdio-stdos-stdfs-and-stdtime) | files and folders |
+| [`std/time`](#stdio-stdos-stdfs-and-stdtime) | the clock, and sleeping |
+| [`std/str`](#stdstr) | text and bytes |
+| [`std/list`](#stdlist-and-stdcollection), [`std/collection`](#stdlist-and-stdcollection) | lists, and methods on them that can be chained |
+| [`std/collections/map`](#stdcollectionsmap) | hash maps |
+| [`std/math`](#stdmath) | math functions |
+| [`std/json`](#stdjson) | reading and writing JSON |
+| [`std/regex`](#stdregex) | regular expressions |
+| [`std/net`](#stdnet) | TCP connections |
+| [`std/http`](#stdhttp) | asking web servers, and being one |
+| [`std/sync`](#stdsync) | what several tasks change |
+| [`std/c`](#c-libraries) | what C headers do not tell |
+
+What can fail gives a `result`, so its error has to be looked at.
+
+### `std/io`, `std/os`, `std/fs`, and `std/time`
+
+- `std/io`: `print` writes any value and a newline, `write` and `write_range` text without one,
+  and `eprint` to stderr. `read` and `read_lines` read stdin. `hold` and `held` collect what a
+  task writes. `is_stdin_tty` and `is_stdout_tty` tell whether a terminal is there.
+- `std/os`: `args`, `env`, `run` (another program), and `limit_threads`.
+- `std/fs`: `read`, `read_upto`, `map`, `list`, `kind`, `stat`, and `real` look at files, and
+  `write`, `append`, `make_dir`, `rename`, `copy`, `remove`, and `remove_all` change them.
+- `std/time`: `now_ms`, `now_ns`, and `sleep_ms`.
+
+### `std/str`
+
+`from`, `len`, `is_empty`, `cat`, `contains`, `starts_with`, `ends_with`, `get`, `slice`,
+`trim`, `to_lower`, `to_upper`, `split`, `replace`, `join`, `repeat`, `parse_int`,
+`parse_float`, `find`, `find_byte`, `find_last_byte`, `count_byte`, `cut`, `of_byte`, and
+`decode`. All but `from` take text only, no lists.
+
+What searches, cuts, or joins (`len`, `is_empty`, `cat`, `contains`, `starts_with`,
+`ends_with`, `get`, `slice`, `trim`, `split`, `replace`, `join`, `find`, `find_byte`,
+`find_last_byte`, `count_byte`, `cut`) takes `str` or `bytes`, but not both at once, and
+gives what it got. The others are for `str`. A byte (for `find_byte`, `find_last_byte`,
+`count_byte`, and `of_byte`) is a `ui8`, as `s[i]` gives it, or a plain number up to 255.
+A `slice` of a `str` may not cut a character in
+two, one of `bytes` may start and end anywhere. Contracts may call `contains`,
+`starts_with`, `ends_with`, `find`, `cut`, and `trim`.
+
+### `std/list` and `std/collection`
+
+`std/list` exports `len`, `is_empty`, `get`, `contains`, and `sort` for lists
+of any element type. They leave the list they are given as it is.
+
+`std/collection` has the rest, as methods that can be chained.
+`collection.from(xs)` wraps a list in a collection with `len`, `is_empty`,
+`get`, `first`, `last`, `contains`, `map`, `filter`, `reduce`, `sort`,
+`sort_by`, and `reverse`, and `.items` is the list
+inside. `sort` orders everything that `==` compares: tuples and shapes by the
+first field that differs, lists by the first element that does, `_` before `|`,
+`none` before any value, and NaN last (`src/llvmgen/order.c`). It sorts numbers
+and durations with a radix sort in the runtime (`runtime/xo_sort.c`), and
+everything else, like `sort_by`, with a merge sort. Both sorts are
+stable, and `get` returns an option instead of trapping. An argument that does
+not fit is reported at the call (`src/types/check/stdlist.c`):
+
+```
+$ pairs = [(2, 'b'), (1, 'a')]
+list.sort(pairs)               ; [(1, "a"), (2, "b")]
+collection.from([5, 3, 8]).filter((x) {
+  ^ x > 4
+}).sort_by((a, b) {
+  ^ a > b                      ; whether a must come before b
+}).map((x) {
+  ^ "#{x}"
+}).items                       ; ["#8", "#5"]
+collection.from([1, 2, 3]).reduce(0, (acc, x) {   ; 6
+  ^ acc + x
+})
+```
+
+### `std/collections/map`
+
+Hash maps (`/ std/collections/map`) are standard-library reference-semantic
+heap objects (`xo_map_t`: compact insertion-ordered entry table plus a
+power-of-two open-addressed index table hashed by kind and value;
+there is no map-literal syntax, keeping `{ k: v }` reserved for objects). The
+compiler makes the code that finds, puts, and removes entries for each map type
+(`src/llvmgen/emit/map_table.c`); the runtime makes room.
+Because maps are standard-library types rather than primitive types, `$ m`
+only prevents reassigning `m` itself (`~ m = other` requires `~ m`), and
+mutating methods (`put`, `remove`, `seed`) are allowed through `$`.
+`$ m = map.make()` specializes per call site from key/value operations in the checker's fixpoint
+pass (an untouched empty map settles to `map(i64, i64)`), and
+`map.from_indexed(xs)` keys a list by `i64` index. Valid keys are integers,
+`bool`, `str`, `bytes`, `locator`, `duration`, tuples of valid keys, and unions of
+valid keys (mixed keys such as `1` and `'1'` on one map widen `K` automatically and stay distinct).
+Methods: `m.put(k, v)` (fluent, returns `m`), `m.get(k)` -> `option(V)`,
+`m.remove(k)` -> `option(V)`, `m.has(k)` -> `bool`, `m.len()` -> `i64`,
+`m.is_empty()` -> `bool`, `m.seed(k0, k1)` -> `result(map(K, V), str)`
+(`ok(m)` when empty, `err("cannot reseed non-empty map")` otherwise; see below),
+`m.keys()` -> `[K]`, `m.values()` -> `[V]`, `m.entries()` / `m.to_list()` ->
+`[(K, V)]`, `m.hash_key(k)` -> `ui64`, and `m.bucket_index(k)` -> `i64`.
+Maps allocate in the enclosing region when non-escaping without RC elements
+and promote to RC otherwise, print/interpolate in deterministic insertion
+order (`map{}` / `map{ "a": 1, "b": 2 }`), and support order-independent
+structural `==`/`!=`/`===`/`!==` when `V` is comparable.
+Keys are hashed with a few multiplications (after wyhash), which is fast, but
+lets anyone who picks the keys pick ones that collide and make the map slow. A
+map that stores keys from strangers should call `m.seed(k0, k1)` first, in a `&` block, with
+secret random numbers: from then on it uses SipHash-2-4 with those, which is
+slower. Only `hash_key` and `bucket_index` give other values for it.
+
+### `std/math`
+
+`min`, `max`, `clamp`, `abs`, and `sign` for numbers of any type. For floats, `floor`, `ceil`,
+`round`, `trunc`, `sqrt`, `cbrt`, `pow`, `exp`, `log`, `log2`, `log10`, `hypot`, `sin`, `cos`,
+`tan`, `asin`, `acos`, `atan`, `atan2`, `rem`, and `is_nan`, and the constants `PI`, `E`, `INF`,
+and `NAN`.
+
+### `std/json`
+
+`parse`, `write`, and `pretty`. What `parse` returns is read with
+`get`, `at`, `str`, `int`, `float`, `bool`, `items`, `fields`, `has`, `len`, and
+`kind`; `get` and `at` never fail, and a field that is missing is an error where
+a value is taken out. `write` takes any value without functions, tasks, results,
+and `bytes` in it: shapes, objects, and maps with `str` keys become objects, `none`
+becomes `null`, and a duration becomes a string:
+
+```
+& user = {
+  $ v = json.parse(text)
+  $ name = v.get("name").str()
+  $ city = v.get("address").get("city").str()   ; err("'address' is missing")
+  ^ { name: name, city: city }
+}
+json.write({ name: "Ann", tags: ["a", "b"] })   ; {"name":"Ann","tags":["a","b"]}
+```
+
+The compiler makes the code that writes a type, as it does for `io.print`
+(`src/llvmgen/print/fmt.c`), and the parser is in `runtime/json/`.
+
+### `std/regex`
+
+`compile`, `names`, `has`, `find`, `find_all`, `lines`, `replace`, `template`, `fill`, and
+`escape`, in the syntax of Perl. Searching takes time linear in the text, unless a pattern has
+look-around, an atomic group, or a backreference. Many tasks may use one regex at the same time.
+A match is a list of where it starts and ends in the text, and then the same for each group:
+
+```
+| regex.compile('(?<key>\w+)=(\d+)', '') {
+  $ re {
+    io.print(regex.replace(re, 'a=1 b=2', '$2=${key}'))   ; 1=a 2=b
+  }
+  ! e {
+    io.eprint(e)
+  }
+}
+```
+
+The top of [`std/regex.xo`](std/regex.xo) lists the flags.
+
+### `std/net`
+
+TCP connections: `connect` gives one, and `listen` a server whose
+`accept` waits for the next. A connection has `read`, `read_line`, `write`,
+`timeout`, `address`, and `close`, and closes by itself when nothing uses it
+anymore. Reading gives an option that is `none` when the other side has finished,
+which ends an `&` block:
+
+```
+$ echo = (conn) {
+  & {
+    * {
+      $ line = conn.read_line()
+      conn.write("you said {line}\n")
+    }
+  }
+}
+& {
+  $ server = net.listen("localhost:9000")
+  * {
+    $ conn = server.accept()
+    + echo(conn)
+  }
+}
+```
+
+Waiting blocks a thread, so at most as many tasks as there are threads can wait
+for connections at once (`runtime/net/`).
+
+### `std/http`
+
+To ask a web server, `get` and `post` give a reply with `status`, `body`,
+and `header(name)`; `request` makes one step by step, with `header`, `query`,
+`body`, `timeout`, and `send`:
+
+```
+& name = {
+  $ r = http.get("https://api.example.com/users/1")
+  $ v = json.parse(r.body)
+  $ name = v.get("name").str()
+  ^ name
+}
+io.print(name)
+$ asking = http.request("POST", "https://api.example.com/users").timeout(5s)
+$ typed = asking.header("Content-Type", "application/json")
+io.print(typed.body(json.write({ name: "Ann" })).send())
+```
+
+A status such as 404 is a normal reply, and an `err` means that there was none. A
+request gives up after 30 seconds unless it says otherwise. GET and HEAD go where a
+page was moved to, up to 10 times, and leave `Authorization` and `Cookie` out when
+that is another server. Connections are kept for the next request
+(`runtime/http/client.c`). For `https` the runtime loads the OpenSSL of the computer
+(version 3 or 4) when a program first needs it, and always checks the certificate;
+`SSL_CERT_FILE` names other authorities to trust (`runtime/http/tls.c`).
+
+`http.serve` answers requests with what a function returns for each. A request has
+`method`, `path`, `query(name)`, `header(name)`, and `body`:
+
+```
+& {
+  http.serve("localhost:8080", (req) {
+    ? req.path == "/hello" {
+      ^ http.json({ hello: "world" })
+    }
+    ? req.path == "/" {
+      ^ http.reply(200, "<h1>Hello</h1>").header("Content-Type", "text/html")
+    }
+    ^ http.reply(404, "not found")
+  })
+}
+```
+
+It only returns when it cannot listen, and the `&` block then ends the program with the
+reason. Each request runs in a task, which starts when all of it has arrived: some threads
+watch all connections together, and the one that gets a request answers it
+(`runtime/http/server.c`), so clients that are slow or silent take none from the others.
+There are as many of these as other tasks have (up to 16), and so many requests are
+answered at once; more wait. `path` has `%20` and the like replaced, and never has `..` in
+it. A body can have 10 MB and all headers 64 KB; connections are closed after 60 seconds
+without a request. `xo run --watch` swaps the code of a server while it runs. It speaks
+HTTP/1.1 without encryption, for which it needs a server such as Caddy in front.
+
+### `std/sync`
+
+This holds what several tasks change, such as what a server counts. `sync.from(value)`
+makes a sync value from a list, map, number, text, or shape. `use(f)` runs `f` on what is
+inside while other tasks wait for their turn, and returns what `f` returns; `change(f)`
+puts what `f` returns inside; and `get()` returns a copy:
+
+```
+$ visits = sync.from(0)
+$ paths = sync.from([""])
+& {
+  http.serve("localhost:8080", (req) {
+    $ visit = visits.change((n) {
+      ^ n + 1
+    })
+    paths.use((xs) {
+      ~ xs[] = req.path
+    })
+    ^ http.reply(200, "visit {visit}, paths: {paths.get()}")
+  })
+}
+```
+
+Lists and maps are copied on their way in and out, so nothing outside can still change
+what is inside (`src/ir/tasks/sync.c`). A turn cannot start a task, wait for one, or use a
+sync value, because tasks could then wait for each other forever: that is a compile error,
+or ends the program where the compiler cannot see it (`runtime/xo_sync.c`).
 
 ## C libraries
 
@@ -839,7 +953,7 @@ $ clamp = (x, lo, hi) [
   ^ x
 }
 
-% Range [? .lo <= .hi] {
+% range [? .lo <= .hi] {
   ~ lo
   ~ hi
 }
@@ -933,70 +1047,120 @@ invariant said too little), the obligation is `unknown`. What it assumes:
 - A list holds at most 2^62 elements.
 - Printing and sleeping change no value.
 
-## Requirements
+## How it works
 
-- A C23 compiler (GCC or Clang)
-- LLVM, with `llvm-config` on your `PATH` (developed against LLVM 23)
-- GNU Make
-- For programs that import `c/..`: libclang (package `clang`, or `libclang-dev` on Debian and
-  Ubuntu) and `pkg-config`. Nothing else needs them.
-- [`just`](https://github.com/casey/just) (optional)
+A program goes through these stages:
 
-If `llvm-config` isn't on your `PATH`, point the build at it:
-`make LLVM_CONFIG=/path/to/llvm-config`.
+1. **`lex`, `parse`:** source to syntax tree.
+2. **`check`:** finds what each name means and the types. The top level is checked first, and
+   each function when a call to it is found, once for each combination of argument types.
+3. **`ir`:** turns each of those into a typed graph of basic blocks. Tasks get their copies
+   of lists and maps here (`src/ir/tasks/`).
+4. **`region`:** decides where values live, inlines small functions, and removes checks of
+   bounds and of room that cannot fail.
+5. **`verify`:** checks the IR itself for mistakes of the compiler.
+6. **`llvmgen`:** LLVM IR, optimized with `default<O2>`, to an object for each function that
+   the cache does not have. Functions are compiled on all processors at once.
+7. `xo run` loads the objects with LLVM's ORC JIT, and `xo build` links them with the runtime.
 
-## Building
+Apart from libclang for C headers, the compiler needs no library but LLVM. Three languages gave the ideas: Julia (a version
+of a function for the types it gets), Unison (code is known by its hash), and Erlang (swap code
+while it runs). [`NORTHSTAR.md`](NORTHSTAR.md) has more on that.
+
+### Bounds checks
+
+Checks are left out where the compiler can show that they pass, or can check once before a loop:
+in range loops and in `while` loops that count by one, for rows, for indexes like `i - 1` or
+`(i + k) % n`, and for room when appending. Loops that walk down the columns of a list of lists
+(`m[k][j]` with `k` in the inner loop) first note where the elements of each row are, if there
+are at least 64 rows and 16 columns. That takes 8 bytes per row until the function returns.
+
+### Memory
+
+There is no garbage collector. Non-escaping lists and interpolated strings
+live in the innermost enclosing scope's `xo_region_t` bump arena and are
+freed in bulk on `region.exit`. Values that escape (returned, stored into
+an outer scope or across a loop, passed to an escaping parameter, or
+containers receiving RC-capable elements) promote to `xo_rc_alloc`. For
+values that may be RC-owned, the compiler inserts explicit `retain`,
+`release`, `release.slot`, and `clear.slot` IR instructions
+(`src/ir/rc/rc.c`): producers yield 1 owned ref, and what is read from a
+slot, field, or list is only borrowed until something keeps it. The last read
+of a slot moves its ref out and clears the slot, returns transfer ownership to
+the caller, overwrites release the old value, and scope exits release owned
+RC slots (zeroed on entry and on release to prevent double-frees). Counts are
+updated atomically only while threads of tasks run (`xo_rt_rc_mode`), so a program
+without tasks does not pay for them. Memory for
+these values comes from `runtime/xo_heap.c`, where each thread keeps what it
+frees, since tasks often free what another thread allocated.
+
+### Compile cache
+
+`xo run`, `xo bench`, and `xo build` keep the object of each function, so only functions that
+changed are compiled again. An object is known by the BLAKE3 hash of the function's IR, the
+hashes of the functions it calls, and the compiler: its cache version, the xo and LLVM versions,
+and the target. File names, comments, formatting, the names of functions and variables, and
+functions that have nothing to do with it make no difference. Functions that call each other in
+a circle share a part of their hash, so a change to one compiles all of them again, and their
+callers.
+
+So that `default<O2>` can inline small functions, an object is compiled with the
+bodies of those that it calls (up to 60 instructions each and 300 in all) as
+`available_externally`: they are never emitted into it. Its hash covers theirs, so
+a change to one of them compiles its callers again, as any change to a callee does.
+Hot swap (`--watch`) leaves this out, since it can replace each function by itself.
+
+Entries are in `$XO_CACHE_DIR/v23/fn/<hh>/<64-hex>.o`, and what `xo verify` has proved in
+`v23/verify/`. `xo cache stats` shows how many there are, with those of older versions as
+`legacy`, and `xo cache clear` deletes both. With `-p`, `xo run` and `xo build` print
+`cache <H> hit, <M> miss`. With `--json` these are `"cache_hits"` and `"cache_misses"`, with the
+`"hash"` of the top level and `"cache_hit"`, which is true when nothing had to be compiled.
+
+### Swapping code
+
+Under `--watch` every call goes through a table with a place for each function and its argument
+types. A reload compiles what changed, checks that all of it loads, and only then puts the new
+addresses in the table (`src/llvmgen/hotswap/`). Old code stays in memory for calls that are
+still running.
+
+## Working on xo
 
 ```sh
 make             # release build: build/xo and build/runtime/xo_rt.o
-make debug       # -g -O0 with ASan and UBSan: build/debug/xo and build/runtime/xo_rt.o
-make test        # unit tests, CLI smoke tests, and lexer, parser, checker, IR, run/llvm, build and verify golden tests
-make bench       # cross-language benchmark suite (xo vs C/Rust/Go/JS/Python)
-make bench-check # build all benchmarks and verify byte-for-byte stdout parity
+make debug       # with ASan and UBSan: build/debug/xo
+make test        # everything: unit tests, golden tests of each stage, and tests of the commands
+make bench       # compare with C, Rust, Go, JavaScript, and Python
+make bench-check # only build the benchmarks and compare what they print
 make bench-http  # compare http.serve with the web servers of other languages
 make clean       # remove build/
 ```
 
-Release and debug builds use separate object trees (`build/obj` and
-`build/debug/obj`), so you can switch between them without a clean.
-
-With `just`:
-
-```sh
-just build         # make
-just debug         # make debug
-just test          # make test
-just bench         # make bench (forwards extra args to benchmarks/run.py)
-just bench-check   # make bench-check
-just bench-http    # make bench-http (forwards extra args to benchmarks/run_http.py)
-just clean         # make clean
-just run version   # build, then run build/xo with the given arguments
-```
-
-## Layout
+Release and debug builds have separate object files, so you can switch between them without a
+clean. `make test` skips what needs `z3` when it is not there. With `just`, the same names work
+(`just build` is `make`), `just bench` and `just bench-http` pass on their arguments, `just run
+<args>` builds and runs `build/xo`, and `just rebuild` starts from scratch. What the benchmarks
+measure is in [`benchmarks/README.md`](benchmarks/README.md).
 
 ```
-src/main.c     thin CLI entry point and command dispatch
-src/cli/       subcommand implementations (`io`, `cmds`, `pipeline`, `run`, `build`, `watch`, `verify`, `syntax`, `fmt`)
-src/report.c   human-readable and JSON printers for profiling and `xo bench`
-src/base/      arena allocator, string slices, growable arrays, hash map, BLAKE3 (`blake3`), monotonic timer (`time.h`)
-src/cache/     per-function content-addressed on-disk `.o` cache, and proven verdicts (`cache`)
-src/smt/       SMT-LIB2 verifier behind `xo verify`: `sorts`, `effects`, `encode`, `inst`, `calls`, `run`, `solver`
-src/modules/   module loader (`loader/{io,resolve,loader}`), and C23 `#embed` stdlib (`std_embed`)
-src/cheader/   headers of C libraries: `find` (pkg-config), `clang` (opens libclang), `read` (names, types, constants), `record` (where fields are), and `load` (opens the library)
-std/           versioned xo standard library (`std/io.xo`, `std/str.xo`, `std/list.xo`, `std/collection.xo`, `std/os.xo`, `std/fs.xo`, `std/time.xo`, `std/math.xo`, `std/json.xo`, `std/net.xo`, `std/http.xo`, `std/http/as_json.xo`, `std/sync.xo`, `std/c.xo`, `std/regex.xo`, `std/collections/map.xo`)
-examples/      small programs, `c/`, two that use C libraries, `radix/`, a radix sort, and `ripgrep/`, a port of ripgrep in several modules
-src/syntax/    `spec`, `lexer/{lexer,scan}`, `parser/{parser,nodes,expr,stmt,contracts}`, `ast`, and `textmate`
-src/fmt/       `xo fmt`: `tokens` (spaces) and `fmt` (lines and comments)
-src/types/     `types/{types,literal,string}`, `rtcall`, `mathfn`, `scope/{table,expr,const,stmt,scope,interp,reach,shapes}`, `check/{sym,expr,expr_list,stmt,stdlist,specialize,diag,interp,print,shapes,methods,check}` (umbrella headers stay at `src/types/{types,scope,check}.h`)
-src/ir/        `ir/{types,inst,module}.h` (re-exported by `ir.h`), `lower/`, `tasks/` (what tasks may change, and the copies they get), `joins`, `region/`, `rc/`, `borrow`, `presize`, `inline/`, `bounds/`, `hash/`, `verify/`, and `print`
-src/llvmgen/   `emit/{types,inst,inst_heap,inst_map,map_table,fn,object}`, `ops`, `order`, `print/fmt`, `inline_list`, `inline_rc`, `jit/{jit,exec}`, `hotswap/{slots,reload,hotswap}`, `parallel`, and `aot`
-runtime/       standalone C23 runtime (`xo_print`, `xo_alloc`, `xo_heap`, `xo_list`, `xo_rows`, `xo_sort`, `xo_map`, `xo_strbuf`, `xo_num` (numbers from and to text), `xo_mem`, `xo_rt_hotswap`, `xo_task`, `xo_copy`, `xo_sync`, `xo_sys`, `xo_fs`, `xo_c` (text for C, and what is at its pointers), public `xo_rt.h`), `json/`: `read` and `write` (the calls of `std/json`), `net/`: `dial` (waiting, names, connecting) and `net` (the calls of `std/net`), `http/`: `url`, `message`, `tls`, `client`, and `server` (the calls of `std/http`), and `regex/`: `parse`, `compile`, `finder` (prefilters), `dfa`, `vm`, `unicode` with `tables.h` (written by `tables.pl`), and `regex` (the calls of `std/regex`)
-tests/unit/    unit tests mirroring every `.c` file under `src/` and `runtime/` (`tests/unit/<dir>/<name>.c`)
-tests/golden/  golden test suites and fixtures (`lex`, `parse`, `fmt`, `check`, `ir`, `emit`, `run`, `verify`, `*.sh`)
-tests/         shared harness (`test.h`, `run_suites.sh`) and CLI/cache/watch/mem_limit/verify integration tests (`{cli,cache,watch,mem_limit,verify,ripgrep}.sh`); the verify ones that need a solver are skipped without `z3`
-benchmarks/    scaled cross-language benchmarks modeled on `examples/` and the `run.py` comparison harness, and `run_http.py` for web servers
-NORTHSTAR.md   design direction and language grammar
+src/cli/       the commands, and what they share (`pipeline`, `io`); `src/main.c` calls them
+src/base/      arena allocator, strings, arrays, hash map, BLAKE3, timer
+src/syntax/    lexer, parser, syntax tree, and the TextMate grammar
+src/fmt/       `xo fmt`
+src/modules/   finds and loads modules, and holds the standard library
+src/cheader/   reads the headers of C libraries, and opens the libraries
+src/types/     `types/` (what types there are), `scope/` (what names mean), `check/` (types of expressions), and tables of the runtime calls that `std/` makes (`rtcall`, `mathfn`)
+src/ir/        the typed IR: `lower/`, `tasks/`, `region/`, `rc/`, `bounds/`, `inline/`, `hash/`, and `verify/`
+src/llvmgen/   IR to LLVM: `emit/`, `print/`, `jit/`, `hotswap/`, and executables (`aot`)
+src/smt/       `xo verify`
+src/cache/     objects and proofs on disk
+runtime/       what programs call as they run: memory, lists, maps, text, tasks, files, and `json/`, `net/`, `http/`, and `regex/`
+std/           the standard library, in xo
+tests/         `unit/` (one file for each C file), `golden/` (programs and what each stage prints for them), and scripts that test the commands
+examples/      small programs, `c/`, `radix/`, and `ripgrep/`
+benchmarks/    the same programs in several languages, and what runs and compares them
+docs/          how to write idiomatic xo
+www/           the website
+NORTHSTAR.md   design direction and grammar
 ```
 
 All compiler data is allocated from arenas (`src/base/arena.h`) and released
