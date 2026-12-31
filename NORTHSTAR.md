@@ -8,26 +8,26 @@ In Julia, you write plain functions without spelling out every parameter and ret
 
 Axon takes that same approach. The checker records types, resolved symbols, frame slots, and call targets in side tables keyed by AST node id, leaving the syntax tree untouched. `fib(10)` triggers one specialization for `(i64)`. Pass `(i64, i64)` and `(f64, f64)` to an `add(a, b)` helper and you get two tight native versions, without boxing or implicit conversions.
 
-Today, `xo check` uses `fn_key_t` (wrapping the function's AST node id) to key specializations. That keeps the specialization seam small and ready for a content hash later.
+The checker knows a specialization by its function and argument types (`inst_key_t`). The content hash comes later, from the IR of that specialization.
 
 ## Unison: identify code by what it is
 
 In Unison, a function's identity comes from the hash of its normalized body, excluding variable names, comments, and formatting. Moving a file or renaming a local changes nothing about the compiled artifact.
 
-Axon borrows that idea with BLAKE3. Once Axon IR exists as a stable, typed CFG, we hash each function's normalized IR. The compile cache keys entries by `(content hash, argument types)`. Unchanged functions stay warm on disk and skip recompilation altogether, keeping startup close to instant on repeat runs.
+Axon borrows that idea with BLAKE3. It hashes the normalized Axon IR of each specialized function, types included, together with the hashes of the functions it calls and the version of the compiler. The compile cache knows an object by that hash alone. Unchanged functions stay warm on disk and skip recompilation altogether, keeping startup close to instant on repeat runs. A function with contracts is the exception to the rule about names and places: the message of a failed check names the file and line, so they are part of its hash.
 
 ## Erlang: swap code while it runs
 
 In Erlang, callers go through indirection so a new version of a function can replace an old one without restarting the whole program.
 
-Axon routes calls through a function-pointer table. When a function's body changes, the compiler builds only the new specialization for that hash and updates the slot in the table. Running code keeps moving while new calls land on the updated definition.
+Under `xo run --watch`, Axon routes calls through a function-pointer table. When a function's body changes, the compiler builds only what has a new hash and updates the slots in the table. Running code keeps moving while new calls land on the updated definition. Without `--watch`, calls are direct.
 
 ## One backend for running and building
 
 LLVM-C powers both modes from the same specializer and code generator:
 
-- `xo run <file>` compiles into an in-process ORC LLJIT session and runs immediately.
-- `xo build <file>` emits a native object file and links it with `cc` or `lld`.
+- `xo run <file>` links the objects in memory and runs immediately, with a small linker of its own on x86-64 Linux and LLVM's ORC LLJIT elsewhere.
+- `xo build <file>` links the same objects and the runtime into an executable.
 
 There is no separate interpreter to drift out of sync with the native compiler.
 
@@ -35,8 +35,15 @@ There is no separate interpreter to drift out of sync with the native compiler.
 
 The compiler stays small, clean-room C23, arena-allocated, and verified with golden tests under ASan and UBSan.
 
-- **v0:** `lex` -> `parse` (AST) -> `check` (name resolution and per-specialization side tables) -> `llvmgen` straight to LLVM-C so [`examples/fib.axon`](examples/fib.axon) runs end-to-end.
-- **Later:** insert Axon IR (a typed CFG) between `check` and `llvmgen` once strings and lists arrive. That layer unlocks scope-arena region inference (with refcounting fallback for values that escape) and gives the BLAKE3 cache a stable form to hash.
+1. **`lex`, `parse`:** source to syntax tree.
+2. **`check`:** resolves names and finds types, with side tables for each specialization.
+3. **`ir`:** lowers each specialization to Axon IR, a typed CFG.
+4. **`region`:** decides where values live. Those that stay in their scope go in its arena, and those that escape are reference counted. It also inlines small functions and removes checks that cannot fail.
+5. **`verify`:** checks the IR for mistakes of the compiler.
+6. **Hash and cache:** each function is hashed, and those with an object in the cache are done.
+7. **`llvmgen`:** compiles the rest to objects through LLVM-C, on all processors at once.
+
+`xo lex`, `parse`, `check`, `ir`, `hash`, and `llvm` print what these stages make. [How it works](README.md#how-it-works) in the README has the details.
 
 ## Grammar
 
