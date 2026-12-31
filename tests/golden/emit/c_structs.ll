@@ -16,14 +16,14 @@ source_filename = "tests/golden/emit/c_structs.xo"
 ; Function Attrs: nounwind
 define void @axon.0() #0 {
 entry:
-  %uunwrap79 = alloca { i8, [1 x i64] }, align 8
-  %uwrap70 = alloca { i8, [1 x i64] }, align 8
-  %uwrap66 = alloca { i8, [1 x i64] }, align 8
-  %uunwrap43 = alloca { i8, [1 x i64] }, align 8
-  %uwrap34 = alloca { i8, [1 x i64] }, align 8
-  %uwrap30 = alloca { i8, [1 x i64] }, align 8
+  %uunwrap73 = alloca { i8, [1 x i64] }, align 8
+  %uwrap64 = alloca { i8, [1 x i64] }, align 8
+  %uwrap60 = alloca { i8, [1 x i64] }, align 8
+  %uunwrap41 = alloca { i8, [1 x i64] }, align 8
+  %uwrap32 = alloca { i8, [1 x i64] }, align 8
+  %uwrap28 = alloca { i8, [1 x i64] }, align 8
   %uunwrap = alloca { i8, [1 x i64] }, align 8
-  %uwrap20 = alloca { i8, [1 x i64] }, align 8
+  %uwrap18 = alloca { i8, [1 x i64] }, align 8
   %uwrap = alloca { i8, [1 x i64] }, align 8
   %c.union = alloca %axon.shape.2, align 8
   %c.home = alloca %axon.shape.2, align 8
@@ -53,7 +53,7 @@ entry:
   %slot.23 = alloca { i8, [1 x i64] }, align 8
   %region.13 = alloca [288 x i8], align 16
   %region.12 = alloca [288 x i8], align 16
-  %strbuf = alloca { ptr, i64, i64, [104 x i8] }, align 8
+  %strbuf = alloca { ptr, i64, i64, [103 x i8] }, align 8
   %strlen = alloca i64, align 8
   store %axon.shape.0 { float 0.000000e+00, float 2.000000e+00 }, ptr %slot.10, align 4
   store %axon.shape.2 zeroinitializer, ptr %slot.11, align 4
@@ -81,13 +81,7 @@ if.then:                                          ; preds = %entry
   store %axon.shape.2 %load14, ptr %c.union, align 4
   %c.member = load %axon.shape.4, ptr %c.union, align 4
   %fld = extractvalue %axon.shape.4 %c.member, 1
-  %sbroom = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 3
-  %sbf = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 0
-  store ptr %sbroom, ptr %sbf, align 8
-  %sbf15 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 1
-  store i64 0, ptr %sbf15, align 4
-  %sbf16 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 2
-  store i64 104, ptr %sbf16, align 4
+  call void @axon_strbuf_open_region(ptr %strbuf, ptr %region.12)
   %zext = zext i16 %fld to i64
   call void @axon_strbuf_ui64(ptr %strbuf, i64 %zext)
   %sbuf = call ptr @axon_strbuf_finish_region(ptr %strbuf, ptr %region.12, ptr %strlen)
@@ -102,11 +96,11 @@ if.then:                                          ; preds = %entry
 if.next:                                          ; preds = %entry
   br label %if.end
 
-effect.end:                                       ; preds = %eff.none5, %c.there53, %eff.none
-  %c17 = call ptr @things_new_canvas(i32 2)
-  %eq18 = icmp eq ptr %c17, null
-  store ptr %c17, ptr %slot.22, align 8
-  br i1 %eq18, label %c.null7, label %c.some8
+effect.end:                                       ; preds = %eff.none5, %c.there51, %eff.none
+  %c15 = call ptr @things_new_canvas(i32 2)
+  %eq16 = icmp eq ptr %c15, null
+  store ptr %c15, ptr %slot.22, align 8
+  br i1 %eq16, label %c.null7, label %c.some8
 
 c.null:                                           ; preds = %if.end
   store { i8, [1 x i64] } zeroinitializer, ptr %uwrap, align 4
@@ -117,204 +111,198 @@ c.null:                                           ; preds = %if.end
   br label %c.found
 
 c.some:                                           ; preds = %if.end
-  %load19 = load ptr, ptr %slot.16, align 8
-  store { i8, [1 x i64] } zeroinitializer, ptr %uwrap20, align 4
-  %utagp21 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap20, i32 0, i32 0
-  store i8 0, ptr %utagp21, align 1
-  %upayp = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap20, i32 0, i32 1
-  store ptr %load19, ptr %upayp, align 8
-  %uval22 = load { i8, [1 x i64] }, ptr %uwrap20, align 4
-  store { i8, [1 x i64] } %uval22, ptr %slot.15, align 4
+  %load17 = load ptr, ptr %slot.16, align 8
+  store { i8, [1 x i64] } zeroinitializer, ptr %uwrap18, align 4
+  %utagp19 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap18, i32 0, i32 0
+  store i8 0, ptr %utagp19, align 1
+  %upayp = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap18, i32 0, i32 1
+  store ptr %load17, ptr %upayp, align 8
+  %uval20 = load { i8, [1 x i64] }, ptr %uwrap18, align 4
+  store { i8, [1 x i64] } %uval20, ptr %slot.15, align 4
   br label %c.found
 
 c.found:                                          ; preds = %c.some, %c.null
-  %load23 = load { i8, [1 x i64] }, ptr %slot.15, align 4
-  store { i8, [1 x i64] } %load23, ptr %slot.17, align 4
-  %load24 = load { i8, [1 x i64] }, ptr %slot.17, align 4
-  %utag = extractvalue { i8, [1 x i64] } %load24, 0
-  %eq25 = icmp eq i8 %utag, 0
-  br i1 %eq25, label %eff.some, label %eff.none
+  %load21 = load { i8, [1 x i64] }, ptr %slot.15, align 4
+  store { i8, [1 x i64] } %load21, ptr %slot.17, align 4
+  %load22 = load { i8, [1 x i64] }, ptr %slot.17, align 4
+  %utag = extractvalue { i8, [1 x i64] } %load22, 0
+  %eq23 = icmp eq i8 %utag, 0
+  br i1 %eq23, label %eff.some, label %eff.none
 
 eff.some:                                         ; preds = %c.found
-  %load26 = load { i8, [1 x i64] }, ptr %slot.17, align 4
-  store { i8, [1 x i64] } %load26, ptr %uunwrap, align 4
-  %upayp27 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uunwrap, i32 0, i32 1
-  %upay = load ptr, ptr %upayp27, align 8
+  %load24 = load { i8, [1 x i64] }, ptr %slot.17, align 4
+  store { i8, [1 x i64] } %load24, ptr %uunwrap, align 4
+  %upayp25 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uunwrap, i32 0, i32 1
+  %upay = load ptr, ptr %upayp25, align 8
   store ptr %upay, ptr %slot.12, align 8
-  %c28 = call ptr @things_keys(ptr null)
-  %eq29 = icmp eq ptr %c28, null
-  store ptr %c28, ptr %slot.19, align 8
-  br i1 %eq29, label %c.null1, label %c.some2
+  %c26 = call ptr @things_keys(ptr null)
+  %eq27 = icmp eq ptr %c26, null
+  store ptr %c26, ptr %slot.19, align 8
+  br i1 %eq27, label %c.null1, label %c.some2
 
 eff.none:                                         ; preds = %c.found
   call void @axon_region_destroy(ptr %region.13)
   br label %effect.end
 
 c.null1:                                          ; preds = %eff.some
-  store { i8, [1 x i64] } zeroinitializer, ptr %uwrap30, align 4
-  %utagp31 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap30, i32 0, i32 0
-  store i8 1, ptr %utagp31, align 1
-  %uval32 = load { i8, [1 x i64] }, ptr %uwrap30, align 4
-  store { i8, [1 x i64] } %uval32, ptr %slot.18, align 4
+  store { i8, [1 x i64] } zeroinitializer, ptr %uwrap28, align 4
+  %utagp29 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap28, i32 0, i32 0
+  store i8 1, ptr %utagp29, align 1
+  %uval30 = load { i8, [1 x i64] }, ptr %uwrap28, align 4
+  store { i8, [1 x i64] } %uval30, ptr %slot.18, align 4
   br label %c.found3
 
 c.some2:                                          ; preds = %eff.some
-  %load33 = load ptr, ptr %slot.19, align 8
-  store { i8, [1 x i64] } zeroinitializer, ptr %uwrap34, align 4
-  %utagp35 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap34, i32 0, i32 0
-  store i8 0, ptr %utagp35, align 1
-  %upayp36 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap34, i32 0, i32 1
-  store ptr %load33, ptr %upayp36, align 8
-  %uval37 = load { i8, [1 x i64] }, ptr %uwrap34, align 4
-  store { i8, [1 x i64] } %uval37, ptr %slot.18, align 4
+  %load31 = load ptr, ptr %slot.19, align 8
+  store { i8, [1 x i64] } zeroinitializer, ptr %uwrap32, align 4
+  %utagp33 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap32, i32 0, i32 0
+  store i8 0, ptr %utagp33, align 1
+  %upayp34 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap32, i32 0, i32 1
+  store ptr %load31, ptr %upayp34, align 8
+  %uval35 = load { i8, [1 x i64] }, ptr %uwrap32, align 4
+  store { i8, [1 x i64] } %uval35, ptr %slot.18, align 4
   br label %c.found3
 
 c.found3:                                         ; preds = %c.some2, %c.null1
-  %load38 = load { i8, [1 x i64] }, ptr %slot.18, align 4
-  store { i8, [1 x i64] } %load38, ptr %slot.20, align 4
-  %load39 = load { i8, [1 x i64] }, ptr %slot.20, align 4
-  %utag40 = extractvalue { i8, [1 x i64] } %load39, 0
-  %eq41 = icmp eq i8 %utag40, 0
-  br i1 %eq41, label %eff.some4, label %eff.none5
+  %load36 = load { i8, [1 x i64] }, ptr %slot.18, align 4
+  store { i8, [1 x i64] } %load36, ptr %slot.20, align 4
+  %load37 = load { i8, [1 x i64] }, ptr %slot.20, align 4
+  %utag38 = extractvalue { i8, [1 x i64] } %load37, 0
+  %eq39 = icmp eq i8 %utag38, 0
+  br i1 %eq39, label %eff.some4, label %eff.none5
 
 eff.some4:                                        ; preds = %c.found3
-  %load42 = load { i8, [1 x i64] }, ptr %slot.20, align 4
-  store { i8, [1 x i64] } %load42, ptr %uunwrap43, align 4
-  %upayp44 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uunwrap43, i32 0, i32 1
-  %upay45 = load ptr, ptr %upayp44, align 8
-  store ptr %upay45, ptr %slot.13, align 8
-  %load46 = load %axon.shape.0, ptr %slot.10, align 4
-  %fld47 = extractvalue %axon.shape.0 %load46, 1
-  %load48 = load ptr, ptr %slot.12, align 8
-  %c.isnull = icmp eq ptr %load48, null
-  br i1 %c.isnull, label %c.null49, label %c.there
+  %load40 = load { i8, [1 x i64] }, ptr %slot.20, align 4
+  store { i8, [1 x i64] } %load40, ptr %uunwrap41, align 4
+  %upayp42 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uunwrap41, i32 0, i32 1
+  %upay43 = load ptr, ptr %upayp42, align 8
+  store ptr %upay43, ptr %slot.13, align 8
+  %load44 = load %axon.shape.0, ptr %slot.10, align 4
+  %fld45 = extractvalue %axon.shape.0 %load44, 1
+  %load46 = load ptr, ptr %slot.12, align 8
+  %c.isnull = icmp eq ptr %load46, null
+  br i1 %c.isnull, label %c.null47, label %c.there
 
 eff.none5:                                        ; preds = %c.found3
   call void @axon_region_destroy(ptr %region.13)
   br label %effect.end
 
-effect.end6:                                      ; preds = %eff.none11, %c.there99
+effect.end6:                                      ; preds = %eff.none11, %c.there93
   ret void
 
 c.null7:                                          ; preds = %effect.end
-  store { i8, [1 x i64] } zeroinitializer, ptr %uwrap66, align 4
-  %utagp67 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap66, i32 0, i32 0
-  store i8 1, ptr %utagp67, align 1
-  %uval68 = load { i8, [1 x i64] }, ptr %uwrap66, align 4
-  store { i8, [1 x i64] } %uval68, ptr %slot.21, align 4
+  store { i8, [1 x i64] } zeroinitializer, ptr %uwrap60, align 4
+  %utagp61 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap60, i32 0, i32 0
+  store i8 1, ptr %utagp61, align 1
+  %uval62 = load { i8, [1 x i64] }, ptr %uwrap60, align 4
+  store { i8, [1 x i64] } %uval62, ptr %slot.21, align 4
   br label %c.found9
 
 c.some8:                                          ; preds = %effect.end
-  %load69 = load ptr, ptr %slot.22, align 8
-  store { i8, [1 x i64] } zeroinitializer, ptr %uwrap70, align 4
-  %utagp71 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap70, i32 0, i32 0
-  store i8 0, ptr %utagp71, align 1
-  %upayp72 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap70, i32 0, i32 1
-  store ptr %load69, ptr %upayp72, align 8
-  %uval73 = load { i8, [1 x i64] }, ptr %uwrap70, align 4
-  store { i8, [1 x i64] } %uval73, ptr %slot.21, align 4
+  %load63 = load ptr, ptr %slot.22, align 8
+  store { i8, [1 x i64] } zeroinitializer, ptr %uwrap64, align 4
+  %utagp65 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap64, i32 0, i32 0
+  store i8 0, ptr %utagp65, align 1
+  %upayp66 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uwrap64, i32 0, i32 1
+  store ptr %load63, ptr %upayp66, align 8
+  %uval67 = load { i8, [1 x i64] }, ptr %uwrap64, align 4
+  store { i8, [1 x i64] } %uval67, ptr %slot.21, align 4
   br label %c.found9
 
 c.found9:                                         ; preds = %c.some8, %c.null7
-  %load74 = load { i8, [1 x i64] }, ptr %slot.21, align 4
-  store { i8, [1 x i64] } %load74, ptr %slot.23, align 4
-  %load75 = load { i8, [1 x i64] }, ptr %slot.23, align 4
-  %utag76 = extractvalue { i8, [1 x i64] } %load75, 0
-  %eq77 = icmp eq i8 %utag76, 0
-  br i1 %eq77, label %eff.some10, label %eff.none11
+  %load68 = load { i8, [1 x i64] }, ptr %slot.21, align 4
+  store { i8, [1 x i64] } %load68, ptr %slot.23, align 4
+  %load69 = load { i8, [1 x i64] }, ptr %slot.23, align 4
+  %utag70 = extractvalue { i8, [1 x i64] } %load69, 0
+  %eq71 = icmp eq i8 %utag70, 0
+  br i1 %eq71, label %eff.some10, label %eff.none11
 
 eff.some10:                                       ; preds = %c.found9
-  %load78 = load { i8, [1 x i64] }, ptr %slot.23, align 4
-  store { i8, [1 x i64] } %load78, ptr %uunwrap79, align 4
-  %upayp80 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uunwrap79, i32 0, i32 1
-  %upay81 = load ptr, ptr %upayp80, align 8
-  store ptr %upay81, ptr %slot.14, align 8
-  %load82 = load ptr, ptr %slot.14, align 8
-  %c.isnull85 = icmp eq ptr %load82, null
-  br i1 %c.isnull85, label %c.null83, label %c.there84
+  %load72 = load { i8, [1 x i64] }, ptr %slot.23, align 4
+  store { i8, [1 x i64] } %load72, ptr %uunwrap73, align 4
+  %upayp74 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uunwrap73, i32 0, i32 1
+  %upay75 = load ptr, ptr %upayp74, align 8
+  store ptr %upay75, ptr %slot.14, align 8
+  %load76 = load ptr, ptr %slot.14, align 8
+  %c.isnull79 = icmp eq ptr %load76, null
+  br i1 %c.isnull79, label %c.null77, label %c.there78
 
 eff.none11:                                       ; preds = %c.found9
   br label %effect.end6
 
-c.null49:                                         ; preds = %eff.some4
+c.null47:                                         ; preds = %eff.some4
   call void @axon_c_null(ptr @c.type)
   unreachable
 
 c.there:                                          ; preds = %eff.some4
-  %c.field = getelementptr i8, ptr %load48, i64 44
+  %c.field = getelementptr i8, ptr %load46, i64 44
   %c.value = load %axon.shape.0, ptr %c.field, align 4
-  %fld50 = extractvalue %axon.shape.0 %c.value, 1
-  %load51 = load ptr, ptr %slot.13, align 8
-  %c.isnull54 = icmp eq ptr %load51, null
-  br i1 %c.isnull54, label %c.null52, label %c.there53
+  %fld48 = extractvalue %axon.shape.0 %c.value, 1
+  %load49 = load ptr, ptr %slot.13, align 8
+  %c.isnull52 = icmp eq ptr %load49, null
+  br i1 %c.isnull52, label %c.null50, label %c.there51
 
-c.null52:                                         ; preds = %c.there
+c.null50:                                         ; preds = %c.there
   call void @axon_c_null(ptr @c.type.1)
   unreachable
 
-c.there53:                                        ; preds = %c.there
-  %c.elem = getelementptr i8, ptr %load51, i64 3
-  %c.value55 = load i1, ptr %c.elem, align 1
-  %sbroom56 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 3
-  %sbf57 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 0
-  store ptr %sbroom56, ptr %sbf57, align 8
-  %sbf58 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 1
-  store i64 0, ptr %sbf58, align 4
-  %sbf59 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 2
-  store i64 104, ptr %sbf59, align 4
-  call void @axon_strbuf_f32(ptr %strbuf, float %fld47)
+c.there51:                                        ; preds = %c.there
+  %c.elem = getelementptr i8, ptr %load49, i64 3
+  %c.value53 = load i1, ptr %c.elem, align 1
+  call void @axon_strbuf_open_region(ptr %strbuf, ptr %region.13)
+  call void @axon_strbuf_f32(ptr %strbuf, float %fld45)
   call void @axon_strbuf_bytes(ptr %strbuf, ptr @.str.0, i64 1)
-  call void @axon_strbuf_f32(ptr %strbuf, float %fld50)
+  call void @axon_strbuf_f32(ptr %strbuf, float %fld48)
   call void @axon_strbuf_bytes(ptr %strbuf, ptr @.str.0, i64 1)
-  %zext60 = zext i1 %c.value55 to i8
-  call void @axon_strbuf_bool(ptr %strbuf, i8 %zext60)
-  %sbuf61 = call ptr @axon_strbuf_finish_region(ptr %strbuf, ptr %region.13, ptr %strlen)
-  %slen62 = load i64, ptr %strlen, align 4
-  %s063 = insertvalue { ptr, i64, ptr } undef, ptr %sbuf61, 0
-  %s164 = insertvalue { ptr, i64, ptr } %s063, i64 %slen62, 1
-  %s265 = insertvalue { ptr, i64, ptr } %s164, ptr null, 2
-  call void @axon.1({ ptr, i64, ptr } %s265)
+  %zext54 = zext i1 %c.value53 to i8
+  call void @axon_strbuf_bool(ptr %strbuf, i8 %zext54)
+  %sbuf55 = call ptr @axon_strbuf_finish_region(ptr %strbuf, ptr %region.13, ptr %strlen)
+  %slen56 = load i64, ptr %strlen, align 4
+  %s057 = insertvalue { ptr, i64, ptr } undef, ptr %sbuf55, 0
+  %s158 = insertvalue { ptr, i64, ptr } %s057, i64 %slen56, 1
+  %s259 = insertvalue { ptr, i64, ptr } %s158, ptr null, 2
+  call void @axon.1({ ptr, i64, ptr } %s259)
   call void @axon_region_destroy(ptr %region.13)
   br label %effect.end
 
-c.null83:                                         ; preds = %eff.some10
+c.null77:                                         ; preds = %eff.some10
   call void @axon_c_null(ptr @c.type.2)
   unreachable
 
-c.there84:                                        ; preds = %eff.some10
-  %c.field86 = getelementptr i8, ptr %load82, i64 32
-  %c.value87 = load ptr, ptr %c.field86, align 8
-  %c.isnull90 = icmp eq ptr %c.value87, null
-  br i1 %c.isnull90, label %c.null88, label %c.there89
+c.there78:                                        ; preds = %eff.some10
+  %c.field80 = getelementptr i8, ptr %load76, i64 32
+  %c.value81 = load ptr, ptr %c.field80, align 8
+  %c.isnull84 = icmp eq ptr %c.value81, null
+  br i1 %c.isnull84, label %c.null82, label %c.there83
 
-c.null88:                                         ; preds = %c.there84
+c.null82:                                         ; preds = %c.there78
   call void @axon_c_null(ptr @c.type.3)
   unreachable
 
-c.there89:                                        ; preds = %c.there84
-  %c.field91 = getelementptr i8, ptr %c.value87, i64 60
-  store float 1.000000e+00, ptr %c.field91, align 4
-  %load92 = load ptr, ptr %slot.14, align 8
-  %c.isnull95 = icmp eq ptr %load92, null
-  br i1 %c.isnull95, label %c.null93, label %c.there94
+c.there83:                                        ; preds = %c.there78
+  %c.field85 = getelementptr i8, ptr %c.value81, i64 60
+  store float 1.000000e+00, ptr %c.field85, align 4
+  %load86 = load ptr, ptr %slot.14, align 8
+  %c.isnull89 = icmp eq ptr %load86, null
+  br i1 %c.isnull89, label %c.null87, label %c.there88
 
-c.null93:                                         ; preds = %c.there89
+c.null87:                                         ; preds = %c.there83
   call void @axon_c_null(ptr @c.type.4)
   unreachable
 
-c.there94:                                        ; preds = %c.there89
-  %c.field96 = getelementptr i8, ptr %load92, i64 16
-  %c.value97 = load ptr, ptr %c.field96, align 8
-  %c.isnull100 = icmp eq ptr %c.value97, null
-  br i1 %c.isnull100, label %c.null98, label %c.there99
+c.there88:                                        ; preds = %c.there83
+  %c.field90 = getelementptr i8, ptr %load86, i64 16
+  %c.value91 = load ptr, ptr %c.field90, align 8
+  %c.isnull94 = icmp eq ptr %c.value91, null
+  br i1 %c.isnull94, label %c.null92, label %c.there93
 
-c.null98:                                         ; preds = %c.there94
+c.null92:                                         ; preds = %c.there88
   call void @axon_c_null(ptr @c.type.5)
   unreachable
 
-c.there99:                                        ; preds = %c.there94
-  %c.elem101 = getelementptr i8, ptr %c.value97, i64 2
-  store i16 7, ptr %c.elem101, align 2
+c.there93:                                        ; preds = %c.there88
+  %c.elem95 = getelementptr i8, ptr %c.value91, i64 2
+  store i16 7, ptr %c.elem95, align 2
   br label %effect.end6
 }
 
@@ -338,6 +326,9 @@ declare void @axon_region_init(ptr) #0
 
 ; Function Attrs: nounwind
 declare ptr @things_picture_of(i32) #0
+
+; Function Attrs: nounwind
+declare void @axon_strbuf_open_region(ptr, ptr) #0
 
 ; Function Attrs: nounwind
 declare void @axon_strbuf_ui64(ptr, i64) #0

@@ -474,7 +474,7 @@ struct axon_held_t {
     struct axon_held_t *outer;
 };
 
-static _Thread_local axon_held_t *tls_held = nullptr;
+_Thread_local axon_held_t *axon_held = nullptr;
 
 /* Texts grow up to this and a string of this size is kept rather than copied. */
 static constexpr size_t LARGE_TEXT = 65536;
@@ -519,7 +519,7 @@ static ssize_t keep(void *held, const char *ptr, size_t len) {
 }
 
 FILE *axon_out(void) {
-    axon_held_t *h = tls_held;
+    axon_held_t *h = axon_held;
     if (h == nullptr) {
         return stdout;
     }
@@ -534,8 +534,8 @@ FILE *axon_out(void) {
 }
 
 axon_held_t *axon_out_switch(axon_held_t *held) {
-    axon_held_t *old = tls_held;
-    tls_held = held;
+    axon_held_t *old = axon_held;
+    axon_held = held;
     return old;
 }
 
@@ -545,13 +545,13 @@ void axon_io_hold(void) {
     if (h == nullptr) {
         axon_rt_fatal("out of memory");
     }
-    h->outer = tls_held;
-    tls_held = h;
+    h->outer = axon_held;
+    axon_held = h;
 }
 
 /* The texts kept since the last axon_io_hold(), which this ends. */
 axon_list_t *axon_io_held(void (*drop_fn)(void *payload)) {
-    axon_held_t *h = tls_held;
+    axon_held_t *h = axon_held;
     if (h == nullptr) {
         axon_rt_fatal("held() without hold()");
     }
@@ -564,7 +564,7 @@ axon_list_t *axon_io_held(void (*drop_fn)(void *payload)) {
         memcpy(list->data, h->texts, h->count * sizeof *h->texts);
         list->len = (int64_t)h->count;
     }
-    tls_held = h->outer;
+    axon_held = h->outer;
     free(h->texts);
     free(h);
     return list;
@@ -576,23 +576,29 @@ void axon_io_write(int64_t fd, const char *ptr, int64_t len, void *owner, int64_
     if (!clamp_range(len, &start, &end)) {
         return;
     }
-    if (fd != STDERR_FILENO && tls_held != nullptr) {
-        size_t size = (size_t)(end - start);
+    size_t size = (size_t)(end - start);
+    if (fd != STDERR_FILENO && axon_held != nullptr) {
         if (owner != nullptr && size >= LARGE_TEXT / 4) {
             axon_rc_retain(owner);
-            (void)add_text(tls_held, (axon_str_t){.ptr = ptr + start, .len = end - start, .owner = owner}, 0);
-        } else if (tls_held->cap > 0 && size <= tls_held->cap - (size_t)last_text(tls_held)->len) {
-            axon_str_t *last = last_text(tls_held);
+            (void)add_text(axon_held, (axon_str_t){.ptr = ptr + start, .len = end - start, .owner = owner}, 0);
+        } else if (axon_held->cap > 0 && size <= axon_held->cap - (size_t)last_text(axon_held)->len) {
+            axon_str_t *last = last_text(axon_held);
             memcpy((char *)last->owner + last->len, ptr + start, size);
             last->len += (int64_t)size;
         } else {
-            (void)keep(tls_held, ptr + start, size);
+            (void)keep(axon_held, ptr + start, size);
         }
         return;
     }
-    axon_print_lock();
-    fwrite(ptr + start, 1, (size_t)(end - start), fd == STDERR_FILENO ? stderr : stdout);
-    axon_print_unlock();
+    bool locked = axon_out_lock();
+    char *room = fd == STDERR_FILENO ? nullptr : axon_out_room(size);
+    if (room != nullptr) {
+        axon_copy_text(room, ptr + start, size);
+        axon_out_add(size);
+    } else {
+        (void)fwrite(ptr + start, 1, size, fd == STDERR_FILENO ? stderr : stdout);
+    }
+    axon_out_unlock(locked);
 }
 
 int64_t axon_io_is_tty(int64_t fd) {

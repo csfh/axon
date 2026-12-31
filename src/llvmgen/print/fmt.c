@@ -635,9 +635,7 @@ static void print_text_of(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
     LLVMDisposeBuilder(at_entry);
 
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
-    LLVMTypeRef init_ty = nullptr;
-    LLVMValueRef init = lg_get_rt_helper(mod, ctx, "axon_strbuf_init", &ptr_ty, 1, &init_ty);
-    LLVMBuildCall2(builder, init_ty, init, &sb, 1, "");
+    lg_emit_strbuf_open(ctx, builder, sb);
     lg_emit_fmt_value(arena, ctx, mod, builder, sb, types, shapes, nshapes, ty, val, false,
                       TYPE_NONE, err_out, oom_out);
     LLVMTypeRef print_ty = nullptr;

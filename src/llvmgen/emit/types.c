@@ -157,6 +157,19 @@ LLVMTypeRef lg_llvm_strbuf_type(LLVMContextRef ctx) {
     return LLVMStructTypeInContext(ctx, fields, 4, /*Packed=*/0);
 }
 
+void lg_emit_strbuf_open(LLVMContextRef ctx, LLVMBuilderRef builder, LLVMValueRef sb) {
+    LLVMTypeRef i64_ty = LLVMInt64TypeInContext(ctx);
+    LLVMTypeRef sb_ty = lg_llvm_strbuf_type(ctx);
+    LLVMValueRef fields[3] = {
+        LLVMBuildStructGEP2(builder, sb_ty, sb, 3, "sbroom"),
+        LLVMConstInt(i64_ty, 0, 0),
+        LLVMConstInt(i64_ty, AXON_STRBUF_ROOM, 0),
+    };
+    for (unsigned k = 0; k < 3; k++) {
+        LLVMBuildStore(builder, fields[k], LLVMBuildStructGEP2(builder, sb_ty, sb, k, "sbf"));
+    }
+}
+
 /* Computes ABI (size, align) of an LLVM type under standard C/LP64 rules. */
 void lg_llvm_type_size_align(LLVMTypeRef t, uint64_t *size_out, uint64_t *align_out) {
     if (t == nullptr) {

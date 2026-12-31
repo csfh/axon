@@ -41,11 +41,17 @@ entry:
 ; Function Attrs: nounwind
 define void @axon.2(%axon.shape.0 %0) #0 {
 entry:
-  %print = alloca { ptr, i64, i64, [104 x i8] }, align 8
+  %print = alloca { ptr, i64, i64, [103 x i8] }, align 8
   %slot.0 = alloca %axon.shape.0, align 8
   store %axon.shape.0 %0, ptr %slot.0, align 8
   %load = load %axon.shape.0, ptr %slot.0, align 8
-  call void @axon_strbuf_init(ptr %print)
+  %sbroom = getelementptr inbounds nuw { ptr, i64, i64, [103 x i8] }, ptr %print, i32 0, i32 3
+  %sbf = getelementptr inbounds nuw { ptr, i64, i64, [103 x i8] }, ptr %print, i32 0, i32 0
+  store ptr %sbroom, ptr %sbf, align 8
+  %sbf1 = getelementptr inbounds nuw { ptr, i64, i64, [103 x i8] }, ptr %print, i32 0, i32 1
+  store i64 0, ptr %sbf1, align 4
+  %sbf2 = getelementptr inbounds nuw { ptr, i64, i64, [103 x i8] }, ptr %print, i32 0, i32 2
+  store i64 103, ptr %sbf2, align 4
   call void @axon.fmt.shape.0(ptr %print, %axon.shape.0 %load)
   call void @axon_strbuf_print_destroy(ptr %print)
   ret void
@@ -53,9 +59,6 @@ entry:
 
 ; Function Attrs: nounwind
 declare void @axon_print_bytes(ptr, i64) #0
-
-; Function Attrs: nounwind
-declare void @axon_strbuf_init(ptr) #0
 
 define internal void @axon.fmt.shape.0(ptr %0, %axon.shape.0 %1) {
 entry:

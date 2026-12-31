@@ -113,6 +113,7 @@ static const lg_symbol_t rt_syms[] = {
     {"axon_map_values", (void *)(uintptr_t)&axon_map_values},
     {"axon_map_entries", (void *)(uintptr_t)&axon_map_entries},
     {"axon_strbuf_init", (void *)(uintptr_t)&axon_strbuf_init},
+    {"axon_strbuf_open_region", (void *)(uintptr_t)&axon_strbuf_open_region},
     {"axon_strbuf_str", (void *)(uintptr_t)&axon_strbuf_str},
     {"axon_strbuf_bytes", (void *)(uintptr_t)&axon_strbuf_bytes},
     {"axon_strbuf_str_quoted", (void *)(uintptr_t)&axon_strbuf_str_quoted},

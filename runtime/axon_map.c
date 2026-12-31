@@ -102,7 +102,6 @@ uint64_t axon_map_siphash24(uint64_t k0, uint64_t k1, uint8_t tag, const void *d
 
 /* ---- The hash of maps that were not seeded, after wyhash ---- */
 
-__extension__ typedef unsigned __int128 axon_u128_t;
 
 /* Both halves of the product, so that every bit of `x` and `y` counts in the low bits too. */
 static inline uint64_t fold_mul(uint64_t x, uint64_t y) {

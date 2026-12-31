@@ -2,50 +2,58 @@
  * runtime/axon_print.c - Value printing helpers and byte-wise string equality.
  */
 
+#define _GNU_SOURCE /* flockfile */
 #include "axon_internal.h"
 
-#include <pthread.h>
 #include <string.h>
 
-/* Serializes concurrent `print` lines across tasks so output lines never interleave. */
-static pthread_mutex_t axon_print_mu = PTHREAD_MUTEX_INITIALIZER;
-
+/* So that lines of tasks, on stdout and stderr, never end up in one another. */
 void axon_print_lock(void) {
-    pthread_mutex_lock(&axon_print_mu);
+    flockfile(stdout);
 }
 
 void axon_print_unlock(void) {
-    pthread_mutex_unlock(&axon_print_mu);
+    funlockfile(stdout);
 }
 
-/* Writes the `n` characters of `text`, and a newline after them. */
-static void print_num(FILE *out, char text[AXON_NUM_ROOM + 1], size_t n) {
-    text[n] = '\n';
-    (void)fwrite(text, 1, n + 1, out);
+/* Writes a text and a newline after it, and nothing of another task in between. */
+static void print_line(const char *ptr, size_t len) {
+    bool locked = axon_out_lock();
+    char *room = axon_out_room(len + 1);
+    if (room != nullptr) {
+        axon_copy_text(room, ptr, len);
+        room[len] = '\n';
+        axon_out_add(len + 1);
+    } else {
+        axon_write_bytes(ptr, (int64_t)len);
+        axon_write_nl();
+    }
+    axon_out_unlock(locked);
 }
 
-void axon_fprint_i64(FILE *out, int64_t val) {
+/* A number is made right where it is written from, if that has room, or else in `text`. */
+typedef struct num_line_t {
+    char *at;
+    bool locked;
     char text[AXON_NUM_ROOM + 1];
-    print_num(out, text, axon_num_i64(text, val));
+} num_line_t;
+
+static inline char *start_num(num_line_t *line) {
+    line->locked = axon_out_lock();
+    char *room = axon_out_room(sizeof line->text);
+    line->at = room != nullptr ? room : line->text;
+    return line->at;
 }
 
-void axon_fprint_ui64(FILE *out, uint64_t val) {
-    char text[AXON_NUM_ROOM + 1];
-    print_num(out, text, axon_num_ui64(text, val));
-}
-
-void axon_fprint_f32(FILE *out, float val) {
-    char text[AXON_NUM_ROOM + 1];
-    print_num(out, text, axon_num_float(text, (double)val, true));
-}
-
-void axon_fprint_f64(FILE *out, double val) {
-    char text[AXON_NUM_ROOM + 1];
-    print_num(out, text, axon_num_float(text, val, false));
-}
-
-void axon_fprint_bool(FILE *out, uint8_t val) {
-    (void)fwrite((val & 1u) != 0 ? "|\n" : "_\n", 1, 2, out);
+/* Prints the `n` characters that are now where start_num() said. */
+static inline void print_num(num_line_t *line, size_t n) {
+    line->at[n] = '\n';
+    if (line->at != line->text) {
+        axon_out_add(n + 1);
+    } else {
+        (void)fwrite(line->text, 1, n + 1, axon_out());
+    }
+    axon_out_unlock(line->locked);
 }
 
 void axon_write_bytes(const char *ptr, int64_t len) {
@@ -83,40 +91,31 @@ void axon_write_nl(void) {
 }
 
 void axon_print_i64(int64_t val) {
-    axon_print_lock();
-    axon_fprint_i64(axon_out(), val);
-    axon_print_unlock();
+    num_line_t line;
+    print_num(&line, axon_num_i64(start_num(&line), val));
 }
 
 void axon_print_ui64(uint64_t val) {
-    axon_print_lock();
-    axon_fprint_ui64(axon_out(), val);
-    axon_print_unlock();
+    num_line_t line;
+    print_num(&line, axon_num_ui64(start_num(&line), val));
 }
 
 void axon_print_f32(float val) {
-    axon_print_lock();
-    axon_fprint_f32(axon_out(), val);
-    axon_print_unlock();
+    num_line_t line;
+    print_num(&line, axon_num_float(start_num(&line), (double)val, true));
 }
 
 void axon_print_f64(double val) {
-    axon_print_lock();
-    axon_fprint_f64(axon_out(), val);
-    axon_print_unlock();
+    num_line_t line;
+    print_num(&line, axon_num_float(start_num(&line), val, false));
 }
 
 void axon_print_bool(uint8_t val) {
-    axon_print_lock();
-    axon_fprint_bool(axon_out(), val);
-    axon_print_unlock();
+    print_line((val & 1u) != 0 ? "|" : "_", 1);
 }
 
 void axon_print_bytes(const char *ptr, int64_t len) {
-    axon_print_lock();
-    axon_write_bytes(ptr, len);
-    axon_write_nl();
-    axon_print_unlock();
+    print_line(ptr, ptr != nullptr && len > 0 ? (size_t)len : 0);
 }
 
 void axon_print_bytes_lit(const char *ptr, int64_t len) {

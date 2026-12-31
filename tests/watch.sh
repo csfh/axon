@@ -127,7 +127,7 @@ else
 fi
 
 # Verify v22/hs/ cache entries exist and `xo cache stats` / `clear` account for them.
-hs_count=$(find "$tmp_cache" -path '*/v24/hs/*' -name '*.o' | wc -l | tr -d ' ')
+hs_count=$(find "$tmp_cache" -path '*/v25/hs/*' -name '*.o' | wc -l | tr -d ' ')
 AXON_CACHE_DIR="$tmp_cache" "$BIN" cache stats >"$tmp_out" 2>"$tmp_err"
 stats_ok=0
 if [ "$hs_count" -ge 3 ] && grep -q "entries  $hs_count" "$tmp_out"; then

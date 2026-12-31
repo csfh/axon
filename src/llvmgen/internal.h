@@ -233,6 +233,8 @@ static constexpr size_t AXON_JOIN_FRAME_ABI_SIZE =
     alignof(max_align_t);
 LLVMTypeRef lg_llvm_str_type(LLVMContextRef ctx);
 LLVMTypeRef lg_llvm_strbuf_type(LLVMContextRef ctx);
+/* Makes the text at `sb`, which is of that type, empty: it starts in its own room. */
+void lg_emit_strbuf_open(LLVMContextRef ctx, LLVMBuilderRef builder, LLVMValueRef sb);
 LLVMTypeRef lg_llvm_closure_type(LLVMContextRef ctx);
 LLVMTypeRef lg_build_env_type(gen_t *g, const ir_fn_t *target);
 void lg_begin_env(gen_t *g, LLVMBuilderRef b, LLVMTypeRef env_ty, LLVMValueRef env);

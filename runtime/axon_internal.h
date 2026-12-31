@@ -8,7 +8,11 @@
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
+#ifdef __GLIBC__
+#include <sys/single_threaded.h>
+#endif
 
 #include "axon_rt.h"
 
@@ -72,6 +76,42 @@ bool axon_num_read(uint64_t digits, int power, double *out);
 /* Where in `ptr[i..len)` the next `"` or `\` is, or `len`. */
 int64_t axon_find_escape(const char *ptr, int64_t i, int64_t len);
 
+__extension__ typedef unsigned __int128 axon_u128_t;
+
+/* Most texts are short, and copied by two parts that may overlap. */
+static inline void axon_copy_text(char *to, const char *from, size_t n) {
+    if (n > 32) {
+        memcpy(to, from, n);
+    } else if (n > 16) {
+        axon_u128_t head;
+        axon_u128_t tail;
+        memcpy(&head, from, sizeof head);
+        memcpy(&tail, from + n - sizeof tail, sizeof tail);
+        memcpy(to, &head, sizeof head);
+        memcpy(to + n - sizeof tail, &tail, sizeof tail);
+    } else if (n >= 8) {
+        uint64_t head;
+        uint64_t tail;
+        memcpy(&head, from, sizeof head);
+        memcpy(&tail, from + n - sizeof tail, sizeof tail);
+        memcpy(to, &head, sizeof head);
+        memcpy(to + n - sizeof tail, &tail, sizeof tail);
+    } else if (n >= 4) {
+        uint32_t head;
+        uint32_t tail;
+        memcpy(&head, from, sizeof head);
+        memcpy(&tail, from + n - sizeof tail, sizeof tail);
+        memcpy(to, &head, sizeof head);
+        memcpy(to + n - sizeof tail, &tail, sizeof tail);
+    } else if (n > 0) {
+        char middle = from[n / 2];
+        char last = from[n - 1];
+        to[0] = from[0];
+        to[n / 2] = middle;
+        to[n - 1] = last;
+    }
+}
+
 /* Room for `extra` more bytes at the end of `sb`, which the caller fills and counts. */
 void axon_strbuf_grow(axon_strbuf_t *sb, size_t extra);
 static inline char *axon_strbuf_room(axon_strbuf_t *sb, size_t extra) {
@@ -117,6 +157,47 @@ void axon_task_run_next(void);
 typedef struct axon_held_t axon_held_t;
 FILE *axon_out(void);
 axon_held_t *axon_out_switch(axon_held_t *held);
+
+/* What this task has open with axon_io_hold(), or NULL. */
+extern _Thread_local axon_held_t *axon_held;
+
+/*
+ * Printing takes axon_out_lock() first, which locks stdout if the process has more threads than
+ * this one, and gives what axon_out_unlock() needs.
+ *
+ * In between, axon_out_room() is room for `n` bytes right in the buffer of stdout, which
+ * axon_out_add() then counts, or NULL if it takes the long way: axon_out() and fwrite(). C
+ * functions that print use the same buffer and lock, so all stays in order.
+ */
+static inline bool axon_out_lock(void) {
+#ifdef __GLIBC__
+    if (__libc_single_threaded) {
+        return false;
+    }
+#endif
+    axon_print_lock();
+    return true;
+}
+static inline void axon_out_unlock(bool locked) {
+    if (locked) {
+        axon_print_unlock();
+    }
+}
+static inline char *axon_out_room(size_t n) {
+#if defined(__GLIBC__) && !defined(__SANITIZE_THREAD__) /* which does not know that lock */
+    if (axon_held == nullptr && (size_t)(stdout->_IO_write_end - stdout->_IO_write_ptr) >= n) {
+        return stdout->_IO_write_ptr;
+    }
+#endif
+    (void)n;
+    return nullptr;
+}
+static inline void axon_out_add(size_t n) {
+#ifdef __GLIBC__
+    stdout->_IO_write_ptr += n;
+#endif
+    (void)n;
+}
 
 /* The length of `path` without slashes at its end, or 0 if axon_fs_remove_all() has to
  * refuse it: it is empty, the root, or ends in `.` or `..`, which cannot be removed

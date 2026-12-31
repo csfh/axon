@@ -1,0 +1,31 @@
+/ std/io
+/ c/stdio
+io.print("one")
+stdio.puts("two")
+io.write("thr")
+io.print("ee")
+stdio.puts("four")
+io.print([5, 5])
+stdio.puts("six")
+io.hold()
+io.print(7)
+io.write("seven ")
+io.print({ a: 7 })
+$ kept = io.held()
+stdio.puts("eight")
+* t: kept {
+  io.write(t)
+}
+io.print("ünï {1.5} {[1, 2]} end")
+$ long = "0123456789"
+~ big = ""
+* _: 1..500 {
+  ~ big = big + long
+}
+io.print(big)
+io.print("<{big}>{big}<{1}>")
+io.print("")
+io.write("")
+io.print(-9223372036854775807)
+io.print(0.1 + 0.2)
+io.print(1 > 0)

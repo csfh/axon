@@ -942,6 +942,44 @@ static void test_runtime_strbuf_region_and_rc(void) {
     axon_region_destroy(&r);
 }
 
+/* A text starts in the free part of its region, and stays there if it fits. */
+static void test_runtime_strbuf_in_region(void) {
+    char text[600];
+    for (size_t i = 0; i < sizeof text; i++) {
+        text[i] = (char)('a' + i % 26);
+    }
+    /* What is taken of the region before, and how long the text is. */
+    for (size_t used = 0; used <= AXON_REGION_INLINE_CAP; used++) {
+        for (size_t n = 1; n <= sizeof text; n += n < 270 ? 1 : 97) {
+            axon_region_t r;
+            axon_region_init(&r);
+            (void)axon_region_alloc(&r, used, 1);
+            axon_strbuf_room_t sb;
+            axon_strbuf_open_region(&sb, &r);
+            axon_strbuf_bytes(&sb.sb, text, (int64_t)(n / 2));
+            axon_strbuf_bytes(&sb.sb, text + n / 2, (int64_t)(n - n / 2));
+            int64_t len = 0;
+            char *out = axon_strbuf_finish_region(&sb.sb, &r, &len);
+            char *next = axon_region_alloc(&r, 8, 1);
+            memset(next, '-', 8);
+            REQUIRE(len == (int64_t)n && memcmp(out, text, n) == 0);
+            axon_region_destroy(&r);
+        }
+    }
+
+    /* The region is full, and the text happens to be in the memory right behind it. */
+    axon_region_t r;
+    axon_region_init(&r);
+    axon_strbuf_t sb;
+    axon_strbuf_init(&sb);
+    axon_strbuf_bytes(&sb, text, 300);
+    r.cur = r.end = (uint8_t *)sb.data;
+    int64_t len = 0;
+    char *out = axon_strbuf_finish_region(&sb, &r, &len);
+    CHECK(len == 300 && memcmp(out, text, 300) == 0);
+    axon_region_destroy(&r);
+}
+
 static void test_runtime_region_inline_buffer(void) {
     axon_region_t r;
     axon_rt_stats_reset(true);
@@ -977,6 +1015,7 @@ int main(void) {
     RUN(test_runtime_rc_lifecycle_and_nested_drop);
     RUN(test_runtime_list_growth_and_drop);
     RUN(test_runtime_strbuf_region_and_rc);
+    RUN(test_runtime_strbuf_in_region);
     RUN(test_infer_inner_stays_in_inner_and_unused_scope_has_no_region);
     RUN(test_infer_outer_store_promotes);
     RUN(test_infer_returned_and_call_summaries);

@@ -34,13 +34,6 @@
 #include <stdint.h>
 #include <stdio.h>
 
-/* Stream-targeted formatting helpers (shared by `xo run`). */
-void axon_fprint_i64(FILE *out, int64_t val);
-void axon_fprint_ui64(FILE *out, uint64_t val);
-void axon_fprint_f32(FILE *out, float val);
-void axon_fprint_f64(FILE *out, double val);
-void axon_fprint_bool(FILE *out, uint8_t val);
-
 /* Stdout helpers without trailing newline. */
 void axon_write_bytes(const char *ptr, int64_t len);
 void axon_write_bytes_lit(const char *ptr, int64_t len);
@@ -417,8 +410,13 @@ typedef struct axon_strbuf_t {
 static_assert(sizeof(axon_strbuf_t) == 3 * sizeof(void *),
               "axon_strbuf_t ABI layout changed; update llvmgen strbuf type");
 
-/* One that has room for most texts right behind it, and gets memory only for longer ones. */
-static constexpr size_t AXON_STRBUF_ROOM = 104;
+/*
+ * One that has room for most texts right behind it, and gets memory only for longer ones. An odd
+ * `cap` says that the room is not from the heap. axon_strbuf_open_region() lets the text start in
+ * the free part of `r` instead, if that is no smaller, where axon_strbuf_finish_region() then
+ * leaves it. Nothing else may allocate in `r` in between.
+ */
+static constexpr size_t AXON_STRBUF_ROOM = 103;
 typedef struct axon_strbuf_room_t {
     axon_strbuf_t sb; /* `data` is `room`, and `cap` its size */
     char room[AXON_STRBUF_ROOM];
@@ -428,6 +426,7 @@ static_assert(offsetof(axon_strbuf_room_t, room) == sizeof(axon_strbuf_t),
               "axon_strbuf_room_t ABI layout changed; update axon_strbuf.c and llvmgen");
 
 void axon_strbuf_init(axon_strbuf_t *sb);
+void axon_strbuf_open_region(axon_strbuf_room_t *sb, axon_region_t *r);
 void axon_strbuf_str(axon_strbuf_t *sb, const char *s);
 void axon_strbuf_bytes(axon_strbuf_t *sb, const char *ptr, int64_t len);
 void axon_strbuf_str_quoted(axon_strbuf_t *sb, const char *ptr, int64_t len);

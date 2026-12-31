@@ -39,7 +39,7 @@ for from in "XDG_CACHE_HOME=$h/x HOME=$h" "XDG_CACHE_HOME= HOME=$h"; do
     case $from in *"/x "*) want=$h/x/axon ;; *) want=$h/.cache/axon ;; esac
     # shellcheck disable=SC2086 # two settings
     if env -u AXON_CACHE_DIR $from "$BIN" run examples/fib.xo >"$tmp_out" 2>"$tmp_err" &&
-        [ -d "$want/v24/fn" ]; then
+        [ -d "$want/v25/fn" ]; then
         pass "cache_folder ${want#"$h"/}"
     else
         fail "cache_folder ${want#"$h"/}: $(find "$h" -maxdepth 3 -type d | tr '\n' ' ')"
@@ -51,7 +51,7 @@ c1="$tmp_root/c1"
 mkdir -p "$c1"
 AXON_CACHE_DIR="$c1" "$BIN" run -p --json examples/fib.xo >"$tmp_out" 2>"$tmp_err"
 rc=$?
-n_objs=$(find "$c1" -path '*/v24/fn/*' -name '*.o' | wc -l | tr -d ' ')
+n_objs=$(find "$c1" -path '*/v25/fn/*' -name '*.o' | wc -l | tr -d ' ')
 if [ "$rc" -eq 0 ] && [ "$(cat "$tmp_out")" = "55" ] && [ "$n_objs" -ge 2 ] &&
     grep -q '"cache_hit":false' "$tmp_err" &&
     grep -Eq '"hash":"[0-9a-f]{64}"' "$tmp_err" &&
@@ -126,7 +126,7 @@ AXON_CACHE_DIR="$c3" "$BIN" run -p --json "$s3/prog.xo" >"$tmp_out" 2>"$tmp_err"
 h_untouched_1=$(awk '$3=="untouched"{print $4}' "$tmp_root/h1.txt")
 h_edited_1=$(awk '$3=="edited"{print $4}' "$tmp_root/h1.txt")
 h_main_1=$(awk '$3=="<main>"{print $4}' "$tmp_root/h1.txt")
-untouched_obj="$c3/v24/fn/$(printf '%.2s' "$h_untouched_1")/${h_untouched_1}.o"
+untouched_obj="$c3/v25/fn/$(printf '%.2s' "$h_untouched_1")/${h_untouched_1}.o"
 untouched_stamp=$(file_stamp "$untouched_obj")
 
 # Make sure mtime would advance if rewritten.
@@ -238,9 +238,9 @@ else
 fi
 
 # 9. Legacy v1/*.xoc files and orphaned .tmp.<pid> files handled by stats/clear.
-mkdir -p "$c3/v1/ab" "$c3/v24/fn/ab"
+mkdir -p "$c3/v1/ab" "$c3/v25/fn/ab"
 printf 'legacy' >"$c3/v1/ab/0123456789abcdef.xoc"
-printf 'partial' >"$c3/v24/fn/ab/orphan.o.tmp.99999"
+printf 'partial' >"$c3/v25/fn/ab/orphan.o.tmp.99999"
 AXON_CACHE_DIR="$c3" "$BIN" cache stats >"$tmp_out" 2>"$tmp_err"
 if grep -q 'entries  [1-9]' "$tmp_out" && grep -q 'legacy   1 ' "$tmp_out"; then
     pass cache_stats_reports_legacy

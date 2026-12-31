@@ -31,7 +31,7 @@
 #include "ir/ir.h"
 
 /* Bumped when cache directory layout or hash input format changes. */
-static constexpr uint32_t AXON_IR_CACHE_SCHEMA = 24;
+static constexpr uint32_t AXON_IR_CACHE_SCHEMA = 25;
 
 /* Version of the per-function PIC object emission ABI/convention. */
 static constexpr uint32_t AXON_FN_OBJ_VERSION = 22;

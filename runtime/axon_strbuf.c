@@ -7,9 +7,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Whether the text is still in the room of an axon_strbuf_room_t. */
+static_assert(AXON_STRBUF_ROOM % 2 == 1);
+
+/* Whether the text is in room that is not from the heap. What is from there has an even size. */
 static bool is_in_room(const axon_strbuf_t *sb) {
-    return sb->data == (const char *)(sb + 1);
+    return sb->cap % 2 == 1;
 }
 
 [[gnu::noinline]] void axon_strbuf_grow(axon_strbuf_t *sb, size_t extra) {
@@ -60,30 +62,12 @@ void axon_strbuf_init(axon_strbuf_t *sb) {
     sb->cap = 0;
 }
 
-/* Most texts are short, and copied by two parts that may overlap. */
-static inline void copy_text(char *to, const char *from, size_t n) {
-    if (n > 16) {
-        memcpy(to, from, n);
-    } else if (n >= 8) {
-        uint64_t head;
-        uint64_t tail;
-        memcpy(&head, from, sizeof head);
-        memcpy(&tail, from + n - sizeof tail, sizeof tail);
-        memcpy(to, &head, sizeof head);
-        memcpy(to + n - sizeof tail, &tail, sizeof tail);
-    } else if (n >= 4) {
-        uint32_t head;
-        uint32_t tail;
-        memcpy(&head, from, sizeof head);
-        memcpy(&tail, from + n - sizeof tail, sizeof tail);
-        memcpy(to, &head, sizeof head);
-        memcpy(to + n - sizeof tail, &tail, sizeof tail);
-    } else if (n > 0) {
-        char middle = from[n / 2];
-        char last = from[n - 1];
-        to[0] = from[0];
-        to[n / 2] = middle;
-        to[n - 1] = last;
+void axon_strbuf_open_region(axon_strbuf_room_t *sb, axon_region_t *r) {
+    size_t left = r->cur != nullptr ? (size_t)(r->end - r->cur) : 0;
+    if (left >= AXON_STRBUF_ROOM) {
+        sb->sb = (axon_strbuf_t){.data = (char *)r->cur, .cap = (left - 1) | 1};
+    } else {
+        sb->sb = (axon_strbuf_t){.data = sb->room, .cap = AXON_STRBUF_ROOM};
     }
 }
 
@@ -92,7 +76,7 @@ void axon_strbuf_bytes(axon_strbuf_t *sb, const char *ptr, int64_t len) {
         return;
     }
     size_t n = (size_t)len;
-    copy_text(axon_strbuf_room(sb, n), ptr, n);
+    axon_copy_text(axon_strbuf_room(sb, n), ptr, n);
     sb->len += n;
 }
 
@@ -113,7 +97,7 @@ void axon_strbuf_str_quoted(axon_strbuf_t *sb, const char *ptr, int64_t len) {
         size_t n = (size_t)len;
         char *to = axon_strbuf_room(sb, n + 2);
         to[0] = '"';
-        copy_text(to + 1, ptr, n);
+        axon_copy_text(to + 1, ptr, n);
         to[n + 1] = '"';
         sb->len += n + 2;
         return;
@@ -220,7 +204,9 @@ char *axon_strbuf_finish_region(axon_strbuf_t *sb, axon_region_t *r, int64_t *ou
     }
     size_t len = sb->len;
     char *out = axon_region_alloc(r, len, 1);
-    memcpy(out, sb->data, len);
+    if (out != sb->data) { /* or else axon_strbuf_open_region() let it start there */
+        axon_copy_text(out, sb->data, len);
+    }
     strbuf_release_buf(sb);
     *out_len = (int64_t)len;
     return out;
@@ -237,7 +223,7 @@ char *axon_strbuf_finish_rc(axon_strbuf_t *sb, int64_t *out_len) {
     }
     size_t len = sb->len;
     char *out = axon_rc_alloc(len, 1, nullptr);
-    memcpy(out, sb->data, len);
+    axon_copy_text(out, sb->data, len);
     strbuf_release_buf(sb);
     *out_len = (int64_t)len;
     return out;

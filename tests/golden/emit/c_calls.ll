@@ -35,7 +35,7 @@ entry:
   %slot.16 = alloca ptr, align 8
   %slot.17 = alloca { i8, [3 x i64] }, align 8
   store { ptr, i64, ptr } zeroinitializer, ptr %slot.14, align 8
-  %strbuf = alloca { ptr, i64, i64, [104 x i8] }, align 8
+  %strbuf = alloca { ptr, i64, i64, [103 x i8] }, align 8
   %strlen = alloca i64, align 8
   store ptr null, ptr %slot.11, align 8
   %load = load ptr, ptr %slot.11, align 8
@@ -211,17 +211,17 @@ rc.done41:                                        ; preds = %rc.call40, %eff.err
 define { ptr, i64, ptr } @axon.1(i64 %0) #0 {
 entry:
   %slot.0 = alloca i64, align 8
-  %strbuf = alloca { ptr, i64, i64, [104 x i8] }, align 8
+  %strbuf = alloca { ptr, i64, i64, [103 x i8] }, align 8
   %strlen = alloca i64, align 8
   store i64 %0, ptr %slot.0, align 4
   %load = load i64, ptr %slot.0, align 4
-  %sbroom = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 3
-  %sbf = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 0
+  %sbroom = getelementptr inbounds nuw { ptr, i64, i64, [103 x i8] }, ptr %strbuf, i32 0, i32 3
+  %sbf = getelementptr inbounds nuw { ptr, i64, i64, [103 x i8] }, ptr %strbuf, i32 0, i32 0
   store ptr %sbroom, ptr %sbf, align 8
-  %sbf1 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 1
+  %sbf1 = getelementptr inbounds nuw { ptr, i64, i64, [103 x i8] }, ptr %strbuf, i32 0, i32 1
   store i64 0, ptr %sbf1, align 4
-  %sbf2 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 2
-  store i64 104, ptr %sbf2, align 4
+  %sbf2 = getelementptr inbounds nuw { ptr, i64, i64, [103 x i8] }, ptr %strbuf, i32 0, i32 2
+  store i64 103, ptr %sbf2, align 4
   call void @axon_strbuf_bytes(ptr %strbuf, ptr @.str.2, i64 4)
   call void @axon_strbuf_i64(ptr %strbuf, i64 %load)
   %sbuf = call ptr @axon_strbuf_finish_rc(ptr %strbuf, ptr %strlen)

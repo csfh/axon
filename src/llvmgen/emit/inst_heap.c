@@ -390,15 +390,15 @@ static LLVMValueRef emit_str_build(gen_t *g, const ir_fn_t *fn, const ir_inst_t 
                : in_region ? "axon_strbuf_finish_region"
                            : "axon_strbuf_finish_rc";
         LLVMValueRef sb = g->strbuf_alloca;
-        LLVMTypeRef sb_ty = lg_llvm_strbuf_type(g->ctx);
-        LLVMValueRef fields[3] = {
-            LLVMBuildStructGEP2(g->builder, sb_ty, sb, 3, "sbroom"),
-            LLVMConstInt(i64_ty, 0, 0),
-            LLVMConstInt(i64_ty, AXON_STRBUF_ROOM, 0),
-        };
-        for (unsigned k = 0; k < 3; k++) {
-            LLVMBuildStore(g->builder, fields[k],
-                           LLVMBuildStructGEP2(g->builder, sb_ty, sb, k, "sbf"));
+        if (in_region) {
+            LLVMTypeRef open_params[2] = {ptr_ty, ptr_ty};
+            LLVMValueRef open_args[2] = {sb, region};
+            LLVMTypeRef open_ty = nullptr;
+            LLVMValueRef open = lg_get_rt_helper(g->mod, g->ctx, "axon_strbuf_open_region",
+                                                 open_params, 2, &open_ty);
+            LLVMBuildCall2(g->builder, open_ty, open, open_args, 2, "");
+        } else {
+            lg_emit_strbuf_open(g->ctx, g->builder, sb);
         }
         emit_str_parts(g, fn, in, appends ? 1 : 0, sb);
         nargs = 0;
