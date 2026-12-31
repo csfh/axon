@@ -210,6 +210,67 @@ static bool type_may_hold_float(const gen_t *g, type_id_t ty, uint32_t depth) {
 }
 
 /* Emits (once) `internal i1 @xo.eq.<list_ty>(ptr %a, ptr %b)` for deep list equality. */
+LLVMValueRef lg_emit_same_bytes(LLVMModuleRef mod, LLVMBuilderRef b, LLVMValueRef x,
+                                LLVMValueRef y, LLVMValueRef n) {
+    /* LLVM knows what this does, and has no call if `n` is known. */
+    LLVMContextRef ctx = LLVMGetModuleContext(mod);
+    LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
+    LLVMTypeRef i32_ty = LLVMInt32TypeInContext(ctx);
+    LLVMTypeRef params[3] = {ptr_ty, ptr_ty, LLVMInt64TypeInContext(ctx)};
+    LLVMTypeRef fn_ty = LLVMFunctionType(i32_ty, params, 3, 0);
+    LLVMValueRef fn = LLVMGetNamedFunction(mod, "memcmp");
+    if (fn == nullptr) {
+        fn = LLVMAddFunction(mod, "memcmp", fn_ty);
+    }
+    LLVMValueRef order = LLVMBuildCall2(b, fn_ty, fn, (LLVMValueRef[]){x, y, n}, 3, "order");
+    return LLVMBuildICmp(b, LLVMIntEQ, order, LLVMConstInt(i32_ty, 0, 0), "same");
+}
+
+/* Whether two texts are equal. Most that are not have another length or first byte, so only
+ * the rest is left to the runtime, and this much is inlined. */
+static LLVMValueRef get_text_eq_fn(gen_t *g) {
+    static const char NAME[] = "xo.text_eq";
+    LLVMValueRef fn = LLVMGetNamedFunction(g->mod, NAME);
+    if (fn != nullptr) {
+        return fn;
+    }
+    LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
+    LLVMTypeRef i1_ty = LLVMInt1TypeInContext(g->ctx);
+    LLVMTypeRef i8_ty = LLVMInt8TypeInContext(g->ctx);
+    LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
+    LLVMTypeRef params[4] = {ptr_ty, i64_ty, ptr_ty, i64_ty};
+    fn = LLVMAddFunction(g->mod, NAME, LLVMFunctionType(i1_ty, params, 4, 0));
+    LLVMSetLinkage(fn, LLVMInternalLinkage);
+    lg_add_fn_attr(g, fn, "alwaysinline");
+
+    LLVMBuilderRef b = LLVMCreateBuilderInContext(g->ctx);
+    LLVMBasicBlockRef len_bb = LLVMAppendBasicBlockInContext(g->ctx, fn, "len");
+    LLVMBasicBlockRef some_bb = LLVMAppendBasicBlockInContext(g->ctx, fn, "some");
+    LLVMBasicBlockRef first_bb = LLVMAppendBasicBlockInContext(g->ctx, fn, "first");
+    LLVMBasicBlockRef rest_bb = LLVMAppendBasicBlockInContext(g->ctx, fn, "rest");
+    LLVMBasicBlockRef yes_bb = LLVMAppendBasicBlockInContext(g->ctx, fn, "yes");
+    LLVMBasicBlockRef no_bb = LLVMAppendBasicBlockInContext(g->ctx, fn, "no");
+    LLVMValueRef args[4];
+    LLVMGetParams(fn, args);
+
+    LLVMPositionBuilderAtEnd(b, len_bb);
+    LLVMBuildCondBr(b, LLVMBuildICmp(b, LLVMIntEQ, args[1], args[3], "leneq"), some_bb, no_bb);
+    LLVMPositionBuilderAtEnd(b, some_bb);
+    LLVMBuildCondBr(b, LLVMBuildIsNull(b, args[1], "empty"), yes_bb, first_bb);
+    LLVMPositionBuilderAtEnd(b, first_bb);
+    LLVMValueRef x = LLVMBuildLoad2(b, i8_ty, args[0], "x");
+    LLVMValueRef y = LLVMBuildLoad2(b, i8_ty, args[2], "y");
+    LLVMBuildCondBr(b, LLVMBuildICmp(b, LLVMIntEQ, x, y, "firsteq"), rest_bb, no_bb);
+    LLVMPositionBuilderAtEnd(b, rest_bb);
+    LLVMBuildRet(b, lg_emit_same_bytes(g->mod, b, args[0], args[2], args[1]));
+    LLVMPositionBuilderAtEnd(b, yes_bb);
+    LLVMBuildRet(b, LLVMConstInt(i1_ty, 1, 0));
+    LLVMPositionBuilderAtEnd(b, no_bb);
+    LLVMBuildRet(b, LLVMConstInt(i1_ty, 0, 0));
+    LLVMDisposeBuilder(b);
+    return fn;
+}
+
 static LLVMValueRef get_list_eq_fn(gen_t *g, type_id_t list_ty) {
     char ename[48];
     snprintf(ename, sizeof ename, "xo.eq.%" PRIu32, list_ty);
@@ -526,22 +587,16 @@ LLVMValueRef lg_emit_eq(gen_t *g, LLVMValueRef lhs, LLVMValueRef rhs, type_id_t 
                       : acc;
     }
     if (type_is_str_like(ty)) {
-        LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
-        LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
-        LLVMTypeRef i8_ty = LLVMInt8TypeInContext(g->ctx);
-        LLVMTypeRef params[4] = {ptr_ty, i64_ty, ptr_ty, i64_ty};
-        LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, "xo_str_eq", i8_ty, params, 4, &fn_ty);
+        LLVMValueRef fn = get_text_eq_fn(g);
         LLVMValueRef args[4] = {
             LLVMBuildExtractValue(g->builder, lhs, 0, "aptr"),
             LLVMBuildExtractValue(g->builder, lhs, 1, "alen"),
             LLVMBuildExtractValue(g->builder, rhs, 0, "bptr"),
             LLVMBuildExtractValue(g->builder, rhs, 1, "blen"),
         };
-        LLVMValueRef raw = LLVMBuildCall2(g->builder, fn_ty, fn, args, 4, "streq");
-        LLVMIntPredicate pred = negate ? LLVMIntEQ : LLVMIntNE;
-        return LLVMBuildICmp(g->builder, pred, raw, LLVMConstInt(i8_ty, 0, 0),
-                             negate ? "sne" : "seq");
+        LLVMValueRef eq = LLVMBuildCall2(g->builder, LLVMGlobalGetValueType(fn), fn, args, 4,
+                                         "streq");
+        return negate ? LLVMBuildNot(g->builder, eq, "strne") : eq;
     }
     if (type_is_list(g->ir->types, ty)) {
         LLVMValueRef eq_fn = get_list_eq_fn(g, ty);

@@ -485,6 +485,16 @@ void xo_rc_retain(void *payload) {
     }
 }
 
+void xo_rc_retain_many(void *payload, size_t n) {
+    size_t prev = add_to_count(((xo_rc_header_t *)payload) - 1, n, memory_order_relaxed);
+    if (prev == 0 || prev > SIZE_MAX - n) {
+        xo_rc_bad_retain(prev);
+    }
+    if (xo_rt_stats_enabled) {
+        atomic_fetch_add_explicit(&xo_rt_stats.rc_retains, n, memory_order_relaxed);
+    }
+}
+
 void xo_rc_release(void *payload) {
     if (payload == nullptr) {
         return;

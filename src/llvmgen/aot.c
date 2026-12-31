@@ -69,8 +69,9 @@ bool llvmgen_host_info(arena_t *arena, const char **triple_out,
            (features_out == nullptr || *features_out != nullptr);
 }
 
-bool lg_create_host_tm(arena_t *arena, LLVMTargetMachineRef *tm_out,
-                       char **triple_out, const char **err_out) {
+static bool create_host_tm(arena_t *arena, LLVMCodeGenOptLevel level,
+                           LLVMTargetMachineRef *tm_out, char **triple_out,
+                           const char **err_out) {
     lg_init_native_target();
 
     char *triple = LLVMGetDefaultTargetTriple();
@@ -95,8 +96,7 @@ bool lg_create_host_tm(arena_t *arena, LLVMTargetMachineRef *tm_out,
     }
 
     LLVMTargetMachineRef tm = LLVMCreateTargetMachine(
-        target, triple, cpu, features, LLVMCodeGenLevelDefault, LLVMRelocPIC,
-        LLVMCodeModelDefault);
+        target, triple, cpu, features, level, LLVMRelocPIC, LLVMCodeModelDefault);
     LLVMDisposeMessage(features);
     LLVMDisposeMessage(cpu);
     if (tm == nullptr) {
@@ -111,13 +111,57 @@ bool lg_create_host_tm(arena_t *arena, LLVMTargetMachineRef *tm_out,
     return true;
 }
 
+typedef struct {
+    LLVMBasicBlockRef block;
+    size_t at; /* its place in the function */
+} place_t;
+
+static int by_block(const void *a, const void *b) {
+    uintptr_t x = (uintptr_t)((const place_t *)a)->block;
+    uintptr_t y = (uintptr_t)((const place_t *)b)->block;
+    return (x > y) - (x < y);
+}
+
+/* True if the module has no loop: each block only goes on to later ones. */
+static bool has_no_loop(arena_t *arena, LLVMModuleRef mod) {
+    for (LLVMValueRef fn = LLVMGetFirstFunction(mod); fn != nullptr; fn = LLVMGetNextFunction(fn)) {
+        size_t n = LLVMCountBasicBlocks(fn);
+        if (n < 2) {
+            continue;
+        }
+        place_t *places = arena_alloc(arena, n * sizeof *places);
+        if (places == nullptr) {
+            return false;
+        }
+        size_t at = 0;
+        for (LLVMBasicBlockRef bb = LLVMGetFirstBasicBlock(fn); bb != nullptr;
+             bb = LLVMGetNextBasicBlock(bb)) {
+            places[at] = (place_t){.block = bb, .at = at};
+            at++;
+        }
+        qsort(places, n, sizeof *places, by_block);
+        for (size_t i = 0; i < n; i++) {
+            LLVMValueRef end = LLVMGetBasicBlockTerminator(places[i].block);
+            unsigned nto = LLVMGetNumSuccessors(end);
+            for (unsigned k = 0; k < nto; k++) {
+                place_t to = {.block = LLVMGetSuccessor(end, k)};
+                const place_t *found = bsearch(&to, places, n, sizeof *places, by_block);
+                if (found == nullptr || found->at <= places[i].at) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
 bool lg_emit_module_to_bytes(arena_t *arena, llvmgen_result_t *res,
-                             const char *pipeline,
+                             const char *pipeline, bool once,
                              const uint8_t **out_bytes, size_t *out_size,
                              xo_profile_t *prof) {
     LLVMTargetMachineRef tm = nullptr;
     char *triple = nullptr;
-    if (!lg_create_host_tm(arena, &tm, &triple, &res->error)) {
+    if (!create_host_tm(arena, LLVMCodeGenLevelDefault, &tm, &triple, &res->error)) {
         res->ok = false;
         return false;
     }
@@ -135,6 +179,14 @@ bool lg_emit_module_to_bytes(arena_t *arena, llvmgen_result_t *res,
     }
     if (prof != nullptr) {
         prof->llvm_opt_ns += xo_now_ns() - t_opt0;
+    }
+    if (once && has_no_loop(arena, res->mod)) {
+        LLVMDisposeTargetMachine(tm);
+        if (!create_host_tm(arena, LLVMCodeGenLevelNone, &tm, &triple, &res->error)) {
+            res->ok = false;
+            return false;
+        }
+        LLVMDisposeMessage(triple);
     }
 
     char *msg = nullptr;

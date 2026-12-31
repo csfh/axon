@@ -56,6 +56,10 @@ static void exec_rtcall(smt_frame_t *f, const ir_inst_t *in) {
         opaque(f, in, "depends on a runtime call");
         return;
     }
+    if (strcmp(call->name, "str_split") == 0 || strcmp(call->name, "str_replace") == 0) {
+        opaque(f, in, "depends on a string runtime helper");
+        return;
+    }
     arena_t *arena = f->e->arena;
     smt_sym_t text = value(f, in->rtcall.args[0]);
     smt_sym_t b = value(f, in->rtcall.args[1]);
@@ -1199,6 +1203,7 @@ void smt_exec(smt_frame_t *f, const ir_inst_t *in) {
         exec_list_push(f, in);
         break;
     case IR_LIST_SORT:
+    case IR_LIST_ORDER:
         exec_list_sort(f, in);
         break;
     case IR_STR_BUILD:

@@ -41,7 +41,10 @@ static void hash_cstr(xo_blake3_t *h, const char *s) {
     xo_blake3_bytes(h, s != nullptr ? s : "", s != nullptr ? strlen(s) : 0);
 }
 
-void hash_salt(xo_blake3_t *h, const ir_hash_salt_t *salt) {
+void hash_salt(const ir_hash_salt_t *salt, uint8_t out[XO_BLAKE3_OUT_LEN]) {
+    xo_blake3_t of_salt;
+    xo_blake3_t *h = &of_salt;
+    xo_blake3_init(h);
     xo_blake3_u32(h, XO_IR_CACHE_SCHEMA);
     xo_blake3_u32(h, XO_FN_OBJ_VERSION);
     hash_cstr(h, salt->xo_version);
@@ -52,6 +55,7 @@ void hash_salt(xo_blake3_t *h, const ir_hash_salt_t *salt) {
     hash_cstr(h, salt->opt_pipeline);
     xo_blake3_u32(h, salt->ptr_bits);
     xo_blake3_u8(h, salt->endianness);
+    xo_blake3_final(h, out);
 }
 
 static void hash_type(xo_blake3_t *h, const ir_module_t *mod, type_id_t tid, uint32_t depth);
@@ -571,6 +575,7 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
             case IR_LIST_PUSH:
             case IR_LIST_RESERVE:
             case IR_LIST_SORT:
+            case IR_LIST_ORDER:
             case IR_PTR_STORE:
             case IR_BINOP:
                 xo_blake3_u32(h, canon_id(&vals, in->binop.lhs));

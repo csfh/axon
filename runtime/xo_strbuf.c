@@ -60,37 +60,40 @@ void xo_strbuf_init(xo_strbuf_t *sb) {
     sb->cap = 0;
 }
 
-void xo_strbuf_bytes(xo_strbuf_t *sb, const char *ptr, int64_t len) {
-    if (sb == nullptr || ptr == nullptr || len <= 0) {
-        return;
-    }
-    size_t n = (size_t)len;
-    char *to = xo_strbuf_room(sb, n);
-    sb->len += n;
-    /* Most are short, and copied by two parts that may overlap. */
+/* Most texts are short, and copied by two parts that may overlap. */
+static inline void copy_text(char *to, const char *from, size_t n) {
     if (n > 16) {
-        memcpy(to, ptr, n);
+        memcpy(to, from, n);
     } else if (n >= 8) {
         uint64_t head;
         uint64_t tail;
-        memcpy(&head, ptr, sizeof head);
-        memcpy(&tail, ptr + n - sizeof tail, sizeof tail);
+        memcpy(&head, from, sizeof head);
+        memcpy(&tail, from + n - sizeof tail, sizeof tail);
         memcpy(to, &head, sizeof head);
         memcpy(to + n - sizeof tail, &tail, sizeof tail);
     } else if (n >= 4) {
         uint32_t head;
         uint32_t tail;
-        memcpy(&head, ptr, sizeof head);
-        memcpy(&tail, ptr + n - sizeof tail, sizeof tail);
+        memcpy(&head, from, sizeof head);
+        memcpy(&tail, from + n - sizeof tail, sizeof tail);
         memcpy(to, &head, sizeof head);
         memcpy(to + n - sizeof tail, &tail, sizeof tail);
-    } else {
-        char middle = ptr[n / 2];
-        char last = ptr[n - 1];
-        to[0] = ptr[0];
+    } else if (n > 0) {
+        char middle = from[n / 2];
+        char last = from[n - 1];
+        to[0] = from[0];
         to[n / 2] = middle;
         to[n - 1] = last;
     }
+}
+
+void xo_strbuf_bytes(xo_strbuf_t *sb, const char *ptr, int64_t len) {
+    if (sb == nullptr || ptr == nullptr || len <= 0) {
+        return;
+    }
+    size_t n = (size_t)len;
+    copy_text(xo_strbuf_room(sb, n), ptr, n);
+    sb->len += n;
 }
 
 void xo_strbuf_str(xo_strbuf_t *sb, const char *s) {
@@ -104,17 +107,26 @@ void xo_strbuf_str_quoted(xo_strbuf_t *sb, const char *ptr, int64_t len) {
     if (sb == nullptr) {
         return;
     }
-    xo_strbuf_bytes(sb, "\"", 1);
-    if (ptr != nullptr && len > 0) {
-        /* Up to each character that needs a backslash, and that one with what follows it. */
-        int64_t from = 0;
-        for (int64_t i = xo_find_escape(ptr, 0, len); i < len; i = xo_find_escape(ptr, i + 1, len)) {
-            xo_strbuf_bytes(sb, ptr + from, i - from);
-            xo_strbuf_bytes(sb, "\\", 1);
-            from = i;
-        }
-        xo_strbuf_bytes(sb, ptr + from, len - from);
+    len = ptr != nullptr && len > 0 ? len : 0;
+    int64_t first = xo_find_escape(ptr, 0, len);
+    if (first == len) {
+        size_t n = (size_t)len;
+        char *to = xo_strbuf_room(sb, n + 2);
+        to[0] = '"';
+        copy_text(to + 1, ptr, n);
+        to[n + 1] = '"';
+        sb->len += n + 2;
+        return;
     }
+    xo_strbuf_bytes(sb, "\"", 1);
+    /* Up to each character that needs a backslash, and that one with what follows it. */
+    int64_t from = 0;
+    for (int64_t i = first; i < len; i = xo_find_escape(ptr, i + 1, len)) {
+        xo_strbuf_bytes(sb, ptr + from, i - from);
+        xo_strbuf_bytes(sb, "\\", 1);
+        from = i;
+    }
+    xo_strbuf_bytes(sb, ptr + from, len - from);
     xo_strbuf_bytes(sb, "\"", 1);
 }
 
@@ -178,26 +190,19 @@ void xo_strbuf_duration(xo_strbuf_t *sb, int64_t ns) {
 
 /* Room for as much as a number may take would make short texts grow for nothing. */
 void xo_strbuf_i64(xo_strbuf_t *sb, int64_t val) {
-    if (val < 0) {
-        xo_strbuf_bytes(sb, "-", 1);
-    }
-    xo_strbuf_ui64(sb, val < 0 ? -(uint64_t)val : (uint64_t)val);
+    sb->len += xo_num_i64(xo_strbuf_room(sb, XO_NUM_ROOM), val);
 }
 
 void xo_strbuf_ui64(xo_strbuf_t *sb, uint64_t val) {
-    size_t n = xo_num_digits(val);
-    xo_num_put(xo_strbuf_room(sb, n), val, n);
-    sb->len += n;
+    sb->len += xo_num_ui64(xo_strbuf_room(sb, XO_NUM_ROOM), val);
 }
 
 void xo_strbuf_f32(xo_strbuf_t *sb, float val) {
-    char text[XO_NUM_ROOM];
-    xo_strbuf_bytes(sb, text, (int64_t)xo_num_float(text, (double)val, true));
+    sb->len += xo_num_float(xo_strbuf_room(sb, XO_NUM_ROOM), (double)val, true);
 }
 
 void xo_strbuf_f64(xo_strbuf_t *sb, double val) {
-    char text[XO_NUM_ROOM];
-    xo_strbuf_bytes(sb, text, (int64_t)xo_num_float(text, val, false));
+    sb->len += xo_num_float(xo_strbuf_room(sb, XO_NUM_ROOM), val, false);
 }
 
 void xo_strbuf_bool(xo_strbuf_t *sb, uint8_t val) {

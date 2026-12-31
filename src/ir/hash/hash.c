@@ -3,7 +3,7 @@
  *
  * Hash input layout
  * -----------------
- * 1. Salt (`hash_salt`):
+ * 1. The digest of the salt (`hash_salt`), which is made once for all functions:
  *      u32(XO_IR_CACHE_SCHEMA), u32(XO_FN_OBJ_VERSION),
  *      bytes(xo_version), bytes(llvm_version), bytes(target_triple),
  *      bytes(cpu), bytes(features), bytes(opt_pipeline),
@@ -103,6 +103,8 @@ bool ir_hash_functions(arena_t *arena, const ir_module_t *mod,
     if (nfns == 0) {
         return true;
     }
+    uint8_t salted[XO_BLAKE3_OUT_LEN];
+    hash_salt(salt, salted);
 
     hash_tarjan_t tj = {0};
     uint32_t *fn_local = nullptr;
@@ -146,7 +148,7 @@ bool ir_hash_functions(arena_t *arena, const ir_module_t *mod,
                 xo_blake3_t h;
                 xo_blake3_init(&h);
                 xo_blake3_bytes(&h, "XO_PRE_V1", 9);
-                hash_salt(&h, salt);
+                xo_blake3_update(&h, salted, sizeof salted);
                 bool ok = true;
                 hash_fn_stream(arena, &h, mod, &mod->fns.items[m], &cc, &ok);
                 if (!ok) {
@@ -180,7 +182,7 @@ bool ir_hash_functions(arena_t *arena, const ir_module_t *mod,
                     xo_blake3_t h;
                     xo_blake3_init(&h);
                     xo_blake3_bytes(&h, "XO_REF_V1", 9);
-                    hash_salt(&h, salt);
+                    xo_blake3_update(&h, salted, sizeof salted);
                     xo_blake3_u32(&h, items[i].prev_rank);
                     bool ok = true;
                     hash_fn_stream(arena, &h, mod, &mod->fns.items[m], &cc, &ok);
@@ -267,7 +269,7 @@ bool ir_hash_functions(arena_t *arena, const ir_module_t *mod,
         xo_blake3_t scc_h;
         xo_blake3_init(&scc_h);
         xo_blake3_bytes(&scc_h, "XO_SCC_V1", 9);
-        hash_salt(&scc_h, salt);
+        xo_blake3_update(&scc_h, salted, sizeof salted);
         xo_blake3_u32(&scc_h, k);
         xo_blake3_u32(&scc_h, (uint32_t)n_ext);
         for (size_t i = 0; i < n_ext; i++) {
@@ -279,7 +281,7 @@ bool ir_hash_functions(arena_t *arena, const ir_module_t *mod,
             xo_blake3_t mh;
             xo_blake3_init(&mh);
             xo_blake3_bytes(&mh, "XO_MEM_V1", 9);
-            hash_salt(&mh, salt);
+            xo_blake3_update(&mh, salted, sizeof salted);
             xo_blake3_u32(&mh, k);
             xo_blake3_u32(&mh, i);
             bool ok = true;
@@ -318,6 +320,8 @@ bool ir_hash_functions_hotswap(arena_t *arena, const ir_module_t *mod,
         return false;
     }
     size_t nfns = mod->fns.len;
+    uint8_t salted[XO_BLAKE3_OUT_LEN];
+    hash_salt(salt, salted);
     call_enc_ctx_t cc = {
         .mode = CALL_ENC_SLOT,
         .fn_slots = fn_slots,
@@ -328,7 +332,7 @@ bool ir_hash_functions_hotswap(arena_t *arena, const ir_module_t *mod,
         xo_blake3_init(&h);
         xo_blake3_bytes(&h, "XO_HS_V1", 8);
         xo_blake3_u8(&h, 1u); /* dispatch_mode = 1 (indirect slot dispatch) */
-        hash_salt(&h, salt);
+        xo_blake3_update(&h, salted, sizeof salted);
         bool ok = true;
         hash_fn_stream(arena, &h, mod, &mod->fns.items[f], &cc, &ok);
         if (!ok) {

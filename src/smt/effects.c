@@ -147,6 +147,7 @@ bool smt_inst_writes(smt_program_t *prog, const ir_fn_t *fn, const uint32_t *def
     switch (in->op) {
     case IR_LIST_PUSH:
     case IR_LIST_SORT:
+    case IR_LIST_ORDER:
         return add_at(arena, out, smt_origin(fn, defs, slots, in->binop.lhs), in->aux_type,
                       false, true);
     case IR_LIST_SET:
@@ -506,6 +507,7 @@ static bool reads_heap(const ir_module_t *mod, const ir_inst_t *in) {
     case IR_LIST_LEN:
     case IR_LIST_GET:
     case IR_LIST_SORT:
+    case IR_LIST_ORDER:
     case IR_MAP_LEN:
     case IR_MAP_SEED:
     case IR_MAP_PUT:
@@ -623,6 +625,7 @@ static bool shares(const ir_fn_t *fn, const bool *held, const ir_inst_t *in) {
     case IR_LIST_GET:
     case IR_LIST_RESERVE:
     case IR_LIST_SORT:
+    case IR_LIST_ORDER:
     case IR_ROWS_FIND:
     case IR_ROWS_GET:
     case IR_ROWS_SET:

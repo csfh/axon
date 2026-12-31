@@ -166,7 +166,6 @@ void lg_emit_fn(gen_t *g, const ir_fn_t *fn) {
     g->c_types = nullptr;
     g->c_homes = nullptr;
     g->c_rooms.len = 0;
-
     g->slots = fn->slots.len > 0
                    ? arena_alloc_zeroed(g->arena, fn->slots.len * sizeof *g->slots)
                    : nullptr;
@@ -377,12 +376,29 @@ void lg_emit_fn(gen_t *g, const ir_fn_t *fn) {
     }
 
     const bool *rc_by_call = find_rc_by_call(g, fn);
-    if (rc_by_call == nullptr) {
+    uint32_t *npreds = arena_alloc_zeroed(g->arena, (fn->blocks.len + 1) * sizeof *npreds);
+    /* Blocks that a switch has replaced. */
+    bool *skip = arena_alloc_zeroed(g->arena, fn->blocks.len + 1);
+    if (rc_by_call == nullptr || npreds == nullptr || skip == nullptr) {
+        g->oom = true;
         return;
+    }
+    for (size_t b = 0; b < fn->blocks.len; b++) {
+        const ir_term_t *term = &fn->blocks.items[b].term;
+        if (term->kind == IR_TERM_BR || term->kind == IR_TERM_COND_BR) {
+            npreds[term->target]++;
+        }
+        if (term->kind == IR_TERM_COND_BR) {
+            npreds[term->else_bb]++;
+        }
     }
     for (size_t b = 0; b < fn->blocks.len && !g->oom && g->error == nullptr; b++) {
         const ir_block_t *blk = &fn->blocks.items[b];
         g->rc_by_call = rc_by_call[b];
+        if (skip[b]) {
+            LLVMDeleteBasicBlock(g->blocks[b]);
+            continue;
+        }
         if (b > 0) {
             LLVMPositionBuilderAtEnd(g->builder, g->blocks[b]);
         }
@@ -400,6 +416,9 @@ void lg_emit_fn(gen_t *g, const ir_fn_t *fn) {
             LLVMBuildBr(g->builder, g->blocks[blk->term.target]);
             break;
         case IR_TERM_COND_BR:
+            if (lg_emit_switch(g, fn, b, npreds, skip)) {
+                break;
+            }
             LLVMBuildCondBr(g->builder, g->vals[blk->term.cond],
                             g->blocks[blk->term.target], g->blocks[blk->term.else_bb]);
             break;

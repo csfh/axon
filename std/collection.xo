@@ -48,9 +48,26 @@ $ mapped = (xs, f) {
   ^ []
 }
 
-; A merge sort from the bottom up, which merges sorted runs of `width` elements
-; into runs of twice that until one is left. It ends whatever `less` answers,
-; since every step moves an element.
+; The elements of `xs` at the indexes in `order`.
+$ picked = (xs, order) {
+  ~ out = empty_like(xs)
+  * at: order {
+    ~ out[] = xs[at]
+  }
+  ^ out
+}
+
+; Where the run of the sort that starts at `start` ends, in a list of `n`.
+$ run_end = (start, width, n) {
+  ? start + width < n {
+    ^ start + width
+  }
+  ^ n
+}
+
+; A merge sort from the bottom up: an insertion sort of a few elements each, and then
+; merges of two sorted runs into one of twice the `width` until there is one left. It ends
+; whatever `less` answers, since every step moves an element.
 $ sorted = (xs, less) {
   ~ runs = empty_like(xs)
   * x: xs {
@@ -64,44 +81,64 @@ $ sorted = (xs, less) {
   ? ordered >= n {
     ^ runs
   }
-  ~ width = 1
+  ~ width = 8
+  ~ first = 0
+  * first < n {
+    $ last = run_end(first, width, n)
+    ~ i = first + 1
+    * i < last {
+      $ x = runs[i]
+      ~ to = i
+      * to > first && less(x, runs[to - 1]) {
+        ~ runs[to] = runs[to - 1]
+        ~ to = to - 1
+      }
+      ~ runs[to] = x
+      ~ i = i + 1
+    }
+    ~ first = last
+  }
+  ~ all = runs
   * width < n {
     ~ to = empty_like(xs)
     ~ start = 0
     * start < n {
-      ~ mid = start + width
-      ? mid > n {
-        ~ mid = n
-      }
-      ~ end = mid + width
-      ? end > n {
-        ~ end = n
-      }
+      ~ mid = run_end(start, width, n)
+      $ end = run_end(mid, width, n)
       ~ i = start
       ~ k = mid
       ; Runs that are in order already are taken as one, and not compared any further.
-      ? k < end && !less(runs[k], runs[k - 1]) {
+      ? k < end && !less(all[k], all[k - 1]) {
         ~ mid = end
         ~ k = end
       }
-      * i < mid || k < end {
-        ; On a tie the left one goes first, which keeps the sort stable.
+      * i < mid && k < end {
+        ; On a tie the left one goes first, which keeps the sort stable. Which one it is
+        ; cannot be guessed, so that is a number here, and not two ways to go.
         ~ at = i
-        ? k < end && (i >= mid || less(runs[k], runs[i])) {
+        ~ right = 0
+        ? less(all[k], all[i]) {
           ~ at = k
-          ~ k = k + 1
+          ~ right = 1
         }
-        : {
-          ~ i = i + 1
-        }
-        ~ to[] = runs[at]
+        ~ to[] = all[at]
+        ~ k = k + right
+        ~ i = i + 1 - right
+      }
+      * i < mid {
+        ~ to[] = all[i]
+        ~ i = i + 1
+      }
+      * k < end {
+        ~ to[] = all[k]
+        ~ k = k + 1
       }
       ~ start = end
     }
-    ~ runs = to
+    ~ all = to
     ~ width = width * 2
   }
-  ^ runs
+  ^ all
 }
 
 @ collection {
@@ -184,10 +221,15 @@ $ sorted = (xs, less) {
   ;   - maps go by how many entries they have, then by the least key that only
   ;     one has, whose map comes first, or that has different values
   $ sort = () {
-    ; The runtime does this for a list of numbers, and much faster.
+    ; The runtime sorts a list of numbers, and much faster.
     $ out = empty_like(.items)
     ? runtime.sort_numbers(out, .items) {
       ^ from(out)
+    }
+    ; It also knows the order of texts, by their indexes.
+    ~ order = empty_like([0])
+    ? runtime.text_order(order, .items) {
+      ^ from(picked(.items, order))
     }
     ^ .sort_by((a, b) {
       ^ runtime.before(a, b)

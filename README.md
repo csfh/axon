@@ -594,9 +594,9 @@ of any element type. They leave the list they are given as it is.
 inside. `sort` orders everything that `==` compares: tuples and shapes by the
 first field that differs, lists by the first element that does, `_` before `|`,
 `none` before any value, and NaN last (`src/llvmgen/order.c`). It sorts numbers
-and durations with a radix sort in the runtime (`runtime/xo_sort.c`), and
-everything else, like `sort_by`, with a merge sort. Both sorts are
-stable, and `get` returns an option instead of trapping. An argument that does
+and durations with a radix sort in the runtime (`runtime/xo_sort.c`), texts by
+eight bytes at a time (`runtime/xo_order.c`), and everything else, like
+`sort_by`, with a merge sort. All of them are stable, and `get` returns an option instead of trapping. An argument that does
 not fit is reported at the call (`src/types/check/stdlist.c`):
 
 ```
@@ -1061,10 +1061,16 @@ A program goes through these stages:
 5. **`verify`:** checks the IR itself for mistakes of the compiler.
 6. **`llvmgen`:** LLVM IR, optimized with `default<O2>`, to an object for each function that
    the cache does not have. Functions are compiled on all processors at once.
-7. `xo run` loads the objects with LLVM's ORC JIT, and `xo build` links them with the runtime.
+7. `xo run` links the objects in memory, and `xo build` makes an executable of them and the
+   runtime. On x86-64 Linux the first has a small linker of its own (`src/llvmgen/jit/link.c`),
+   and LLVM's ORC JIT elsewhere.
 
-Apart from libclang for C headers, the compiler needs no library but LLVM. Three languages gave the ideas: Julia (a version
-of a function for the types it gets), Unison (code is known by its hash), and Erlang (swap code
+Loading LLVM takes longer than most of the rest. So on x86-64 Linux a release build of `xo`
+loads it when it has something to compile, and otherwise not at all: `check`, `fmt`, and `run`
+with everything in the cache do without (`src/llvmgen/lazy/`).
+
+Apart from libclang for C headers, the compiler needs no library but LLVM. Three languages gave
+the ideas: Julia (a version of a function for the types it gets), Unison (code is known by its hash), and Erlang (swap code
 while it runs). [`NORTHSTAR.md`](NORTHSTAR.md) has more on that.
 
 ### Bounds checks
@@ -1098,8 +1104,8 @@ frees, since tasks often free what another thread allocated.
 
 `xo run`, `xo bench`, and `xo build` keep the object of each function, so only functions that
 changed are compiled again. An object is known by the BLAKE3 hash of the function's IR, the
-hashes of the functions it calls, and the compiler: its cache version, the xo and LLVM versions,
-and the target. File names, comments, formatting, the names of functions and variables, and
+hashes of the functions it calls, and the compiler: its cache version, the versions of xo and
+of the LLVM it was built with, and the processor. File names, comments, formatting, the names of functions and variables, and
 functions that have nothing to do with it make no difference. Functions that call each other in
 a circle share a part of their hash, so a change to one compiles all of them again, and their
 callers.
@@ -1110,8 +1116,8 @@ bodies of those that it calls (up to 60 instructions each and 300 in all) as
 a change to one of them compiles its callers again, as any change to a callee does.
 Hot swap (`--watch`) leaves this out, since it can replace each function by itself.
 
-Entries are in `$XO_CACHE_DIR/v23/fn/<hh>/<64-hex>.o`, and what `xo verify` has proved in
-`v23/verify/`. `xo cache stats` shows how many there are, with those of older versions as
+Entries are in `$XO_CACHE_DIR/v<version>/fn/<hh>/<64-hex>.o`, and what `xo verify` has proved in
+`v<version>/verify/`. `xo cache stats` shows how many there are, with those of older versions as
 `legacy`, and `xo cache clear` deletes both. With `-p`, `xo run` and `xo build` print
 `cache <H> hit, <M> miss`. With `--json` these are `"cache_hits"` and `"cache_misses"`, with the
 `"hash"` of the top level and `"cache_hit"`, which is true when nothing had to be compiled.
@@ -1150,7 +1156,7 @@ src/modules/   finds and loads modules, and holds the standard library
 src/cheader/   reads the headers of C libraries, and opens the libraries
 src/types/     `types/` (what types there are), `scope/` (what names mean), `check/` (types of expressions), and tables of the runtime calls that `std/` makes (`rtcall`, `mathfn`)
 src/ir/        the typed IR: `lower/`, `tasks/`, `region/`, `rc/`, `bounds/`, `inline/`, `hash/`, and `verify/`
-src/llvmgen/   IR to LLVM: `emit/`, `print/`, `jit/`, `hotswap/`, and executables (`aot`)
+src/llvmgen/   IR to LLVM: `emit/`, `print/`, `jit/`, `hotswap/`, `lazy/`, and executables (`aot`)
 src/smt/       `xo verify`
 src/cache/     objects and proofs on disk
 runtime/       what programs call as they run: memory, lists, maps, text, tasks, files, and `json/`, `net/`, `http/`, and `regex/`

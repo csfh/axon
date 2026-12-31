@@ -183,7 +183,10 @@ static bool emit_fn_object_impl(arena_t *arena, const ir_module_t *mod_ir,
         .mod = mod,
         .ok = true,
     };
-    bool ok = lg_emit_module_to_bytes(arena, &tmp, "default<O2>", out_obj, out_size, prof);
+    /* A long main function. In a short one there is nothing to gain. */
+    static constexpr size_t LONG = 400;
+    bool once = fn_index == 0 && mod_ir->fns.items[0].insts.len >= LONG;
+    bool ok = lg_emit_module_to_bytes(arena, &tmp, "default<O2>", once, out_obj, out_size, prof);
     if (!ok && err_out != nullptr) {
         *err_out = tmp.oom ? "out of memory" : tmp.error;
     }
@@ -373,7 +376,7 @@ bool llvmgen_emit_glue_object(arena_t *arena, const ir_module_t *mod_ir,
         prof->llvm_emit_ns += xo_now_ns() - t_emit0;
     }
 
-    ok = lg_emit_module_to_bytes(arena, &tmp, "default<O2>", out_obj, out_size, prof);
+    ok = lg_emit_module_to_bytes(arena, &tmp, "default<O2>", false, out_obj, out_size, prof);
     if (!ok && err_out != nullptr) {
         *err_out = tmp.oom ? "out of memory" : tmp.error;
     }

@@ -313,7 +313,7 @@ bool ir_infer_regions_ex(ir_module_t *mod, bool allow_inline) {
     if (!ir_make_range_loops(mod) || !ir_presize_lists(mod)) {
         return false;
     }
-    if (allow_inline && !ir_inline_leaves(mod)) {
+    if (allow_inline && (!ir_inline_leaves(mod) || !ir_view_cuts(mod))) {
         return false;
     }
     if (!ir_elim_bounds_checks(mod)) {

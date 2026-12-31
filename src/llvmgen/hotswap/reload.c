@@ -208,7 +208,7 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
     uint8_t (*hashes)[XO_BLAKE3_OUT_LEN] = nullptr;
     if (ok) {
         hashes = arena_alloc(arena, nfns * XO_BLAKE3_OUT_LEN);
-        if (hashes == nullptr || !hs_build_salt(arena, &salt) ||
+        if (hashes == nullptr || !llvmgen_hash_salt(arena, &salt) ||
             !ir_hash_functions_hotswap(arena, &ir, &salt, fn_slots, hashes)) {
             hs_set_err_buf(err_buf, err_cap, "failed to compute hot-swap function hashes");
             ok = false;

@@ -85,6 +85,7 @@
 #include "base/arena.h"
 #include "base/blake3.h"
 #include "base/time.h"
+#include "ir/hash.h"
 #include "ir/ir.h"
 #include "xo_rt.h"
 
@@ -255,6 +256,9 @@ typedef struct llvmgen_bench_t {
 /* Extended variant of llvmgen_emit_object() recording opt and codegen times. */
 [[nodiscard]] bool llvmgen_emit_object_ex(arena_t *arena, llvmgen_result_t *res,
                                           const char *obj_path, xo_profile_t *prof);
+
+/* Fills in what besides the program decides the machine code for it. */
+[[nodiscard]] bool llvmgen_hash_salt(arena_t *arena, ir_hash_salt_t *out);
 
 /* Returns the host target triple, CPU name, and feature string in `arena`. */
 bool llvmgen_host_info(arena_t *arena, const char **triple_out,

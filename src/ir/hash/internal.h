@@ -59,7 +59,8 @@ typedef struct hash_tarjan_t {
     uint32_t scc_count;
 } hash_tarjan_t;
 
-void hash_salt(xo_blake3_t *h, const ir_hash_salt_t *salt);
+/* The digest of `salt`, which is long and goes into the hash of every function. */
+void hash_salt(const ir_hash_salt_t *salt, uint8_t out[XO_BLAKE3_OUT_LEN]);
 void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
                     const ir_fn_t *fn, const call_enc_ctx_t *cc, bool *ok);
 void hash_tarjan_visit(hash_tarjan_t *t, uint32_t f);

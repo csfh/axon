@@ -70,6 +70,14 @@ static bool writes(double val, bool is_f32) {
     if (digits % 10 == 0 || count > most) {
         return false;
     }
+    /* Of those with as many digits it is the nearest, if that one is read as `val`. */
+    snprintf(less, sizeof less, "%.*e", count - 1, val);
+    if (same(less, val, is_f32) &&
+        strtod(less, nullptr) != (snprintf(text, sizeof text, "%llue%d", (unsigned long long)digits,
+                                           power - count + 1),
+                                  strtod(text, nullptr))) {
+        return false;
+    }
     if (count == 1) {
         return true;
     }
@@ -176,6 +184,9 @@ static void test_reading(void) {
         ok &= reads(text);
         snprintf(text, sizeof text, "%llue%d", (unsigned long long)next_random(),
                  (int)(next_random() % 60) - 40);
+        ok &= reads(text);
+        snprintf(text, sizeof text, "%llue%d", (unsigned long long)next_random() >> i % 64,
+                 (int)(next_random() % 700) - 370);
         ok &= reads(text);
         /* Halfway between two doubles, and just beside that. */
         unsigned long long half = (UINT64_C(1) << 53) + 2 * (next_random() % 1000) + 1;

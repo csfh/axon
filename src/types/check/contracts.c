@@ -234,11 +234,18 @@ static void visit_call(purity_t *p, const tree_t *tree, node_id_t id, bool in_cl
     }
     if ((flags & RESOLVE_F_RTCALL) != 0) {
         str_t name = ast_node_text(tree->ast, ast_get(tree->ast, ast_get(tree->ast, id)->a)->b);
+        if (str_eq_cstr(name, "str_split") || str_eq_cstr(name, "str_replace")) {
+            /* These make a list, or are written with one. */
+            if (!p->report) {
+                mark(p, CHANGES_LIST);
+            }
+            return;
+        }
         if (rtcall_is_pure(rtcall_get(rtcall_find(name)))) {
             return;
         }
     }
-    if ((flags & RESOLVE_F_SORT_NUMBERS) != 0) {
+    if ((flags & (RESOLVE_F_SORT_NUMBERS | RESOLVE_F_TEXT_ORDER)) != 0) {
         if (!p->report) {
             mark(p, CHANGES_LIST);
         }

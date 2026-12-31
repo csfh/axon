@@ -25,6 +25,9 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#if defined(__SSE2__)
+#include <emmintrin.h>
+#endif
 
 #include "xo_internal.h"
 
@@ -80,6 +83,19 @@ static inline uint64_t json_odd_bytes(uint64_t eight) {
 
 static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "json_plain() needs little endian");
 
+#if defined(__SSE2__)
+/* A bit for each of the 16 bytes at `at` that is one of those. */
+static inline uint32_t json_odd_mask(const uint8_t *at) {
+    __m128i block = _mm_loadu_si128((const __m128i *)(const void *)at);
+    /* As signed numbers, those that are not ASCII are below 0. */
+    __m128i odd = _mm_or_si128(
+        _mm_cmplt_epi8(block, _mm_set1_epi8(0x20)),
+        _mm_or_si128(_mm_cmpeq_epi8(block, _mm_set1_epi8('"')),
+                     _mm_cmpeq_epi8(block, _mm_set1_epi8('\\'))));
+    return (uint32_t)_mm_movemask_epi8(odd);
+}
+#endif
+
 /* How many bytes from `at` on a string can have as they are. */
 static inline size_t json_plain(const uint8_t *at, const uint8_t *end) {
     const uint8_t *from = at;
@@ -91,6 +107,15 @@ static inline size_t json_plain(const uint8_t *at, const uint8_t *end) {
             return (size_t)(at - from) + (size_t)__builtin_ctzll(odd) / 8;
         }
         at += 8;
+#if defined(__SSE2__)
+        /* Most end before this. */
+        for (; end - at >= 16; at += 16) {
+            uint32_t mask = json_odd_mask(at);
+            if (mask != 0) {
+                return (size_t)(at - from) + (size_t)__builtin_ctz(mask);
+            }
+        }
+#endif
     }
     while (at < end && *at >= 0x20 && *at < 0x80 && *at != '"' && *at != '\\') {
         at++;

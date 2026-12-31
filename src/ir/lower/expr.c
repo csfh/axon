@@ -705,26 +705,28 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
             }
             return first;
         }
-        if ((lw_cur_flags_of(l, id) & RESOLVE_F_SORT_NUMBERS) != 0) {
+        if ((lw_cur_flags_of(l, id) & (RESOLVE_F_SORT_NUMBERS | RESOLVE_F_TEXT_ORDER)) != 0) {
+            bool order = (lw_cur_flags_of(l, id) & RESOLVE_F_TEXT_ORDER) != 0;
             node_list_t args = ast_kids(ast, id);
             ir_val_t to = lw_lower_expr(l, args.items[0]);
             ir_val_t from = lw_lower_expr(l, args.items[1]);
             if (l->oom || l->error != nullptr) {
                 return IR_VAL_NONE;
             }
-            type_id_t elem = type_list_elem(l->mod->types, lw_cur_type_of(l, args.items[0]));
-            bool numbers = type_is_numeric(elem) || elem == TYPE_DURATION;
-            if (numbers) {
+            type_id_t elem = type_list_elem(l->mod->types, lw_cur_type_of(l, args.items[1]));
+            bool does = order ? type_is_str_like(elem)
+                              : type_is_numeric(elem) || elem == TYPE_DURATION;
+            if (does) {
                 ir_inst_t in = {
-                    .op = IR_LIST_SORT,
+                    .op = order ? IR_LIST_ORDER : IR_LIST_SORT,
                     .tok_op = TOK_EOF,
                     .type = TYPE_UNIT,
-                    .aux_type = elem,
+                    .aux_type = order ? TYPE_I64 : elem,
                     .binop = {.lhs = to, .rhs = from},
                 };
                 (void)lw_emit_inst(l, in, false);
             }
-            return lw_emit_const_bool(l, numbers);
+            return lw_emit_const_bool(l, does);
         }
         if ((lw_cur_flags_of(l, id) & RESOLVE_F_SYNC) != 0) {
             node_list_t args = ast_kids(ast, id);

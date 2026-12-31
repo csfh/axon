@@ -81,6 +81,9 @@ static const rtcall_t rtcalls[] = {
     {"c_text", "xo_c_text", RTCALL_OPT_STR, 1, {RTCALL_ARG_PTR}},
     {"c_bytes", "xo_c_bytes", RTCALL_BYTES, 2, {RTCALL_ARG_PTR, TYPE_I64}},
     {"str_at", "xo_str_at", RTCALL_I64, 3, {RTCALL_ARG_TEXT, RTCALL_ARG_TEXT, TYPE_I64}},
+    {"str_split", "xo_str_split", RTCALL_TEXTS, 2, {RTCALL_ARG_TEXT, RTCALL_ARG_TEXT}},
+    {"str_replace", "xo_str_replace", RTCALL_TEXT, 3,
+     {RTCALL_ARG_TEXT, RTCALL_ARG_TEXT, RTCALL_ARG_TEXT}},
 };
 
 static constexpr uint32_t NRTCALLS = sizeof rtcalls / sizeof rtcalls[0];
@@ -100,7 +103,8 @@ const rtcall_t *rtcall_get(uint32_t id) {
 
 bool rtcall_is_pure(const rtcall_t *call) {
     return strcmp(call->name, "str_find") == 0 || strcmp(call->name, "str_at") == 0 ||
-           strcmp(call->name, "str_cut") == 0;
+           strcmp(call->name, "str_cut") == 0 || strcmp(call->name, "str_split") == 0 ||
+           strcmp(call->name, "str_replace") == 0;
 }
 
 bool rtcall_shares_files(const rtcall_t *call) {
@@ -119,6 +123,7 @@ type_id_t rtcall_type(type_table_t *types, const rtcall_t *call) {
     case RTCALL_I64:
         return TYPE_I64;
     case RTCALL_LIST:
+    case RTCALL_TEXTS: /* unless the argument is bytes */
         return type_list(types, TYPE_STR);
     case RTCALL_INTS:
         return type_list(types, TYPE_I64);
@@ -149,6 +154,9 @@ bool rtcall_returns(const type_table_t *types, const rtcall_t *call, type_id_t t
     }
     if (call->ret == RTCALL_TEXT) {
         return type_is_str_like(type);
+    }
+    if (call->ret == RTCALL_TEXTS) {
+        return type_is_list(types, type) && type_is_str_like(type_list_elem(types, type));
     }
     if (call->ret == RTCALL_BYTES || call->ret == RTCALL_OPT_STR) {
         return type == (call->ret == RTCALL_BYTES ? TYPE_BYTES : type_find_option(types, TYPE_STR));

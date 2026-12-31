@@ -39,15 +39,6 @@ void xo_rt_set_main_args(int argc, char **argv) {
     xo_rt_set_args(argc > 0 ? argc - 1 : 0, argc > 0 ? argv + 1 : argv);
 }
 
-xo_str_t xo_rc_str(const char *ptr, size_t len) {
-    if (len == 0) {
-        return (xo_str_t){0};
-    }
-    char *copy = xo_rc_alloc(len, 1, nullptr);
-    memcpy(copy, ptr, len);
-    return (xo_str_t){.ptr = copy, .len = (int64_t)len, .owner = copy};
-}
-
 uint8_t xo_fail_errno(int err, xo_str_t *out) {
     char text[128];
     char msg[192];
@@ -605,20 +596,6 @@ void xo_io_write(int64_t fd, const char *ptr, int64_t len, void *owner, int64_t 
 
 int64_t xo_io_is_tty(int64_t fd) {
     return fd >= 0 && fd <= 2 && isatty((int)fd) ? 1 : 0;
-}
-
-/* Offset of the first `needle` at or after `from`, or -1. */
-int64_t xo_str_find(const char *ptr, int64_t len, const char *needle, int64_t needle_len,
-                    int64_t from) {
-    from = from < 0 ? 0 : from;
-    if (from > len || needle_len > len - from) {
-        return -1;
-    }
-    if (needle_len == 0) {
-        return from;
-    }
-    const char *hit = memmem(ptr + from, (size_t)(len - from), needle, (size_t)needle_len);
-    return hit != nullptr ? hit - ptr : -1;
 }
 
 /* 1 if `needle` is at offset `at`, or else 0. */

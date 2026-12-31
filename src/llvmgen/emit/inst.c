@@ -335,6 +335,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
     case IR_LIST_SET:
     case IR_LIST_RESERVE:
     case IR_LIST_SORT:
+    case IR_LIST_ORDER:
     case IR_ROWS_FIND:
     case IR_ROWS_GET:
     case IR_ROWS_SET:
@@ -459,6 +460,18 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
             out = LLVMBuildICmp(g->builder, LLVMIntEQ, g->vals[in->binop.lhs],
                                 g->vals[in->binop.rhs], "same");
             break;
+        }
+        if ((in->tok_op == TOK_EQ_EQ || in->tok_op == TOK_BANG_EQ) &&
+            type_is_str_like(in->aux_type)) {
+            /* Mostly the constant is loaded right before this. */
+            const ir_inst_t *before = in > fn->insts.items ? in - 1 : in;
+            if (before->op == IR_CONST_STR && before->result == in->binop.rhs) {
+                out = lg_emit_text_is(g, g->vals[in->binop.lhs], before->str_id);
+                if (in->tok_op == TOK_BANG_EQ) {
+                    out = LLVMBuildNot(g->builder, out, "isnt");
+                }
+                break;
+            }
         }
         out = lg_emit_binary_op(g, in->tok_op, g->vals[in->binop.lhs], g->vals[in->binop.rhs],
                              in->aux_type);

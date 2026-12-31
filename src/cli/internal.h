@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "base/version.h"
 #include "base/arena.h"
 #include "base/blake3.h"
 #include "base/str.h"
@@ -19,10 +20,6 @@
 #include "modules/loader.h"
 #include "syntax/lexer.h"
 #include "types/check.h"
-
-#ifndef XO_VERSION
-#define XO_VERSION "0.1.0"
-#endif
 
 typedef struct fn_obj_bundle_t {
     uint8_t (*all_hashes)[XO_BLAKE3_OUT_LEN];
@@ -53,7 +50,6 @@ int xo_cli_compile_to_checked_ir(arena_t *arena, const char *command, const char
                                  check_t **out_check, ir_module_t *out_ir);
 int xo_cli_compile_to_llvm(arena_t *arena, const char *command, const char *path,
                            llvmgen_result_t *out_gen, xo_profile_t *prof);
-bool xo_cli_build_hash_salt(arena_t *arena, ir_hash_salt_t *out);
 bool xo_cli_compute_fn_hashes(arena_t *arena, const ir_module_t *ir,
                               uint8_t (**out_hashes)[XO_BLAKE3_OUT_LEN]);
 bool xo_cli_collect_reachable_fns(arena_t *arena, const ir_module_t *ir,

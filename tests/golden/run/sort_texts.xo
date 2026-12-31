@@ -1,0 +1,44 @@
+; Texts are sorted by their first bytes where those differ, and then by the rest.
+/ std/collection
+/ std/io
+/ std/str
+
+$ show = (xs) {
+  io.print("{collection.from(xs).sort().items}")
+}
+
+show(["b", "a", "", "ab", "abc", "a", ""])
+show(["same start 2", "same start 10", "same start", "same start 1", "same star"])
+show(["é", "e", "z", "ê", "Z", "~"])
+show(["a\x00", "a", "a\x00b", "a\x00\x00", "\x00"])
+show(["one"])
+show(["already", "in", "order", "order", "zzz"])
+show([b"b\xff", b"b", b"b\x01", b"a\xff"])
+
+; Many, of all lengths, with long starts in common.
+~ xs = []
+~ x = 7
+* _: 0..2999 {
+  ~ x = (x * 1103515245 + 12345) % 2147483648
+  ~ xs[] = str.repeat("ab", x / 7 % 12) + "{x / 1000 % 50}"
+}
+$ sorted = collection.from(xs).sort().items
+~ wrong = 0
+~ size = 0
+* i: 0..sorted.len - 1 {
+  ~ size = size + sorted[i].len
+  ? i > 0 && sorted[i] < sorted[i - 1] {
+    ~ wrong = wrong + 1
+  }
+}
+io.print("{sorted.len} {size} {wrong}")
+io.print("{sorted[0]} {sorted[1500]} {sorted[2999]}")
+
+; By something else: equal ones stay in order.
+$ people = [("Bo", 30), ("Al", 25), ("Cy", 30), ("Di", 25), ("Ed", 30), ("Fi", 20), ("Gi", 25), ("Hu", 30), ("Io", 20), ("Jo", 25)]
+$ by_age = collection.from(people).sort_by((a, b) {
+  ^ a.1 < b.1
+}).items
+* (name, age): by_age {
+  io.print("{name} {age}")
+}

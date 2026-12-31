@@ -902,6 +902,68 @@ static bool sort_ints(run_ctx_t *ctx, run_list_t *to, const run_list_t *from, ty
     return true;
 }
 
+static bool order_texts(run_ctx_t *ctx, run_list_t *to, const run_list_t *texts) {
+    if (to == nullptr || texts == nullptr) {
+        return false;
+    }
+    if (texts->len == 0) {
+        return true;
+    }
+    xo_str_t *strs = arena_alloc(ctx->arena, texts->len * sizeof *strs);
+    run_val_t *items = arena_alloc(ctx->arena, texts->len * sizeof *items);
+    if (strs == nullptr || items == nullptr) {
+        return false;
+    }
+    for (size_t i = 0; i < texts->len; i++) {
+        const run_val_t *text = &texts->items[i];
+        strs[i] = (xo_str_t){.ptr = text->str.ptr, .len = (int64_t)text->str.len};
+    }
+    int64_t len = (int64_t)texts->len;
+    xo_list_t order = {0};
+    xo_text_order(&order, &(xo_list_t){.data = strs, .len = len, .cap = len});
+    for (size_t i = 0; i < texts->len; i++) {
+        items[i] = (run_val_t){.u = (uint64_t)((const int64_t *)order.data)[i]};
+    }
+    xo_list_free_data(order.data);
+    *to = (run_list_t){.items = items, .len = texts->len, .cap = texts->len};
+    return true;
+}
+
+/* Moves a text of the runtime to the arena. */
+static bool take_text(run_ctx_t *ctx, xo_str_t from, run_val_t *out) {
+    size_t len = (size_t)from.len;
+    char *own = arena_alloc(ctx->arena, len + 1);
+    if (own != nullptr && len > 0) {
+        memcpy(own, from.ptr, len);
+    }
+    xo_rc_release(from.owner);
+    *out = (run_val_t){.str = {.ptr = own, .len = len}};
+    return own != nullptr;
+}
+
+/* The parts of `text` between each `sep`, or null without memory. */
+static run_list_t *split_text(run_ctx_t *ctx, run_val_t text, run_val_t sep) {
+    xo_list_t *parts = xo_str_split(text.str.ptr, (int64_t)text.str.len, nullptr, sep.str.ptr,
+                                    (int64_t)sep.str.len, nullptr);
+    size_t n = (size_t)parts->len;
+    run_list_t *list = arena_alloc(ctx->arena, sizeof *list);
+    run_val_t *items = arena_alloc(ctx->arena, n * sizeof *items);
+    bool ok = list != nullptr && items != nullptr;
+    for (size_t i = 0; i < n; i++) {
+        run_val_t part;
+        ok = take_text(ctx, ((const xo_str_t *)parts->data)[i], &part) && ok;
+        if (ok) {
+            items[i] = part;
+        }
+    }
+    xo_rc_release(parts);
+    if (!ok) {
+        return nullptr;
+    }
+    *list = (run_list_t){.items = items, .len = n, .cap = n};
+    return list;
+}
+
 static bool eval_binop(run_ctx_t *ctx, bool active, uint32_t fn_id, uint32_t inst,
                        const ir_inst_t *in, run_val_t lhs, run_val_t rhs, run_val_t *out) {
     type_id_t ty = in->aux_type;
@@ -1939,6 +2001,11 @@ static bool exec_fn(run_ctx_t *ctx, const ir_fn_t *fn, const run_val_t *args, ui
                     stop_run(ctx, SMT_RUN_INCONCLUSIVE);
                 }
                 break;
+            case IR_LIST_ORDER:
+                if (!order_texts(ctx, vals[in->binop.lhs].list, vals[in->binop.rhs].list)) {
+                    stop_run(ctx, SMT_RUN_INCONCLUSIVE);
+                }
+                break;
             case IR_STR_BUILD: {
                 xo_strbuf_t sb;
                 xo_strbuf_init(&sb);
@@ -2127,6 +2194,23 @@ static bool exec_fn(run_ctx_t *ctx, const ir_fn_t *fn, const run_val_t *args, ui
                 }
                 run_val_t text = vals[in->rtcall.args[0]];
                 run_val_t b = vals[in->rtcall.args[1]];
+                if (strcmp(call->name, "str_split") == 0) {
+                    out.list = split_text(ctx, text, b);
+                    if (out.list == nullptr) {
+                        stop_run(ctx, SMT_RUN_INCONCLUSIVE);
+                    }
+                    break;
+                }
+                if (strcmp(call->name, "str_replace") == 0) {
+                    run_val_t to = vals[in->rtcall.args[2]];
+                    xo_str_t replaced = {0};
+                    xo_str_replace(text.str.ptr, (int64_t)text.str.len, b.str.ptr,
+                                   (int64_t)b.str.len, to.str.ptr, (int64_t)to.str.len, &replaced);
+                    if (!take_text(ctx, replaced, &out)) {
+                        stop_run(ctx, SMT_RUN_INCONCLUSIVE);
+                    }
+                    break;
+                }
                 int64_t c = (int64_t)vals[in->rtcall.args[2]].u;
                 int64_t len = (int64_t)text.str.len;
                 if (strcmp(call->name, "str_cut") == 0) {

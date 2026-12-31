@@ -168,15 +168,17 @@ void lg_init_native_target(void);
  * know. Released with LLVMDisposeMessage().
  */
 char *lg_cpu_features(const char *cpu);
-bool lg_create_host_tm(arena_t *arena, LLVMTargetMachineRef *tm_out,
-                       char **triple_out, const char **err_out);
 /* Defines the C functions that `ir` calls. */
 bool lg_define_c_fns(arena_t *arena, LLVMOrcLLJITRef jit, LLVMOrcJITDylibRef jd,
                      const ir_module_t *ir, const char **err_out);
 bool lg_create_jit_with_rt(arena_t *arena, LLVMOrcLLJITRef *jit_out,
                            LLVMOrcJITDylibRef *jd_out, const char **err_out);
+/*
+ * With `once`, all of the module is code that runs once: it is made into an object faster, unless
+ * there is a loop in it.
+ */
 bool lg_emit_module_to_bytes(arena_t *arena, llvmgen_result_t *res,
-                             const char *pipeline,
+                             const char *pipeline, bool once,
                              const uint8_t **out_bytes, size_t *out_size,
                              xo_profile_t *prof);
 
@@ -188,6 +190,18 @@ LLVMValueRef lg_emit_math(gen_t *g, math_fn_t fn, type_id_t type, LLVMValueRef a
 LLVMValueRef lg_emit_binary_op(gen_t *g, token_kind_t op, LLVMValueRef lhs, LLVMValueRef rhs,
                                type_id_t ty);
 LLVMValueRef lg_emit_unary_op(gen_t *g, token_kind_t op, LLVMValueRef val, type_id_t ty);
+
+/* Whether the `n` bytes at `x` and at `y` are the same. */
+LLVMValueRef lg_emit_same_bytes(LLVMModuleRef mod, LLVMBuilderRef b, LLVMValueRef x,
+                                LLVMValueRef y, LLVMValueRef n);
+
+/* emit/text.c. Whether `text` is the constant `str_id`. */
+LLVMValueRef lg_emit_text_is(gen_t *g, LLVMValueRef text, uint32_t str_id);
+/*
+ * Ends block `b` with a switch if it and those it goes on to compare one slot with one constant
+ * after the other. Marks the others in `skip`. False if there is no such chain.
+ */
+bool lg_emit_switch(gen_t *g, const ir_fn_t *fn, size_t b, const uint32_t *npreds, bool *skip);
 
 /* order.c */
 LLVMValueRef lg_emit_before(gen_t *g, LLVMValueRef lhs, LLVMValueRef rhs, type_id_t ty);

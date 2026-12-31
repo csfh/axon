@@ -1,0 +1,100 @@
+; A match on many texts or numbers looks at all of them at once.
+/ std/io
+
+$ kind = (s) {
+  | s {
+    "" {
+      ^ 0
+    }
+    "a" {
+      ^ 1
+    }
+    "b" {
+      ^ 2
+    }
+    "if" {
+      ^ 3
+    }
+    "of" {
+      ^ 4
+    }
+    "eightish" {
+      ^ 5
+    }
+    "eightist" {
+      ^ 6
+    }
+    "content-type" {
+      ^ 7
+    }
+    "content-size" {
+      ^ 8
+    }
+    "a text that is longer than thirty-two bytes" {
+      ^ 9
+    }
+    "a text that is longer than thirty-two bytez" {
+      ^ 10
+    }
+    "é" {
+      ^ 11
+    }
+    "a" {
+      ^ 12
+    }
+    : {
+      ^ -1
+    }
+  }
+}
+
+* s: ["", "a", "b", "c", "if", "of", "io", "eightish", "eightist", "eightis", "content-type", "content-size", "content-typo", "a text that is longer than thirty-two bytes", "a text that is longer than thirty-two bytez", "a text that is longer than thirty-two bytey", "é", "è", "a\x00"] {
+  io.print("{s} {kind(s)}")
+}
+
+$ sign = (n) {
+  | n {
+    -9223372036854775807 {
+      ^ "lowest"
+    }
+    -1 {
+      ^ "minus one"
+    }
+    0 {
+      ^ "zero"
+    }
+    1 {
+      ^ "one"
+    }
+    9223372036854775807 {
+      ^ "highest"
+    }
+    : {
+      ^ "other"
+    }
+  }
+}
+
+* n: [-9223372036854775807, -2, -1, 0, 1, 2, 255, 9223372036854775807] {
+  io.print("{n} {sign(n)}")
+}
+
+$ byte = (b) {
+  ? b == 32 {
+    ^ "space"
+  }
+  : b == 200 {
+    ^ "high"
+  }
+  : b == 0 {
+    ^ "nul"
+  }
+  : b == 255 {
+    ^ "last"
+  }
+  ^ "-"
+}
+
+* b: b" \xc8\x00\xff\x7f" {
+  io.print("{b} {byte(b)}")
+}

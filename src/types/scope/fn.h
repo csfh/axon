@@ -221,6 +221,13 @@ enum : uint32_t {
      * `value`. That may be unit, which no name can hold.
      */
     RESOLVE_F_FIRST = 1u << 19,
+
+    /*
+     * Call node: `runtime.text_order(to, texts)`. If the elements of `texts` are texts, it puts
+     * their indexes in the empty `[i64]` `to`, in the order of the texts, and is `|`.
+     * Otherwise it does nothing and is `_`.
+     */
+    RESOLVE_F_TEXT_ORDER = 1u << 20,
 };
 
 /*

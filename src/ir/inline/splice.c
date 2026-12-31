@@ -112,6 +112,7 @@ static bool emit_remapped(arena_t *arena, ir_fn_t *caller, ir_inst_t in,
     case IR_LIST_PUSH:
     case IR_LIST_RESERVE:
     case IR_LIST_SORT:
+    case IR_LIST_ORDER:
     case IR_PTR_STORE:
     case IR_BINOP:
         in.binop.lhs = RM(in.binop.lhs);

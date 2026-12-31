@@ -21,11 +21,14 @@
  *   RTCALL_RES_INTS  uint8_t f(args..., drop_fn, xo_list_t **out, xo_str_t *err)
  *   RTCALL_OPT_STR   uint8_t f(args..., xo_str_t *out)
  *   RTCALL_BYTES     void f(args..., xo_str_t *out)
+ *   RTCALL_TEXT      void f(args..., xo_str_t *out)
+ *   RTCALL_TEXTS     xo_list_t *f(args..., drop_fn)
  *
  * The `RES` forms return 1 with the `ok` value (an empty string for unit) or 0
  * with an `str` error, and the `OPT` form returns 0 for `none`.
- * A function that returns nothing also gets `void *owner` after each `len`:
- * what it has to retain to keep the string, or null when it has to copy it.
+ * A function that returns nothing also gets `void *owner` after each `len`, and one that
+ * returns texts after the first: what it has to retain to keep the string, or null when it
+ * has to copy it.
  * Arguments are borrowed. Returned strings and lists are RC-owned by the
  * caller, or have a null owner when static.
  */
@@ -52,6 +55,7 @@ typedef enum : uint8_t {
     RTCALL_OPT_STR,  /* option(str) */
     RTCALL_BYTES,    /* bytes */
     RTCALL_TEXT,     /* the type of the first RTCALL_ARG_TEXT */
+    RTCALL_TEXTS,    /* a list of that type */
 } rtcall_ret_t;
 
 /* Stands for `[i64]` in `rtcall_t.args`: the ids of lists differ from program to program. */

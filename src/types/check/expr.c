@@ -312,7 +312,11 @@ static type_id_t check_rtcall(checker_t *k, node_id_t id, const ast_node_t *node
     if (call->ret == RTCALL_TEXT) {
         return text;
     }
-    type_id_t type = rtcall_type(&k->c->types, call);
+    if (call->ret == RTCALL_TEXTS && text == TYPE_UNKNOWN) {
+        return TYPE_UNKNOWN;
+    }
+    type_id_t type = call->ret == RTCALL_TEXTS ? type_list(&k->c->types, text)
+                                               : rtcall_type(&k->c->types, call);
     if (type == TYPE_NONE) {
         ck_set_oom(k);
         return TYPE_ERROR;
@@ -720,7 +724,8 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
         }
         return TYPE_BOOL;
     }
-    if ((k->c->names.flags[id] & RESOLVE_F_SORT_NUMBERS) != 0) {
+    if ((k->c->names.flags[id] & (RESOLVE_F_SORT_NUMBERS | RESOLVE_F_TEXT_ORDER)) != 0) {
+        bool order = (k->c->names.flags[id] & RESOLVE_F_TEXT_ORDER) != 0;
         node_list_t args = ast_kids(k->c->ast, id);
         type_id_t types[2] = {TYPE_ERROR, TYPE_ERROR};
         for (uint32_t i = 0; i < args.len; i++) {
@@ -731,8 +736,10 @@ static type_id_t check_call_at(checker_t *k, node_id_t id, const ast_node_t *nod
             types[i < 2 ? i : 1] = aty;
         }
         if (!type_is_sentinel(types[0]) && !type_is_sentinel(types[1]) &&
-            (types[0] != types[1] || !type_is_list(&k->c->types, types[0]))) {
-            REPORT(k, id, "'runtime.sort_numbers' expects two lists of one type");
+            (order ? type_list_elem(&k->c->types, types[0]) != TYPE_I64 : types[0] != types[1] ||
+                         !type_is_list(&k->c->types, types[0]))) {
+            REPORT(k, id, order ? "'runtime.text_order' expects a list of i64 and one of anything"
+                                : "'runtime.sort_numbers' expects two lists of one type");
             return TYPE_ERROR;
         }
         return TYPE_BOOL;

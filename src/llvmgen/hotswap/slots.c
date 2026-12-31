@@ -368,34 +368,6 @@ bool hs_number_same_keys(char **sig_keys, const bool *reachable, size_t nfns) {
     return true;
 }
 
-bool hs_build_salt(arena_t *arena, ir_hash_salt_t *out) {
-    unsigned major = 0, minor = 0, patch = 0;
-    LLVMGetVersion(&major, &minor, &patch);
-    char llvm_ver[48];
-    snprintf(llvm_ver, sizeof llvm_ver, "%u.%u.%u", major, minor, patch);
-    const char *triple = nullptr, *cpu = nullptr, *features = nullptr;
-    if (!llvmgen_host_info(arena, &triple, &cpu, &features)) {
-        return false;
-    }
-    const char *llvm_copy = arena_strndup(arena, llvm_ver, strlen(llvm_ver));
-    if (llvm_copy == nullptr) {
-        return false;
-    }
-    uint16_t endian_probe = 1;
-    uint8_t is_big = (*(const uint8_t *)&endian_probe == 0) ? 1u : 0u;
-    *out = (ir_hash_salt_t){
-        .xo_version = XO_VERSION,
-        .llvm_version = llvm_copy,
-        .target_triple = triple,
-        .cpu = cpu,
-        .features = features,
-        .opt_pipeline = "default<O2>",
-        .ptr_bits = (uint32_t)(sizeof(void *) * 8u),
-        .endianness = is_big,
-    };
-    return true;
-}
-
 bool hs_hash_is_loaded(const xo_hotswap_t *hs, const uint8_t hash[XO_BLAKE3_OUT_LEN]) {
     for (size_t i = 0; i < hs->loaded_len; i++) {
         if (memcmp(hs->loaded[i].hash, hash, XO_BLAKE3_OUT_LEN) == 0) {

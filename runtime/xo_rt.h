@@ -162,6 +162,7 @@ static_assert(offsetof(xo_rc_header_t, count) == 0 &&
               "xo_rc_header_t ABI layout changed; update llvmgen inline_rc");
 void *xo_rc_alloc(uint64_t size, uint64_t align, void (*drop_fn)(void *payload));
 void xo_rc_retain(void *payload);
+void xo_rc_retain_many(void *payload, size_t n);
 void xo_rc_release(void *payload);
 /*
  * How compiled code updates counts in place. It calls these two when the count was 0 or
@@ -281,6 +282,12 @@ typedef enum xo_num_t : uint32_t {
  * `to` in the order of `runtime.before`. Equal ones stay in order.
  */
 void xo_list_sort(xo_list_t *to, const xo_list_t *from, uint32_t kind);
+
+/*
+ * Fills the empty list of i64 `to` with the indexes of `texts`, a list of str, bytes or
+ * locators, in the order of these. The indexes of equal ones stay in order.
+ */
+void xo_text_order(xo_list_t *to, const xo_list_t *texts);
 
 /*
  * Heap map header (`xo_map_t`).
@@ -555,6 +562,12 @@ void xo_io_write(int64_t fd, const char *ptr, int64_t len, void *owner, int64_t 
 int64_t xo_io_is_tty(int64_t fd);
 int64_t xo_str_find(const char *ptr, int64_t len, const char *needle, int64_t needle_len,
                     int64_t from);
+/* The parts between each `sep`, which share the text. An empty `sep` is nowhere. */
+xo_list_t *xo_str_split(const char *ptr, int64_t len, void *owner, const char *sep,
+                        int64_t sep_len, void (*drop_fn)(void *payload));
+/* The text with `to` for each `from`. An empty `from` is nowhere. */
+void xo_str_replace(const char *ptr, int64_t len, const char *from, int64_t from_len,
+                    const char *to, int64_t to_len, xo_str_t *out);
 int64_t xo_str_at(const char *ptr, int64_t len, const char *needle, int64_t needle_len,
                   int64_t at);
 int64_t xo_str_find_byte(const char *ptr, int64_t len, int64_t byte, int64_t from);

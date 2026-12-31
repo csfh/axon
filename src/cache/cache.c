@@ -6,6 +6,7 @@
 
 #include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -118,29 +119,26 @@ static bool cache_get_ns(arena_t *arena, const char *ns,
     if (path == nullptr) {
         return false;
     }
-    struct stat sb;
-    if (stat(path, &sb) != 0 || !S_ISREG(sb.st_mode) ||
-        sb.st_size <= 0 || (uint64_t)sb.st_size > MAX_OBJ_BYTES) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
         return false;
     }
-    size_t sz = (size_t)sb.st_size;
-    if (bytes_out != nullptr) {
-        FILE *fp = fopen(path, "rb");
-        if (fp == nullptr) {
-            return false;
-        }
+    struct stat sb;
+    bool ok = fstat(fd, &sb) == 0 && S_ISREG(sb.st_mode) && sb.st_size > 0 &&
+              (uint64_t)sb.st_size <= MAX_OBJ_BYTES;
+    size_t sz = ok ? (size_t)sb.st_size : 0;
+    if (ok && bytes_out != nullptr) {
         uint8_t *buf = arena_alloc(arena, sz);
-        if (buf == nullptr) {
-            fclose(fp);
-            return false;
-        }
-        bool ok = fread(buf, 1, sz, fp) == sz;
-        fclose(fp);
-        if (!ok) {
-            return false;
+        ok = buf != nullptr;
+        for (size_t at = 0; ok && at < sz;) {
+            ssize_t n = read(fd, buf + at, sz - at);
+            ok = n > 0 || (n < 0 && errno == EINTR);
+            at += n > 0 ? (size_t)n : 0;
         }
         *bytes_out = buf;
-    } else if (access(path, R_OK) != 0) {
+    }
+    close(fd);
+    if (!ok) {
         return false;
     }
     if (path_out != nullptr) *path_out = path;

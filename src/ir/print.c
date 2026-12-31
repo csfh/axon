@@ -361,8 +361,11 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                     break;
                 case IR_LIST_RESERVE:
                 case IR_LIST_SORT:
+                case IR_LIST_ORDER:
                     fprintf(out, "list.%s %s %%%" PRIu32 ", %%%" PRIu32,
-                            in->op == IR_LIST_SORT ? "sort" : "reserve",
+                            in->op == IR_LIST_SORT    ? "sort"
+                            : in->op == IR_LIST_ORDER ? "order"
+                                                      : "reserve",
                             type_name(mod->types, in->aux_type, a, sizeof a),
                             in->binop.lhs, in->binop.rhs);
                     break;
@@ -605,7 +608,8 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                     if (in->result != IR_VAL_NONE) {
                         fprintf(out, "%%%" PRIu32 " = ", in->result);
                     }
-                    fprintf(out, "rtcall %s", rtcall_get(in->rtcall.id)->name);
+                    fprintf(out, "rtcall %s%s", rtcall_get(in->rtcall.id)->name,
+                            (in->flags & IR_F_VIEW) != 0 ? ".view" : "");
                     for (uint32_t k = 0; k < in->rtcall.nargs; k++) {
                         fprintf(out, "%s%%%" PRIu32, k > 0 ? ", " : " ", in->rtcall.args[k]);
                     }

@@ -87,10 +87,10 @@ static bool copy_const_elems(gen_t *g, const ir_val_t *elems, uint32_t n, LLVMTy
 }
 
 /*
- * xo_str_at(), called only if the first byte is the same: most texts differ there, or are too
- * short. `args` are those of the function.
+ * xo_str_at(), with a comparison only if the first byte is the same: most texts differ there, or
+ * are too short. `args` are those of the function.
  */
-static LLVMValueRef emit_text_at(gen_t *g, LLVMValueRef fn, LLVMTypeRef fn_ty, LLVMValueRef *args) {
+static LLVMValueRef emit_text_at(gen_t *g, LLVMValueRef *args) {
     LLVMTypeRef i8_ty = LLVMInt8TypeInContext(g->ctx);
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
     LLVMValueRef zero = LLVMConstInt(i64_ty, 0, 0);
@@ -121,7 +121,9 @@ static LLVMValueRef emit_text_at(gen_t *g, LLVMValueRef fn, LLVMTypeRef fn_ty, L
                     call_bb, done_bb);
 
     LLVMPositionBuilderAtEnd(g->builder, call_bb);
-    LLVMValueRef found = LLVMBuildCall2(g->builder, fn_ty, fn, args, 5, "rt");
+    LLVMValueRef same = lg_emit_same_bytes(
+        g->mod, g->builder, LLVMBuildGEP2(g->builder, i8_ty, text, &at, 1, "atp"), part, part_len);
+    LLVMValueRef found = LLVMBuildZExt(g->builder, same, i64_ty, "found");
     LLVMBuildBr(g->builder, done_bb);
 
     LLVMPositionBuilderAtEnd(g->builder, done_bb);
@@ -132,7 +134,31 @@ static LLVMValueRef emit_text_at(gen_t *g, LLVMValueRef fn, LLVMTypeRef fn_ty, L
     return res;
 }
 
+/* `text[start..end)`, clamped to the text, as a part of it without an owner. */
+static LLVMValueRef emit_text_view(gen_t *g, LLVMValueRef text, LLVMValueRef start,
+                                   LLVMValueRef end) {
+    LLVMBuilderRef b = g->builder;
+    LLVMValueRef zero = LLVMConstInt(LLVMInt64TypeInContext(g->ctx), 0, 0);
+    LLVMValueRef len = LLVMBuildExtractValue(b, text, 1, "cutl");
+    LLVMValueRef before = LLVMBuildICmp(b, LLVMIntSLT, start, zero, "cutb");
+    LLVMValueRef from = LLVMBuildSelect(b, before, zero, start, "cutfrom");
+    LLVMValueRef after = LLVMBuildICmp(b, LLVMIntSGT, end, len, "cuta");
+    LLVMValueRef to = LLVMBuildSelect(b, after, len, end, "cutto");
+    LLVMValueRef some = LLVMBuildICmp(b, LLVMIntSLT, from, to, "cutsome");
+    from = LLVMBuildSelect(b, some, from, zero, "cutat");
+    LLVMValueRef size = LLVMBuildSelect(b, some, LLVMBuildSub(b, to, from, "cutn"), zero, "cutlen");
+    LLVMValueRef ptr = LLVMBuildGEP2(b, LLVMInt8TypeInContext(g->ctx),
+                                     LLVMBuildExtractValue(b, text, 0, "cutp"), &from, 1, "cut");
+    LLVMValueRef view = LLVMConstNull(lg_llvm_str_type(g->ctx));
+    view = LLVMBuildInsertValue(b, view, ptr, 0, "view0");
+    return LLVMBuildInsertValue(b, view, size, 1, "view1");
+}
+
 static LLVMValueRef emit_rtcall(gen_t *g, const ir_inst_t *in) {
+    if ((in->flags & IR_F_VIEW) != 0) {
+        return emit_text_view(g, g->vals[in->rtcall.args[0]], g->vals[in->rtcall.args[1]],
+                              g->vals[in->rtcall.args[2]]);
+    }
     const rtcall_t *call = rtcall_get(in->rtcall.id);
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
     LLVMTypeRef i8_ty = LLVMInt8TypeInContext(g->ctx);
@@ -149,7 +175,7 @@ static LLVMValueRef emit_rtcall(gen_t *g, const ir_inst_t *in) {
             args[n++] = LLVMBuildExtractValue(g->builder, v, 0, "rtp");
             params[n] = i64_ty;
             args[n++] = LLVMBuildExtractValue(g->builder, v, 1, "rtl");
-            if (call->ret == RTCALL_UNIT) {
+            if (call->ret == RTCALL_UNIT || (call->ret == RTCALL_TEXTS && i == 0)) {
                 params[n] = ptr_ty;
                 args[n++] = LLVMBuildExtractValue(g->builder, v, 2, "rto");
             }
@@ -174,7 +200,8 @@ static LLVMValueRef emit_rtcall(gen_t *g, const ir_inst_t *in) {
         }
     } else if (call->ret == RTCALL_I64) {
         ret_ty = i64_ty;
-    } else if (call->ret == RTCALL_LIST || call->ret == RTCALL_INTS) {
+    } else if (call->ret == RTCALL_LIST || call->ret == RTCALL_INTS ||
+               call->ret == RTCALL_TEXTS) {
         ret_ty = ptr_ty;
         params[n] = ptr_ty;
         args[n++] = lg_get_list_drop_fn(g, in->type);
@@ -191,11 +218,11 @@ static LLVMValueRef emit_rtcall(gen_t *g, const ir_inst_t *in) {
         args[n++] = str_slot;
     }
 
+    if (strcmp(call->name, "str_at") == 0) {
+        return emit_text_at(g, args);
+    }
     LLVMTypeRef fn_ty = nullptr;
     LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, call->symbol, ret_ty, params, n, &fn_ty);
-    if (strcmp(call->name, "str_at") == 0) {
-        return emit_text_at(g, fn, fn_ty, args);
-    }
     LLVMValueRef ret = LLVMBuildCall2(g->builder, fn_ty, fn, args, n, is_void ? "" : "rt");
     if (is_void) {
         return str_slot == nullptr ? nullptr
@@ -676,6 +703,16 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
             LLVMConstInt(i32_ty, number_kind(in->aux_type), 0),
         };
         LLVMBuildCall2(g->builder, fn_ty, sort_fn, args, 3, "");
+        return true;
+    }
+    case IR_LIST_ORDER: {
+        LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
+        LLVMTypeRef params[2] = {ptr_ty, ptr_ty};
+        LLVMTypeRef fn_ty = nullptr;
+        LLVMValueRef order_fn =
+            lg_get_rt_helper(g->mod, g->ctx, "xo_text_order", params, 2, &fn_ty);
+        LLVMValueRef args[2] = {g->vals[in->binop.lhs], g->vals[in->binop.rhs]};
+        LLVMBuildCall2(g->builder, fn_ty, order_fn, args, 2, "");
         return true;
     }
     case IR_LIST_PUSH: {

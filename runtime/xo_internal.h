@@ -8,6 +8,7 @@
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "xo_rt.h"
 
@@ -80,10 +81,19 @@ static inline char *xo_strbuf_room(xo_strbuf_t *sb, size_t extra) {
     return sb->data + sb->len;
 }
 
-/* For calls into the system (runtime/xo_sys.c): a counted copy of a string, the text
- * of an errno as an error (always returns 0), and a C string from malloc(), or null
- * with errno when there is a NUL in it. */
-xo_str_t xo_rc_str(const char *ptr, size_t len);
+/* A counted copy of a string. Here, so that it is written to where it goes: the processor waits
+ * when what was just written in parts is read as a whole to be copied. */
+static inline xo_str_t xo_rc_str(const char *ptr, size_t len) {
+    if (len == 0) {
+        return (xo_str_t){0};
+    }
+    char *copy = xo_rc_alloc(len, 1, nullptr);
+    memcpy(copy, ptr, len);
+    return (xo_str_t){.ptr = copy, .len = (int64_t)len, .owner = copy};
+}
+
+/* For calls into the system (runtime/xo_sys.c): the text of an errno as an error (always returns
+ * 0), and a C string from malloc(), or null with errno when there is a NUL in it. */
 uint8_t xo_fail_errno(int err, xo_str_t *out);
 char *xo_c_string(const char *ptr, int64_t len);
 

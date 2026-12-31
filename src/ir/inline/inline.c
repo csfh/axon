@@ -6,8 +6,9 @@
  *   - Single basic block (`blocks.len == 1`) ending in `IR_TERM_RET`
  *   - Small (`inst_count <= INLINE_MAX_INSTS`)
  *   - At most one balanced outer lexical scope (`scope.enter S` ... `scope.exit S`)
- *   - No calls, allocations, region markers, prints, or RC retain/release ops
- *   - No `IR_LIST_NEW` / `IR_STRUCT_INIT` / `IR_STR_BUILD` (already excluded)
+ *   - No calls of xo functions, region markers, prints, or RC retain/release ops
+ *   - No `IR_LIST_NEW` / `IR_STRUCT_INIT` / `IR_STR_BUILD`
+ *   - Calls of the runtime, reads of texts and maps, and `IR_STR_SLICE` are fine
  *
  * Each function is compiled to an object of its own, so LLVM cannot inline a call
  * that is left here. In a loop it also has to read the length and data pointer
@@ -63,10 +64,7 @@ bool inline_analyze_leaf(arena_t *arena, const ir_fn_t *fn, leaf_info_t *out, bo
         case IR_LIST_NEW:
         case IR_MAP_NEW:
         case IR_MAP_PUT:
-        case IR_MAP_GET:
         case IR_MAP_REMOVE:
-        case IR_MAP_HAS:
-        case IR_MAP_LEN:
         case IR_MAP_SEED:
         case IR_MAP_HASH_KEY:
         case IR_MAP_BUCKET_INDEX:
@@ -75,19 +73,12 @@ bool inline_analyze_leaf(arena_t *arena, const ir_fn_t *fn, leaf_info_t *out, bo
         case IR_MAP_ENTRIES:
         case IR_STR_BUILD:
         case IR_COPY:
-        case IR_STR_LEN:
-        case IR_STR_GET:
-        case IR_STR_SLICE:
         case IR_STR_CASE:
         case IR_STR_REPEAT:
         case IR_STR_JOIN:
-        case IR_STR_PARSE_INT:
-        case IR_STR_PARSE_FLOAT:
         case IR_CHECK:
         case IR_PRINT:
         case IR_SLEEP_MS:
-        case IR_NOW_MS:
-        case IR_RTCALL:
         case IR_CCALL:
         case IR_C_LOAD:
         case IR_C_STORE:
@@ -274,6 +265,7 @@ static bool compact_values(arena_t *arena, ir_fn_t *fn, bool *oom) {
             case IR_LIST_PUSH:
             case IR_LIST_RESERVE:
             case IR_LIST_SORT:
+            case IR_LIST_ORDER:
             case IR_PTR_STORE:
             case IR_BINOP:
                 in->binop.lhs = RM(in->binop.lhs);

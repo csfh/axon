@@ -19,26 +19,17 @@ std/str.xo:40:25: error: expected str, got bytes: str and bytes do not mix
 tests/golden/check/std_str_errors.xo:16:10: note: in contains(str, bytes), called here
 std/str.xo:44:35: error: expected str or bytes, got [i64]
 tests/golden/check/std_str_errors.xo:12:10: note: in get([i64], i64), called here
-std/str.xo:55:23: error: expected str or bytes, got [i64]
-std/str.xo:101:13: note: in slice_or_empty([i64], i64, i64), called here
-tests/golden/check/std_str_errors.xo:14:10: note: in split([i64], [i64]), called here
-std/str.xo:60:25: error: expected str or bytes, got [i64]
-std/str.xo:101:13: note: in slice_or_empty([i64], i64, i64), called here
-tests/golden/check/std_str_errors.xo:14:10: note: in split([i64], [i64]), called here
 std/str.xo:82:26: error: 'runtime.str_to_lower' expects str, got bytes
 tests/golden/check/std_str_errors.xo:19:10: note: in to_lower(bytes), called here
-std/str.xo:95:27: error: expected str or bytes, got [i64]
+std/str.xo:90:23: error: expected str or bytes, got [i64]
 tests/golden/check/std_str_errors.xo:14:10: note: in split([i64], [i64]), called here
-std/str.xo:99:29: error: expected str or bytes, got [i64]
-tests/golden/check/std_str_errors.xo:14:10: note: in split([i64], [i64]), called here
-std/str.xo:106:22: error: expected [str] or [bytes], got [i64]
+std/str.xo:94:22: error: expected [str] or [bytes], got [i64]
 tests/golden/check/std_str_errors.xo:15:10: note: in join([i64], str), called here
-std/str.xo:106:29: error: expected bytes, got str: str and bytes do not mix
-std/str.xo:113:5: note: in join([bytes], str), called here
+std/str.xo:98:36: error: expected bytes, got str: str and bytes do not mix
 tests/golden/check/std_str_errors.xo:18:10: note: in replace(bytes, bytes, str), called here
-std/str.xo:130:29: error: expected bytes, got str: str and bytes do not mix
+std/str.xo:115:29: error: expected bytes, got str: str and bytes do not mix
 tests/golden/check/std_str_errors.xo:17:10: note: in find(bytes, str, i64), called here
-std/str.xo:148:39: error: expected a byte, got i64: cast it with <ui8>
+std/str.xo:133:39: error: expected a byte, got i64: cast it with <ui8>
 tests/golden/check/std_str_errors.xo:23:10: note: in find_last_byte(str, i64, i64), called here
-std/str.xo:168:25: error: expected a byte (ui8), got str
+std/str.xo:153:25: error: expected a byte (ui8), got str
 tests/golden/check/std_str_errors.xo:25:10: note: in of_byte(str), called here

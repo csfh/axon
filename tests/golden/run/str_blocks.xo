@@ -1,0 +1,63 @@
+; Searches look at 16 bytes at a time, so there are texts that end anywhere in or after those.
+/ std/io
+/ std/str
+
+$ show = (parts) {
+  io.print("{parts.len} {parts}")
+}
+
+show(str.split("a,b,,c,", ","))
+show(str.split("", ","))
+show(str.split(",", ","))
+show(str.split("no separator", ","))
+show(str.split("a<>b<><>c", "<>"))
+show(str.split("aaaaa", "aa"))
+show(str.split("abc", ""))
+show(str.split(b"1\x002\x003", b"\x00"))
+io.print(str.replace("one two two", "two", "2"))
+io.print(str.replace("one two two", "two", "three"))
+io.print(str.replace("one two two", "two", "six"))
+io.print(str.replace("aaaaa", "aa", "b"))
+io.print(str.replace("one", "", "x"))
+io.print(str.replace("one", "one", "") + "|")
+io.print(str.to_upper("abcxyz `\{|}~ @[ éß 0123456789 abcxyz") + str.to_lower("ABCXYZ @[`\{ ÉSS 0123 ABCXYZ"))
+
+~ found = 0
+~ missed = 0
+* before: 0..40 {
+  $ text = str.repeat("x", before) + "needle" + str.repeat("nee", before % 5)
+  * start: 0..before {
+    | str.find(text, "needle", start) {
+      $ at {
+        ? at == before {
+          ~ found = found + 1
+        }
+      }
+      : {
+        ~ missed = missed + 1
+      }
+    }
+  }
+  ? str.contains(text, "needles") || !str.contains(text, "xneedle") && before > 0 {
+    ~ missed = missed + 1
+  }
+  $ parts = str.split(text, "needle")
+  ? parts.len != 2 || parts[0].len != before || str.join(parts, "needle") != text {
+    ~ missed = missed + 1
+  }
+  ? !str.starts_with(text, "x") && before > 0 || str.ends_with(text, "needle") != (before % 5 == 0) {
+    ~ missed = missed + 1
+  }
+}
+io.print("{found} {missed}")
+
+* s: ["0", "-0", "+7", "12345678", "123456789", "-1234567890123456", "12345678901234567", "9223372036854775807", "-9223372036854775808", "9223372036854775808", "", "-", "12a", "a12", "1234567a", "12345678a", " 1", "0000000000000000000000012"] {
+  | str.parse_int(s) {
+    $ n {
+      io.print("{n}")
+    }
+    ! e {
+      io.print("{s}: {e}")
+    }
+  }
+}

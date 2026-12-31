@@ -176,6 +176,25 @@ bool ir_verify_inst_mem(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t
         }
         break;
     }
+    case IR_LIST_ORDER: {
+        *produces_val = false;
+        type_id_t to = in->binop.lhs < fn->nvalues ? val_ty[in->binop.lhs] : TYPE_NONE;
+        type_id_t from = in->binop.rhs < fn->nvalues ? val_ty[in->binop.rhs] : TYPE_NONE;
+        if (type_list_elem(mod->types, to) != TYPE_I64 || in->aux_type != TYPE_I64 ||
+            !type_is_str_like(type_list_elem(mod->types, from))) {
+            ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32
+                      " list.order invalid list or element type", fn->id);
+            *ok = false;
+            break;
+        }
+        if (!ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->binop.lhs, to, diags,
+                           "list.order to") ||
+            !ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->binop.rhs, from, diags,
+                           "list.order from")) {
+            *ok = false;
+        }
+        break;
+    }
     case IR_MAP_NEW: {
         const map_sig_t *ms = type_map_sig(mod->types, in->type);
         if (ms == nullptr || type_is_sentinel(ms->key) || type_is_sentinel(ms->val) ||

@@ -6,12 +6,17 @@
  * inheriting the runtime memory limit and sanitizer/stats tracking.
  */
 
+#define _GNU_SOURCE
+
 #include "xo_internal.h"
 
 #include <errno.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(__SSE2__)
+#include <emmintrin.h>
+#endif
 
 /*
  * Unsigned byte-wise lexicographic comparison, with the shorter string first
@@ -190,20 +195,181 @@ int32_t xo_str_slice_check(const char *ptr, int64_t len, int64_t start, int64_t 
     return 0;
 }
 
+/* Bytes that are handled together. */
+typedef uint8_t block_t [[gnu::vector_size(16)]];
+
 static void fill_case(char *dst, const char *src, int64_t len, uint8_t to_upper) {
-    for (int64_t i = 0; i < len; i++) {
-        unsigned char c = (unsigned char)src[i];
-        if (to_upper != 0) {
-            if (c >= 'a' && c <= 'z') {
-                c = (unsigned char)(c - ('a' - 'A'));
-            }
-        } else {
-            if (c >= 'A' && c <= 'Z') {
-                c = (unsigned char)(c + ('a' - 'A'));
-            }
-        }
-        dst[i] = (char)c;
+    /* Upper and lower case letters differ in one bit. */
+    static constexpr uint8_t CASE_BIT = 'a' ^ 'A';
+    uint8_t first = to_upper != 0 ? 'a' : 'A';
+    int64_t i = 0;
+    for (; len - i >= (int64_t)sizeof(block_t); i += (int64_t)sizeof(block_t)) {
+        block_t c;
+        memcpy(&c, src + i, sizeof c);
+        c ^= (block_t)((block_t)(c - first) < 26) & CASE_BIT;
+        memcpy(dst + i, &c, sizeof c);
     }
+    for (; i < len; i++) {
+        uint8_t c = (uint8_t)src[i];
+        dst[i] = (char)((uint8_t)(c - first) < 26 ? c ^ CASE_BIT : c);
+    }
+}
+
+#if defined(__SSE2__)
+/* The 16 bytes at `at`, of which only the first `n` count if there are fewer. The others are read
+ * too if they are on the same page, where that can do no harm. */
+[[gnu::no_sanitize_address]] static inline __m128i load_block(const char *at, int64_t n) {
+    static constexpr uintptr_t PAGE = 4096;
+    if (n >= 16 || ((uintptr_t)at & (PAGE - 1)) <= PAGE - 16) {
+        return _mm_loadu_si128((const __m128i *)(const void *)at);
+    }
+    char block[16] = {0};
+    memcpy(block, at, (size_t)n);
+    return _mm_loadu_si128((const __m128i *)(const void *)block);
+}
+#endif
+
+/* Finds one text in another again and again. */
+typedef struct {
+    const char *ptr;
+    int64_t len;
+    const char *what; /* at least one byte */
+    int64_t what_len;
+    int64_t at;    /* where to look next */
+    int64_t free;  /* where the last one that was found ends */
+    uint32_t mask; /* where else in the 16 bytes before `at` its first and last byte are */
+    int64_t wasted; /* how much was compared for nothing */
+} finder_t;
+
+/* Where the next one is that does not overlap the last one, or -1. */
+static inline int64_t next_hit(finder_t *f) {
+#if defined(__SSE2__)
+    /* Places where the first and the last byte are right are nearly always right. */
+    int64_t to_last = f->what_len - 1;
+    const __m128i first = _mm_set1_epi8(f->what[0]);
+    const __m128i last = _mm_set1_epi8(f->what[to_last]);
+    for (;;) {
+        while (f->mask == 0) {
+            int64_t left = f->len - to_last - f->at;
+            if (left <= 0) {
+                return -1;
+            }
+            const char *at = f->ptr + f->at;
+            __m128i is_first = _mm_cmpeq_epi8(load_block(at, left), first);
+            __m128i is_last = _mm_cmpeq_epi8(load_block(at + to_last, left), last);
+            uint32_t valid = left < 16 ? (1u << left) - 1 : 0xFFFF;
+            f->mask = (uint32_t)_mm_movemask_epi8(_mm_and_si128(is_first, is_last)) & valid;
+            f->at += 16;
+        }
+        int64_t hit = f->at - 16 + __builtin_ctz(f->mask);
+        f->mask &= f->mask - 1;
+        if (hit < f->free) {
+            continue;
+        }
+        if (f->what_len <= 2 || memcmp(f->ptr + hit, f->what, (size_t)f->what_len) == 0) {
+            f->free = hit + f->what_len;
+            return hit;
+        }
+        f->wasted += f->what_len;
+        if (f->wasted > 4 * hit + 4096) {
+            break; /* memmem() is never this slow, whatever the texts are */
+        }
+    }
+#endif
+    const char *next = memmem(f->ptr + f->free, (size_t)(f->len - f->free), f->what,
+                              (size_t)f->what_len);
+    if (next == nullptr) {
+        f->at = f->len;
+        f->mask = 0;
+        return -1;
+    }
+    f->free = next - f->ptr + f->what_len;
+    /* The next search ends up here again. */
+    f->at = f->free;
+    f->mask = 0;
+    return next - f->ptr;
+}
+
+/* Offset of the first `needle` at or after `from`, or -1. */
+int64_t xo_str_find(const char *ptr, int64_t len, const char *needle, int64_t needle_len,
+                    int64_t from) {
+    from = from < 0 ? 0 : from;
+    if (from > len || needle_len > len - from) {
+        return -1;
+    }
+    if (needle_len == 0) {
+        return from;
+    }
+    finder_t f = {.ptr = ptr, .len = len, .what = needle, .what_len = needle_len, .at = from,
+                  .free = from};
+    return next_hit(&f);
+}
+
+xo_list_t *xo_str_split(const char *ptr, int64_t len, void *owner, const char *sep,
+                        int64_t sep_len, void (*drop_fn)(void *payload)) {
+    xo_list_t *list = xo_list_new_rc(8, sizeof(xo_str_t), alignof(xo_str_t), drop_fn);
+    bool copied = owner == nullptr && len > 0;
+    if (copied) {
+        /* The parts may be kept for longer than the text. */
+        xo_str_t copy = xo_rc_str(ptr, (size_t)len);
+        ptr = copy.ptr;
+        owner = copy.owner;
+    }
+    size_t shared = 0;
+    int64_t start = 0;
+    finder_t f = {.ptr = ptr, .len = len, .what = sep, .what_len = sep_len};
+    for (bool more = true; more;) {
+        int64_t end = sep_len > 0 ? next_hit(&f) : -1;
+        more = end >= 0;
+        end = more ? end : len;
+        if (list->len == list->cap) {
+            xo_list_reserve(list, list->len + 1, sizeof(xo_str_t), alignof(xo_str_t));
+        }
+        xo_str_t part = {0};
+        if (end > start) {
+            part = (xo_str_t){.ptr = ptr + start, .len = end - start, .owner = owner};
+            shared++;
+        }
+        ((xo_str_t *)list->data)[list->len++] = part;
+        start = end + sep_len;
+    }
+    if (shared > 0) {
+        xo_rc_retain_many(owner, shared);
+    }
+    if (copied) {
+        xo_rc_release(owner);
+    }
+    return list;
+}
+
+void xo_str_replace(const char *ptr, int64_t len, const char *from, int64_t from_len,
+                    const char *to, int64_t to_len, xo_str_t *out) {
+    finder_t f = {.ptr = ptr, .len = len, .what = from, .what_len = from_len};
+    int64_t hit = from_len > 0 ? next_hit(&f) : -1;
+    if (hit < 0) {
+        *out = xo_rc_str(ptr, (size_t)len);
+        return;
+    }
+    if (from_len == to_len) {
+        *out = xo_rc_str(ptr, (size_t)len);
+        for (char *at = out->owner; hit >= 0; hit = next_hit(&f)) {
+            memcpy(at + hit, to, (size_t)to_len);
+        }
+        return;
+    }
+    xo_strbuf_t sb;
+    xo_strbuf_init(&sb);
+    (void)xo_strbuf_room(&sb, (size_t)len);
+    int64_t start = 0;
+    for (; hit >= 0; hit = next_hit(&f)) {
+        xo_strbuf_bytes(&sb, ptr + start, hit - start);
+        xo_strbuf_bytes(&sb, to, to_len);
+        start = hit + from_len;
+    }
+    xo_strbuf_bytes(&sb, ptr + start, len - start);
+    int64_t n = 0;
+    char *own = xo_strbuf_finish_rc(&sb, &n);
+    *out = (xo_str_t){.ptr = own, .len = n, .owner = own};
 }
 
 char *xo_str_case_region(xo_region_t *r, const char *ptr, int64_t len, uint8_t to_upper) {
@@ -340,6 +506,35 @@ char *xo_str_join_rc(const xo_list_t *parts, const char *sep, int64_t sep_len, i
     return out;
 }
 
+static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "digits_of() needs little endian");
+
+/* The `n` bytes at `at`, 1 to 8, behind as many zeros as it takes for eight digits. Bytes after them
+ * are read too if they are on the same page, where that can do no harm. */
+[[gnu::no_sanitize_address]] static inline uint64_t load_digits(const char *at, int64_t n) {
+    static constexpr uintptr_t PAGE = 4096;
+    static constexpr uint64_t ZEROS = UINT64_C(0x3030303030303030);
+    uint64_t text = 0;
+    if (n == 8) {
+        return *(const uint64_t [[gnu::aligned(1), gnu::may_alias]] *)at;
+    }
+    if (((uintptr_t)at & (PAGE - 1)) <= PAGE - 8) {
+        text = *(const uint64_t [[gnu::aligned(1), gnu::may_alias]] *)at;
+    } else {
+        memcpy(&text, at, (size_t)n);
+    }
+    return text << (64 - 8 * n) | ZEROS >> (8 * n);
+}
+
+/* The number that eight digits make. Clears `ok` when they are not all digits. */
+static inline uint64_t digits_of(uint64_t text, bool *ok) {
+    static constexpr uint64_t HIGH = UINT64_C(0xF0F0F0F0F0F0F0F0);
+    uint64_t above = (text + UINT64_C(0x0606060606060606)) & HIGH;
+    *ok = *ok && ((text & HIGH) | above >> 4) == UINT64_C(0x3333333333333333);
+    text = (text & ~HIGH) * 2561 >> 8;                                /* pairs */
+    text = (text & UINT64_C(0x00FF00FF00FF00FF)) * 6553601 >> 16;     /* fours */
+    return (text & UINT64_C(0x0000FFFF0000FFFF)) * 42949672960001 >> 32;
+}
+
 /*
  * Strict whole-string base-10 signed 64-bit integer parser.
  * Rejects empty strings, whitespace, non-digits, and signed 64-bit overflow.
@@ -358,6 +553,16 @@ bool xo_str_parse_int(const char *ptr, int64_t len, int64_t *out) {
     }
     if (i >= len) {
         return false;
+    }
+    int64_t n = len - i;
+    if (n <= 16) {
+        bool ok = true;
+        uint64_t val = digits_of(load_digits(ptr + len - (n < 8 ? n : 8), n < 8 ? n : 8), &ok);
+        if (n > 8) {
+            val += digits_of(load_digits(ptr + i, n - 8), &ok) * 100'000'000;
+        }
+        *out = neg ? -(int64_t)val : (int64_t)val;
+        return ok;
     }
     uint64_t limit = neg ? ((uint64_t)INT64_MAX + 1u) : (uint64_t)INT64_MAX;
     uint64_t acc = 0;
@@ -424,6 +629,12 @@ bool xo_str_parse_float(const char *ptr, int64_t len, double *out) {
     if (count == 0) {
         return false;
     }
+    if (count > 19) {
+        /* Zeros in front do not count. */
+        for (const char *at = ptr; (*at < '1' || *at > '9') && at < ptr + i; at++) {
+            count -= *at == '0';
+        }
+    }
     bool has_power = i < len && (ptr[i] == 'e' || ptr[i] == 'E');
     int64_t power = 0;
     if (has_power) {
@@ -445,7 +656,7 @@ bool xo_str_parse_float(const char *ptr, int64_t len, double *out) {
         return false;
     }
     power -= behind;
-    if (count <= 19 && power > -100 && power < 100 && xo_num_read(digits, (int)power, out)) {
+    if (count <= 19 && power > -400 && power < 400 && xo_num_read(digits, (int)power, out)) {
         *out = ptr[0] == '-' ? -*out : *out;
         return true;
     }

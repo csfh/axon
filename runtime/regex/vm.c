@@ -6,6 +6,9 @@
  * position fails there again, so each is tried once and the time is linear in
  * the text. With them it can be exponential, and the search from a position is
  * given up after MAX_STEPS.
+ *
+ * At most splits, such as after each letter of `[a-z]+ `, the next byte leaves only one of the
+ * two ways. Then there is nothing to come back for.
  */
 
 #include "regex.h"
@@ -23,8 +26,24 @@ typedef struct frame_t {
     bool is_slot;
 } frame_t;
 
+/* How many instructions are looked at to find what a way can start with. */
+static constexpr uint32_t MAX_PEEK = 64;
+
+/* What can come next, each byte in a bit of its own. At the end of the text, that is anything. */
+typedef struct bytes_t {
+    uint64_t bits[4];
+} bytes_t;
+
+/* Of a split: what each of its two ways can go on with. */
+typedef struct peek_t {
+    bool known;
+    bytes_t first;
+    bytes_t second;
+} peek_t;
+
 struct rx_vm_t {
     const rx_prog_t *prog;
+    peek_t *peeks; /* of each split */
     size_t *slots;
     frame_t *frames;
     size_t nframes;
@@ -46,22 +65,28 @@ rx_vm_t *rx_vm_new(const rx_prog_t *prog) {
     rx_vm_t *vm = checked(calloc(1, sizeof *vm));
     vm->prog = prog;
     vm->slots = checked(malloc((prog->nslots + 1) * sizeof *vm->slots));
+    vm->peeks = checked(calloc(prog->nsplits + 1, sizeof *vm->peeks));
     return vm;
 }
 
 void rx_vm_free(rx_vm_t *vm) {
     if (vm != nullptr) {
         free(vm->slots);
+        free(vm->peeks);
         free(vm->frames);
         free(vm->tried);
         free(vm);
     }
 }
 
-static void push(rx_vm_t *vm, frame_t f) {
+[[gnu::noinline]] static void more_frames(rx_vm_t *vm) {
+    vm->frames_cap = vm->frames_cap == 0 ? 64 : vm->frames_cap * 2;
+    vm->frames = checked(realloc(vm->frames, vm->frames_cap * sizeof *vm->frames));
+}
+
+static inline void push(rx_vm_t *vm, frame_t f) {
     if (vm->nframes == vm->frames_cap) {
-        vm->frames_cap = vm->frames_cap == 0 ? 64 : vm->frames_cap * 2;
-        vm->frames = checked(realloc(vm->frames, vm->frames_cap * sizeof *vm->frames));
+        more_frames(vm);
     }
     vm->frames[vm->nframes++] = f;
 }
@@ -171,6 +196,65 @@ static bool first_try(rx_vm_t *vm, uint32_t split, size_t at) {
     return first;
 }
 
+static bool has_byte(const bytes_t *set, uint8_t b) {
+    return (set->bits[b >> 6] >> (b & 63) & 1) != 0;
+}
+
+/* What can come next at `pc`, or every byte when that is not easy to tell. */
+static bytes_t bytes_from(const rx_prog_t *p, uint32_t pc) {
+    static constexpr bytes_t ANY = {{UINT64_MAX, UINT64_MAX, UINT64_MAX, UINT64_MAX}};
+    bytes_t set = {0};
+    uint32_t todo[MAX_PEEK + 1];
+    uint32_t ntodo = 0;
+    todo[ntodo++] = pc;
+    /* What is on the list more than once, as in a loop, ends at the limit. */
+    for (uint32_t done = 0; ntodo > 0; done++) {
+        const rx_inst_t *in = &p->insts[todo[--ntodo]];
+        if (done == MAX_PEEK) {
+            return ANY;
+        }
+        switch (in->op) {
+        case RX_I_BYTE:
+            for (uint32_t i = 0; i < in->b; i++) {
+                for (uint32_t b = p->trans[in->a + i].lo; b <= p->trans[in->a + i].hi; b++) {
+                    set.bits[b >> 6] |= 1ull << (b & 63);
+                }
+            }
+            break;
+        case RX_I_SPLIT:
+            todo[ntodo++] = in->a;
+            todo[ntodo++] = in->next;
+            break;
+        case RX_I_SAVE:
+        case RX_I_LOOK:
+            todo[ntodo++] = in->next;
+            break;
+        default:
+            return ANY;
+        }
+    }
+    return set;
+}
+
+/* Goes on after the split `in`, which has not been tried at `at`: gives the way to go, and leaves
+ * a frame for the other if both are possible. */
+static inline uint32_t take_split(rx_vm_t *vm, const rx_inst_t *in, const rx_input_t *input,
+                                  size_t at) {
+    peek_t *peek = &vm->peeks[in->b];
+    if (!peek->known) {
+        *peek = (peek_t){.known = true,
+                         .first = bytes_from(vm->prog, in->next),
+                         .second = bytes_from(vm->prog, in->a)};
+    }
+    if (at < input->end && !has_byte(&peek->first, input->text[at])) {
+        return in->a;
+    }
+    if (at >= input->end || has_byte(&peek->second, input->text[at])) {
+        push(vm, (frame_t){.index = in->a, .pos = at});
+    }
+    return in->next;
+}
+
 static uint32_t to_lower(uint32_t c) {
     return c >= 'A' && c <= 'Z' ? c + 32 : c;
 }
@@ -245,10 +329,12 @@ static bool run(rx_vm_t *vm, const rx_input_t *input, uint32_t pc, size_t *pos) 
             }
             break;
         case RX_I_SPLIT:
-            if (!p->backtracks && !first_try(vm, in->b, at)) {
-                ok = false;
-            } else {
+            if (p->backtracks) {
                 push(vm, (frame_t){.index = in->a, .pos = at});
+            } else if (first_try(vm, in->b, at)) {
+                pc = take_split(vm, in, input, at);
+            } else {
+                ok = false;
             }
             break;
         case RX_I_SAVE:

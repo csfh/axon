@@ -36,6 +36,7 @@ static bool may_do_anything(const ir_inst_t *in) {
     case IR_JOIN_FRAME_EXIT:
     case IR_SLEEP_MS:
     case IR_LIST_SORT:
+    case IR_LIST_ORDER:
     case IR_PTR_STORE:
         return true;
     case IR_CCALL:

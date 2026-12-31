@@ -46,36 +46,57 @@ bool llvmgen_c_libs(arena_t *arena, const ir_module_t *ir, llvmgen_libs_t *out) 
     return true;
 }
 
-bool lg_define_c_fns(arena_t *arena, LLVMOrcLLJITRef jit, LLVMOrcJITDylibRef jd,
-                     const ir_module_t *ir, const char **err_out) {
+bool lg_find_c_fns(arena_t *arena, const ir_module_t *ir, lg_symbol_t **out, size_t *n,
+                   const char **err_out) {
+    *out = nullptr;
+    *n = 0;
     if (ir == nullptr || ir->c == nullptr) {
         return true;
     }
-    size_t n = ir->c->fns.len;
+    size_t nfns = ir->c->fns.len;
     const bool *used = find_used(arena, ir);
-    void **addresses = arena_alloc_zeroed(arena, (n + 1) * sizeof *addresses);
-    LLVMOrcCSymbolMapPair *pairs = arena_alloc_zeroed(arena, (n + 1) * sizeof *pairs);
-    if (used == nullptr || addresses == nullptr || pairs == nullptr) {
+    void **addresses = arena_alloc_zeroed(arena, (nfns + 1) * sizeof *addresses);
+    *out = arena_alloc_zeroed(arena, (nfns + 1) * sizeof **out);
+    if (used == nullptr || addresses == nullptr || *out == nullptr) {
         *err_out = "out of memory";
         return false;
     }
     if (!c_load_fns(arena, ir->c, used, addresses, err_out)) {
         return false;
     }
-    size_t len = 0;
-    for (size_t i = 0; i < n; i++) {
+    for (size_t i = 0; i < nfns; i++) {
         if (used[i]) {
-            /* Weak, as an earlier version of a program that is watched may have it too. */
-            pairs[len++] = (LLVMOrcCSymbolMapPair){
-                .Name = LLVMOrcLLJITMangleAndIntern(jit, ir->c->fns.items[i].symbol),
-                .Sym = {.Address = (LLVMOrcExecutorAddress)(uintptr_t)addresses[i],
-                        .Flags = {.GenericFlags = LLVMJITSymbolGenericFlagsExported |
-                                                  LLVMJITSymbolGenericFlagsWeak}},
-            };
+            (*out)[(*n)++] = (lg_symbol_t){ir->c->fns.items[i].symbol, addresses[i]};
         }
     }
-    LLVMErrorRef err =
-        len == 0 ? nullptr : LLVMOrcJITDylibDefine(jd, LLVMOrcAbsoluteSymbols(pairs, len));
+    return true;
+}
+
+bool lg_define_c_fns(arena_t *arena, LLVMOrcLLJITRef jit, LLVMOrcJITDylibRef jd,
+                     const ir_module_t *ir, const char **err_out) {
+    lg_symbol_t *fns = nullptr;
+    size_t n = 0;
+    if (!lg_find_c_fns(arena, ir, &fns, &n, err_out)) {
+        return false;
+    }
+    if (n == 0) {
+        return true;
+    }
+    LLVMOrcCSymbolMapPair *pairs = arena_alloc_zeroed(arena, n * sizeof *pairs);
+    if (pairs == nullptr) {
+        *err_out = "out of memory";
+        return false;
+    }
+    for (size_t i = 0; i < n; i++) {
+        /* Weak, as an earlier version of a program that is watched may have it too. */
+        pairs[i] = (LLVMOrcCSymbolMapPair){
+            .Name = LLVMOrcLLJITMangleAndIntern(jit, fns[i].name),
+            .Sym = {.Address = (LLVMOrcExecutorAddress)(uintptr_t)fns[i].address,
+                    .Flags = {.GenericFlags = LLVMJITSymbolGenericFlagsExported |
+                                              LLVMJITSymbolGenericFlagsWeak}},
+        };
+    }
+    LLVMErrorRef err = LLVMOrcJITDylibDefine(jd, LLVMOrcAbsoluteSymbols(pairs, n));
     if (err != nullptr) {
         *err_out = lg_take_llvm_error(arena, err, "failed to define the functions of C");
         return false;

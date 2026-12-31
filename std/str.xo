@@ -87,19 +87,7 @@ $ to_upper = (s) {
 }
 
 $ split = (s, sep) {
-  ? sep.len == 0 {
-    ^ [s]
-  }
-  ~ out = []
-  ~ start = 0
-  ~ at = runtime.str_find(s, sep, 0)
-  * at >= 0 {
-    ~ out[] = slice_or_empty(s, start, at)
-    ~ start = at + sep.len
-    ~ at = runtime.str_find(s, sep, start)
-  }
-  ~ out[] = slice_or_empty(s, start, s.len)
-  ^ out
+  ^ runtime.str_split(s, sep)
 }
 
 $ join = (parts, sep) {
@@ -107,10 +95,7 @@ $ join = (parts, sep) {
 }
 
 $ replace = (s, from_s, to_s) {
-  ? from_s.len == 0 {
-    ^ s
-  }
-  ^ join(split(s, from_s), to_s)
+  ^ runtime.str_replace(s, from_s, to_s)
 }
 
 $ repeat = (s, n) {

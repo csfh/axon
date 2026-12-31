@@ -20,10 +20,6 @@
 #include "llvmgen/internal.h"
 #include "modules/loader.h"
 
-#ifndef XO_VERSION
-#define XO_VERSION "0.1.0"
-#endif
-
 typedef struct hs_slot_entry_t {
     char *sig_key;
     char *display_name;
@@ -93,7 +89,6 @@ char *hs_build_fn_sig_key(const ir_module_t *ir, const ir_fn_t *fn, char **displ
  * code that is running keeps the ones it had. False when out of memory.
  */
 bool hs_number_same_keys(char **sig_keys, const bool *reachable, size_t nfns);
-bool hs_build_salt(arena_t *arena, ir_hash_salt_t *out);
 bool hs_hash_is_loaded(const xo_hotswap_t *hs, const uint8_t hash[XO_BLAKE3_OUT_LEN]);
 bool hs_record_loaded_hash(xo_hotswap_t *hs, const uint8_t hash[XO_BLAKE3_OUT_LEN]);
 hs_slot_entry_t *hs_find_entry(xo_hotswap_t *hs, const char *sig_key);

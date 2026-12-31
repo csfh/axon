@@ -1,13 +1,14 @@
 /*
  * runtime/xo_num.c - Numbers as text and back.
  *
- * A float is written with the fewest digits that are read as the same float again. A float is `m * 2^e` with a whole number `m`. Its first digits are the whole part of
- * `val * 10^k` for the right `k`, which is `m * 5^k * 2^(e + k)`. For most numbers that product
- * has less than 192 bits, so it can be computed exactly, and with it how to round. Those that
- * are too large or too small for this are left to the C library.
+ * A float is written with the fewest digits that are read as the same float again, and of those
+ * with the ones nearest to it. Both ways take one or a few multiplications with the first 128
+ * bits of a power of ten, which has been shown to be enough for every float: Giulietti, "The
+ * Schubfach way to render doubles", and Lemire, "Number parsing at a gigabyte per second".
  */
 
 #include "xo_internal.h"
+#include "xo_num_powers.h"
 
 #include <float.h>
 #include <inttypes.h>
@@ -16,39 +17,6 @@
 #include <string.h>
 
 __extension__ typedef unsigned __int128 wide_t;
-
-/* The powers of five that fit in 64 bits. */
-static constexpr int FIVES = 28;
-static const uint64_t fives[FIVES] = {
-    1u,
-    5u,
-    25u,
-    125u,
-    625u,
-    3125u,
-    15625u,
-    78125u,
-    390625u,
-    1953125u,
-    9765625u,
-    48828125u,
-    244140625u,
-    1220703125u,
-    6103515625u,
-    30517578125u,
-    152587890625u,
-    762939453125u,
-    3814697265625u,
-    19073486328125u,
-    95367431640625u,
-    476837158203125u,
-    2384185791015625u,
-    11920928955078125u,
-    59604644775390625u,
-    298023223876953125u,
-    1490116119384765625u,
-    7450580596923828125u,
-};
 
 static const uint64_t tens[] = {
     1u,
@@ -70,11 +38,12 @@ static const uint64_t tens[] = {
     10000000000000000u,
     100000000000000000u,
     1000000000000000000u,
+    10000000000000000000u,
 };
 
 /* ---- Whole numbers ---- */
 
-static void put_pair(char *to, uint32_t pair) {
+static inline void put_pair(char *to, uint32_t pair) {
     static const char pairs[] = "00010203040506070809101112131415161718192021222324252627282930313233"
                                 "34353637383940414243444546474849505152535455565758596061626364656667"
                                 "6869707172737475767778798081828384858687888990919293949596979899";
@@ -82,30 +51,64 @@ static void put_pair(char *to, uint32_t pair) {
 }
 
 size_t xo_num_digits(uint64_t val) {
-    size_t n = 1;
-    for (; val >= 10000; val /= 10000) {
-        n += 4;
-    }
-    return n + (val >= 10) + (val >= 100) + (val >= 1000);
+    /* log10(2) is about 1233 / 4096: this is the number of digits, or one less. */
+    size_t bits = 64 - (size_t)__builtin_clzll(val | 1);
+    size_t less = bits * 1233 >> 12;
+    return less + (val >= tens[less]) + (val == 0);
+}
+
+static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "eight_digits() needs little endian");
+
+/* The digits of a number below 10^8, the first one in the lowest byte. */
+static inline uint64_t eight_digits(uint32_t val) {
+    /* Each part is split in two, all of them with one multiplication: by 10^4, 10^2, and 10. */
+    uint64_t v = val / 10000 | (uint64_t)(val % 10000) << 32;
+    uint64_t top = (v * 5243 >> 19) & UINT64_C(0x0000007F0000007F);
+    v = top | (v - top * 100) << 16;
+    top = (v * 103 >> 10) & UINT64_C(0x000F000F000F000F);
+    return top | (v - top * 10) << 8;
+}
+
+static constexpr uint64_t ZEROS = UINT64_C(0x3030303030303030);
+
+static inline void put_eight(char *to, uint32_t val) {
+    uint64_t text = eight_digits(val) | ZEROS;
+    memcpy(to, &text, sizeof text);
 }
 
 void xo_num_put(char *to, uint64_t val, size_t n) {
-    while (n > 2) {
+    static constexpr uint32_t EIGHT = 100000000;
+    for (; n >= 8; val /= EIGHT) {
+        n -= 8;
+        put_eight(to + n, (uint32_t)(val % EIGHT));
+    }
+    for (; n > 1; val /= 100) {
         n -= 2;
         put_pair(to + n, (uint32_t)(val % 100));
-        val /= 100;
     }
-    if (n == 2) {
-        put_pair(to, (uint32_t)val);
-    } else {
+    if (n == 1) {
         to[0] = (char)('0' + val);
     }
 }
 
+/* Writes a number below 10^8, and then as many zeros as make it 8 characters. */
+static inline size_t put_first(char *to, uint32_t val) {
+    uint64_t digits = eight_digits(val);
+    int zeros = __builtin_ctzll(digits | UINT64_C(1) << 56) / 8; /* one digit is left of 0 */
+    uint64_t text = (digits | ZEROS) >> 8 * zeros;
+    memcpy(to, &text, sizeof text);
+    return 8 - (size_t)zeros;
+}
+
 size_t xo_num_ui64(char *to, uint64_t val) {
-    size_t n = xo_num_digits(val);
-    xo_num_put(to, val, n);
-    return n;
+    static constexpr uint32_t EIGHT = 100000000;
+    if (val < EIGHT) {
+        return put_first(to, (uint32_t)val);
+    }
+    uint64_t top = val / EIGHT;
+    size_t n = top < EIGHT ? put_first(to, (uint32_t)top) : xo_num_ui64(to, top);
+    put_eight(to + n, (uint32_t)(val - top * EIGHT));
+    return n + 8;
 }
 
 size_t xo_num_i64(char *to, int64_t val) {
@@ -118,17 +121,25 @@ size_t xo_num_i64(char *to, int64_t val) {
 
 /* ---- Digits of floats ---- */
 
-/* A float above 0, `m * 2^e`. The next one below it is only half as far away as the next one
- * above if `m` is the least that a float of this exponent has (`narrow`). */
-typedef struct {
-    uint64_t m;
-    int e;
-    bool narrow;
-} parts_t;
+/* floor(log2(10^k)), for all k in `powers`. */
+static int log2_of_ten(int k) {
+    return (int)(((int64_t)k * 1741647) >> 19);
+}
 
-static parts_t take_apart(double val, bool is_f32) {
+/* The whole part of `x * 10^k / 2^r`, where 2^r makes the power a number of 128 bits, with its
+ * lowest bit set if anything was cut off. */
+static uint64_t scale(int k, uint64_t x) {
+    const uint64_t *ten = powers[k - POWER_MIN];
+    bool cut = k < 0 || k > POWER_EXACT_MAX;
+    wide_t low = (wide_t)(ten[1] + cut) * x; /* its lower half is never all ones */
+    wide_t high = (wide_t)ten[0] * x + (uint64_t)(low >> 64);
+    return (uint64_t)(high >> 64) | ((uint64_t)high > 1);
+}
+
+/* `digits * 10^*power` is the shortest number that is read as `val`, which is above 0. */
+static uint64_t shortest(double val, bool is_f32, int *power) {
     int bits = is_f32 ? FLT_MANT_DIG - 1 : DBL_MANT_DIG - 1;
-    int bias = is_f32 ? 127 : 1023;
+    int bias = is_f32 ? FLT_MAX_EXP - 1 : DBL_MAX_EXP - 1;
     uint64_t word = 0;
     if (is_f32) {
         float f = (float)val;
@@ -140,198 +151,54 @@ static parts_t take_apart(double val, bool is_f32) {
     }
     uint64_t m = word & ((UINT64_C(1) << bits) - 1);
     int e = (int)(word >> bits);
-    if (e == 0) {
-        return (parts_t){.m = m, .e = 1 - bias - bits};
+    /* The next float below is only half as far away as the one above if `m` is the least that
+     * one of this exponent has. */
+    bool narrow = m == 0 && e > 1;
+    if (e > 0) {
+        m |= UINT64_C(1) << bits;
+    } else {
+        e = 1;
     }
-    return (parts_t){
-        .m = m | UINT64_C(1) << bits, .e = e - bias - bits, .narrow = m == 0 && e > 1};
-}
+    e -= bias + bits; /* val = m * 2^e */
 
-/* The nearest whole number to `val * 10^k`, and whether it is closer to `val` than to any other
- * float. False if this takes numbers that are too large. */
-static bool scale_up(parts_t val, int k, uint64_t *near, bool *reads_back) {
-    if (k > 2 * (FIVES - 1)) {
-        return false;
-    }
-    uint64_t f0 = fives[k < FIVES ? k : FIVES - 1];
-    uint64_t f1 = fives[k < FIVES ? 0 : k - (FIVES - 1)];
-    wide_t t = (wide_t)val.m * f0;
-    wide_t low = (wide_t)(uint64_t)t * f1;
-    wide_t high = (wide_t)(uint64_t)(t >> 64) * f1 + (uint64_t)(low >> 64);
-    uint64_t p[4] = {(uint64_t)low, (uint64_t)high, (uint64_t)(high >> 64), 0};
-    int shift = -(val.e + k);
-    if (shift <= 0) {
-        if (p[1] != 0 || p[2] != 0 || shift <= -64 || p[0] >> (63 + shift) > 1) {
-            return false;
-        }
-        *near = p[0] << -shift;
-        *reads_back = true;
-        return true;
-    }
-    if (shift >= 192) {
-        return false;
-    }
-    /* The bits from `shift` on are the whole part, and those below the rest. */
-    int at = shift / 64;
-    int bit = shift % 64;
-    uint64_t whole = p[at] >> bit | (bit > 0 ? p[at + 1] << (64 - bit) : 0);
-    p[at] &= (UINT64_C(1) << bit) - 1;
-    for (int i = at + 1; i < 3; i++) {
-        p[i] = 0;
-    }
-    int half_at = (shift - 1) / 64;
-    uint64_t half = UINT64_C(1) << ((shift - 1) % 64);
-    bool above = (p[half_at] & half) != 0;
-    bool exact_half = above && p[half_at] == half && (half_at < 1 || p[0] == 0) &&
-                      (half_at < 2 || p[1] == 0);
-    bool up = above && (!exact_half || (whole & 1) != 0);
-    *near = whole + up;
-    if (up) {
-        /* How far it is up to the next whole number: 2^shift less the rest. */
-        uint64_t borrow = 0;
-        for (int i = 0; i < 3; i++) {
-            uint64_t from = i == at ? UINT64_C(1) << bit : 0;
-            uint64_t less = from - p[i];
-            uint64_t next = (from < p[i]) | (less < borrow);
-            p[i] = less - borrow;
-            borrow = next;
-        }
-    }
-    /* Halfway to the next float is 5^k / 2 away in this scale. */
-    wide_t far = (wide_t)p[1] << 64 | p[0];
-    wide_t limit = (wide_t)f0 * f1;
-    int times = val.narrow && !up ? 2 : 1;
-    *reads_back = p[2] == 0 && far >> (127 - times) == 0 && far << times < limit;
-    return true;
-}
+    /* All in quarters of 10^k: `val` and how far to both sides a number is read as it. */
+    int k = (int)(((int64_t)e * 1262611 - (narrow ? 524031 : 0)) >> 22);
+    int up = e + log2_of_ten(-k) + 1;
+    uint64_t odd = m & 1; /* a number right in the middle is read as the even neighbour */
+    uint64_t here = scale(-k, (4 * m) << up);
+    uint64_t least = scale(-k, (4 * m - 2 + narrow) << up) + odd;
+    uint64_t most = scale(-k, (4 * m + 2) << up) - odd;
 
-/* The same for `val / 10^k`, a number of less than 128 bits. */
-static bool scale_down(parts_t val, int k, uint64_t *near, bool *reads_back) {
-    int shift = val.e - k;
-    if (k >= FIVES || val.e > 127 - DBL_MANT_DIG || shift < -64) {
-        return false;
-    }
-    wide_t top = (wide_t)val.m << (shift > 0 ? shift : 0);
-    wide_t by = (wide_t)fives[k] << (shift < 0 ? -shift : 0);
-    wide_t whole = top / by;
-    wide_t twice = (top - whole * by) * 2;
-    if (whole >> 63 != 0) {
-        return false;
-    }
-    *near = (uint64_t)whole + (twice > by || (twice == by && (whole & 1) != 0));
-    if (val.e < 0) {
-        *reads_back = twice == 0; /* the next float is less than 1 away */
-        return true;
-    }
-    wide_t exact = (wide_t)val.m << val.e;
-    wide_t back = (wide_t)*near * fives[k] << k;
-    bool below = back < exact;
-    wide_t far = (below ? exact - back : back - exact) * (val.narrow && below ? 4 : 2);
-    wide_t step = (wide_t)1 << val.e;
-    *reads_back = far < step || (far == step && (val.m & 1) == 0);
-    return true;
-}
-
-/*
- * The first `n` digits of `val`, rounded to the nearest, and the power of ten of the first.
- * False if the C library has to do it.
- */
-static bool round_to(parts_t val, int n, uint64_t *digits, int *power, bool *reads_back) {
-    int log2 = 63 - __builtin_clzll(val.m) + val.e;
-    /* That of 2^log2, or one less, but never more. */
-    int log10 = log2 < 0 ? log2 * 78914 / (1 << 18) - 1 : log2 * 78913 / (1 << 18);
-    for (;; log10++) {
-        int k = n - 1 - log10;
-        if (!(k >= 0 ? scale_up(val, k, digits, reads_back)
-                     : scale_down(val, -k, digits, reads_back))) {
-            return false;
-        }
-        if (*digits < tens[n]) {
-            *power = log10;
-            return true;
+    uint64_t digits = here / 4;
+    if (digits >= 10) {
+        uint64_t fewer = digits / 10;
+        bool below = least <= 40 * fewer;
+        bool above = 40 * fewer + 40 <= most;
+        if (below != above) {
+            *power = k + 1;
+            return fewer + above;
         }
     }
-}
-
-/* The same from the C library, which can do it for all numbers. */
-static void round_slowly(double val, int n, uint64_t *digits, int *power) {
-    char text[XO_NUM_ROOM];
-    snprintf(text, sizeof text, "%.*e", n - 1, val);
-    const char *at = text;
-    *digits = 0;
-    for (; *at != 'e'; at++) {
-        if (*at >= '0' && *at <= '9') {
-            *digits = *digits * 10 + (uint64_t)(*at - '0');
-        }
+    *power = k;
+    bool below = least <= 4 * digits;
+    bool above = 4 * digits + 4 <= most;
+    if (below != above) {
+        return digits + above;
     }
-    *power = (int)strtol(at + 1, nullptr, 10);
-}
-
-/* Whether reading these `n` digits gives `val` again, which an f32 is rounded to from an f64. */
-static bool gives(uint64_t digits, int n, int power, double val, bool is_f32) {
-    char text[XO_NUM_ROOM];
-    snprintf(text, sizeof text, "%" PRIu64 "e%d", digits, power - n + 1);
-    double read = strtod(text, nullptr);
-    return is_f32 ? (float)read == (float)val : read == val;
-}
-
-/* For the numbers that round_to() cannot do. */
-static void shortest_slowly(double val, bool is_f32, bool narrow, uint64_t *digits, int *power) {
-    bool tiny = val < (is_f32 ? (double)FLT_MIN : DBL_MIN);
-    int few = tiny ? 1 : is_f32 ? FLT_DIG : DBL_DIG;
-    int most = is_f32 ? FLT_DECIMAL_DIG : DBL_DECIMAL_DIG;
-    int bits = is_f32 ? FLT_MANT_DIG : DBL_MANT_DIG;
-    uint64_t all = 0;
-    int all_power = 0;
-    round_slowly(val, most, &all, &all_power);
-    for (int n = few; n < most; n++) {
-        /* What is read as `val` is at most val / 2^bits away, unless `val` is tiny. */
-        uint64_t below = all % tens[most - n];
-        uint64_t above = tens[most - n] - below;
-        if (!tiny && (below < above ? below : above) > (all >> (bits - 1)) + 1) {
-            continue;
-        }
-        round_slowly(val, n, digits, power);
-        if (gives(*digits, n, *power, val, is_f32)) {
-            return;
-        }
-        if (narrow && *digits + 1 < tens[n] && gives(*digits + 1, n, *power, val, is_f32)) {
-            ++*digits;
-            return;
-        }
-    }
-    *digits = all;
-    *power = all_power;
+    uint64_t middle = 4 * digits + 2;
+    return digits + (here > middle || (here == middle && (digits & 1) != 0));
 }
 
 void xo_num_shortest(double val, bool is_f32, uint64_t *digits, int *power) {
-    parts_t parts = take_apart(val, is_f32);
-    /* All numbers of so few digits can be told apart, if they are not tiny. */
-    int few = is_f32 ? FLT_DIG : DBL_DIG;
-    int most = is_f32 ? FLT_DECIMAL_DIG : DBL_DECIMAL_DIG;
-    for (int n = few; n <= most; n++) {
-        bool reads_back = false;
-        if (val < (is_f32 ? (double)FLT_MIN : DBL_MIN) ||
-            !round_to(parts, n, digits, power, &reads_back)) {
-            shortest_slowly(val, is_f32, parts.narrow, digits, power);
-            break;
-        }
-        if (reads_back) {
-            break;
-        }
-        /* There is more room above such a number, where the second nearest may be. */
-        if (parts.narrow && n < most && *digits + 1 < tens[n] &&
-            gives(*digits + 1, n, *power, val, is_f32)) {
-            ++*digits;
-            break;
-        }
+    uint64_t d = shortest(val, is_f32, power);
+    for (; d % 10000 == 0; *power += 4) {
+        d /= 10000;
     }
-    while (*digits % 10000 == 0) {
-        *digits /= 10000;
+    for (; d % 10 == 0; ++*power) {
+        d /= 10;
     }
-    while (*digits % 10 == 0) {
-        *digits /= 10;
-    }
+    *digits = d;
+    *power += (int)xo_num_digits(d) - 1; /* that of the first digit */
 }
 
 size_t xo_num_float(char *to, double val, bool is_f32) {
@@ -396,23 +263,37 @@ bool xo_num_read(uint64_t digits, int power, double *out) {
         *out = power < 0 ? (double)digits / exact[size] : (double)digits * exact[size];
         return true;
     }
-    if (power >= 0 || size >= FIVES || digits == 0) {
+    if (digits == 0 || power < POWER_MIN || power > DBL_MAX_10_EXP) {
         return false;
     }
-    /* digits / 5^size with at least 64 bits, of which those after the first 53 round it. */
+    /* The first bits of the product: 53 for the result, one to round it, and one more, since
+     * the highest may not be set. The rest only counts where those below them are all ones. */
+    static constexpr int BELOW = 64 - DBL_MANT_DIG - 2;
+    const uint64_t *ten = powers[power - POWER_MIN];
     int up = __builtin_clzll(digits);
-    wide_t top = (wide_t)(digits << up) << 64;
-    wide_t bits = top / fives[size];
-    bool rest = bits * fives[size] != top;
-    int drop = 128 - __builtin_clzll((uint64_t)(bits >> 64)) - DBL_MANT_DIG;
-    uint64_t m = (uint64_t)(bits >> drop);
-    wide_t below = bits & (((wide_t)1 << drop) - 1);
-    wide_t half = (wide_t)1 << (drop - 1);
-    m += below > half || (below == half && (rest || (m & 1) != 0));
-    /* 2^(drop - 64 - up - size), which is far from the ends of what a double can be. */
-    uint64_t scale = (uint64_t)(1023 + drop - 64 - up - size) << (DBL_MANT_DIG - 1);
-    double by = 0;
-    memcpy(&by, &scale, sizeof by);
-    *out = (double)m * by;
+    wide_t product = (wide_t)(digits << up) * ten[0];
+    if (((uint64_t)(product >> 64) & ((1u << BELOW) - 1)) == (1u << BELOW) - 1) {
+        product += (uint64_t)(((wide_t)(digits << up) * ten[1]) >> 64);
+        if ((uint64_t)product == UINT64_MAX && (power < 0 || power > POWER_EXACT_MAX)) {
+            return false;
+        }
+    }
+    uint64_t high = (uint64_t)(product >> 64);
+    uint64_t low = (uint64_t)product;
+    int top = (int)(high >> 63);
+    int drop = top + BELOW;
+    uint64_t m = high >> drop;
+    int e = log2_of_ten(power) + 63 + top - up + DBL_MAX_EXP - 1;
+    if (e <= 0 || e >= 2 * DBL_MAX_EXP - 2) {
+        return false; /* tiny, or as large as it gets */
+    }
+    /* Exactly between two doubles, which only small powers can give, the even one is right. */
+    if (low <= 1 && power >= -4 && power <= 23 && (m & 3) == 1 && m << drop == high) {
+        m--;
+    }
+    m = (m + (m & 1)) >> 1;
+    /* Adding the first bit of `m`, or the one above it, goes into the exponent. */
+    uint64_t word = ((uint64_t)(e - 1) << (DBL_MANT_DIG - 1)) + m;
+    memcpy(out, &word, sizeof word);
     return true;
 }

@@ -498,6 +498,12 @@ void sc_resolve_expr(resolver_t *r, node_id_t id) {
                                 REPORT(r, id, "'runtime.sort_numbers' takes 2 arguments, but %" PRIu32 " %s given",
                                        args.len, args.len == 1 ? "was" : "were");
                             }
+                        } else if (str_eq_cstr(mname, "text_order")) {
+                            r->out->flags[id] |= RESOLVE_F_TEXT_ORDER;
+                            if (args.len != 2) {
+                                REPORT(r, id, "'runtime.text_order' takes 2 arguments, but %" PRIu32 " %s given",
+                                       args.len, args.len == 1 ? "was" : "were");
+                            }
                         } else if (str_eq_cstr(mname, "json_text") ||
                                    str_eq_cstr(mname, "str_len") ||
                                    str_eq_cstr(mname, "str_slice") ||

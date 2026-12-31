@@ -98,7 +98,7 @@ static void test_no_scatter_on_amd(void) {
     REQUIRE(res.ok);
     const uint8_t *bytes = nullptr;
     size_t size = 0;
-    REQUIRE(lg_emit_module_to_bytes(arena, &res, "default<O2>", &bytes, &size, nullptr));
+    REQUIRE(lg_emit_module_to_bytes(arena, &res, "default<O2>", false, &bytes, &size, nullptr));
     int scatters = 0;
     for (LLVMValueRef fn = LLVMGetFirstFunction(res.mod); fn != nullptr;
          fn = LLVMGetNextFunction(fn)) {

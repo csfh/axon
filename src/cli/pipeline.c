@@ -208,38 +208,10 @@ int xo_cli_compile_to_llvm(arena_t *arena, const char *command, const char *path
  * Exit codes: 0 clean, 1 on read/OOM/check/verify error, 2 on bad args.
  */
 
-bool xo_cli_build_hash_salt(arena_t *arena, ir_hash_salt_t *out) {
-    unsigned major = 0, minor = 0, patch = 0;
-    LLVMGetVersion(&major, &minor, &patch);
-    char llvm_ver[48];
-    snprintf(llvm_ver, sizeof llvm_ver, "%u.%u.%u", major, minor, patch);
-    const char *triple = nullptr, *cpu = nullptr, *features = nullptr;
-    if (!llvmgen_host_info(arena, &triple, &cpu, &features)) {
-        return false;
-    }
-    const char *llvm_copy = arena_strndup(arena, llvm_ver, strlen(llvm_ver));
-    if (llvm_copy == nullptr) {
-        return false;
-    }
-    uint16_t endian_probe = 1;
-    uint8_t is_big = (*(const uint8_t *)&endian_probe == 0) ? 1u : 0u;
-    *out = (ir_hash_salt_t){
-        .xo_version = XO_VERSION,
-        .llvm_version = llvm_copy,
-        .target_triple = triple,
-        .cpu = cpu,
-        .features = features,
-        .opt_pipeline = "default<O2>",
-        .ptr_bits = (uint32_t)(sizeof(void *) * 8u),
-        .endianness = is_big,
-    };
-    return true;
-}
-
 bool xo_cli_compute_fn_hashes(arena_t *arena, const ir_module_t *ir,
                               uint8_t (**out_hashes)[XO_BLAKE3_OUT_LEN]) {
     ir_hash_salt_t salt = {0};
-    if (!xo_cli_build_hash_salt(arena, &salt)) {
+    if (!llvmgen_hash_salt(arena, &salt)) {
         return false;
     }
     size_t nfns = ir->fns.len;
@@ -316,17 +288,28 @@ int xo_cli_compile_reachable_objects(arena_t *arena, const char *command,
         fprintf(stderr, "xo %s: out of memory\n", command);
         return 1;
     }
+    size_t cap = 16;
+    while (cap < n_reach * 2) {
+        cap *= 2;
+    }
+    uint32_t *seen = arena_alloc_zeroed(arena, cap * sizeof *seen); /* functions + 1, by hash */
+    if (seen == nullptr) {
+        fprintf(stderr, "xo %s: out of memory\n", command);
+        return 1;
+    }
     size_t n_uniq = 0;
     for (size_t i = 0; i < n_reach; i++) {
         uint32_t fi = reach[i];
-        bool dup = false;
-        for (size_t j = 0; j < n_uniq; j++) {
-            if (memcmp(out->all_hashes[fi], out->all_hashes[uniq[j]], XO_BLAKE3_OUT_LEN) == 0) {
-                dup = true;
-                break;
-            }
+        const uint8_t *hash = out->all_hashes[fi];
+        size_t at = 0;
+        memcpy(&at, hash, sizeof at);
+        at &= cap - 1;
+        while (seen[at] != 0 &&
+               memcmp(hash, out->all_hashes[seen[at] - 1], XO_BLAKE3_OUT_LEN) != 0) {
+            at = (at + 1) & (cap - 1);
         }
-        if (!dup) {
+        if (seen[at] == 0) {
+            seen[at] = fi + 1;
             uniq[n_uniq++] = fi;
         }
     }

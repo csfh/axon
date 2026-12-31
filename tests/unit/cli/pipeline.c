@@ -15,7 +15,7 @@ static void test_pipeline_salt_and_hashes(void) {
     arena_t *arena = arena_create(128 * 1024);
     REQUIRE(arena != nullptr);
     ir_hash_salt_t salt = {0};
-    CHECK(xo_cli_build_hash_salt(arena, &salt));
+    CHECK(llvmgen_hash_salt(arena, &salt));
     CHECK(salt.llvm_version != nullptr);
     CHECK(salt.target_triple != nullptr);
 

@@ -1,0 +1,57 @@
+/ std/io
+/ std/str
+$ tail = (s, n) {
+  ~ s2 = s
+  * _: 1..n {
+    ~ s2 = s2 + str.cut(s2, 0, 3)
+  }
+  ^ s2
+}
+$ swap = (a) {
+  ~ x = a + "!"
+  $ c = str.cut(x, 1, 4)
+  ~ x = "other text, longer than before"
+  ^ c + x
+}
+$ keep = (a) {
+  ~ parts = []
+  ~ line = a
+  * i: 0..3 {
+    ~ line = line + "{i}"
+    ~ parts[] = str.cut(line, i, i + 5)
+  }
+  ^ parts
+}
+$ first = (a) {
+  $ s = a + a
+  ^ str.cut(s, 2, 6)
+}
+$ grow = (a) {
+  ~ s = a
+  * i: 1..200 {
+    $ c = str.cut(s, i, i + 7)
+    ~ s = s + c + str.cut(s, -5, 2) + c
+  }
+  ^ s
+}
+$ both = (a) {
+  $ c = str.cut(a, 1, 3)
+  ? c == "el" {
+    ^ c
+  }
+  ^ c + c
+}
+io.print(tail("hello", 6))
+io.print(swap("hello"))
+$ k = keep("hello world")
+io.print("{k}")
+io.print(first("hello"))
+$ g = grow("abcdefghij")
+io.print("{g.len}")
+io.print(str.cut(g, 500, 560))
+io.print(both("hello") + both("world"))
+io.print("[" + str.cut("abc", 2, 1) + "] [" + str.cut("abc", -3, 99) + "] [" + str.cut("", 0, 1) + "] [" + str.cut("abc", 3, 9) + "]")
+$ f = () {
+  ^ str.cut("captured text", 0, 8) + "."
+}
+io.print(f())

@@ -48,7 +48,8 @@ typedef enum : uint8_t {
      * (`ir_inst_allocates()` returns true). `IR_LIST_GET` and `IR_LIST_SET`
      * trap on out-of-bounds or negative indices. `IR_LIST_PUSH` appends and
      * grows using the list's owning region (or `realloc` for RC lists).
-     * `IR_LIST_SORT` fills an empty list with the numbers of another, in order.
+     * `IR_LIST_SORT` fills an empty list with the numbers of another, in order, and
+     * `IR_LIST_ORDER` an empty `[i64]` with the indexes of texts, in the order of these.
      */
     IR_LIST_NEW,
     IR_LIST_LEN,
@@ -57,6 +58,7 @@ typedef enum : uint8_t {
     IR_LIST_PUSH,
     IR_LIST_RESERVE,
     IR_LIST_SORT,
+    IR_LIST_ORDER,
 
     /*
      * Only made by ir/bounds/rows.c. `IR_ROWS_FIND` puts where the elements of the rows
@@ -237,6 +239,7 @@ enum : uint8_t {
                                  /* IR_STR_BUILD: takes the count of its first part */
                                  /* IR_{FIELD,LIST}_SET: the new value took the count of the old one */
     IR_F_BY_ADDRESS = 1u << 4,   /* IR_BINOP `==` on lists: the same list, not equal ones */
+    IR_F_VIEW = 1u << 4,         /* IR_RTCALL `str_cut`: gives a part of the text, not a copy */
     IR_F_COPY_MORE = 1u << 5,    /* IR_COPY: the next in the block is for the same task */
     IR_F_COPY_IN_TURN = 1u << 6, /* IR_COPY: only copy in a turn with a sync value */
     IR_F_ONE_SIDE = 1u << 7,     /* IR_CALL, IR_CALL_INDIRECT: no such copies until it returns */

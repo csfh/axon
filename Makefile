@@ -139,7 +139,17 @@ $(RELEASE_FLAGS_STAMP) $(DEBUG_FLAGS_STAMP) $(TEST_FLAGS_STAMP): FORCE
 	@printf '%s\n' '$(subst ','\'',$(FLAGS_STAMP_DATA))' > $@.tmp
 	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
 
-$(BUILD)/xo: $(OBJS) Makefile $(RELEASE_FLAGS_STAMP)
+# Where that is possible, the release build only loads LLVM when it needs it (src/llvmgen/lazy).
+ifeq ($(LLVM_SHARED_MODE) $(shell uname -sm),shared Linux x86_64)
+LLVM_STUBS := $(BUILD)/obj/llvm_stubs.o
+$(BUILD)/xo: private override LDLIBS := -lm
+
+$(LLVM_STUBS): src/llvmgen/lazy/stubs.sh $(OBJS)
+	src/llvmgen/lazy/stubs.sh "$(firstword $(shell $(LLVM_CONFIG) --libfiles))" $(OBJS) > $(@:.o=.s)
+	$(CC) -c $(@:.o=.s) -o $@
+endif
+
+$(BUILD)/xo: $(OBJS) $(LLVM_STUBS) Makefile $(RELEASE_FLAGS_STAMP)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(filter-out Makefile %/.flags,$^) $(LDLIBS)
 
 $(BUILD)/debug/xo: $(DEBUG_OBJS) Makefile $(DEBUG_FLAGS_STAMP)

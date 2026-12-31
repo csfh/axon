@@ -400,6 +400,7 @@ static bool walk_inst(flow_t *f, uint32_t inst) {
     case IR_LIST_PUSH:
         return walk_change(f, inst, in->binop.lhs, in->binop.rhs);
     case IR_LIST_SORT:
+    case IR_LIST_ORDER:
     case IR_LIST_RESERVE:
         return walk_change(f, inst, in->binop.lhs, IR_VAL_NONE);
     case IR_CCALL:
@@ -918,6 +919,7 @@ bool flow_changes(flow_t *f, uint32_t inst, changed_array_t *out) {
         return add_boxes(f, in->list_set.list, out);
     case IR_LIST_PUSH:
     case IR_LIST_SORT:
+    case IR_LIST_ORDER:
     case IR_LIST_RESERVE:
         return add_boxes(f, in->binop.lhs, out);
     case IR_CCALL:

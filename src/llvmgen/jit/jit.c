@@ -30,6 +30,204 @@ bool llvmgen_jit_run(arena_t *arena, llvmgen_result_t *res, FILE *out, const cha
     return llvmgen_jit_run_ex(arena, res, out, nullptr, nullptr, err_out);
 }
 
+/* The functions of the runtime that programs call. */
+static const lg_symbol_t rt_syms[] = {
+    {"xo_write_bytes", (void *)(uintptr_t)&xo_write_bytes},
+    {"xo_write_bytes_lit", (void *)(uintptr_t)&xo_write_bytes_lit},
+    {"xo_write_locator_lit", (void *)(uintptr_t)&xo_write_locator_lit},
+    {"xo_write_duration", (void *)(uintptr_t)&xo_write_duration},
+    {"xo_write_nl", (void *)(uintptr_t)&xo_write_nl},
+    {"xo_print_lock", (void *)(uintptr_t)&xo_print_lock},
+    {"xo_print_unlock", (void *)(uintptr_t)&xo_print_unlock},
+    {"xo_print_i64", (void *)(uintptr_t)&xo_print_i64},
+    {"xo_print_ui64", (void *)(uintptr_t)&xo_print_ui64},
+    {"xo_print_f32", (void *)(uintptr_t)&xo_print_f32},
+    {"xo_print_f64", (void *)(uintptr_t)&xo_print_f64},
+    {"xo_print_bool", (void *)(uintptr_t)&xo_print_bool},
+    {"xo_print_bytes", (void *)(uintptr_t)&xo_print_bytes},
+    {"xo_print_bytes_lit", (void *)(uintptr_t)&xo_print_bytes_lit},
+    {"xo_print_locator_lit", (void *)(uintptr_t)&xo_print_locator_lit},
+    {"xo_print_duration", (void *)(uintptr_t)&xo_print_duration},
+    {"xo_str_eq", (void *)(uintptr_t)&xo_str_eq},
+    {"xo_str_cmp", (void *)(uintptr_t)&xo_str_cmp},
+    {"xo_str_cat_region", (void *)(uintptr_t)&xo_str_cat_region},
+    {"xo_str_cat_rc", (void *)(uintptr_t)&xo_str_cat_rc},
+    {"xo_str_append", (void *)(uintptr_t)&xo_str_append},
+    {"xo_str_cat_parts", (void *)(uintptr_t)&xo_str_cat_parts},
+    {"xo_str_append_parts", (void *)(uintptr_t)&xo_str_append_parts},
+    {"xo_strbuf_finish_append", (void *)(uintptr_t)&xo_strbuf_finish_append},
+    {"xo_str_slice_check", (void *)(uintptr_t)&xo_str_slice_check},
+    {"xo_str_case_region", (void *)(uintptr_t)&xo_str_case_region},
+    {"xo_str_case_rc", (void *)(uintptr_t)&xo_str_case_rc},
+    {"xo_str_repeat_region", (void *)(uintptr_t)&xo_str_repeat_region},
+    {"xo_str_repeat_rc", (void *)(uintptr_t)&xo_str_repeat_rc},
+    {"xo_str_join_region", (void *)(uintptr_t)&xo_str_join_region},
+    {"xo_str_join_rc", (void *)(uintptr_t)&xo_str_join_rc},
+    {"xo_str_parse_int", (void *)(uintptr_t)&xo_str_parse_int},
+    {"xo_str_parse_float", (void *)(uintptr_t)&xo_str_parse_float},
+    {"xo_region_init", (void *)(uintptr_t)&xo_region_init},
+    {"xo_region_alloc", (void *)(uintptr_t)&xo_region_alloc},
+    {"xo_region_destroy", (void *)(uintptr_t)&xo_region_destroy},
+    {"xo_rc_alloc", (void *)(uintptr_t)&xo_rc_alloc},
+    {"xo_rc_retain", (void *)(uintptr_t)&xo_rc_retain},
+    {"xo_rc_release", (void *)(uintptr_t)&xo_rc_release},
+    {"xo_rc_bad_retain", (void *)(uintptr_t)&xo_rc_bad_retain},
+    {"xo_rc_release_last", (void *)(uintptr_t)&xo_rc_release_last},
+    {"xo_list_new_region", (void *)(uintptr_t)&xo_list_new_region},
+    {"xo_list_new_rc", (void *)(uintptr_t)&xo_list_new_rc},
+    {"xo_list_reserve", (void *)(uintptr_t)&xo_list_reserve},
+    {"xo_copy_is_shared", (void *)(uintptr_t)&xo_copy_is_shared},
+    {"xo_copy_find", (void *)(uintptr_t)&xo_copy_find},
+    {"xo_copy_note", (void *)(uintptr_t)&xo_copy_note},
+    {"xo_copy_release", (void *)(uintptr_t)&xo_copy_release},
+    {"xo_copy_end", (void *)(uintptr_t)&xo_copy_end},
+    {"xo_sync_new", (void *)(uintptr_t)&xo_sync_new},
+    {"xo_sync_start", (void *)(uintptr_t)&xo_sync_start},
+    {"xo_sync_end", (void *)(uintptr_t)&xo_sync_end},
+    {"xo_sync_copies", (void *)(uintptr_t)&xo_sync_copies},
+    {"xo_sync_pause", (void *)(uintptr_t)&xo_sync_pause},
+    {"xo_list_copy", (void *)(uintptr_t)&xo_list_copy},
+    {"xo_list_drop_plain", (void *)(uintptr_t)&xo_list_drop_plain},
+    {"xo_list_free_data", (void *)(uintptr_t)&xo_list_free_data},
+    {"xo_list_cmp", (void *)(uintptr_t)&xo_list_cmp},
+    {"xo_list_sort", (void *)(uintptr_t)&xo_list_sort},
+    {"xo_text_order", (void *)(uintptr_t)&xo_text_order},
+    {"xo_rows_find", (void *)(uintptr_t)&xo_rows_find},
+    {"xo_rows_free", (void *)(uintptr_t)&xo_rows_free},
+    {"xo_map_siphash24", (void *)(uintptr_t)&xo_map_siphash24},
+    {"xo_map_mix", (void *)(uintptr_t)&xo_map_mix},
+    {"xo_map_new_region", (void *)(uintptr_t)&xo_map_new_region},
+    {"xo_map_new_rc", (void *)(uintptr_t)&xo_map_new_rc},
+    {"xo_map_rehash", (void *)(uintptr_t)&xo_map_rehash},
+    {"xo_map_make_room", (void *)(uintptr_t)&xo_map_make_room},
+    {"xo_map_grow_entries", (void *)(uintptr_t)&xo_map_grow_entries},
+    {"xo_map_free_buffers", (void *)(uintptr_t)&xo_map_free_buffers},
+    {"xo_map_copy", (void *)(uintptr_t)&xo_map_copy},
+    {"xo_map_drop_plain", (void *)(uintptr_t)&xo_map_drop_plain},
+    {"xo_map_len", (void *)(uintptr_t)&xo_map_len},
+    {"xo_map_bucket_index", (void *)(uintptr_t)&xo_map_bucket_index},
+    {"xo_map_seed", (void *)(uintptr_t)&xo_map_seed},
+    {"xo_map_find", (void *)(uintptr_t)&xo_map_find},
+    {"xo_map_cmp", (void *)(uintptr_t)&xo_map_cmp},
+    {"xo_map_keys", (void *)(uintptr_t)&xo_map_keys},
+    {"xo_map_values", (void *)(uintptr_t)&xo_map_values},
+    {"xo_map_entries", (void *)(uintptr_t)&xo_map_entries},
+    {"xo_strbuf_init", (void *)(uintptr_t)&xo_strbuf_init},
+    {"xo_strbuf_str", (void *)(uintptr_t)&xo_strbuf_str},
+    {"xo_strbuf_bytes", (void *)(uintptr_t)&xo_strbuf_bytes},
+    {"xo_strbuf_str_quoted", (void *)(uintptr_t)&xo_strbuf_str_quoted},
+    {"xo_strbuf_bytes_lit", (void *)(uintptr_t)&xo_strbuf_bytes_lit},
+    {"xo_strbuf_locator_lit", (void *)(uintptr_t)&xo_strbuf_locator_lit},
+    {"xo_strbuf_duration", (void *)(uintptr_t)&xo_strbuf_duration},
+    {"xo_strbuf_i64", (void *)(uintptr_t)&xo_strbuf_i64},
+    {"xo_strbuf_ui64", (void *)(uintptr_t)&xo_strbuf_ui64},
+    {"xo_strbuf_f32", (void *)(uintptr_t)&xo_strbuf_f32},
+    {"xo_strbuf_f64", (void *)(uintptr_t)&xo_strbuf_f64},
+    {"xo_strbuf_bool", (void *)(uintptr_t)&xo_strbuf_bool},
+    {"xo_strbuf_finish_region", (void *)(uintptr_t)&xo_strbuf_finish_region},
+    {"xo_strbuf_finish_rc", (void *)(uintptr_t)&xo_strbuf_finish_rc},
+    {"xo_strbuf_eprint_destroy", (void *)(uintptr_t)&xo_strbuf_eprint_destroy},
+    {"xo_strbuf_print_destroy", (void *)(uintptr_t)&xo_strbuf_print_destroy},
+    {"xo_strbuf_destroy", (void *)(uintptr_t)&xo_strbuf_destroy},
+    {"xo_rt_rc_mode", (void *)(uintptr_t)&xo_rt_rc_mode},
+    {"xo_sleep_ms", (void *)(uintptr_t)&xo_sleep_ms},
+    {"xo_now_ms", (void *)(uintptr_t)&xo_now_ms},
+    {"xo_rt_set_main_args", (void *)(uintptr_t)&xo_rt_set_main_args},
+    {"xo_os_args", (void *)(uintptr_t)&xo_os_args},
+    {"xo_os_env", (void *)(uintptr_t)&xo_os_env},
+    {"xo_fs_read", (void *)(uintptr_t)&xo_fs_read},
+    {"xo_fs_map", (void *)(uintptr_t)&xo_fs_map},
+    {"xo_fs_list", (void *)(uintptr_t)&xo_fs_list},
+    {"xo_fs_kind", (void *)(uintptr_t)&xo_fs_kind},
+    {"xo_fs_real", (void *)(uintptr_t)&xo_fs_real},
+    {"xo_regex_compile", (void *)(uintptr_t)&xo_regex_compile},
+    {"xo_regex_names", (void *)(uintptr_t)&xo_regex_names},
+    {"xo_regex_has", (void *)(uintptr_t)&xo_regex_has},
+    {"xo_regex_matches", (void *)(uintptr_t)&xo_regex_matches},
+    {"xo_regex_lines", (void *)(uintptr_t)&xo_regex_lines},
+    {"xo_json_parse", (void *)(uintptr_t)&xo_json_parse},
+    {"xo_json_end", (void *)(uintptr_t)&xo_json_end},
+    {"xo_json_unescape", (void *)(uintptr_t)&xo_json_unescape},
+    {"xo_json_find", (void *)(uintptr_t)&xo_json_find},
+    {"xo_json_element", (void *)(uintptr_t)&xo_json_element},
+    {"xo_json_whole", (void *)(uintptr_t)&xo_json_whole},
+    {"xo_json_indent", (void *)(uintptr_t)&xo_json_indent},
+    {"xo_strbuf_json_str", (void *)(uintptr_t)&xo_strbuf_json_str},
+    {"xo_strbuf_json_bool", (void *)(uintptr_t)&xo_strbuf_json_bool},
+    {"xo_strbuf_json_f32", (void *)(uintptr_t)&xo_strbuf_json_f32},
+    {"xo_strbuf_json_f64", (void *)(uintptr_t)&xo_strbuf_json_f64},
+    {"xo_strbuf_json_duration", (void *)(uintptr_t)&xo_strbuf_json_duration},
+    {"xo_strbuf_json_value", (void *)(uintptr_t)&xo_strbuf_json_value},
+    {"xo_os_run", (void *)(uintptr_t)&xo_os_run},
+    {"xo_os_limit_threads", (void *)(uintptr_t)&xo_os_limit_threads},
+    {"xo_fs_stat", (void *)(uintptr_t)&xo_fs_stat},
+    {"xo_fs_write", (void *)(uintptr_t)&xo_fs_write},
+    {"xo_fs_append", (void *)(uintptr_t)&xo_fs_append},
+    {"xo_fs_make_dir", (void *)(uintptr_t)&xo_fs_make_dir},
+    {"xo_fs_rename", (void *)(uintptr_t)&xo_fs_rename},
+    {"xo_fs_copy", (void *)(uintptr_t)&xo_fs_copy},
+    {"xo_fs_remove", (void *)(uintptr_t)&xo_fs_remove},
+    {"xo_fs_remove_all", (void *)(uintptr_t)&xo_fs_remove_all},
+    {"xo_net_connect", (void *)(uintptr_t)&xo_net_connect},
+    {"xo_net_listen", (void *)(uintptr_t)&xo_net_listen},
+    {"xo_net_accept", (void *)(uintptr_t)&xo_net_accept},
+    {"xo_net_read", (void *)(uintptr_t)&xo_net_read},
+    {"xo_net_read_line", (void *)(uintptr_t)&xo_net_read_line},
+    {"xo_net_write", (void *)(uintptr_t)&xo_net_write},
+    {"xo_net_address", (void *)(uintptr_t)&xo_net_address},
+    {"xo_net_timeout", (void *)(uintptr_t)&xo_net_timeout},
+    {"xo_net_share", (void *)(uintptr_t)&xo_net_share},
+    {"xo_net_close", (void *)(uintptr_t)&xo_net_close},
+    {"xo_http_send", (void *)(uintptr_t)&xo_http_send},
+    {"xo_http_add_header", (void *)(uintptr_t)&xo_http_add_header},
+    {"xo_http_add_query", (void *)(uintptr_t)&xo_http_add_query},
+    {"xo_http_header", (void *)(uintptr_t)&xo_http_header},
+    {"xo_http_status", (void *)(uintptr_t)&xo_http_status},
+    {"xo_http_body_end", (void *)(uintptr_t)&xo_http_body_end},
+    {"xo_http_listen", (void *)(uintptr_t)&xo_http_listen},
+    {"xo_http_threads", (void *)(uintptr_t)&xo_http_threads},
+    {"xo_http_next", (void *)(uintptr_t)&xo_http_next},
+    {"xo_http_part_end", (void *)(uintptr_t)&xo_http_part_end},
+    {"xo_http_query", (void *)(uintptr_t)&xo_http_query},
+    {"xo_http_answer", (void *)(uintptr_t)&xo_http_answer},
+    {"xo_c_text", (void *)(uintptr_t)&xo_c_text},
+    {"xo_c_bytes", (void *)(uintptr_t)&xo_c_bytes},
+    {"xo_c_give", (void *)(uintptr_t)&xo_c_give},
+    {"xo_c_null", (void *)(uintptr_t)&xo_c_null},
+    {"xo_c_take", (void *)(uintptr_t)&xo_c_take},
+    {"xo_str_cut", (void *)(uintptr_t)&xo_str_cut},
+    {"xo_str_of_byte", (void *)(uintptr_t)&xo_str_of_byte},
+    {"xo_str_decode", (void *)(uintptr_t)&xo_str_decode},
+    {"xo_time_ns", (void *)(uintptr_t)&xo_time_ns},
+    {"xo_io_read", (void *)(uintptr_t)&xo_io_read},
+    {"xo_io_read_lines", (void *)(uintptr_t)&xo_io_read_lines},
+    {"xo_io_hold", (void *)(uintptr_t)&xo_io_hold},
+    {"xo_io_held", (void *)(uintptr_t)&xo_io_held},
+    {"xo_io_write", (void *)(uintptr_t)&xo_io_write},
+    {"xo_io_is_tty", (void *)(uintptr_t)&xo_io_is_tty},
+    {"xo_str_find", (void *)(uintptr_t)&xo_str_find},
+    {"xo_str_at", (void *)(uintptr_t)&xo_str_at},
+    {"xo_str_split", (void *)(uintptr_t)&xo_str_split},
+    {"xo_str_replace", (void *)(uintptr_t)&xo_str_replace},
+    {"xo_str_find_byte", (void *)(uintptr_t)&xo_str_find_byte},
+    {"xo_str_find_last_byte", (void *)(uintptr_t)&xo_str_find_last_byte},
+    {"xo_str_count_byte", (void *)(uintptr_t)&xo_str_count_byte},
+    {"xo_rt_contract_fail", (void *)(uintptr_t)&xo_rt_contract_fail},
+    {"xo_rt_aot_init", (void *)(uintptr_t)&xo_rt_aot_init},
+    {"xo_set_err_exit", (void *)(uintptr_t)&xo_set_err_exit},
+    {"xo_take_err_exit", (void *)(uintptr_t)&xo_take_err_exit},
+    {"xo_task_spawn", (void *)(uintptr_t)&xo_task_spawn},
+    {"xo_task_complete_ok", (void *)(uintptr_t)&xo_task_complete_ok},
+    {"xo_task_complete_err", (void *)(uintptr_t)&xo_task_complete_err},
+    {"xo_task_join", (void *)(uintptr_t)&xo_task_join},
+    {"xo_task_frame_enter", (void *)(uintptr_t)&xo_task_frame_enter},
+    {"xo_task_frame_exit", (void *)(uintptr_t)&xo_task_frame_exit},
+    {"xo_task_frame_exit_discard", (void *)(uintptr_t)&xo_task_frame_exit_discard},
+    {"xo_task_frame_exit_task", (void *)(uintptr_t)&xo_task_frame_exit_task},
+    {"xo_task_shutdown", (void *)(uintptr_t)&xo_task_shutdown},
+};
+static constexpr size_t NRT_SYMS = sizeof rt_syms / sizeof rt_syms[0];
+
 bool lg_create_jit_with_rt(arena_t *arena, LLVMOrcLLJITRef *jit_out,
                            LLVMOrcJITDylibRef *jd_out, const char **err_out) {
     lg_init_native_target();
@@ -46,210 +244,14 @@ bool lg_create_jit_with_rt(arena_t *arena, LLVMOrcLLJITRef *jit_out,
     }
 
     LLVMOrcJITDylibRef jd = LLVMOrcLLJITGetMainJITDylib(jit);
-    static const struct {
-        const char *name;
-        void (*addr)(void);
-    } rt_syms[] = {
-        {"xo_write_bytes", (void (*)(void))(uintptr_t)&xo_write_bytes},
-        {"xo_write_bytes_lit", (void (*)(void))(uintptr_t)&xo_write_bytes_lit},
-        {"xo_write_locator_lit", (void (*)(void))(uintptr_t)&xo_write_locator_lit},
-        {"xo_write_duration", (void (*)(void))(uintptr_t)&xo_write_duration},
-        {"xo_write_nl", (void (*)(void))(uintptr_t)&xo_write_nl},
-        {"xo_print_lock", (void (*)(void))(uintptr_t)&xo_print_lock},
-        {"xo_print_unlock", (void (*)(void))(uintptr_t)&xo_print_unlock},
-        {"xo_print_i64", (void (*)(void))(uintptr_t)&xo_print_i64},
-        {"xo_print_ui64", (void (*)(void))(uintptr_t)&xo_print_ui64},
-        {"xo_print_f32", (void (*)(void))(uintptr_t)&xo_print_f32},
-        {"xo_print_f64", (void (*)(void))(uintptr_t)&xo_print_f64},
-        {"xo_print_bool", (void (*)(void))(uintptr_t)&xo_print_bool},
-        {"xo_print_bytes", (void (*)(void))(uintptr_t)&xo_print_bytes},
-        {"xo_print_bytes_lit", (void (*)(void))(uintptr_t)&xo_print_bytes_lit},
-        {"xo_print_locator_lit", (void (*)(void))(uintptr_t)&xo_print_locator_lit},
-        {"xo_print_duration", (void (*)(void))(uintptr_t)&xo_print_duration},
-        {"xo_str_eq", (void (*)(void))(uintptr_t)&xo_str_eq},
-        {"xo_str_cmp", (void (*)(void))(uintptr_t)&xo_str_cmp},
-        {"xo_str_cat_region", (void (*)(void))(uintptr_t)&xo_str_cat_region},
-        {"xo_str_cat_rc", (void (*)(void))(uintptr_t)&xo_str_cat_rc},
-        {"xo_str_append", (void (*)(void))(uintptr_t)&xo_str_append},
-        {"xo_str_cat_parts", (void (*)(void))(uintptr_t)&xo_str_cat_parts},
-        {"xo_str_append_parts", (void (*)(void))(uintptr_t)&xo_str_append_parts},
-        {"xo_strbuf_finish_append", (void (*)(void))(uintptr_t)&xo_strbuf_finish_append},
-        {"xo_str_slice_check", (void (*)(void))(uintptr_t)&xo_str_slice_check},
-        {"xo_str_case_region", (void (*)(void))(uintptr_t)&xo_str_case_region},
-        {"xo_str_case_rc", (void (*)(void))(uintptr_t)&xo_str_case_rc},
-        {"xo_str_repeat_region", (void (*)(void))(uintptr_t)&xo_str_repeat_region},
-        {"xo_str_repeat_rc", (void (*)(void))(uintptr_t)&xo_str_repeat_rc},
-        {"xo_str_join_region", (void (*)(void))(uintptr_t)&xo_str_join_region},
-        {"xo_str_join_rc", (void (*)(void))(uintptr_t)&xo_str_join_rc},
-        {"xo_str_parse_int", (void (*)(void))(uintptr_t)&xo_str_parse_int},
-        {"xo_str_parse_float", (void (*)(void))(uintptr_t)&xo_str_parse_float},
-        {"xo_region_init", (void (*)(void))(uintptr_t)&xo_region_init},
-        {"xo_region_alloc", (void (*)(void))(uintptr_t)&xo_region_alloc},
-        {"xo_region_destroy", (void (*)(void))(uintptr_t)&xo_region_destroy},
-        {"xo_rc_alloc", (void (*)(void))(uintptr_t)&xo_rc_alloc},
-        {"xo_rc_retain", (void (*)(void))(uintptr_t)&xo_rc_retain},
-        {"xo_rc_release", (void (*)(void))(uintptr_t)&xo_rc_release},
-        {"xo_rc_bad_retain", (void (*)(void))(uintptr_t)&xo_rc_bad_retain},
-        {"xo_rc_release_last", (void (*)(void))(uintptr_t)&xo_rc_release_last},
-        {"xo_list_new_region", (void (*)(void))(uintptr_t)&xo_list_new_region},
-        {"xo_list_new_rc", (void (*)(void))(uintptr_t)&xo_list_new_rc},
-        {"xo_list_reserve", (void (*)(void))(uintptr_t)&xo_list_reserve},
-        {"xo_copy_is_shared", (void (*)(void))(uintptr_t)&xo_copy_is_shared},
-        {"xo_copy_find", (void (*)(void))(uintptr_t)&xo_copy_find},
-        {"xo_copy_note", (void (*)(void))(uintptr_t)&xo_copy_note},
-        {"xo_copy_release", (void (*)(void))(uintptr_t)&xo_copy_release},
-        {"xo_copy_end", (void (*)(void))(uintptr_t)&xo_copy_end},
-        {"xo_sync_new", (void (*)(void))(uintptr_t)&xo_sync_new},
-        {"xo_sync_start", (void (*)(void))(uintptr_t)&xo_sync_start},
-        {"xo_sync_end", (void (*)(void))(uintptr_t)&xo_sync_end},
-        {"xo_sync_copies", (void (*)(void))(uintptr_t)&xo_sync_copies},
-        {"xo_sync_pause", (void (*)(void))(uintptr_t)&xo_sync_pause},
-        {"xo_list_copy", (void (*)(void))(uintptr_t)&xo_list_copy},
-        {"xo_list_drop_plain", (void (*)(void))(uintptr_t)&xo_list_drop_plain},
-        {"xo_list_free_data", (void (*)(void))(uintptr_t)&xo_list_free_data},
-        {"xo_list_cmp", (void (*)(void))(uintptr_t)&xo_list_cmp},
-        {"xo_list_sort", (void (*)(void))(uintptr_t)&xo_list_sort},
-        {"xo_rows_find", (void (*)(void))(uintptr_t)&xo_rows_find},
-        {"xo_rows_free", (void (*)(void))(uintptr_t)&xo_rows_free},
-        {"xo_map_siphash24", (void (*)(void))(uintptr_t)&xo_map_siphash24},
-        {"xo_map_mix", (void (*)(void))(uintptr_t)&xo_map_mix},
-        {"xo_map_new_region", (void (*)(void))(uintptr_t)&xo_map_new_region},
-        {"xo_map_new_rc", (void (*)(void))(uintptr_t)&xo_map_new_rc},
-        {"xo_map_rehash", (void (*)(void))(uintptr_t)&xo_map_rehash},
-        {"xo_map_make_room", (void (*)(void))(uintptr_t)&xo_map_make_room},
-        {"xo_map_grow_entries", (void (*)(void))(uintptr_t)&xo_map_grow_entries},
-        {"xo_map_free_buffers", (void (*)(void))(uintptr_t)&xo_map_free_buffers},
-        {"xo_map_copy", (void (*)(void))(uintptr_t)&xo_map_copy},
-        {"xo_map_drop_plain", (void (*)(void))(uintptr_t)&xo_map_drop_plain},
-        {"xo_map_len", (void (*)(void))(uintptr_t)&xo_map_len},
-        {"xo_map_bucket_index", (void (*)(void))(uintptr_t)&xo_map_bucket_index},
-        {"xo_map_seed", (void (*)(void))(uintptr_t)&xo_map_seed},
-        {"xo_map_find", (void (*)(void))(uintptr_t)&xo_map_find},
-        {"xo_map_cmp", (void (*)(void))(uintptr_t)&xo_map_cmp},
-        {"xo_map_keys", (void (*)(void))(uintptr_t)&xo_map_keys},
-        {"xo_map_values", (void (*)(void))(uintptr_t)&xo_map_values},
-        {"xo_map_entries", (void (*)(void))(uintptr_t)&xo_map_entries},
-        {"xo_strbuf_init", (void (*)(void))(uintptr_t)&xo_strbuf_init},
-        {"xo_strbuf_str", (void (*)(void))(uintptr_t)&xo_strbuf_str},
-        {"xo_strbuf_bytes", (void (*)(void))(uintptr_t)&xo_strbuf_bytes},
-        {"xo_strbuf_str_quoted", (void (*)(void))(uintptr_t)&xo_strbuf_str_quoted},
-        {"xo_strbuf_bytes_lit", (void (*)(void))(uintptr_t)&xo_strbuf_bytes_lit},
-        {"xo_strbuf_locator_lit", (void (*)(void))(uintptr_t)&xo_strbuf_locator_lit},
-        {"xo_strbuf_duration", (void (*)(void))(uintptr_t)&xo_strbuf_duration},
-        {"xo_strbuf_i64", (void (*)(void))(uintptr_t)&xo_strbuf_i64},
-        {"xo_strbuf_ui64", (void (*)(void))(uintptr_t)&xo_strbuf_ui64},
-        {"xo_strbuf_f32", (void (*)(void))(uintptr_t)&xo_strbuf_f32},
-        {"xo_strbuf_f64", (void (*)(void))(uintptr_t)&xo_strbuf_f64},
-        {"xo_strbuf_bool", (void (*)(void))(uintptr_t)&xo_strbuf_bool},
-        {"xo_strbuf_finish_region", (void (*)(void))(uintptr_t)&xo_strbuf_finish_region},
-        {"xo_strbuf_finish_rc", (void (*)(void))(uintptr_t)&xo_strbuf_finish_rc},
-        {"xo_strbuf_eprint_destroy", (void (*)(void))(uintptr_t)&xo_strbuf_eprint_destroy},
-        {"xo_strbuf_print_destroy", (void (*)(void))(uintptr_t)&xo_strbuf_print_destroy},
-        {"xo_strbuf_destroy", (void (*)(void))(uintptr_t)&xo_strbuf_destroy},
-        {"xo_rt_rc_mode", (void (*)(void))(uintptr_t)&xo_rt_rc_mode},
-        {"xo_sleep_ms", (void (*)(void))(uintptr_t)&xo_sleep_ms},
-        {"xo_now_ms", (void (*)(void))(uintptr_t)&xo_now_ms},
-        {"xo_rt_set_main_args", (void (*)(void))(uintptr_t)&xo_rt_set_main_args},
-        {"xo_os_args", (void (*)(void))(uintptr_t)&xo_os_args},
-        {"xo_os_env", (void (*)(void))(uintptr_t)&xo_os_env},
-        {"xo_fs_read", (void (*)(void))(uintptr_t)&xo_fs_read},
-        {"xo_fs_map", (void (*)(void))(uintptr_t)&xo_fs_map},
-        {"xo_fs_list", (void (*)(void))(uintptr_t)&xo_fs_list},
-        {"xo_fs_kind", (void (*)(void))(uintptr_t)&xo_fs_kind},
-        {"xo_fs_real", (void (*)(void))(uintptr_t)&xo_fs_real},
-        {"xo_regex_compile", (void (*)(void))(uintptr_t)&xo_regex_compile},
-        {"xo_regex_names", (void (*)(void))(uintptr_t)&xo_regex_names},
-        {"xo_regex_has", (void (*)(void))(uintptr_t)&xo_regex_has},
-        {"xo_regex_matches", (void (*)(void))(uintptr_t)&xo_regex_matches},
-        {"xo_regex_lines", (void (*)(void))(uintptr_t)&xo_regex_lines},
-        {"xo_json_parse", (void (*)(void))(uintptr_t)&xo_json_parse},
-        {"xo_json_end", (void (*)(void))(uintptr_t)&xo_json_end},
-        {"xo_json_unescape", (void (*)(void))(uintptr_t)&xo_json_unescape},
-        {"xo_json_find", (void (*)(void))(uintptr_t)&xo_json_find},
-        {"xo_json_element", (void (*)(void))(uintptr_t)&xo_json_element},
-        {"xo_json_whole", (void (*)(void))(uintptr_t)&xo_json_whole},
-        {"xo_json_indent", (void (*)(void))(uintptr_t)&xo_json_indent},
-        {"xo_strbuf_json_str", (void (*)(void))(uintptr_t)&xo_strbuf_json_str},
-        {"xo_strbuf_json_bool", (void (*)(void))(uintptr_t)&xo_strbuf_json_bool},
-        {"xo_strbuf_json_f32", (void (*)(void))(uintptr_t)&xo_strbuf_json_f32},
-        {"xo_strbuf_json_f64", (void (*)(void))(uintptr_t)&xo_strbuf_json_f64},
-        {"xo_strbuf_json_duration", (void (*)(void))(uintptr_t)&xo_strbuf_json_duration},
-        {"xo_strbuf_json_value", (void (*)(void))(uintptr_t)&xo_strbuf_json_value},
-        {"xo_os_run", (void (*)(void))(uintptr_t)&xo_os_run},
-        {"xo_os_limit_threads", (void (*)(void))(uintptr_t)&xo_os_limit_threads},
-        {"xo_fs_stat", (void (*)(void))(uintptr_t)&xo_fs_stat},
-        {"xo_fs_write", (void (*)(void))(uintptr_t)&xo_fs_write},
-        {"xo_fs_append", (void (*)(void))(uintptr_t)&xo_fs_append},
-        {"xo_fs_make_dir", (void (*)(void))(uintptr_t)&xo_fs_make_dir},
-        {"xo_fs_rename", (void (*)(void))(uintptr_t)&xo_fs_rename},
-        {"xo_fs_copy", (void (*)(void))(uintptr_t)&xo_fs_copy},
-        {"xo_fs_remove", (void (*)(void))(uintptr_t)&xo_fs_remove},
-        {"xo_fs_remove_all", (void (*)(void))(uintptr_t)&xo_fs_remove_all},
-        {"xo_net_connect", (void (*)(void))(uintptr_t)&xo_net_connect},
-        {"xo_net_listen", (void (*)(void))(uintptr_t)&xo_net_listen},
-        {"xo_net_accept", (void (*)(void))(uintptr_t)&xo_net_accept},
-        {"xo_net_read", (void (*)(void))(uintptr_t)&xo_net_read},
-        {"xo_net_read_line", (void (*)(void))(uintptr_t)&xo_net_read_line},
-        {"xo_net_write", (void (*)(void))(uintptr_t)&xo_net_write},
-        {"xo_net_address", (void (*)(void))(uintptr_t)&xo_net_address},
-        {"xo_net_timeout", (void (*)(void))(uintptr_t)&xo_net_timeout},
-        {"xo_net_share", (void (*)(void))(uintptr_t)&xo_net_share},
-        {"xo_net_close", (void (*)(void))(uintptr_t)&xo_net_close},
-        {"xo_http_send", (void (*)(void))(uintptr_t)&xo_http_send},
-        {"xo_http_add_header", (void (*)(void))(uintptr_t)&xo_http_add_header},
-        {"xo_http_add_query", (void (*)(void))(uintptr_t)&xo_http_add_query},
-        {"xo_http_header", (void (*)(void))(uintptr_t)&xo_http_header},
-        {"xo_http_status", (void (*)(void))(uintptr_t)&xo_http_status},
-        {"xo_http_body_end", (void (*)(void))(uintptr_t)&xo_http_body_end},
-        {"xo_http_listen", (void (*)(void))(uintptr_t)&xo_http_listen},
-        {"xo_http_threads", (void (*)(void))(uintptr_t)&xo_http_threads},
-        {"xo_http_next", (void (*)(void))(uintptr_t)&xo_http_next},
-        {"xo_http_part_end", (void (*)(void))(uintptr_t)&xo_http_part_end},
-        {"xo_http_query", (void (*)(void))(uintptr_t)&xo_http_query},
-        {"xo_http_answer", (void (*)(void))(uintptr_t)&xo_http_answer},
-        {"xo_c_text", (void (*)(void))(uintptr_t)&xo_c_text},
-        {"xo_c_bytes", (void (*)(void))(uintptr_t)&xo_c_bytes},
-        {"xo_c_give", (void (*)(void))(uintptr_t)&xo_c_give},
-        {"xo_c_null", (void (*)(void))(uintptr_t)&xo_c_null},
-        {"xo_c_take", (void (*)(void))(uintptr_t)&xo_c_take},
-        {"xo_str_cut", (void (*)(void))(uintptr_t)&xo_str_cut},
-        {"xo_str_of_byte", (void (*)(void))(uintptr_t)&xo_str_of_byte},
-        {"xo_str_decode", (void (*)(void))(uintptr_t)&xo_str_decode},
-        {"xo_time_ns", (void (*)(void))(uintptr_t)&xo_time_ns},
-        {"xo_io_read", (void (*)(void))(uintptr_t)&xo_io_read},
-        {"xo_io_read_lines", (void (*)(void))(uintptr_t)&xo_io_read_lines},
-        {"xo_io_hold", (void (*)(void))(uintptr_t)&xo_io_hold},
-        {"xo_io_held", (void (*)(void))(uintptr_t)&xo_io_held},
-        {"xo_io_write", (void (*)(void))(uintptr_t)&xo_io_write},
-        {"xo_io_is_tty", (void (*)(void))(uintptr_t)&xo_io_is_tty},
-        {"xo_str_find", (void (*)(void))(uintptr_t)&xo_str_find},
-        {"xo_str_at", (void (*)(void))(uintptr_t)&xo_str_at},
-        {"xo_str_find_byte", (void (*)(void))(uintptr_t)&xo_str_find_byte},
-        {"xo_str_find_last_byte", (void (*)(void))(uintptr_t)&xo_str_find_last_byte},
-        {"xo_str_count_byte", (void (*)(void))(uintptr_t)&xo_str_count_byte},
-        {"xo_rt_contract_fail", (void (*)(void))(uintptr_t)&xo_rt_contract_fail},
-        {"xo_rt_aot_init", (void (*)(void))(uintptr_t)&xo_rt_aot_init},
-        {"xo_set_err_exit", (void (*)(void))(uintptr_t)&xo_set_err_exit},
-        {"xo_take_err_exit", (void (*)(void))(uintptr_t)&xo_take_err_exit},
-        {"xo_task_spawn", (void (*)(void))(uintptr_t)&xo_task_spawn},
-        {"xo_task_complete_ok", (void (*)(void))(uintptr_t)&xo_task_complete_ok},
-        {"xo_task_complete_err", (void (*)(void))(uintptr_t)&xo_task_complete_err},
-        {"xo_task_join", (void (*)(void))(uintptr_t)&xo_task_join},
-        {"xo_task_frame_enter", (void (*)(void))(uintptr_t)&xo_task_frame_enter},
-        {"xo_task_frame_exit", (void (*)(void))(uintptr_t)&xo_task_frame_exit},
-        {"xo_task_frame_exit_discard", (void (*)(void))(uintptr_t)&xo_task_frame_exit_discard},
-        {"xo_task_frame_exit_task", (void (*)(void))(uintptr_t)&xo_task_frame_exit_task},
-        {"xo_task_shutdown", (void (*)(void))(uintptr_t)&xo_task_shutdown},
-    };
-    constexpr size_t nrt = sizeof rt_syms / sizeof rt_syms[0];
-    LLVMOrcCSymbolMapPair pairs[nrt];
-    for (size_t i = 0; i < nrt; i++) {
+    LLVMOrcCSymbolMapPair pairs[NRT_SYMS];
+    for (size_t i = 0; i < NRT_SYMS; i++) {
         pairs[i].Name = LLVMOrcLLJITMangleAndIntern(jit, rt_syms[i].name);
-        pairs[i].Sym.Address = (LLVMOrcExecutorAddress)(uintptr_t)rt_syms[i].addr;
+        pairs[i].Sym.Address = (LLVMOrcExecutorAddress)(uintptr_t)rt_syms[i].address;
         pairs[i].Sym.Flags.GenericFlags = LLVMJITSymbolGenericFlagsExported;
         pairs[i].Sym.Flags.TargetFlags = 0;
     }
-    LLVMOrcMaterializationUnitRef mu = LLVMOrcAbsoluteSymbols(pairs, nrt);
+    LLVMOrcMaterializationUnitRef mu = LLVMOrcAbsoluteSymbols(pairs, NRT_SYMS);
     err = LLVMOrcJITDylibDefine(jd, mu);
     if (err != nullptr) {
         if (err_out != nullptr) {
@@ -266,43 +268,15 @@ bool lg_create_jit_with_rt(arena_t *arena, LLVMOrcLLJITRef *jit_out,
     return true;
 }
 
-static bool run_jit_loaded(arena_t *arena, LLVMOrcLLJITRef jit, const char *main_symbol,
-                           type_id_t main_return_type, bool main_uses_wrapper,
-                           uint64_t t_jit0, FILE *out,
-                           const llvmgen_run_opts_t *opts, llvmgen_bench_t *bench_out,
-                           const char **err_out) {
+/* Runs the code at `addr`, or for a benchmark that at `bench_addr` again and again. */
+static bool run_entry(arena_t *arena, LLVMOrcExecutorAddress addr,
+                      LLVMOrcExecutorAddress bench_addr, type_id_t main_return_type,
+                      bool main_uses_wrapper, uint64_t t_jit0, FILE *out,
+                      const llvmgen_run_opts_t *opts, llvmgen_bench_t *bench_out,
+                      const char **err_out) {
     bool do_profile = opts != nullptr && opts->profile;
     bool do_bench = opts != nullptr && opts->bench;
     xo_profile_t *prof = opts != nullptr ? opts->prof : nullptr;
-
-    const char *entry_name = main_uses_wrapper ? "xo.main_print" : main_symbol;
-    LLVMOrcExecutorAddress addr = 0;
-    LLVMErrorRef err = LLVMOrcLLJITLookup(jit, &addr, entry_name);
-    if (err != nullptr) {
-        if (err_out != nullptr) {
-            *err_out = lg_take_llvm_error(arena, err, "failed to look up entry symbol");
-        } else {
-            LLVMConsumeError(err);
-        }
-        LLVMErrorRef disp_err = LLVMOrcDisposeLLJIT(jit);
-        if (disp_err != nullptr) LLVMConsumeError(disp_err);
-        return false;
-    }
-
-    LLVMOrcExecutorAddress bench_addr = addr;
-    if (do_bench && main_uses_wrapper) {
-        err = LLVMOrcLLJITLookup(jit, &bench_addr, "xo.main_bench");
-        if (err != nullptr) {
-            if (err_out != nullptr) {
-                *err_out = lg_take_llvm_error(arena, err, "failed to look up benchmark wrapper");
-            } else {
-                LLVMConsumeError(err);
-            }
-            LLVMErrorRef disp_err = LLVMOrcDisposeLLJIT(jit);
-            if (disp_err != nullptr) LLVMConsumeError(disp_err);
-            return false;
-        }
-    }
     if (prof != nullptr) {
         prof->llvm_jit_ns = xo_now_ns() - t_jit0;
     }
@@ -410,8 +384,6 @@ static bool run_jit_loaded(arena_t *arena, LLVMOrcLLJITRef jit, const char *main
         if (durs == nullptr) {
             lg_jit_mute_stdout_end(saved);
             if (err_out != nullptr) *err_out = "out of memory allocating benchmark samples";
-            LLVMErrorRef disp_err = LLVMOrcDisposeLLJIT(jit);
-            if (disp_err != nullptr) LLVMConsumeError(disp_err);
             return false;
         }
 
@@ -447,7 +419,51 @@ static bool run_jit_loaded(arena_t *arena, LLVMOrcLLJITRef jit, const char *main
         }
     }
 
+    return true;
+}
+
+static bool run_jit_loaded(arena_t *arena, LLVMOrcLLJITRef jit, const char *main_symbol,
+                           type_id_t main_return_type, bool main_uses_wrapper,
+                           uint64_t t_jit0, FILE *out,
+                           const llvmgen_run_opts_t *opts, llvmgen_bench_t *bench_out,
+                           const char **err_out) {
+    bool do_bench = opts != nullptr && opts->bench;
+
+    const char *entry_name = main_uses_wrapper ? "xo.main_print" : main_symbol;
+    LLVMOrcExecutorAddress addr = 0;
+    LLVMErrorRef err = LLVMOrcLLJITLookup(jit, &addr, entry_name);
+    if (err != nullptr) {
+        if (err_out != nullptr) {
+            *err_out = lg_take_llvm_error(arena, err, "failed to look up entry symbol");
+        } else {
+            LLVMConsumeError(err);
+        }
+        LLVMErrorRef disp_err = LLVMOrcDisposeLLJIT(jit);
+        if (disp_err != nullptr) LLVMConsumeError(disp_err);
+        return false;
+    }
+
+    LLVMOrcExecutorAddress bench_addr = addr;
+    if (do_bench && main_uses_wrapper) {
+        err = LLVMOrcLLJITLookup(jit, &bench_addr, "xo.main_bench");
+        if (err != nullptr) {
+            if (err_out != nullptr) {
+                *err_out = lg_take_llvm_error(arena, err, "failed to look up benchmark wrapper");
+            } else {
+                LLVMConsumeError(err);
+            }
+            LLVMErrorRef disp_err = LLVMOrcDisposeLLJIT(jit);
+            if (disp_err != nullptr) LLVMConsumeError(disp_err);
+            return false;
+        }
+    }
+    bool ok = run_entry(arena, addr, bench_addr, main_return_type, main_uses_wrapper, t_jit0, out,
+                        opts, bench_out, err_out);
     err = LLVMOrcDisposeLLJIT(jit);
+    if (!ok) {
+        LLVMConsumeError(err);
+        return false;
+    }
     if (err != nullptr) {
         if (err_out != nullptr) {
             *err_out = lg_take_llvm_error(arena, err, "failed to dispose ORC LLJIT");
@@ -462,6 +478,9 @@ static bool run_jit_loaded(arena_t *arena, LLVMOrcLLJITRef jit, const char *main
 bool llvmgen_validate_object(const uint8_t *obj_bytes, size_t obj_size) {
     if (obj_bytes == nullptr || obj_size == 0) {
         return false;
+    }
+    if (lg_can_link(obj_bytes, obj_size)) {
+        return true;
     }
     LLVMMemoryBufferRef mb = LLVMCreateMemoryBufferWithMemoryRange(
         (const char *)obj_bytes, obj_size, "xo.check", /*RequiresNullTerminator=*/0);
@@ -479,6 +498,26 @@ bool llvmgen_validate_object(const uint8_t *obj_bytes, size_t obj_size) {
     }
     LLVMDisposeMemoryBuffer(mb);
     return ok;
+}
+
+/* Links objects with the runtime and the C functions of `ir`. */
+static bool link_with_rt(arena_t *arena, const llvmgen_obj_t *objs, size_t n_objs,
+                         const char *entry, const ir_module_t *ir, lg_linked_t *out) {
+    lg_symbol_t *c_fns = nullptr;
+    size_t nc = 0;
+    const char *ignored = nullptr; /* LLVM's way comes to the same error */
+    if (!lg_find_c_fns(arena, ir, &c_fns, &nc, &ignored)) {
+        return false;
+    }
+    lg_symbol_t *known = arena_alloc(arena, (NRT_SYMS + nc) * sizeof *known);
+    if (known == nullptr) {
+        return false;
+    }
+    memcpy(known, rt_syms, sizeof rt_syms);
+    if (nc > 0) {
+        memcpy(known + NRT_SYMS, c_fns, nc * sizeof *known);
+    }
+    return lg_link(arena, objs, n_objs, known, NRT_SYMS + nc, entry, out);
 }
 
 bool llvmgen_jit_run_objects(arena_t *arena,
@@ -499,6 +538,20 @@ bool llvmgen_jit_run_objects(arena_t *arena,
     }
     xo_profile_t *prof = opts != nullptr ? opts->prof : nullptr;
     uint64_t t_jit0 = prof != nullptr ? xo_now_ns() : 0;
+    char main_sym[70];
+    llvmgen_fn_symbol(main_hash, main_sym);
+
+    /* What prints the value of a main function, if it has one, is only looked up below. */
+    lg_linked_t linked = {0};
+    if (!main_uses_wrapper &&
+        link_with_rt(arena, objs, n_objs, main_sym, opts != nullptr ? opts->ir : nullptr,
+                     &linked)) {
+        LLVMOrcExecutorAddress addr = (uintptr_t)linked.entry;
+        bool ok = run_entry(arena, addr, addr, main_return_type, false, t_jit0, out, opts,
+                            bench_out, err_out);
+        lg_unlink(&linked);
+        return ok;
+    }
 
     LLVMOrcLLJITRef jit = nullptr;
     LLVMOrcJITDylibRef jd = nullptr;
@@ -553,8 +606,6 @@ bool llvmgen_jit_run_objects(arena_t *arena,
         }
     }
 
-    char main_sym[70];
-    llvmgen_fn_symbol(main_hash, main_sym);
     return run_jit_loaded(arena, jit, main_sym, main_return_type, main_uses_wrapper, t_jit0, out,
                           opts, bench_out, err_out);
 }
