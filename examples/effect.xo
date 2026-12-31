@@ -5,8 +5,7 @@ $ div = (a, b) [? b > 0] {
 }
 
 & w = {
-  $ v = div(4, 2)
-  ^ v
+  ^ div(4, 2)
 }
 
 io.print(w)
