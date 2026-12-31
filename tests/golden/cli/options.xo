@@ -1,0 +1,28 @@
+; std/cli: ../cli.sh starts this with many different arguments.
+/ std/cli
+/ std/io
+
+$ opts = cli.parse([
+  "show - prints what it was given",
+  "",
+  "  -w, --width=NUMBER  how wide [default: 800]",
+  "  -o, --out FOLDER    where the new files go, which may",
+  "                      take a while [default: .]",
+  "  -t, --tag=NAME      may be given more than once",
+  "      --height=NUMBER",
+  "  -v, --verbose       say what is done",
+  "  -n                  only a short one",
+  "  -5",
+  "",
+  "A line that - has a dash, and",
+  "  - one that starts with one."
+])
+io.print((opts.has("verbose"), opts.has("v"), opts.has("width"), opts.has("n"), opts.has("5")))
+io.print((opts.get("width"), opts.get("out"), opts.get("tag"), opts.all("tag"), opts.all("o")))
+io.print((opts.number("width"), opts.text("out"), opts.rest))
+? opts.has("n") {
+  io.print(opts.number("height"))
+}
+? opts.has("5") {
+  io.print(opts.text("missing"))
+}

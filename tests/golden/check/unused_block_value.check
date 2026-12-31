@@ -10,24 +10,24 @@ instance 0 <main>() -> unit
   #19 field: fn#374
   #21 call: result(str, str) -> instance 1
   #22 string: str
-  #24 bind_item: fn#26 $ sym 63 find slot 39:25
+  #24 bind_item: fn#26 $ sym 86 find slot 52:32
   #26 function: fn#26
-  #50 ident: fn#26 sym 63 find
+  #50 ident: fn#26 sym 86 find
   #51 call: unit -> instance 2
   #52 list: [i64]
   #53 number: i64
   #54 number: i64
   #55 number: i64
-  #57 bind_item: fn#59 $ sym 64 calls slot 39:26
+  #57 bind_item: fn#59 $ sym 87 calls slot 52:33
   #59 function: fn#59
-  #68 ident: fn#59 sym 64 calls
+  #68 ident: fn#59 sym 87 calls
   #69 call: unit -> instance 4
   #70 function: fn#70
-  #75 bind_item: fn#77 $ sym 65 outer slot 39:27
+  #75 bind_item: fn#77 $ sym 88 outer slot 52:34
   #77 function: fn#77
   #92 field: fn#226
   #94 call: unit -> instance 3
-  #95 ident: fn#77 sym 65 outer
+  #95 ident: fn#77 sym 88 outer
   #96 call: i64 -> instance 6
   #97 spawn: task(unit, never) -> instance 7
   #106 spawn: task(unit, never)
@@ -35,30 +35,30 @@ instance 0 <main>() -> unit
   #110 call: unit -> instance 8
   #111 string: str
   #113 number: i64
-  #115 bind_item: fn#117 $ sym 66 joins slot 39:28
+  #115 bind_item: fn#117 $ sym 89 joins slot 52:35
   #117 function: fn#117
-  #131 ident: fn#117 sym 66 joins
+  #131 ident: fn#117 sym 89 joins
   #132 call: unit -> instance 9
   #133 function: fn#133
   #139 spawn: task(unit, never)
   #141 field: fn#226
   #143 call: unit -> instance 8
   #144 string: str
-  #146 join: i64 $ sym 74 _ slot 39:29
+  #146 join: i64 $ sym 97 _ slot 52:36
   #150 number: i64
-  #151 join: i64 $ sym 75 six slot 39:30
+  #151 join: i64 $ sym 98 six slot 52:37
   #155 number: i64
   #158 field: fn#226
   #160 call: unit -> instance 3
-  #161 ident: i64 sym 75 six
-  #163 ident: fn#59 sym 64 calls
+  #161 ident: i64 sym 98 six
+  #163 ident: fn#59 sym 87 calls
   #164 call: unit -> instance 11
   #165 function: fn#165
-  #176 bind_item: str $ sym 76 text slot 63:31
+  #176 bind_item: str $ sym 99 text slot 76:38
   #179 field: fn#374
   #181 call: result(str, str) -> instance 1
   #182 string: str
-  #184 ident: str sym 76 text
+  #184 ident: str sym 99 text
   #185 string: str
   #186 binary: bool
   #191 field: fn#226
@@ -67,13 +67,13 @@ instance 0 <main>() -> unit
   #199 field: fn#226
   #201 call: unit -> instance 8
   #202 string: str
-  #203 effect: i64 $ sym 77 _ slot 39:32
+  #203 effect: i64 $ sym 100 _ slot 52:39
   #207 number: i64
-  #208 effect: i64 $ sym 78 five slot 39:33
+  #208 effect: i64 $ sym 101 five slot 52:40
   #212 number: i64
   #215 field: fn#226
   #217 call: unit -> instance 3
-  #218 ident: i64 sym 78 five
+  #218 ident: i64 sym 101 five
   #224 bind_item: fn#226 $ sym 1 print slot 0:0
   #226 function: fn#226
   #236 bind_item: fn#238 $ sym 2 write slot 0:1
@@ -110,53 +110,67 @@ instance 0 <main>() -> unit
   #477 function: fn#477
   #569 bind_item: fn#571 $ sym 25 stat slot 11:17
   #571 function: fn#571
-  #627 bind_item: fn#629 $ sym 26 write slot 11:18
+  #627 bind_item: fn#629 $ sym 26 join slot 11:18
   #629 function: fn#629
-  #641 bind_item: fn#643 $ sym 27 append slot 11:19
-  #643 function: fn#643
-  #655 bind_item: fn#657 $ sym 28 make_dir slot 11:20
-  #657 function: fn#657
-  #667 bind_item: fn#669 $ sym 29 rename slot 11:21
-  #669 function: fn#669
-  #681 bind_item: fn#683 $ sym 30 copy slot 11:22
-  #683 function: fn#683
-  #695 bind_item: fn#697 $ sym 31 remove slot 11:23
-  #697 function: fn#697
-  #707 bind_item: fn#709 $ sym 32 remove_all slot 11:24
-  #709 function: fn#709
+  #676 bind_item: fn#678 $ sym 27 end_of slot 11:19
+  #678 function: fn#678
+  #708 bind_item: fn#710 $ sym 28 name slot 11:20
+  #710 function: fn#710
+  #740 bind_item: fn#742 $ sym 29 dot_in slot 11:21
+  #742 function: fn#742
+  #801 bind_item: fn#803 $ sym 30 stem slot 11:22
+  #803 function: fn#803
+  #823 bind_item: fn#825 $ sym 31 extension slot 11:23
+  #825 function: fn#825
+  #847 bind_item: fn#849 $ sym 32 parent slot 11:24
+  #849 function: fn#849
+  #889 bind_item: fn#891 $ sym 33 write slot 11:25
+  #891 function: fn#891
+  #903 bind_item: fn#905 $ sym 34 append slot 11:26
+  #905 function: fn#905
+  #917 bind_item: fn#919 $ sym 35 make_dir slot 11:27
+  #919 function: fn#919
+  #929 bind_item: fn#931 $ sym 36 rename slot 11:28
+  #931 function: fn#931
+  #943 bind_item: fn#945 $ sym 37 copy slot 11:29
+  #945 function: fn#945
+  #957 bind_item: fn#959 $ sym 38 remove slot 11:30
+  #959 function: fn#959
+  #969 bind_item: fn#971 $ sym 39 remove_all slot 11:31
+  #971 function: fn#971
 instance 1 read(str) -> result(str, str)
-  #375 ident: str param sym 33 path slot 12:0
+  #375 ident: str param sym 40 path slot 12:0
   #381 call: result(str, str)
-  #382 ident: str sym 33 path
+  #382 ident: str sym 40 path
   #383 number: i64
   #384 unary: i64
 instance 2 find([i64], i64) -> unit
-  #27 ident: [i64] param sym 67 xs slot 42:0
-  #28 ident: i64 param sym 68 want slot 42:1
-  #31 ident: i64 param sym 69 x slot 43:2
-  #32 ident: [i64] sym 67 xs
-  #37 ident: i64 sym 69 x
-  #38 ident: i64 sym 68 want
+  #27 ident: [i64] param sym 90 xs slot 55:0
+  #28 ident: i64 param sym 91 want slot 55:1
+  #31 ident: i64 param sym 92 x slot 56:2
+  #32 ident: [i64] sym 90 xs
+  #37 ident: i64 sym 92 x
+  #38 ident: i64 sym 91 want
   #39 binary: bool
-  #42 ident: i64 sym 69 x
+  #42 ident: i64 sym 92 x
   #45 field: fn#226
   #47 call: unit -> instance 3
-  #48 ident: i64 sym 69 x
+  #48 ident: i64 sym 92 x
 instance 3 print(i64) -> unit
   #227 ident: i64 param sym 11 x slot 1:0
   #233 call: unit
   #234 ident: i64 sym 11 x
 instance 4 calls(fn#70) -> unit
-  #60 ident: fn#70 param sym 70 g slot 46:0
-  #65 ident: fn#70 sym 70 g
+  #60 ident: fn#70 param sym 93 g slot 59:0
+  #65 ident: fn#70 sym 93 g
   #66 call: str -> instance 5
 instance 5 <fn#70>() -> str
   #73 string: str
 instance 6 outer() -> i64
-  #79 effect: i64 $ sym 71 got slot 49:0
+  #79 effect: i64 $ sym 94 got slot 62:0
   #85 number: i64
   #87 number: i64
-  #89 ident: i64 sym 71 got
+  #89 ident: i64 sym 94 got
 instance 7 <task#97>() -> unit
   #102 list: [i64]
   #103 number: i64
@@ -165,16 +179,16 @@ instance 8 print(str) -> unit
   #233 call: unit
   #234 ident: str sym 11 x
 instance 9 joins(fn#133) -> unit
-  #118 ident: fn#133 param sym 72 g slot 55:0
-  #122 effect: f64 $ sym 73 got slot 56:1
-  #126 ident: fn#133 sym 72 g
+  #118 ident: fn#133 param sym 95 g slot 68:0
+  #122 effect: f64 $ sym 96 got slot 69:1
+  #126 ident: fn#133 sym 95 g
   #127 call: f64 -> instance 10
-  #129 ident: f64 sym 73 got
+  #129 ident: f64 sym 96 got
 instance 10 <fn#133>() -> f64
   #136 number: f64
 instance 11 calls(fn#165) -> unit
-  #60 ident: fn#165 param sym 70 g slot 46:0
-  #65 ident: fn#165 sym 70 g
+  #60 ident: fn#165 param sym 93 g slot 59:0
+  #65 ident: fn#165 sym 93 g
   #66 call: unit -> instance 12
 instance 12 <fn#165>() -> unit
   #169 field: fn#226

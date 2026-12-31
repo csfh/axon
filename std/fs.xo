@@ -64,8 +64,8 @@ $ list = (path) {
         ; Each raw entry is a name and then the digit of its kind.
         $ end = entry.len - 1
         | runtime.str_slice(entry, 0, end) {
-          $ name {
-            ~ out[] = (name, kind_name(<i64> (entry[end]) - 48))
+          $ file {
+            ~ out[] = (file, kind_name(<i64> (entry[end]) - 48))
           }
           ! _ {
           }
@@ -101,6 +101,68 @@ $ stat = (path) {
       created: s[5]
     }
   }
+}
+
+; Paths as text. These do not look at any files.
+
+; One path after the other. If the second starts with a slash it is that one alone.
+$ join = (path, more) {
+  ? path == '' || more != '' && more[0] == 47 {
+    ^ more
+  }
+  ? more == '' || path[path.len - 1] == 47 {
+    ^ path + more
+  }
+  ^ path + '/' + more
+}
+
+; Where a path ends without its last slashes. The first character always stays.
+$ end_of = (path, len) {
+  ~ end = len
+  * end > 1 && path[end - 1] == 47 {
+    ~ end = end - 1
+  }
+  ^ end
+}
+
+; The last part: 'cat.jpg' of 'photos/cat.jpg', and 'photos' of 'photos/'.
+$ name = (path) {
+  $ end = end_of(path, path.len)
+  ^ runtime.str_cut(path, runtime.str_find_last_byte(path, <ui8> 47, end) + 1, end)
+}
+
+; Where the extension starts in a name. Dots at the start or the end do not count.
+$ dot_in = (file) {
+  $ dot = runtime.str_find_last_byte(file, <ui8> 46, file.len)
+  ~ first = 0
+  * first < file.len && file[first] == 46 {
+    ~ first = first + 1
+  }
+  ? dot < first || dot == file.len - 1 {
+    ^ file.len
+  }
+  ^ dot
+}
+
+; The name without its extension: 'cat' of 'photos/cat.jpg'.
+$ stem = (path) {
+  $ file = name(path)
+  ^ runtime.str_cut(file, 0, dot_in(file))
+}
+
+; The end of the name from its last dot: '.jpg' of 'photos/cat.jpg', or ''.
+$ extension = (path) {
+  $ file = name(path)
+  ^ runtime.str_cut(file, dot_in(file), file.len)
+}
+
+; What the last part is in: 'photos' of 'photos/cat.jpg', and '.' of 'cat.jpg'.
+$ parent = (path) {
+  $ slash = runtime.str_find_last_byte(path, <ui8> 47, end_of(path, path.len))
+  ? slash < 0 {
+    ^ '.'
+  }
+  ^ runtime.str_cut(path, 0, end_of(path, slash + 1))
 }
 
 ; What changes something gives result(unit, str). The error starts with the path
@@ -145,4 +207,5 @@ $ remove_all = (path) {
 }
 
 \ read, read_upto, map, kind, stat, real, list
+\ join, name, stem, extension, parent
 \ write, append, make_dir, rename, copy, remove, remove_all

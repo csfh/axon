@@ -98,6 +98,7 @@ static const rtcall_t rtcalls[] = {
     {"random_int", "axon_random_int", RTCALL_I64, 3, {TYPE_STR, TYPE_I64, TYPE_I64}},
     {"random_token", "axon_random_token", RTCALL_TEXT, 1, {TYPE_I64}},
     {"random_uuid", "axon_random_uuid", RTCALL_TEXT, 0, {}},
+    {"os_exit", "axon_os_exit", RTCALL_UNIT, 2, {TYPE_I64, TYPE_STR}},
 };
 
 static constexpr uint32_t NRTCALLS = sizeof rtcalls / sizeof rtcalls[0];

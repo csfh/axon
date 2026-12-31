@@ -160,6 +160,7 @@ static const lg_symbol_t rt_syms[] = {
     {"axon_strbuf_json_duration", (void *)(uintptr_t)&axon_strbuf_json_duration},
     {"axon_strbuf_json_value", (void *)(uintptr_t)&axon_strbuf_json_value},
     {"axon_os_run", (void *)(uintptr_t)&axon_os_run},
+    {"axon_os_exit", (void *)(uintptr_t)&axon_os_exit},
     {"axon_os_limit_threads", (void *)(uintptr_t)&axon_os_limit_threads},
     {"axon_fs_stat", (void *)(uintptr_t)&axon_fs_stat},
     {"axon_fs_write", (void *)(uintptr_t)&axon_fs_write},

@@ -1,0 +1,36 @@
+; The functions of std/fs for paths as text.
+/ std/fs
+/ std/io
+
+* path: [
+  'photos/cat.jpg',
+  'cat.jpg',
+  '/cat.jpg',
+  '/',
+  '//',
+  '',
+  '.',
+  '..',
+  'photos/',
+  'photos//2027//cat',
+  'a.b/c',
+  'x.tar.gz',
+  '.bashrc',
+  '..hidden.txt',
+  'end.',
+  'bücher/größe.ÿ'
+] {
+  io.print((path, fs.name(path), fs.stem(path), fs.extension(path), fs.parent(path)))
+}
+* (path, more): [
+  ('photos', 'cat.jpg'),
+  ('photos/', 'cat.jpg'),
+  ('/', 'cat.jpg'),
+  ('', 'cat.jpg'),
+  ('photos', ''),
+  ('', ''),
+  ('photos', '/etc/cat.jpg'),
+  ('photos', '../cat.jpg')
+] {
+  io.print(fs.join(path, more))
+}

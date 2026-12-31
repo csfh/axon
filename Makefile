@@ -207,6 +207,7 @@ test: $(TEST_BINS) $(BUILD)/debug/xo $(BUILD)/xo $(RT_OBJ) $(TEST_C)
 		'./tests/golden/check.sh $(BUILD)/debug/xo' \
 		'./tests/golden/ir.sh $(BUILD)/debug/xo' \
 		'./tests/golden/run.sh $(BUILD)/debug/xo' \
+		'./tests/golden/cli.sh $(BUILD)/debug/xo' \
 		'./tests/golden/build.sh $(BUILD)/debug/xo'
 
 bench: $(BUILD)/xo $(RT_OBJ)

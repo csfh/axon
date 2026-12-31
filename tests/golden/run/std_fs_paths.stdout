@@ -1,0 +1,24 @@
+("photos/cat.jpg", "cat.jpg", "cat", ".jpg", "photos")
+("cat.jpg", "cat.jpg", "cat", ".jpg", ".")
+("/cat.jpg", "cat.jpg", "cat", ".jpg", "/")
+("/", "", "", "", "/")
+("//", "", "", "", "/")
+("", "", "", "", ".")
+(".", ".", ".", "", ".")
+("..", "..", "..", "", ".")
+("photos/", "photos", "photos", "", ".")
+("photos//2027//cat", "cat", "cat", "", "photos//2027")
+("a.b/c", "c", "c", "", "a.b")
+("x.tar.gz", "x.tar.gz", "x.tar", ".gz", ".")
+(".bashrc", ".bashrc", ".bashrc", "", ".")
+("..hidden.txt", "..hidden.txt", "..hidden", ".txt", ".")
+("end.", "end.", "end.", "", ".")
+("bücher/größe.ÿ", "größe.ÿ", "größe", ".ÿ", "bücher")
+photos/cat.jpg
+photos/cat.jpg
+/cat.jpg
+cat.jpg
+photos
+
+/etc/cat.jpg
+photos/../cat.jpg

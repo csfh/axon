@@ -32,6 +32,10 @@ static const uint8_t std_collection_src[] = {
 #embed "../../std/collection.xo"
 };
 
+static const uint8_t std_cli_src[] = {
+#embed "../../std/cli.xo"
+};
+
 static const uint8_t std_random_src[] = {
 #embed "../../std/random.xo"
 };
@@ -112,6 +116,12 @@ static const std_file_t std_files[] = {
         .rel_path = "std/collection.xo",
         .data = std_collection_src,
         .len = sizeof std_collection_src,
+    },
+    {
+        .module_name = "std/cli",
+        .rel_path = "std/cli.xo",
+        .data = std_cli_src,
+        .len = sizeof std_cli_src,
     },
     {
         .module_name = "std/random",

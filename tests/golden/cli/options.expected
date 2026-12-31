@@ -1,0 +1,186 @@
+$ options
+(_, _, _, _, _)
+(some("800"), some("."), none, [], ["."])
+(800, ".", [])
+exit 0
+
+$ options '--help'
+show - prints what it was given
+
+  -w, --width=NUMBER  how wide [default: 800]
+  -o, --out FOLDER    where the new files go, which may
+                      take a while [default: .]
+  -t, --tag=NAME      may be given more than once
+      --height=NUMBER
+  -v, --verbose       say what is done
+  -n                  only a short one
+  -5
+
+A line that - has a dash, and
+  - one that starts with one.
+exit 0
+
+$ options '-h'
+show - prints what it was given
+
+  -w, --width=NUMBER  how wide [default: 800]
+  -o, --out FOLDER    where the new files go, which may
+                      take a while [default: .]
+  -t, --tag=NAME      may be given more than once
+      --height=NUMBER
+  -v, --verbose       say what is done
+  -n                  only a short one
+  -5
+
+A line that - has a dash, and
+  - one that starts with one.
+exit 0
+
+$ options '-v' '--help' '--nonsense'
+show - prints what it was given
+
+  -w, --width=NUMBER  how wide [default: 800]
+  -o, --out FOLDER    where the new files go, which may
+                      take a while [default: .]
+  -t, --tag=NAME      may be given more than once
+      --height=NUMBER
+  -v, --verbose       say what is done
+  -n                  only a short one
+  -5
+
+A line that - has a dash, and
+  - one that starts with one.
+exit 0
+
+$ options '--width' '400' 'a.jpg' '-v' 'b.jpg'
+(|, |, |, _, _)
+(some("400"), some("."), none, [], ["."])
+(400, ".", ["a.jpg", "b.jpg"])
+exit 0
+
+$ options '-w400' '-w=500' '--width=600'
+(_, _, |, _, _)
+(some("600"), some("."), none, [], ["."])
+(600, ".", [])
+exit 0
+
+$ options '-vw' '400' '-' ''
+(|, |, |, _, _)
+(some("400"), some("."), none, [], ["."])
+(400, ".", ["-", ""])
+exit 0
+
+$ options '--tag' 'x' '-ty' '--tag=y=z' '-t=q' '--out='
+(_, _, _, _, _)
+(some("800"), some(""), some("q"), ["x", "y", "y=z", "q"], [""])
+(800, "", [])
+exit 0
+
+$ options '-o' 'there' '--' '-v' '--width' '--'
+(_, _, _, _, _)
+(some("800"), some("there"), none, [], ["there"])
+(800, "there", ["-v", "--width", "--"])
+exit 0
+
+$ options '--height' '-7' '-n'
+(_, _, _, |, _)
+(some("800"), some("."), none, [], ["."])
+(800, ".", [])
+-7
+exit 0
+
+$ options '-5'
+(_, _, _, _, |)
+(some("800"), some("."), none, [], ["."])
+(800, ".", [])
+std/cli: there is no option 'missing' in the help text
+exit 1
+
+$ options '-n'
+(_, _, _, |, _)
+(some("800"), some("."), none, [], ["."])
+(800, ".", [])
+--height is missing
+Use --help to see how it works.
+exit 2
+
+$ options '--widht' '3'
+unknown option --widht, did you mean --width?
+Use --help to see how it works.
+exit 2
+
+$ options '--hel'
+unknown option --hel, did you mean --help?
+Use --help to see how it works.
+exit 2
+
+$ options '--xyz'
+unknown option --xyz
+Use --help to see how it works.
+exit 2
+
+$ options '-vx'
+unknown option -x
+Use --help to see how it works.
+exit 2
+
+$ options '-é'
+unknown option -é
+Use --help to see how it works.
+exit 2
+
+$ options '--w' '3'
+unknown option --w
+Use --help to see how it works.
+exit 2
+
+$ options '--n'
+unknown option --n, did you mean -n?
+Use --help to see how it works.
+exit 2
+
+$ options '--=3'
+unknown option --
+Use --help to see how it works.
+exit 2
+
+$ options '---'
+unknown option ---
+Use --help to see how it works.
+exit 2
+
+$ options '-w'
+-w needs a value
+Use --help to see how it works.
+exit 2
+
+$ options '--width='
+--width needs a number, got ''
+Use --help to see how it works.
+exit 2
+
+$ options '--width' 'abc'
+--width needs a number, got 'abc'
+Use --help to see how it works.
+exit 2
+
+$ options '-w' '1.5'
+-w needs a number, got '1.5'
+Use --help to see how it works.
+exit 2
+
+$ options '-w' '99999999999999999999'
+-w needs a number, got '99999999999999999999'
+Use --help to see how it works.
+exit 2
+
+$ options '--verbose=1'
+--verbose takes no value
+Use --help to see how it works.
+exit 2
+
+$ options '-v=1'
+-v takes no value
+Use --help to see how it works.
+exit 2
+

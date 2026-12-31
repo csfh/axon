@@ -588,7 +588,8 @@ The modules come with the compiler and are built into it.
 | --- | --- |
 | [`std/io`](#stdio-stdos-and-stdfs) | printing, and reading stdin |
 | [`std/os`](#stdio-stdos-and-stdfs) | arguments, environment, other programs |
-| [`std/fs`](#stdio-stdos-and-stdfs) | files and folders |
+| [`std/fs`](#stdio-stdos-and-stdfs) | files, folders, and paths |
+| [`std/cli`](#stdcli) | the options a program is started with |
 | [`std/time`](#stdtime) | dates and times, the clock, and sleeping |
 | [`std/str`](#stdstr) | text and bytes |
 | [`std/list`](#stdlist-and-stdcollection), [`std/collection`](#stdlist-and-stdcollection) | lists, and methods on them that can be chained |
@@ -612,6 +613,31 @@ What can fail gives a `result`, so its error has to be looked at.
 - `std/os`: `args`, `env`, `run` (another program), and `limit_threads`.
 - `std/fs`: `read`, `read_upto`, `map`, `list`, `kind`, `stat`, and `real` look at files, and
   `write`, `append`, `make_dir`, `rename`, `copy`, `remove`, and `remove_all` change them.
+  `join`, `name`, `stem`, `extension`, and `parent` work on paths as text: those of
+  `photos/cat.jpg` are `cat.jpg`, `cat`, `.jpg`, and `photos`.
+
+### `std/cli`
+
+`parse` takes the help text of a program as a list of lines, and finds the options in it:
+
+```
+$ opts = cli.parse([
+  "resize - makes pictures smaller",
+  "",
+  "  -w, --width=NUMBER  new width in pixels [default: 800]",
+  "  -v, --verbose       say what is done"
+])
+* file: opts.rest {
+  io.print("{file} gets {opts.number('width')} wide")
+}
+```
+
+`has("verbose")` tells whether an option was given. `text` gives its value and `number` the same
+as an `i64`, where the program ends if there is neither a value nor a default. `get` gives an
+option instead, `all` every value of one that was given more than once, and `rest` is what is not
+an option. `--help` prints the text. A mistake ends the program with exit code 2 and a message
+such as `unknown option --widht, did you mean --width?`. The start of
+[`std/cli.xo`](std/cli.xo) says how the lines are read.
 
 ### `std/time`
 

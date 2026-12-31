@@ -575,6 +575,8 @@ uint8_t axon_io_read(axon_str_t *out);
 uint8_t axon_io_read_lines(axon_str_t *out);
 void axon_io_hold(void);
 void axon_os_limit_threads(int64_t n);
+/* Ends the program where it stands, with `msg` on stderr after what it printed. */
+void axon_os_exit(int64_t code, const char *msg, int64_t len);
 axon_list_t *axon_io_held(void (*drop_fn)(void *payload));
 void axon_io_write(int64_t fd, const char *ptr, int64_t len, void *owner, int64_t start, int64_t end);
 int64_t axon_io_is_tty(int64_t fd);

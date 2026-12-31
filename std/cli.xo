@@ -1,0 +1,356 @@
+; std/cli - The options a program is started with, read from its own help text.
+;
+;   $ opts = cli.parse([
+;     "resize - makes pictures smaller",
+;     "",
+;     "  -w, --width=NUMBER  new width in pixels [default: 800]",
+;     "  -v, --verbose       say what is done"
+;   ])
+;   io.print((opts.number("width"), opts.has("verbose"), opts.rest))
+;
+; A line of the help that starts with spaces and a dash is an option: `-w`, `--width`, or both
+; with a comma. What follows after `=` or one space is what it takes, and its value is checked
+; if that is NUMBER. The text for people starts after two spaces, and may go on in the next
+; lines. A `[default: ..]` in it counts.
+;
+; Users may write --width=400, --width 400, -w 400, -w400, or -w=400, and -vw400 for two short
+; ones. After `--` nothing is an option. --help prints the help, as does -h if it is not taken.
+/ runtime
+/ std/io
+/ std/os
+
+% option {
+  $ name = '' ; the long one, or the short one if there is no other
+  $ short = ''
+  $ takes = '' ; NUMBER, FILE, .., or '' for an option without a value
+  $ has_default = _
+  $ default = ''
+}
+
+; What was given. The names here are without dashes, and either of the two names works.
+; One that is not in the help is a mistake of the program, and ends it with exit code 1.
+% options {
+  $ known
+  $ given ; (name, value) in order
+  $ rest ; what is not an option, in order
+}
+
+@ options {
+  ; Whether it was given. A default does not count.
+  $ has = (name) {
+    ^ values_of(.given, expected(.known, name)).len > 0
+  }
+
+  ; All its values in order, or else its default.
+  $ all = (name) {
+    $ o = expected(.known, name)
+    ~ values = values_of(.given, o)
+    ? values.len > 0 {
+      ^ values
+    }
+    ? o.has_default {
+      ~ values[] = o.default
+    }
+    ^ values
+  }
+
+  ; Its last value, or its default, or none.
+  $ get = (name) {
+    $ values = .all(name)
+    ? values.len > 0 {
+      ^ values[values.len - 1]
+    }
+  }
+
+  ; The same, but it has to be there: without one the program ends and says so.
+  $ text = (name) {
+    | .get(name) {
+      $ value {
+        ^ value
+      }
+      : {
+        wrong("{dashed(name)} is missing")
+        ^ ''
+      }
+    }
+  }
+
+  ; The same as a whole number.
+  $ number = (name) {
+    ^ to_number(dashed(name), .text(name))
+  }
+}
+
+$ to_number = (shown, text) {
+  | runtime.str_parse_int(text) {
+    $ n {
+      ^ n
+    }
+    ! _ {
+      wrong("{shown} needs a number, got '{text}'")
+      ^ 0
+    }
+  }
+}
+
+$ dashed = (name) {
+  ? name.len == 1 {
+    ^ '-' + name
+  }
+  ^ '--' + name
+}
+
+; Ends the program because of how it was started.
+$ wrong = (message) {
+  runtime.os_exit(2, message + "\nUse --help to see how it works.\n")
+}
+
+$ values_of = (given, o) {
+  ~ values = []
+  * (name, value): given {
+    ? name == o.name {
+      ~ values[] = value
+    }
+  }
+  ^ values
+}
+
+$ lookup = (known, name) {
+  * o: known {
+    ? name != '' && (o.name == name || o.short == name) {
+      ^ o
+    }
+  }
+}
+
+$ expected = (known, name) {
+  | lookup(known, name) {
+    $ o {
+      ^ o
+    }
+    : {
+      runtime.os_exit(1, "std/cli: there is no option '{name}' in the help text\n")
+      ^ option{}
+    }
+  }
+}
+
+$ after = (text, start) {
+  ^ runtime.str_cut(text, start, text.len)
+}
+
+; Up to the first `end` at or after `start`, or to the end.
+$ until = (text, start, end) {
+  $ i = runtime.str_find(text, end, start)
+  ? i < 0 {
+    ^ after(text, start)
+  }
+  ^ runtime.str_cut(text, start, i)
+}
+
+$ is_letter = (b) {
+  ^ b >= 97 && b <= 122 || b >= 65 && b <= 90 || b >= 48 && b <= 57 || b >= 128 || b == 63
+}
+
+; Where the text of a line starts.
+$ indent = (line) {
+  ~ i = 0
+  * i < line.len && line[i] == 32 {
+    ~ i = i + 1
+  }
+  ^ i
+}
+
+$ is_option = (line) {
+  $ i = indent(line)
+  ? i == 0 || i + 1 >= line.len || line[i] != 45 {
+    ^ _
+  }
+  ^ is_letter(line[i + 1]) || line[i + 1] == 45 && i + 2 < line.len && is_letter(line[i + 2])
+}
+
+; The options in the help.
+$ options_in = (help) {
+  ~ known = []
+  * i: 0..help.len - 1 {
+    ? !is_option(help[i]) {
+      >
+    }
+    $ line = after(help[i], indent(help[i]))
+    ~ name = ''
+    ~ short = ''
+    ~ takes = ''
+    $ spec = until(line, 0, '  ')
+    * part: runtime.str_split(spec, ', ') {
+      $ word = until(until(part, 0, ' '), 0, '=')
+      ? part.len > word.len {
+        ~ takes = after(part, word.len + 1)
+      }
+      ? runtime.str_at(word, '--', 0) == 1 {
+        ~ name = after(word, 2)
+      }
+      : {
+        ~ short = after(word, 1)
+      }
+    }
+    ? name == '' {
+      ~ name = short
+    }
+    ~ about = after(line, spec.len)
+    ~ next = i + 1
+    * next < help.len && indent(help[next]) > 0 && !is_option(help[next]) {
+      ~ about = about + ' ' + after(help[next], indent(help[next]))
+      ~ next = next + 1
+    }
+    $ at = runtime.str_find(about, '[default: ', 0)
+    ~ default = ''
+    ? at >= 0 {
+      ~ default = until(about, at + 10, ']')
+    }
+    ~ known[] = option{ name: name, short: short, takes: takes, has_default: at >= 0, default: default }
+  }
+  | lookup(known, 'help') {
+    $ _ {
+    }
+    : {
+      ~ short = 'h'
+      | lookup(known, short) {
+        $ _ {
+          ~ short = ''
+        }
+        : {
+        }
+      }
+      ~ known[] = option{ name: 'help', short: short }
+    }
+  }
+  ^ known
+}
+
+; How many letters have to be changed, added, or left out to get from one to the other.
+$ distance = (a, b) {
+  ~ row = []
+  * i: 0..b.len {
+    ~ row[] = i
+  }
+  * i: 0..a.len - 1 {
+    ~ corner = row[0]
+    ~ row[0] = i + 1
+    * j: 0..b.len - 1 {
+      ~ best = corner
+      ? a[i] != b[j] {
+        ~ best = best + 1
+      }
+      ? row[j] + 1 < best {
+        ~ best = row[j] + 1
+      }
+      ? row[j + 1] + 1 < best {
+        ~ best = row[j + 1] + 1
+      }
+      ~ corner = row[j + 1]
+      ~ row[j + 1] = best
+    }
+  }
+  ^ row[b.len]
+}
+
+$ unknown = (known, shown) {
+  $ name = after(shown, 2)
+  ~ similar = ''
+  ~ best = 3
+  * o: known {
+    $ d = distance(name, o.name)
+    ? d < best && d * 2 < name.len {
+      ~ best = d
+      ~ similar = ", did you mean {dashed(o.name)}?"
+    }
+  }
+  wrong("unknown option {shown}{similar}")
+}
+
+$ show_help = (help) {
+  * line: help {
+    io.print(line)
+  }
+  runtime.os_exit(0, '')
+}
+
+; The options and the rest that this program was started with. If they are wrong, or if they
+; ask for help, it ends here, with exit code 2 or 0.
+$ parse = (help) {
+  $ known = options_in(help)
+  $ args = os.args()
+  ~ given = []
+  ~ rest = []
+  ~ i = 0
+  * i < args.len {
+    $ arg = args[i]
+    ~ i = i + 1
+    ? arg == '--' {
+      * i < args.len {
+        ~ rest[] = args[i]
+        ~ i = i + 1
+      }
+      <
+    }
+    ? arg.len < 2 || arg[0] != 45 {
+      ~ rest[] = arg
+      >
+    }
+    $ is_long = arg[1] == 45
+    ; A long one, or each of some short ones.
+    ~ at = 1
+    * at < arg.len {
+      ~ shown = ''
+      ? is_long {
+        ~ shown = until(arg, 0, '=')
+        ~ at = shown.len
+      }
+      : arg[at] >= 128 {
+        ~ shown = '-' + after(arg, at)
+        ~ at = arg.len
+      }
+      : {
+        ~ shown = '-' + runtime.str_cut(arg, at, at + 1)
+        ~ at = at + 1
+      }
+      ~ found = option{}
+      * o: known {
+        ? '-' + o.short == shown || '--' + o.name == shown {
+          ~ found = o
+          <
+        }
+      }
+      ? found.name == '' || is_long && found.name == found.short {
+        unknown(known, shown)
+      }
+      ? found.name == 'help' && found.takes == '' {
+        show_help(help)
+      }
+      ~ value = ''
+      ? found.takes != '' {
+        ? at < arg.len {
+          ~ value = after(arg, at + runtime.str_at(arg, '=', at))
+          ~ at = arg.len
+        }
+        : i < args.len {
+          ~ value = args[i]
+          ~ i = i + 1
+        }
+        : {
+          wrong("{shown} needs a value")
+        }
+        ? found.takes == 'NUMBER' {
+          to_number(shown, value)
+        }
+      }
+      : at < arg.len && (is_long || arg[at] == 61) {
+        wrong("{shown} takes no value")
+      }
+      ~ given[] = (found.name, value)
+    }
+  }
+  ^ options{ known: known, given: given, rest: rest }
+}
+
+\ option, options, parse

@@ -169,6 +169,15 @@ void axon_rt_fatal(const char *msg) {
     _Exit(1);
 }
 
+void axon_os_exit(int64_t code, const char *msg, int64_t len) {
+    fflush(stdout);
+    if (len > 0) {
+        (void)fwrite(msg, 1, (size_t)len, stderr);
+    }
+    fflush(stderr);
+    _Exit((int)code);
+}
+
 void axon_rt_contract_fail(const char *msg, int64_t len) {
     fflush(stdout);
     fputs("axon runtime: ", stderr);
