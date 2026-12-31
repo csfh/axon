@@ -58,7 +58,9 @@ static void add_entry(axon_map_t *m, uint64_t hash, const void *entry, uint64_t 
     while (m->buckets[slot] >= 0) {
         slot = (slot + 1) & (uint64_t)(m->bucket_cap - 1);
     }
-    m->buckets[slot] = (int32_t)m->used;
+    /* The index, and above it bits of the hash. */
+    uint64_t above = hash & ~(uint64_t)(m->bucket_cap - 1) & INT32_MAX;
+    m->buckets[slot] = (int32_t)((uint64_t)m->used | above);
     m->used++;
     m->len++;
 }
@@ -73,7 +75,8 @@ static void *take_entry(axon_map_t *m, int32_t idx, uint64_t size) {
     uint8_t *entry = (uint8_t *)m->entries + (size_t)idx * size;
     entry[sizeof(uint64_t)] = 0;
     for (int64_t slot = 0; slot < m->bucket_cap; slot++) {
-        if (m->buckets[slot] == idx) {
+        int32_t bucket = m->buckets[slot];
+        if (bucket >= 0 && (bucket & (int32_t)(m->bucket_cap - 1)) == idx) {
             m->buckets[slot] = -2;
         }
     }

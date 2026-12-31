@@ -16,7 +16,7 @@
 enum { MAP_ENTRIES = 0, MAP_BUCKETS = 1, MAP_LEN = 2, MAP_USED = 3, MAP_ENTRY_CAP = 4,
        MAP_BUCKET_CAP = 5 };
 
-/* What a bucket holds when it is not the index of an entry. */
+/* What a bucket holds when it is not of an entry. */
 static constexpr int32_t BUCKET_EMPTY = -1;
 static constexpr int32_t BUCKET_TOMBSTONE = -2;
 
@@ -84,6 +84,16 @@ static LLVMValueRef entry_ptr(table_fn_t *t, LLVMValueRef entries, LLVMValueRef 
 static LLVMValueRef bucket_ptr(table_fn_t *t, LLVMValueRef buckets, LLVMValueRef slot) {
     return LLVMBuildInBoundsGEP2(t->g->builder, LLVMInt32TypeInContext(t->g->ctx), buckets, &slot,
                                  1, "bucketp");
+}
+
+/* What a bucket that holds an entry with this hash is, apart from the index: the bits of the hash
+ * above it, and no sign. `mask` is one less than the number of buckets. */
+static LLVMValueRef tag_of(table_fn_t *t, LLVMValueRef mask) {
+    LLVMBuilderRef b = t->g->builder;
+    LLVMTypeRef i32_ty = LLVMInt32TypeInContext(t->g->ctx);
+    LLVMValueRef rest = LLVMBuildAnd(b, t->hash, LLVMBuildNot(b, mask, "above"), "rest");
+    return LLVMBuildAnd(b, LLVMBuildTrunc(b, rest, i32_ty, "rest32"), const_i32(t->g, INT32_MAX),
+                        "tag");
 }
 
 static LLVMBasicBlockRef add_block(table_fn_t *t, const char *name) {
@@ -187,6 +197,7 @@ static probe_t emit_probe(table_fn_t *t, bool want_free_slot) {
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
     LLVMBasicBlockRef start = LLVMGetInsertBlock(g->builder);
     LLVMBasicBlockRef head = add_block(t, "probe");
+    LLVMBasicBlockRef other = add_block(t, "other");
     LLVMBasicBlockRef no_entry = add_block(t, "no_entry");
     LLVMBasicBlockRef tombstone = add_block(t, "tombstone");
     LLVMBasicBlockRef compare = add_block(t, "compare");
@@ -200,6 +211,9 @@ static probe_t emit_probe(table_fn_t *t, bool want_free_slot) {
     LLVMValueRef buckets = load_field(t, MAP_BUCKETS, "buckets");
     LLVMValueRef entries = load_field(t, MAP_ENTRIES, "entries");
     LLVMValueRef first = LLVMBuildAnd(g->builder, t->hash, mask, "first");
+    LLVMValueRef tag = tag_of(t, mask);
+    LLVMTypeRef i32_ty = LLVMInt32TypeInContext(g->ctx);
+    LLVMValueRef index_bits = LLVMBuildTrunc(g->builder, mask, i32_ty, "index_bits");
     LLVMValueRef tomb = nullptr; /* holds the first tombstone that was passed */
     if (want_free_slot) {
         tomb = LLVMBuildAlloca(g->builder, i64_ty, "tomb");
@@ -209,15 +223,22 @@ static probe_t emit_probe(table_fn_t *t, bool want_free_slot) {
 
     LLVMPositionBuilderAtEnd(g->builder, head);
     p.slot = LLVMBuildPhi(g->builder, i64_ty, "slot");
-    LLVMValueRef idx = LLVMBuildLoad2(g->builder, LLVMInt32TypeInContext(g->ctx),
-                                      bucket_ptr(t, buckets, p.slot), "idx");
+    LLVMValueRef bucket = LLVMBuildLoad2(g->builder, i32_ty,
+                                         bucket_ptr(t, buckets, p.slot), "bucket");
+    /* Without the tag, only the index is left. If the tag or the sign is another, more is. */
+    LLVMValueRef idx = LLVMBuildXor(g->builder, bucket, tag, "idx");
     LLVMBuildCondBr(g->builder,
-                    LLVMBuildICmp(g->builder, LLVMIntSGE, idx, const_i32(g, 0), "is_entry"),
-                    compare, no_entry);
+                    LLVMBuildICmp(g->builder, LLVMIntULE, idx, index_bits, "same_tag"), compare,
+                    other);
+
+    LLVMPositionBuilderAtEnd(g->builder, other);
+    LLVMBuildCondBr(g->builder,
+                    LLVMBuildICmp(g->builder, LLVMIntSGE, bucket, const_i32(g, 0), "is_entry"),
+                    next, no_entry);
 
     LLVMPositionBuilderAtEnd(g->builder, no_entry);
     LLVMBuildCondBr(g->builder,
-                    LLVMBuildICmp(g->builder, LLVMIntEQ, idx, const_i32(g, BUCKET_EMPTY),
+                    LLVMBuildICmp(g->builder, LLVMIntEQ, bucket, const_i32(g, BUCKET_EMPTY),
                                   "is_empty"),
                     miss, tombstone);
 
@@ -352,7 +373,10 @@ LLVMValueRef lg_get_map_put_fn(gen_t *g, type_id_t map_ty) {
     LLVMBuildStore(g->builder, val, byte_ptr(g, entry, t.ml.val_off));
     LLVMValueRef idx32 =
         LLVMBuildTrunc(g->builder, idx, LLVMInt32TypeInContext(g->ctx), "idx32");
-    LLVMBuildStore(g->builder, idx32,
+    LLVMValueRef mask = LLVMBuildSub(g->builder, load_field(&t, MAP_BUCKET_CAP, "bucket_cap"),
+                                     const_i64(g, 1), "mask");
+    LLVMBuildStore(g->builder,
+                   LLVMBuildOr(g->builder, idx32, tag_of(&t, mask), "bucket"),
                    bucket_ptr(&t, load_field(&t, MAP_BUCKETS, "buckets"), p.free_slot));
     add_to_field(&t, MAP_USED, 1);
     add_to_field(&t, MAP_LEN, 1);

@@ -287,7 +287,11 @@ void axon_text_order(axon_list_t *to, const axon_list_t *texts);
  *
  * Reference-semantic hash map with compact insertion-ordered entries and a
  * power-of-two open-addressed index table (`-1` empty, `-2` tombstone, `>= 0`
- * entry index). Each entry begins with `{ uint64_t hash; uint8_t alive; ... }`.
+ * an entry). Each entry begins with `{ uint64_t hash; uint8_t alive; ... }`.
+ *
+ * There are fewer entries than buckets, so an index is less than `bucket_cap`. The bits above
+ * that, without the sign, are those of the entry's hash: most entries with another key are told
+ * by them, and need not be read.
  */
 typedef struct axon_map_t {
     void *entries;

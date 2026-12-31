@@ -102,7 +102,6 @@ uint64_t axon_map_siphash24(uint64_t k0, uint64_t k1, uint8_t tag, const void *d
 
 /* ---- The hash of maps that were not seeded, after wyhash ---- */
 
-
 /* Both halves of the product, so that every bit of `x` and `y` counts in the low bits too. */
 static inline uint64_t fold_mul(uint64_t x, uint64_t y) {
     axon_u128_t p = (axon_u128_t)x * y;
@@ -230,6 +229,11 @@ static void *map_buf_realloc(void *old_data, size_t old_copy_bytes, size_t new_b
     return new_data;
 }
 
+/* The bits of a bucket that are of the hash, in a map with `mask` + 1 buckets. */
+static inline uint32_t hash_bits(uint64_t mask) {
+    return ~(uint32_t)mask & INT32_MAX;
+}
+
 static void init_buckets(int32_t *buckets, int64_t cap) {
     for (int64_t i = 0; i < cap; i++) {
         buckets[i] = BUCKET_EMPTY;
@@ -329,6 +333,7 @@ void axon_map_rehash(axon_map_t *m, int64_t new_bucket_cap, uint64_t entry_size)
     }
     init_buckets(new_buckets, new_bucket_cap);
     uint64_t mask = (uint64_t)(new_bucket_cap - 1);
+    uint32_t tag_bits = hash_bits(mask);
     uint8_t *base = m->entries;
     int64_t write_idx = 0;
     for (int64_t idx = 0; idx < m->used; idx++) {
@@ -346,7 +351,7 @@ void axon_map_rehash(axon_map_t *m, int64_t new_bucket_cap, uint64_t entry_size)
         memcpy(&h, ep, sizeof h);
         for (uint64_t slot = h & mask;; slot = (slot + 1) & mask) {
             if (new_buckets[slot] == BUCKET_EMPTY) {
-                new_buckets[slot] = (int32_t)write_idx;
+                new_buckets[slot] = (int32_t)((uint32_t)write_idx | ((uint32_t)h & tag_bits));
                 break;
             }
         }
@@ -430,15 +435,19 @@ int32_t axon_map_find(const axon_map_t *m, uint64_t hash, uint64_t entry_size,
         return BUCKET_EMPTY;
     }
     uint64_t mask = (uint64_t)(m->bucket_cap - 1);
+    uint32_t tag_bits = hash_bits(mask);
     const uint8_t *base = m->entries;
     for (uint64_t slot = hash & mask;; slot = (slot + 1) & mask) {
-        int32_t idx = m->buckets[slot];
-        if (idx == BUCKET_EMPTY) {
+        int32_t bucket = m->buckets[slot];
+        if (bucket == BUCKET_EMPTY) {
             return BUCKET_EMPTY;
         }
-        if (idx == BUCKET_TOMBSTONE) {
+        /* Without the bits of the hash, only the index is left, or more if it is another entry. */
+        uint32_t left = (uint32_t)bucket ^ ((uint32_t)hash & tag_bits);
+        if (left > (uint32_t)mask) {
             continue;
         }
+        int32_t idx = (int32_t)left;
         const uint8_t *ep = base + (size_t)idx * (size_t)entry_size;
         uint64_t eh = 0;
         memcpy(&eh, ep, sizeof eh);
