@@ -1,0 +1,17 @@
+; A function as the default of a field is an error, not a crash.
+/ std/io
+/ std/list
+
+# TWICE = (x) {
+  ^ x * 2
+}
+% job {
+  $ ordered = list.sort
+  $ add = ((x) {
+    ^ x + 1
+  })
+  ~ f = TWICE
+  $ both = (TWICE, 3)
+  $ n = 1
+}
+io.print(job{}.n)

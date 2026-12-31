@@ -382,9 +382,9 @@ yet are ranges as values, and arithmetic and ordering with lists.
   binding, assignment, argument passing, and return; no heap allocation). `@`
   blocks add members in any order relative to `%`. A shape body holds
   single-item `$`/`~`/`#` bindings; function-literal members are methods and
-  all other members are fields. Field defaults must be compile-time constants.
-  Fields with no default are required in `name{ ... }` literals, and their
-  types are fixed for the whole program (from default, first literal/use, or
+  all other members are fields. Field defaults must be compile-time constants,
+  and cannot be functions yet. Fields with no default are required in
+  `name{ ... }` literals, and their types are fixed for the whole program (from default, first literal/use, or
   settled to `i64` for untagged integer literals). Methods are closed, take the
   receiver `.` as an implicit first argument (specialized as
   `shape.method(shape, args)`), and a plain method that falls off the end

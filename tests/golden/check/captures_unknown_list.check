@@ -1,0 +1,15 @@
+instance 0 <main>() -> unit
+  #2 bind_item: [i64] ~ sym 1 wrong slot 0:1
+  #4 list: [i64]
+  #6 bind_item: fn#8 $ sym 0 stuck slot 0:0
+  #8 function: fn#8
+  #15 ident: <error>
+  #17 number: i64
+  #19 ident: fn#8 sym 0 stuck
+  #20 call: unit -> instance 1
+  #22 bind_item: [i64]
+  #24 ident: [i64] sym 1 wrong
+instance 1 stuck() -> unit
+  #11 ident: [i64] sym 2 wrong
+  #12 index: i64
+  #13 number: i64

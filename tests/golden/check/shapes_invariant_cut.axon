@@ -1,0 +1,2 @@
+; An invariant that ends with the file is a syntax error, and no more.
+% range(lo) [

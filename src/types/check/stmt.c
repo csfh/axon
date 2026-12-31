@@ -162,6 +162,9 @@ static void widen_slot(checker_t *k, symbol_id_t symbol, type_id_t target, type_
 
 bool ck_append_type(checker_t *k, symbol_id_t symbol, node_id_t value, bool *first) {
     *first = false;
+    if (symbol == SYMBOL_NONE) {
+        return false; /* an unknown name, which is reported */
+    }
     empty_list_t *list = empty_list(k, symbol);
     if (list == nullptr && k->learning && k->c->names.symbols.items[symbol].is_capture &&
         ck_symbol_type(k, symbol) == TYPE_UNKNOWN && !ck_is_empty_list(k, value)) {

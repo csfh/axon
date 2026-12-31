@@ -130,6 +130,9 @@ void ck_specialize_invariants(checker_t *k) {
             return;
         }
         for (uint32_t i = 0; i < clauses.len && !k->c->oom; i++) {
+            if (k->c->names.fn_index[clauses.items[i]] == UINT32_MAX) {
+                continue; /* a syntax error, which is reported */
+            }
             k->inst = k->main;
             (void)ck_specialize_caps(k, clauses.items[i], clauses.items[i], &self, 1, nullptr, 0);
         }

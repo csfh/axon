@@ -1,0 +1,73 @@
+shape collection
+  $ field items: open
+  $ method len
+  $ method is_empty
+  $ method get
+  $ method first
+  $ method last
+  $ method contains
+  $ method map
+  $ method filter
+  $ method reduce
+  $ method sort
+  $ method sort_by
+  $ method reverse
+shape job
+  $ field ordered: <error> (default)
+  $ field add: <error> (default)
+  ~ field f: <error> (default)
+  $ field both: <error>
+  $ field n: i64 (default)
+instance 0 <main>() -> unit
+  #12 bind_item: fn#14 # sym 104 TWICE slot 63:21
+  #14 function: fn#14
+  #57 field: fn#73
+  #59 call: unit -> instance 1
+  #63 named_struct: job
+  #64 field: i64
+  #71 bind_item: fn#73 $ sym 1 print slot 0:0
+  #73 function: fn#73
+  #83 bind_item: fn#85 $ sym 2 write slot 0:1
+  #85 function: fn#85
+  #100 bind_item: fn#102 $ sym 3 write_range slot 0:2
+  #102 function: fn#102
+  #117 bind_item: fn#119 $ sym 4 hold slot 0:3
+  #119 function: fn#119
+  #127 bind_item: fn#129 $ sym 5 held slot 0:4
+  #129 function: fn#129
+  #137 bind_item: fn#139 $ sym 6 eprint slot 0:5
+  #139 function: fn#139
+  #158 bind_item: fn#160 $ sym 7 read slot 0:6
+  #160 function: fn#160
+  #168 bind_item: fn#170 $ sym 8 read_lines slot 0:7
+  #170 function: fn#170
+  #178 bind_item: fn#180 $ sym 9 is_stdin_tty slot 0:8
+  #180 function: fn#180
+  #191 bind_item: fn#193 $ sym 10 is_stdout_tty slot 0:9
+  #193 function: fn#193
+  #221 bind_item: fn#223 $ sym 90 len slot 57:16
+  #223 function: fn#223
+  #231 bind_item: fn#233 $ sym 91 is_empty slot 57:17
+  #233 function: fn#233
+  #243 bind_item: fn#245 $ sym 92 get slot 57:18
+  #245 function: fn#245
+  #260 bind_item: fn#262 $ sym 93 contains slot 57:19
+  #262 function: fn#262
+  #277 bind_item: fn#279 $ sym 94 sort slot 57:20
+  #279 function: fn#279
+  #311 bind_item: fn#313 $ sym 18 from slot 11:10
+  #313 function: fn#313
+  #325 bind_item: fn#327 $ sym 19 empty_like slot 11:11
+  #327 function: fn#327
+  #341 bind_item: fn#343 $ sym 20 mapped slot 11:12
+  #343 function: fn#343
+  #393 bind_item: fn#395 $ sym 21 picked slot 11:13
+  #395 function: fn#395
+  #418 bind_item: fn#420 $ sym 22 run_end slot 11:14
+  #420 function: fn#420
+  #439 bind_item: fn#441 $ sym 23 sorted slot 11:15
+  #441 function: fn#441
+instance 1 print(i64) -> unit
+  #74 ident: i64 param sym 11 x slot 1:0
+  #80 call: unit
+  #81 ident: i64 sym 11 x

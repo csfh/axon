@@ -1,0 +1,8 @@
+; An append to an unknown name, while a function gives an empty list its type.
+~ wrong = []
+$ stuck = () {
+  ~ wrong[] = 1
+}
+~ units[] = 2
+stuck()
+$ _ = wrong

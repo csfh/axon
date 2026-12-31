@@ -69,6 +69,12 @@ static bool init_shape_fields(checker_t *k) {
             if (bad != NODE_NONE) {
                 REPORT(k, bad, NOT_CONSTANT_DEFAULT_FMT, STR_ARG(mem->name),
                        STR_ARG(shape->name));
+            } else if (ck_has_known_fn(&c->types, ty)) {
+                REPORT(k, mem->default_expr,
+                       "a function cannot be the default of a field yet: leave '%.*s' without one, "
+                       "and give it where a '%.*s' is made",
+                       STR_ARG(mem->name), STR_ARG(shape->name));
+                ty = TYPE_ERROR;
             }
             for (size_t d = 0; d < k->scratch->diags.len && !c->oom; d++) {
                 if (!array_push(c->arena, &k->persist, k->scratch->diags.items[d]) ||
@@ -83,8 +89,6 @@ static bool init_shape_fields(checker_t *k) {
                                "field '%.*s' of shape '%.*s' cannot have type unit",
                                STR_ARG(mem->name), STR_ARG(shape->name));
                 ty = TYPE_ERROR;
-            } else if (ck_has_known_fn(&c->types, ty)) {
-                ty = ck_keep_fns(k, mem->default_expr, ty, TYPE_NONE);
             }
             if (type_is_sentinel(ty)) {
                 ty = TYPE_ERROR;
