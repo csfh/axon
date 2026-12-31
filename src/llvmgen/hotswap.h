@@ -74,6 +74,10 @@ bool axon_hotswap_run_main(axon_hotswap_t *hs, int *exit_code_out,
 /* Current local user `.axon` file paths to watch (excludes embedded stdlib). */
 const char *const *axon_hotswap_watch_paths(const axon_hotswap_t *hs, size_t *count_out);
 
+/* Whether a watched file has another text now than when it was loaded, as after an edit while
+ * that was compiled. Not for a file that cannot be read. */
+bool axon_hotswap_is_stale(const axon_hotswap_t *hs);
+
 /* Disposes all generations, resource trackers, ORC LLJIT, and heap state. */
 void axon_hotswap_destroy(axon_hotswap_t *hs);
 

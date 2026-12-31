@@ -60,6 +60,7 @@ struct axon_hotswap_t {
 
     /* Local user `.axon` files from the most recent successful load. */
     char **watch_paths;
+    uint8_t (*watch_hashes)[AXON_BLAKE3_OUT_LEN]; /* of the text that was loaded */
     size_t watch_len;
 
     /* Heap-owned status strings returned in `axon_hotswap_stats_t`. */

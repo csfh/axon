@@ -391,11 +391,46 @@ static void test_hotswap_result_and_union(void) {
     cleanup_cache_env();
 }
 
+static void put_text(const char *path, const char *text) {
+    FILE *f = fopen(path, "w");
+    REQUIRE(f != nullptr);
+    fputs(text, f);
+    fclose(f);
+}
+
+/* An edit that comes while the last one is compiled is not taken for what was compiled. */
+static void test_hotswap_is_stale(void) {
+    setup_cache_env();
+    axon_fn_table_reset();
+    char path[] = "/tmp/axon_hs_stale_XXXXXX";
+    int fd = mkstemp(path);
+    REQUIRE(fd >= 0);
+    close(fd);
+    put_text(path, "$ f = (x) {\n  ^ x + 1\n}\n^ f(5)\n");
+
+    axon_hotswap_stats_t st = {0};
+    char err[512] = {0};
+    axon_hotswap_t *hs = axon_hotswap_create(path, (str_t){0}, true, &st, err, sizeof err);
+    REQUIRE(hs != nullptr);
+    CHECK(!axon_hotswap_is_stale(hs));
+    put_text(path, "$ f = (x) {\n  ^ x + 2\n}\n^ f(5)\n");
+    CHECK(axon_hotswap_is_stale(hs));
+    CHECK(axon_hotswap_reload(hs, (str_t){0}, &st) && st.swapped == 1);
+    CHECK(!axon_hotswap_is_stale(hs));
+    unlink(path);
+    CHECK(!axon_hotswap_is_stale(hs));
+
+    axon_hotswap_destroy(hs);
+    axon_fn_table_reset();
+    cleanup_cache_env();
+}
+
 int main(void) {
     RUN(test_dispatch_table_address_stability);
     RUN(test_hotswap_lifecycle_and_cache);
     RUN(test_hotswap_concurrent_monotonic);
     RUN(test_hotswap_stored_closure_dispatches_new_code);
     RUN(test_hotswap_result_and_union);
+    RUN(test_hotswap_is_stale);
     return test_failures == 0 ? 0 : 1;
 }

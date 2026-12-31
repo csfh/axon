@@ -435,6 +435,7 @@ bool hs_register_slot_symbol(axon_hotswap_t *hs, uint32_t slot_id, char *err_buf
 
 void hs_collect_watch_paths(axon_hotswap_t *hs, const module_graph_t *mods) {
     char **paths = nullptr;
+    uint8_t (*hashes)[AXON_BLAKE3_OUT_LEN] = nullptr;
     size_t len = 0;
     size_t cap = 0;
     for (size_t mi = 0; mi < mods->modules.len; mi++) {
@@ -465,8 +466,16 @@ void hs_collect_watch_paths(axon_hotswap_t *hs, const module_graph_t *mods) {
                         break;
                     }
                     paths = grown;
+                    void *more = realloc(hashes, next * sizeof *hashes);
+                    if (more == nullptr) {
+                        free(rp);
+                        break;
+                    }
+                    hashes = more;
                     cap = next;
                 }
+                str_t text = m->files.items[fi].src;
+                axon_blake3_hash(text.ptr, text.len, hashes[len]);
                 paths[len++] = rp != nullptr ? rp : hs_dup_cstr(p);
             } else {
                 free(rp);
@@ -478,10 +487,13 @@ void hs_collect_watch_paths(axon_hotswap_t *hs, const module_graph_t *mods) {
             free(hs->watch_paths[i]);
         }
         free(hs->watch_paths);
+        free(hs->watch_hashes);
         hs->watch_paths = paths;
+        hs->watch_hashes = hashes;
         hs->watch_len = len;
     } else {
         free(paths);
+        free(hashes);
     }
 }
 

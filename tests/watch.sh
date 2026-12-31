@@ -13,6 +13,30 @@ tmp_out=$(mktemp)
 tmp_err=$(mktemp)
 trap 'rm -rf "$tmp_dir" "$tmp_cache" "$tmp_out" "$tmp_err"' EXIT
 
+# until_true COMMAND..: tries it until it is so, for a minute. Only what is broken takes that long.
+until_true() {
+    tries=0
+    while ! "$@" 2>/dev/null; do
+        tries=$((tries + 1))
+        [ "$tries" -lt 1200 ] || return 1
+        sleep 0.05
+    done
+}
+
+# Waits until the program has printed a line like $1.
+prints() {
+    until_true grep -q "$1" "$tmp_out"
+}
+
+# Waits until `xo run --watch` has said $1, which may be after the program has printed more.
+says() {
+    until_true grep -q "$1" "$tmp_err"
+}
+
+is_gone() {
+    ! kill -0 "$1"
+}
+
 pass() {
     printf '  ok   %s\n' "$1"
     passed=$((passed + 1))
@@ -44,15 +68,7 @@ AXON_CACHE_DIR="$tmp_cache" "$BIN" run --watch "$prog" >"$tmp_out" 2>"$tmp_err" 
 wpid=$!
 
 # Wait for initial v1 output.
-waited=0
-while [ "$waited" -lt 100 ]; do
-    if grep -q '^v1 i=' "$tmp_out" 2>/dev/null; then
-        break
-    fi
-    sleep 0.05
-    waited=$((waited + 1))
-done
-if grep -q '^v1 i=' "$tmp_out"; then
+if prints '^v1 i='; then
     pass watch_starts_v1
 else
     fail "watch_starts_v1: out=$(cat "$tmp_out") err=$(cat "$tmp_err")"
@@ -76,15 +92,7 @@ $ step = (i) {
 EOF
 mv "$tmp_dir/live.axon.new" "$prog"
 
-waited=0
-while [ "$waited" -lt 100 ]; do
-    if grep -q '^v2 i=' "$tmp_out" 2>/dev/null; then
-        break
-    fi
-    sleep 0.05
-    waited=$((waited + 1))
-done
-if grep -q '^v2 i=' "$tmp_out" && grep -q '\[watch\] gen 1: swapped 1 (step)' "$tmp_err"; then
+if prints '^v2 i=' && says '\[watch\] gen 1: swapped 1 (step)'; then
     pass watch_swaps_step_only
 else
     fail "watch_swaps_step_only: out=$(cat "$tmp_out") err=$(cat "$tmp_err")"
@@ -102,15 +110,7 @@ fi
 # Introduce a syntax error; process must log failure and keep running v2.
 printf '$ step = (i) { ^ }\n' >"$tmp_dir/live.axon.bad"
 mv "$tmp_dir/live.axon.bad" "$prog"
-waited=0
-while [ "$waited" -lt 100 ]; do
-    if grep -q '\[watch\] reload failed (keeping gen 1):' "$tmp_err" 2>/dev/null; then
-        break
-    fi
-    sleep 0.05
-    waited=$((waited + 1))
-done
-if grep -q '\[watch\] reload failed (keeping gen 1):' "$tmp_err" && kill -0 "$wpid" 2>/dev/null; then
+if says '\[watch\] reload failed (keeping gen 1):' && kill -0 "$wpid" 2>/dev/null; then
     pass watch_survives_invalid_edit
 else
     fail "watch_survives_invalid_edit: err=$(cat "$tmp_err")"
@@ -151,14 +151,7 @@ cat <<'EOF' >"$busy"
 EOF
 AXON_CACHE_DIR="$tmp_cache" "$BIN" run --watch "$busy" >"$tmp_out" 2>"$tmp_err" &
 bpid=$!
-waited=0
-while [ "$waited" -lt 100 ]; do
-    if grep -q '\[watch\] gen 0:' "$tmp_err" 2>/dev/null; then
-        break
-    fi
-    sleep 0.05
-    waited=$((waited + 1))
-done
+says '\[watch\] gen 0:'
 kill -TERM "$bpid" 2>/dev/null
 wait "$bpid"
 brc=$?
@@ -219,16 +212,7 @@ rm -f "$tmp_out" "$tmp_err"
 AXON_CACHE_DIR="$tmp_cache" "$BIN" run --watch "$eff_prog" >"$tmp_out" 2>"$tmp_err" &
 epid=$!
 
-waited=0
-while [ "$waited" -lt 100 ]; do
-    if grep -q '^eff-v1 ok=' "$tmp_out" 2>/dev/null &&
-       grep -q '^eff-v1 err=div by zero' "$tmp_out" 2>/dev/null; then
-        break
-    fi
-    sleep 0.05
-    waited=$((waited + 1))
-done
-if grep -q '^eff-v1 ok=' "$tmp_out" && grep -q '^eff-v1 err=div by zero' "$tmp_out"; then
+if prints '^eff-v1 ok=' && prints '^eff-v1 err=div by zero'; then
     pass watch_effects_starts_v1
 else
     fail "watch_effects_starts_v1: out=$(cat "$tmp_out") err=$(cat "$tmp_err")"
@@ -279,18 +263,9 @@ $ step = (i) {
 EOF
 mv "$tmp_dir/effects_live.axon.new" "$eff_prog"
 
-waited=0
-while [ "$waited" -lt 100 ]; do
-    if grep -q '^eff-v2 ok=' "$tmp_out" 2>/dev/null &&
-       grep -q '^eff-v2 err=div by zero' "$tmp_out" 2>/dev/null; then
-        break
-    fi
-    sleep 0.05
-    waited=$((waited + 1))
-done
-if grep -q '^eff-v2 ok=130 ' "$tmp_out" &&
-   grep -q '^eff-v2 err=div by zero' "$tmp_out" &&
-   grep -q '\[watch\] gen 1: swapped 1 (step)' "$tmp_err"; then
+if prints '^eff-v2 ok=130 ' &&
+   prints '^eff-v2 err=div by zero' &&
+   says '\[watch\] gen 1: swapped 1 (step)'; then
     pass watch_effects_swaps_step_only
 else
     fail "watch_effects_swaps_step_only: out=$(cat "$tmp_out") err=$(cat "$tmp_err")"
@@ -344,15 +319,7 @@ rm -f "$tmp_out" "$tmp_err"
 AXON_CACHE_DIR="$tmp_cache" "$BIN" run --watch "$task_prog" >"$tmp_out" 2>"$tmp_err" &
 tpid=$!
 
-waited=0
-while [ "$waited" -lt 100 ]; do
-    if grep -q '^task-v1 i=' "$tmp_out" 2>/dev/null; then
-        break
-    fi
-    sleep 0.05
-    waited=$((waited + 1))
-done
-if grep -q '^task-v1 i=' "$tmp_out"; then
+if prints '^task-v1 i='; then
     pass watch_task_starts_v1
 else
     fail "watch_task_starts_v1: out=$(cat "$tmp_out") err=$(cat "$tmp_err")"
@@ -381,15 +348,7 @@ $ step = (i) {
 EOF
 mv "$tmp_dir/task_live.axon.new" "$task_prog"
 
-waited=0
-while [ "$waited" -lt 100 ]; do
-    if grep -q '^task-v2 i=' "$tmp_out" 2>/dev/null; then
-        break
-    fi
-    sleep 0.05
-    waited=$((waited + 1))
-done
-if grep -q '^task-v2 i=' "$tmp_out" && grep -q '\[watch\] gen 1: swapped 1 (step)' "$tmp_err"; then
+if prints '^task-v2 i=' && says '\[watch\] gen 1: swapped 1 (step)'; then
     pass watch_task_swaps_step_only
 else
     fail "watch_task_swaps_step_only: out=$(cat "$tmp_out") err=$(cat "$tmp_err")"
@@ -453,15 +412,7 @@ rm -f "$tmp_out" "$tmp_err"
 AXON_CACHE_DIR="$tmp_cache" "$BIN" run --watch "$map_prog" >"$tmp_out" 2>"$tmp_err" &
 mpid=$!
 
-waited=0
-while [ "$waited" -lt 100 ]; do
-    if grep -q '^map-v1 len=2 ticks=' "$tmp_out" 2>/dev/null; then
-        break
-    fi
-    sleep 0.05
-    waited=$((waited + 1))
-done
-if grep -q '^map-v1 len=2 ticks=' "$tmp_out"; then
+if prints '^map-v1 len=2 ticks='; then
     pass watch_map_starts_v1
 else
     fail "watch_map_starts_v1: out=$(cat "$tmp_out") err=$(cat "$tmp_err")"
@@ -500,16 +451,8 @@ $ run_tick = (i) {
 EOF
 mv "$tmp_dir/map_live.axon.new" "$map_prog"
 
-waited=0
-while [ "$waited" -lt 100 ]; do
-    if grep -q '^map-v2 len=3 ticks=' "$tmp_out" 2>/dev/null; then
-        break
-    fi
-    sleep 0.05
-    waited=$((waited + 1))
-done
-if grep -q '^map-v2 len=3 ticks=' "$tmp_out" &&
-   grep -q '\[watch\] gen 1: swapped 1 (step)' "$tmp_err"; then
+if prints '^map-v2 len=3 ticks=' &&
+   says '\[watch\] gen 1: swapped 1 (step)'; then
     pass watch_map_swaps_and_preserves_state
 else
     fail "watch_map_swaps_and_preserves_state: out=$(cat "$tmp_out") err=$(cat "$tmp_err")"
@@ -559,17 +502,9 @@ EOF
 write_fn_prog 0
 AXON_CACHE_DIR="$tmp_cache" "$BIN" run --watch "$fn_prog" >"$tmp_out" 2>"$tmp_err" &
 fpid=$!
-waited=0
-while [ "$waited" -lt 100 ] && ! grep -q '^fn ' "$tmp_out" 2>/dev/null; do
-    sleep 0.05
-    waited=$((waited + 1))
-done
+prints '^fn '
 write_fn_prog 1000
-waited=0
-while [ "$waited" -lt 100 ] && ! grep -q '^fn 1011 1020 1050$' "$tmp_out" 2>/dev/null; do
-    sleep 0.05
-    waited=$((waited + 1))
-done
+prints '^fn 1011 1020 1050$'
 kill -TERM "$fpid" 2>/dev/null
 wait "$fpid"
 # A swap can come in the middle of a line's three calls.
@@ -604,18 +539,10 @@ EOF
 write_change_prog '^ xs.len'
 AXON_CACHE_DIR="$tmp_cache" "$BIN" run --watch "$change_prog" >"$tmp_out" 2>"$tmp_err" &
 cpid=$!
-waited=0
-while [ "$waited" -lt 100 ] && ! grep -q '^change 2$' "$tmp_out" 2>/dev/null; do
-    sleep 0.05
-    waited=$((waited + 1))
-done
+prints '^change 2$'
 write_change_prog '~ xs[] = 3
   ^ xs.len'
-waited=0
-while [ "$waited" -lt 100 ] && ! grep -q "change_live.axon:5:3: a task cannot change 'xs'" "$tmp_err"; do
-    sleep 0.05
-    waited=$((waited + 1))
-done
+says "change_live.axon:5:3: a task cannot change 'xs'"
 kill -TERM "$cpid" 2>/dev/null
 wait "$cpid"
 if grep -q "change_live.axon:5:3: a task cannot change 'xs'" "$tmp_err" &&
@@ -650,23 +577,51 @@ EOF
 ASAN_OPTIONS=detect_leaks=0 \
     AXON_CACHE_DIR="$tmp_cache" "$BIN" run --watch "$tmp_dir/turn.axon" >"$tmp_out" 2>"$tmp_err" &
 tpid=$!
-waited=0
-while [ "$waited" -lt 100 ] && ! grep -q '^waits$' "$tmp_out" 2>/dev/null; do
-    sleep 0.05
-    waited=$((waited + 1))
-done
+prints '^waits$'
 kill -TERM "$tpid" 2>/dev/null
-waited=0
-while [ "$waited" -lt 100 ] && kill -0 "$tpid" 2>/dev/null; do
-    sleep 0.05
-    waited=$((waited + 1))
-done
-if [ "$waited" -lt 100 ] && grep -q '^turn 1$' "$tmp_out" && wait "$tpid" &&
+if until_true is_gone "$tpid" && grep -q '^turn 1$' "$tmp_out" && wait "$tpid" &&
     ! grep -q 'Sanitizer' "$tmp_err"; then
     pass watch_ends_in_a_turn
 else
     kill -KILL "$tpid" 2>/dev/null
     fail "watch_ends_in_a_turn: out=$(cat "$tmp_out") err=$(cat "$tmp_err")"
+fi
+
+# ---- Edits at any time, also while the one before is compiled ----
+
+often="$tmp_dir/often.axon"
+write_often() {
+    cat <<EOF >"$often.new"
+/ std/io
+/ std/time
+
+\$ step = () {
+  ^ "edit $1"
+}
+* {
+  io.print(step())
+  time.sleep_ms(10)
+}
+EOF
+    mv "$often.new" "$often"
+}
+write_often 0
+AXON_CACHE_DIR="$tmp_cache" "$BIN" run --watch "$often" >"$tmp_out" 2>"$tmp_err" &
+opid=$!
+missed=
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    # The first one may come before the program has started.
+    [ "$i" -eq 1 ] || write_often "$i first"
+    sleep "0.$(printf '%02d' $((i * 2)))"
+    write_often "$i"
+    prints "^edit $i\$" || { missed=$i && break; }
+done
+kill -TERM "$opid" 2>/dev/null
+wait "$opid"
+if [ -z "$missed" ] && ! grep -q 'ERROR: AddressSanitizer' "$tmp_err"; then
+    pass watch_misses_no_edit
+else
+    fail "watch_misses_no_edit: ${missed:-none} out=$(uniq "$tmp_out") err=$(cat "$tmp_err")"
 fi
 
 if [ "$failures" -ne 0 ]; then

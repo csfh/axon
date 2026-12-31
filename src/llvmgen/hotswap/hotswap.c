@@ -215,6 +215,22 @@ const char *const *axon_hotswap_watch_paths(const axon_hotswap_t *hs, size_t *co
     return (const char *const *)hs->watch_paths;
 }
 
+bool axon_hotswap_is_stale(const axon_hotswap_t *hs) {
+    arena_t *arena = arena_create(64 * 1024);
+    bool stale = false;
+    for (size_t i = 0; arena != nullptr && i < hs->watch_len && !stale; i++) {
+        str_t text = {0};
+        char err[256];
+        uint8_t hash[AXON_BLAKE3_OUT_LEN];
+        if (hs_read_file_into_arena(arena, hs->watch_paths[i], &text, err, sizeof err)) {
+            axon_blake3_hash(text.ptr, text.len, hash);
+            stale = memcmp(hash, hs->watch_hashes[i], sizeof hash) != 0;
+        }
+    }
+    arena_destroy(arena);
+    return stale;
+}
+
 void axon_hotswap_destroy(axon_hotswap_t *hs) {
     if (hs == nullptr) {
         return;
@@ -243,6 +259,7 @@ void axon_hotswap_destroy(axon_hotswap_t *hs) {
         free(hs->watch_paths[i]);
     }
     free(hs->watch_paths);
+    free(hs->watch_hashes);
     free(hs->entry_path);
     free(hs->main_sig_key);
     free(hs->last_swapped);

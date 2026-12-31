@@ -206,11 +206,15 @@ static void *watch_thread_main(void *arg) {
     size_t nwds = 0;
 
     sync_watches(hs, ifd, &files, &nfiles, &wds, &nwds);
+    /* An edit while the program was compiled is before what is watched from now on. */
+    bool stale = axon_hotswap_is_stale(hs);
 
     alignas(struct inotify_event) char evbuf[4096];
     while (!axon_rt_stop_requested()) {
-        bool triggered = false;
-        if (ifd >= 0) {
+        bool triggered = stale;
+        if (stale) {
+            /* No event comes for it. */
+        } else if (ifd >= 0) {
             struct pollfd pfd = {.fd = ifd, .events = POLLIN};
             int pr = poll(&pfd, 1, 50);
             if (pr > 0 && (pfd.revents & POLLIN) != 0) {
@@ -237,9 +241,10 @@ static void *watch_thread_main(void *arg) {
             while (read(ifd, evbuf, sizeof evbuf) > 0) {
             }
         }
-        if (triggered && !files_changed(files, nfiles)) {
+        if (triggered && !files_changed(files, nfiles) && !stale) {
             continue;
         }
+        stale = false;
 
         axon_hotswap_stats_t st = {0};
         if (axon_hotswap_reload(hs, (str_t){0}, &st)) {
@@ -261,6 +266,7 @@ static void *watch_thread_main(void *arg) {
                 }
                 fflush(stderr);
                 sync_watches(hs, ifd, &files, &nfiles, &wds, &nwds);
+                stale = axon_hotswap_is_stale(hs);
             }
         } else {
             fprintf(stderr, "[watch] reload failed (keeping gen %" PRIu32 "): %s\n",
