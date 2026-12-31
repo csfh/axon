@@ -191,11 +191,11 @@ export const proof = {
   ^ n / 2
 }`,
   says: `FAIL    half(i64)
-  half.axon:3: postcondition of 'half' failed: ^ . < n, at half.axon:5
+  half.xo:3: postcondition of 'half' failed: ^ . < n, at half.xo:5
     counterexample: n = 0`,
 };
 
-export const swap = `$ xo run --watch examples/hotswap.axon
+export const swap = `$ xo run --watch examples/hotswap.xo
 v1 tick=0
 v1 tick=1
 [watch] gen 1: swapped 1 (step), added 0, unchanged 3, cache 0 hit / 1 miss (8.6 ms)

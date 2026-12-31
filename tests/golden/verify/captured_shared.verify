@@ -1,8 +1,8 @@
 unknown main
-  captured_shared.axon:4: precondition of 'half': ? v % 2 == 0, called at captured_shared.axon:18: cannot be proven; it depends on a captured value
+  captured_shared.xo:4: precondition of 'half': ? v % 2 == 0, called at captured_shared.xo:18: cannot be proven; it depends on a captured value
 ok      set(i64): 0 obligations
 ok      half(i64): 4 obligations
 ok      total(i64): 1 obligation
 unknown unknown()
-  captured_shared.axon:4: precondition of 'half': ? v % 2 == 0, called at captured_shared.axon:12: cannot be proven; it depends on a captured value, which no contract can describe
+  captured_shared.xo:4: precondition of 'half': ? v % 2 == 0, called at captured_shared.xo:12: cannot be proven; it depends on a captured value, which no contract can describe
 3 ok, 0 failed, 2 unknown

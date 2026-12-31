@@ -1,2 +1,2 @@
-tests/golden/parse/missing_sep.axon:1:9: error: expected newline between statements
-tests/golden/parse/missing_sep.axon:2:3: error: expected newline between statements
+tests/golden/parse/missing_sep.xo:1:9: error: expected newline between statements
+tests/golden/parse/missing_sep.xo:2:3: error: expected newline between statements

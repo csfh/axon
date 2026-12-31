@@ -1,36 +1,36 @@
-tests/golden/check/c_writes_errors.axon:8:5: error: cannot assign to field of 'fixed': it is immutable, bound with '$'
-tests/golden/check/c_writes_errors.axon:9:5: error: cannot assign to element of 'fixed': it is immutable, bound with '$'
-tests/golden/check/c_writes_errors.axon:12:16: error: field 'w' of the C struct 'things_canvas' has type i32, got i64: cast it with <i32>
-tests/golden/check/c_writes_errors.axon:13:16: error: field 'w' of the C struct 'things_canvas' has type i32, got f64: cast it with <i32>
-tests/golden/check/c_writes_errors.axon:14:16: error: literal '300' is out of range for ui8
-tests/golden/check/c_writes_errors.axon:15:24: error: this element has type ui16, got i64: cast it with <ui16>
-tests/golden/check/c_writes_errors.axon:16:19: error: list index must be an integer, found str
-tests/golden/check/c_writes_errors.axon:17:5: error: cannot append at a C pointer: only C knows how much room is there
-tests/golden/check/c_writes_errors.axon:18:20: error: field 'dirty' of the C struct 'things_canvas' has type bool, got i64
-tests/golden/check/c_writes_errors.axon:19:12: error: the C struct 'things_canvas' has no field 'nope'
-tests/golden/check/c_writes_errors.axon:20:12: error: Axon cannot use the field 'sizes' of the C struct 'things_canvas': it has the C type 'int[4]'
-tests/golden/check/c_writes_errors.axon:21:12: error: Axon cannot use the field 'sizes' of the C struct 'things_canvas': it has the C type 'int[4]'
-tests/golden/check/c_writes_errors.axon:22:14: error: cannot access field 'x' on value of type i32
-tests/golden/check/c_writes_errors.axon:23:5: error: cannot index a value of type i32
-tests/golden/check/c_writes_errors.axon:25:20: error: field 'title' of the C struct 'things_canvas' is a const char *, which only points to a text: make a copy that stays there for C, such as with strdup, and free it later
-tests/golden/check/c_writes_errors.axon:26:5: error: cannot write through a const char *: the C header says that what is there must not change
-tests/golden/check/c_writes_errors.axon:27:5: error: cannot write through a const ui8 *: the C header says that what is there must not change
-tests/golden/check/c_writes_errors.axon:28:21: error: field 'pixels' of the C struct 'things_canvas' has type ui16 *, got const ui8 *
-tests/golden/check/c_writes_errors.axon:29:20: error: field 'owner' of the C struct 'things_canvas' has type void *, got const ui8 *: what is there could then change, and 'const' forbids that
-tests/golden/check/c_writes_errors.axon:30:19: error: field 'next' of the C struct 'things_canvas' has type things_canvas *, got ui16 *
-tests/golden/check/c_writes_errors.axon:31:19: error: the only number that can stand for a pointer is 0, which is NULL
-tests/golden/check/c_writes_errors.axon:32:5: error: cannot index a value of type void *: Axon does not know what it points to
-tests/golden/check/c_writes_errors.axon:33:21: error: field 'center' of the C struct 'things_canvas' has type things_point, got i64
-tests/golden/check/c_writes_errors.axon:34:18: error: Axon cannot use the field 'space' of the C union 'things_event': it has the C type 'unsigned char[64]'
-tests/golden/check/c_writes_errors.axon:38:5: error: cannot write through a const things_picture *: the C header says that what is there must not change
-tests/golden/check/c_writes_errors.axon:39:5: error: cannot write through a const ui8 *: the C header says that what is there must not change
-tests/golden/check/c_writes_errors.axon:41:5: error: cannot write through a const things_picture *: the C header says that what is there must not change
-tests/golden/check/c_writes_errors.axon:41:20: error: field 'next' of the C struct 'things_picture' has type things_picture *, got const things_picture *: what is there could then change, and 'const' forbids that
-tests/golden/check/c_writes_errors.axon:43:5: error: cannot write through a const bool *: the C header says that what is there must not change
-tests/golden/check/c_writes_errors.axon:44:15: error: 'things.free' takes void * as argument 1, got const things_picture *: the function may change what is there, and 'const' forbids that
-tests/golden/check/c_writes_errors.axon:45:22: error: 'things.free_canvas' takes things_canvas * as argument 1, got option(const things_picture *): it is 'none' if C returned NULL, so match it with '|' first
-tests/golden/check/c_writes_errors.axon:47:5: error: cannot write through a const things_picture *: the C header says that what is there must not change
-tests/golden/check/c_writes_errors.axon:51:9: error: the C header does not say what is in 'things_box'
-tests/golden/check/c_writes_errors.axon:52:5: error: cannot index a value of type things_box *: Axon does not know what it points to
-tests/golden/check/c_writes_errors.axon:59:7: error: cannot assign to field 'canvas' of shape 'shelf': it is immutable, bound with '$'
-tests/golden/check/c_writes_errors.axon:64:3: note: in put(things_canvas *), called here
+tests/golden/check/c_writes_errors.xo:8:5: error: cannot assign to field of 'fixed': it is immutable, bound with '$'
+tests/golden/check/c_writes_errors.xo:9:5: error: cannot assign to element of 'fixed': it is immutable, bound with '$'
+tests/golden/check/c_writes_errors.xo:12:16: error: field 'w' of the C struct 'things_canvas' has type i32, got i64: cast it with <i32>
+tests/golden/check/c_writes_errors.xo:13:16: error: field 'w' of the C struct 'things_canvas' has type i32, got f64: cast it with <i32>
+tests/golden/check/c_writes_errors.xo:14:16: error: literal '300' is out of range for ui8
+tests/golden/check/c_writes_errors.xo:15:24: error: this element has type ui16, got i64: cast it with <ui16>
+tests/golden/check/c_writes_errors.xo:16:19: error: list index must be an integer, found str
+tests/golden/check/c_writes_errors.xo:17:5: error: cannot append at a C pointer: only C knows how much room is there
+tests/golden/check/c_writes_errors.xo:18:20: error: field 'dirty' of the C struct 'things_canvas' has type bool, got i64
+tests/golden/check/c_writes_errors.xo:19:12: error: the C struct 'things_canvas' has no field 'nope'
+tests/golden/check/c_writes_errors.xo:20:12: error: Axon cannot use the field 'sizes' of the C struct 'things_canvas': it has the C type 'int[4]'
+tests/golden/check/c_writes_errors.xo:21:12: error: Axon cannot use the field 'sizes' of the C struct 'things_canvas': it has the C type 'int[4]'
+tests/golden/check/c_writes_errors.xo:22:14: error: cannot access field 'x' on value of type i32
+tests/golden/check/c_writes_errors.xo:23:5: error: cannot index a value of type i32
+tests/golden/check/c_writes_errors.xo:25:20: error: field 'title' of the C struct 'things_canvas' is a const char *, which only points to a text: make a copy that stays there for C, such as with strdup, and free it later
+tests/golden/check/c_writes_errors.xo:26:5: error: cannot write through a const char *: the C header says that what is there must not change
+tests/golden/check/c_writes_errors.xo:27:5: error: cannot write through a const ui8 *: the C header says that what is there must not change
+tests/golden/check/c_writes_errors.xo:28:21: error: field 'pixels' of the C struct 'things_canvas' has type ui16 *, got const ui8 *
+tests/golden/check/c_writes_errors.xo:29:20: error: field 'owner' of the C struct 'things_canvas' has type void *, got const ui8 *: what is there could then change, and 'const' forbids that
+tests/golden/check/c_writes_errors.xo:30:19: error: field 'next' of the C struct 'things_canvas' has type things_canvas *, got ui16 *
+tests/golden/check/c_writes_errors.xo:31:19: error: the only number that can stand for a pointer is 0, which is NULL
+tests/golden/check/c_writes_errors.xo:32:5: error: cannot index a value of type void *: Axon does not know what it points to
+tests/golden/check/c_writes_errors.xo:33:21: error: field 'center' of the C struct 'things_canvas' has type things_point, got i64
+tests/golden/check/c_writes_errors.xo:34:18: error: Axon cannot use the field 'space' of the C union 'things_event': it has the C type 'unsigned char[64]'
+tests/golden/check/c_writes_errors.xo:38:5: error: cannot write through a const things_picture *: the C header says that what is there must not change
+tests/golden/check/c_writes_errors.xo:39:5: error: cannot write through a const ui8 *: the C header says that what is there must not change
+tests/golden/check/c_writes_errors.xo:41:5: error: cannot write through a const things_picture *: the C header says that what is there must not change
+tests/golden/check/c_writes_errors.xo:41:20: error: field 'next' of the C struct 'things_picture' has type things_picture *, got const things_picture *: what is there could then change, and 'const' forbids that
+tests/golden/check/c_writes_errors.xo:43:5: error: cannot write through a const bool *: the C header says that what is there must not change
+tests/golden/check/c_writes_errors.xo:44:15: error: 'things.free' takes void * as argument 1, got const things_picture *: the function may change what is there, and 'const' forbids that
+tests/golden/check/c_writes_errors.xo:45:22: error: 'things.free_canvas' takes things_canvas * as argument 1, got option(const things_picture *): it is 'none' if C returned NULL, so match it with '|' first
+tests/golden/check/c_writes_errors.xo:47:5: error: cannot write through a const things_picture *: the C header says that what is there must not change
+tests/golden/check/c_writes_errors.xo:51:9: error: the C header does not say what is in 'things_box'
+tests/golden/check/c_writes_errors.xo:52:5: error: cannot index a value of type things_box *: Axon does not know what it points to
+tests/golden/check/c_writes_errors.xo:59:7: error: cannot assign to field 'canvas' of shape 'shelf': it is immutable, bound with '$'
+tests/golden/check/c_writes_errors.xo:64:3: note: in put(things_canvas *), called here

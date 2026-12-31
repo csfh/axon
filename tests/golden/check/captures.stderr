@@ -1,1 +1,1 @@
-tests/golden/check/captures.axon:40:5: error: 'later' is used before its definition
+tests/golden/check/captures.xo:40:5: error: 'later' is used before its definition

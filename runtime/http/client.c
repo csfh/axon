@@ -2,7 +2,7 @@
  * runtime/http/client.c - Making requests: the C side of `runtime.http_*`.
  *
  * A reply is one string: the body, the headers in the form of http.h, and in the last 24
- * bytes the status and how long the body is. std/http.axon cuts it up, without copying. The
+ * bytes the status and how long the body is. std/http.xo cuts it up, without copying. The
  * body comes first because a string cannot be cut in the middle of a character, and nobody
  * knows what a body starts with.
  *

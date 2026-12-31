@@ -466,11 +466,11 @@ bool lg_emit_map_inst(gen_t *g, const ir_inst_t *in, LLVMValueRef *out_val) {
         LLVMPositionBuilderAtEnd(g->builder, err_bb);
         static const char err_msg[] = "cannot reseed non-empty map";
         constexpr size_t err_len = sizeof(err_msg) - 1;
-        LLVMValueRef gv = LLVMGetNamedGlobal(g->mod, ".axon.map.seed.err");
+        LLVMValueRef gv = LLVMGetNamedGlobal(g->mod, ".xo.map.seed.err");
         if (gv == nullptr) {
             LLVMValueRef init =
                 LLVMConstStringInContext(g->ctx, err_msg, (unsigned)err_len, /*DontNullTerminate=*/1);
-            gv = LLVMAddGlobal(g->mod, LLVMArrayType2(i8_ty, err_len), ".axon.map.seed.err");
+            gv = LLVMAddGlobal(g->mod, LLVMArrayType2(i8_ty, err_len), ".xo.map.seed.err");
             LLVMSetInitializer(gv, init);
             LLVMSetGlobalConstant(gv, 1);
             LLVMSetLinkage(gv, LLVMPrivateLinkage);

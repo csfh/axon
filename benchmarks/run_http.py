@@ -66,7 +66,7 @@ SERVERS: tuple[Server, ...] = (
         tool="axon",
         version_cmd=("version",),
         build_cmd=lambda axon_bin, out: [str(axon_bin), "build", "--no-cache", "-o", str(out),
-                                       _source("server.axon")],
+                                       _source("server.xo")],
         run_cmd=lambda out: [str(out)],
     ),
     Server(

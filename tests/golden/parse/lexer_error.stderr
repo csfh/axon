@@ -1,2 +1,2 @@
-tests/golden/parse/lexer_error.axon:1:7: error: unterminated string
-tests/golden/parse/lexer_error.axon:3:3: error: unexpected character
+tests/golden/parse/lexer_error.xo:1:7: error: unterminated string
+tests/golden/parse/lexer_error.xo:3:3: error: unexpected character

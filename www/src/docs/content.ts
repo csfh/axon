@@ -66,8 +66,8 @@ io.print(fib(10))`,
           {
             kind: "code",
             language: "shell",
-            code: `xo run fib.axon      # compile in memory and run
-xo build fib.axon    # make the executable ./fib`,
+            code: `xo run fib.xo      # compile in memory and run
+xo build fib.xo    # make the executable ./fib`,
           },
         ],
       },
@@ -868,10 +868,10 @@ $ _ = half(8)`,
           {
             kind: "code",
             language: "text",
-            code: `$ xo verify half.axon
+            code: `$ xo verify half.xo
 ok      main: 1 obligation
 FAIL    half(i64)
-  half.axon:3: postcondition of 'half' failed: ^ . < n, at half.axon:5
+  half.xo:3: postcondition of 'half' failed: ^ . < n, at half.xo:5
     counterexample: n = 0
 1 ok, 1 failed, 0 unknown`,
           },
@@ -899,14 +899,14 @@ FAIL    half(i64)
           {
             kind: "code",
             language: "text",
-            code: `; greet.axon
+            code: `; greet.xo
 \\ hello
 
 $ hello = (name) {
   ^ "hello {name}"
 }
 
-; main.axon
+; main.xo
 / std/io
 / ./greet
 
@@ -1150,7 +1150,7 @@ sqlite3.close(db)`,
           {
             kind: "code",
             language: "text",
-            code: `$ xo run --watch examples/hotswap.axon
+            code: `$ xo run --watch examples/hotswap.xo
 [watch] gen 0: watching 1 file(s), 4 function(s) (cache 0 hit / 4 miss, 13.3 ms)
 v1 tick=0
 v1 tick=1

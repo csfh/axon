@@ -1,6 +1,6 @@
-tests/golden/check/ignored_errors.axon:9:1: error: this can fail, and nothing looks at the error: put it in '& { ... }', match it with '|', or ignore it with '$ _ = ...'
-tests/golden/check/ignored_errors.axon:10:1: error: this can fail, and nothing looks at the error: put it in '& { ... }', match it with '|', or ignore it with '$ _ = ...'
-tests/golden/check/ignored_errors.axon:13:1: error: this can be an error, and nothing looks at it: match it with '|', or ignore it with '$ _ = ...'
-tests/golden/check/ignored_errors.axon:17:5: error: this can fail, and nothing looks at the error: put it in '& { ... }', match it with '|', or ignore it with '$ _ = ...'
-tests/golden/check/ignored_errors.axon:20:1: note: in each([i64], fn#9), called here
-tests/golden/check/ignored_errors.axon:23:3: error: this can fail, and nothing looks at the error: put it in '& { ... }', match it with '|', or ignore it with '$ _ = ...'
+tests/golden/check/ignored_errors.xo:9:1: error: this can fail, and nothing looks at the error: put it in '& { ... }', match it with '|', or ignore it with '$ _ = ...'
+tests/golden/check/ignored_errors.xo:10:1: error: this can fail, and nothing looks at the error: put it in '& { ... }', match it with '|', or ignore it with '$ _ = ...'
+tests/golden/check/ignored_errors.xo:13:1: error: this can be an error, and nothing looks at it: match it with '|', or ignore it with '$ _ = ...'
+tests/golden/check/ignored_errors.xo:17:5: error: this can fail, and nothing looks at the error: put it in '& { ... }', match it with '|', or ignore it with '$ _ = ...'
+tests/golden/check/ignored_errors.xo:20:1: note: in each([i64], fn#9), called here
+tests/golden/check/ignored_errors.xo:23:3: error: this can fail, and nothing looks at the error: put it in '& { ... }', match it with '|', or ignore it with '$ _ = ...'

@@ -15,7 +15,7 @@ rg="${2:-$work/rg}"
 root=$PWD
 
 if [ "$#" -lt 2 ]; then
-    AXON_CACHE_DIR="$work/cache" "$BIN" build examples/ripgrep/main.axon -o "$rg" >"$work/log" 2>&1 || {
+    AXON_CACHE_DIR="$work/cache" "$BIN" build examples/ripgrep/main.xo -o "$rg" >"$work/log" 2>&1 || {
         cat "$work/log" >&2
         printf 'FAIL ripgrep: build\n' >&2
         exit 1

@@ -1,2 +1,2 @@
-tests/golden/check/shapes_invariant_cut.axon:2:9: error: shape 'range' has no field 'lo'
-tests/golden/check/shapes_invariant_cut.axon:2:14: error: expected '?' invariant
+tests/golden/check/shapes_invariant_cut.xo:2:9: error: shape 'range' has no field 'lo'
+tests/golden/check/shapes_invariant_cut.xo:2:14: error: expected '?' invariant

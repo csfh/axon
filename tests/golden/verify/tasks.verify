@@ -6,8 +6,8 @@ ok      fallible_task(i64): 2 obligations
 ok      join_block_ok(i64): 3 obligations
 ok      checked_div(i64, i64): 5 obligations
 unknown nested_child_fail()
-  tasks.axon:86: postcondition of 'nested_child_fail': ^ . == 1, at tasks.axon:100: cannot be proven; it depends on the result of a task
-  tasks.axon:86: postcondition of 'nested_child_fail': ^ . == 1, at tasks.axon:97: cannot be proven; it depends on the result of a task
+  tasks.xo:86: postcondition of 'nested_child_fail': ^ . == 1, at tasks.xo:100: cannot be proven; it depends on the result of a task
+  tasks.xo:86: postcondition of 'nested_child_fail': ^ . == 1, at tasks.xo:97: cannot be proven; it depends on the result of a task
 ok      keeps_old_value(): 3 obligations
 ok      keeps_old_index(): 3 obligations
 ok      two_starts(): 5 obligations
@@ -17,10 +17,10 @@ ok      get_first([i64]): 3 obligations
 ok      handed_over(): 2 obligations
 ok      set_first([i64], i64): 3 obligations
 FAIL    sees_no_new_value()
-  tasks.axon:120: postcondition of 'sees_no_new_value' failed: ^ . == 99, at tasks.axon:128
+  tasks.xo:120: postcondition of 'sees_no_new_value' failed: ^ . == 99, at tasks.xo:128
     counterexample: <values>
 unknown given_back()
-  tasks.axon:221: index is in bounds: cannot be proven; it depends on what 'put_first' does, which no postcondition states
-  tasks.axon:217: postcondition of 'given_back': ^ . == 1, at tasks.axon:221: cannot be proven; it depends on a list or map given to a task
+  tasks.xo:221: index is in bounds: cannot be proven; it depends on what 'put_first' does, which no postcondition states
+  tasks.xo:217: postcondition of 'given_back': ^ . == 1, at tasks.xo:221: cannot be proven; it depends on a list or map given to a task
 ok      put_first([i64], i64): 1 obligation
 16 ok, 1 failed, 2 unknown

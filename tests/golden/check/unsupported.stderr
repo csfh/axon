@@ -1,12 +1,12 @@
-tests/golden/check/unsupported.axon:10:8: error: unknown shape 'point'
-tests/golden/check/unsupported.axon:13:8: error: '..' ranges are only supported as a for-in iterable
-tests/golden/check/unsupported.axon:14:10: error: mismatched operand types for '+': str and i64 (no implicit conversion)
-tests/golden/check/unsupported.axon:18:3: error: shape 'Other' is not declared (missing '% Other')
-tests/golden/check/unsupported.axon:25:3: error: cannot assign to field of 'o': it is immutable, bound with '$'
-tests/golden/check/unsupported.axon:26:3: error: '.' can only be used inside a method
-tests/golden/check/unsupported.axon:27:8: error: undefined name 'f'
-tests/golden/check/unsupported.axon:29:3: error: '$' arm matches a result or option, but the matched value has type str
-tests/golden/check/unsupported.axon:38:11: error: cannot iterate over a value of type i64
-tests/golden/check/unsupported.axon:42:8: note: in hidden_loop(i64), called here
-tests/golden/check/unsupported.axon:45:5: error: '$' arm matches a result or option, but the matched value has type i64
-tests/golden/check/unsupported.axon:50:8: note: in hidden_arm(i64), called here
+tests/golden/check/unsupported.xo:10:8: error: unknown shape 'point'
+tests/golden/check/unsupported.xo:13:8: error: '..' ranges are only supported as a for-in iterable
+tests/golden/check/unsupported.xo:14:10: error: mismatched operand types for '+': str and i64 (no implicit conversion)
+tests/golden/check/unsupported.xo:18:3: error: shape 'Other' is not declared (missing '% Other')
+tests/golden/check/unsupported.xo:25:3: error: cannot assign to field of 'o': it is immutable, bound with '$'
+tests/golden/check/unsupported.xo:26:3: error: '.' can only be used inside a method
+tests/golden/check/unsupported.xo:27:8: error: undefined name 'f'
+tests/golden/check/unsupported.xo:29:3: error: '$' arm matches a result or option, but the matched value has type str
+tests/golden/check/unsupported.xo:38:11: error: cannot iterate over a value of type i64
+tests/golden/check/unsupported.xo:42:8: note: in hidden_loop(i64), called here
+tests/golden/check/unsupported.xo:45:5: error: '$' arm matches a result or option, but the matched value has type i64
+tests/golden/check/unsupported.xo:50:8: note: in hidden_arm(i64), called here

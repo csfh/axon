@@ -1,24 +1,24 @@
 ok      main: 1 obligation
 unknown taken_for_mine()
-  returned_lists.axon:34: postcondition of 'taken_for_mine': ^ . == 1, at returned_lists.axon:39: cannot be proven; it depends on a call returning a list it was never given
+  returned_lists.xo:34: postcondition of 'taken_for_mine': ^ . == 1, at returned_lists.xo:39: cannot be proven; it depends on a call returning a list it was never given
 ok      mk(): 1 obligation
 unknown inside_a_shape()
-  returned_lists.axon:43: postcondition of 'inside_a_shape': ^ . == 1, at returned_lists.axon:49: cannot be proven; it depends on a call returning a list it was never given
+  returned_lists.xo:43: postcondition of 'inside_a_shape': ^ . == 1, at returned_lists.xo:49: cannot be proven; it depends on a call returning a list it was never given
 ok      box(): 1 obligation
 unknown given_away_later()
-  returned_lists.axon:53: postcondition of 'given_away_later': ^ . == 1, at returned_lists.axon:60: cannot be proven; it depends on a call returning a list it was never given
+  returned_lists.xo:53: postcondition of 'given_away_later': ^ . == 1, at returned_lists.xo:60: cannot be proven; it depends on a call returning a list it was never given
 ok      total([i64]): 1 obligation
 unknown taken_for_a_parameter([i64])
-  returned_lists.axon:65: postcondition of 'taken_for_a_parameter': ^ . == 1, at returned_lists.axon:69: cannot be proven; it depends on a call returning a list it was never given
+  returned_lists.xo:65: postcondition of 'taken_for_a_parameter': ^ . == 1, at returned_lists.xo:69: cannot be proven; it depends on a call returning a list it was never given
 unknown taken_for_each_other()
-  returned_lists.axon:73: postcondition of 'taken_for_each_other': ^ . == 1, at returned_lists.axon:79: cannot be proven; it depends on a call returning a list it was never given
+  returned_lists.xo:73: postcondition of 'taken_for_each_other': ^ . == 1, at returned_lists.xo:79: cannot be proven; it depends on a call returning a list it was never given
 unknown given_in_a_loop()
-  returned_lists.axon:102: postcondition of 'given_in_a_loop': ^ . == 1, at returned_lists.axon:110: cannot be proven; it depends on a value a loop changes, which no invariant describes
+  returned_lists.xo:102: postcondition of 'given_in_a_loop': ^ . == 1, at returned_lists.xo:110: cannot be proven; it depends on a value a loop changes, which no invariant describes
 ok      same([i64]): 1 obligation
 FAIL    still_wrong()
-  returned_lists.axon:83: postcondition of 'still_wrong' failed: ^ . == 1, at returned_lists.axon:88
+  returned_lists.xo:83: postcondition of 'still_wrong' failed: ^ . == 1, at returned_lists.xo:88
     counterexample: <values>
 FAIL    really_mine()
-  returned_lists.axon:92: postcondition of 'really_mine' failed: ^ . == 1, at returned_lists.axon:98
+  returned_lists.xo:92: postcondition of 'really_mine' failed: ^ . == 1, at returned_lists.xo:98
     counterexample: <values>
 5 ok, 2 failed, 6 unknown

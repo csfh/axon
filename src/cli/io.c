@@ -105,14 +105,14 @@ bool axon_cli_resolve_mem_limit(const char *command, const char *flag_spec, size
 
 /*
  * Derives the default AOT output path in the current directory from the stem
- * of `src_path` (e.g. `examples/fib.axon` -> `fib`). Allocated from `arena`.
+ * of `src_path` (e.g. `examples/fib.xo` -> `fib`). Allocated from `arena`.
  */
 const char *axon_cli_default_output_name(arena_t *arena, const char *src_path) {
     const char *base = strrchr(src_path, '/');
     base = base != nullptr ? base + 1 : src_path;
-    size_t len = strlen(base);
-    if (len > 5 && strcmp(base + len - 5, ".axon") == 0) {
-        len -= 5;
+    size_t len = loader_stem_len(base);
+    if (len == 0) {
+        len = strlen(base);
     }
     if (len == 0 || (len == 1 && base[0] == '.') ||
         (len == 2 && base[0] == '.' && base[1] == '.')) {

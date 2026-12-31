@@ -1,5 +1,5 @@
-; ModuleID = 'tests/golden/emit/negative.axon'
-source_filename = "tests/golden/emit/negative.axon"
+; ModuleID = 'tests/golden/emit/negative.xo'
+source_filename = "tests/golden/emit/negative.xo"
 
 ; Function Attrs: nounwind
 define i64 @axon.0() #0 {

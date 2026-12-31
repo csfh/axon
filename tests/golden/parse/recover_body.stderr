@@ -1,2 +1,2 @@
-tests/golden/parse/recover_body.axon:2:1: error: unexpected token
-tests/golden/parse/recover_body.axon:6:2: error: expected newline between statements
+tests/golden/parse/recover_body.xo:2:1: error: unexpected token
+tests/golden/parse/recover_body.xo:6:2: error: expected newline between statements

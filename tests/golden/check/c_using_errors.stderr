@@ -1,2 +1,2 @@
-std/c.axon:45:27: error: this can fail, and nothing looks at the error: put it in '& { ... }', match it with '|', or ignore it with '$ _ = ...'
-tests/golden/check/c_using_errors.axon:9:1: note: in using(i64, fn#9, fn#28), called here
+std/c.xo:45:27: error: this can fail, and nothing looks at the error: put it in '& { ... }', match it with '|', or ignore it with '$ _ = ...'
+tests/golden/check/c_using_errors.xo:9:1: note: in using(i64, fn#9, fn#28), called here

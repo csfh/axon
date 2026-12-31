@@ -1,5 +1,5 @@
-; ModuleID = 'tests/golden/emit/c_calls.axon'
-source_filename = "tests/golden/emit/c_calls.axon"
+; ModuleID = 'tests/golden/emit/c_calls.xo'
+source_filename = "tests/golden/emit/c_calls.xo"
 
 @.str.0 = private unnamed_addr constant [4 x i8] c"blue"
 @c.str = private unnamed_addr constant [5 x i8] c"blue\00"

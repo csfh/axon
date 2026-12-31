@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 #include "fmt/fmt.h"
+#include "modules/loader.h"
 
 typedef struct fmt_run_t {
     bool check;       /* only say which files would change */
@@ -112,17 +113,12 @@ static void format_file(fmt_run_t *run, const char *path) {
     arena_destroy(arena);
 }
 
-static bool is_source_name(const char *name) {
-    size_t len = strlen(name);
-    return len > 5 && strcmp(name + len - 5, ".axon") == 0;
-}
-
 /* Entries whose names start with "." are left out, as in .git, and so are links. */
 static int is_visible(const struct dirent *entry) {
     return entry->d_name[0] != '.';
 }
 
-/* Formats every .axon file in the folder `path` and below, by name. */
+/* Formats every .xo file in the folder `path` and below, by name. */
 static void format_folder(fmt_run_t *run, const char *path) {
     struct dirent **entries = nullptr;
     int n = scandir(path, &entries, is_visible, alphasort);
@@ -146,7 +142,7 @@ static void format_folder(fmt_run_t *run, const char *path) {
                 fail(run, "open", child);
             } else if (S_ISDIR(info.st_mode)) {
                 format_folder(run, child);
-            } else if (S_ISREG(info.st_mode) && is_source_name(name)) {
+            } else if (S_ISREG(info.st_mode) && loader_stem_len(name) > 0) {
                 format_file(run, child);
             }
         }

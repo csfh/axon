@@ -214,7 +214,7 @@ io.print(add(1.5, 2.5))
 
 
 def test_names(root):
-    path = write(root, "names/names.axon", NAMES)
+    path = write(root, "names/names.xo", NAMES)
     e = Editor(os.path.dirname(path))
     e.open(path)
     check("no errors", e.shown(), [])
@@ -242,22 +242,22 @@ def test_names(root):
     check("says module function", e.hover(path, "str.@len(").split("\n")[0], "len(s: str) -> i64")
     check("says module", e.hover(path, "@str.len(").split("\n")[0], "/ std/str")
     for name, mark, place in [
-        ("function", "io.print(@add(1.5", "names.axon:7:3"),
-        ("function in a text", "{@add(1, 2)}", "names.axon:7:3"),
-        ("parameter", "a + @b", "names.axon:7:13"),
-        ("outside name", "= @total + n", "names.axon:24:3"),
-        ("shape", "~ p = @point", "names.axon:12:3"),
-        ("field", "~ p.@y = 3", "names.axon:14:5"),
-        ("method", "{p.@far(1)}", "names.axon:17:5"),
-        ("module", "@str.len(", "str.axon:1:1"),
-        ("nothing", "point@{ x: 1, ", "names.axon:12:3"),
+        ("function", "io.print(@add(1.5", "names.xo:7:3"),
+        ("function in a text", "{@add(1, 2)}", "names.xo:7:3"),
+        ("parameter", "a + @b", "names.xo:7:13"),
+        ("outside name", "= @total + n", "names.xo:24:3"),
+        ("shape", "~ p = @point", "names.xo:12:3"),
+        ("field", "~ p.@y = 3", "names.xo:14:5"),
+        ("method", "{p.@far(1)}", "names.xo:17:5"),
+        ("module", "@str.len(", "str.xo:1:1"),
+        ("nothing", "point@{ x: 1, ", "names.xo:12:3"),
         ("length", "{names.@len}", None),
     ]:
         check(f"goes to {name}", e.definition(path, mark), place)
 
     found = e.about("definition", path, "str.@len(")
     source = urllib.parse.unquote(found["uri"])[len("file://"):]
-    check("std has a file", source.endswith("/std/str.axon") and os.path.exists(source), True)
+    check("std has a file", source.endswith("/std/str.xo") and os.path.exists(source), True)
     check("std file is read-only", stat.S_IMODE(os.stat(source).st_mode), 0o444)
     line = open(source, encoding="utf-8").read().split("\n")[found["range"]["start"]["line"]]
     check("std place", line, "$ len = (s) {")
@@ -267,7 +267,7 @@ def test_names(root):
 
 
 def test_errors(root):
-    path = write(root, "errors/a b%.axon", "/ std/io\n\nio.print(1)\n")
+    path = write(root, "errors/a b%.xo", "/ std/io\n\nio.print(1)\n")
     e = Editor(os.path.dirname(path))
     e.open(path)
     check("starts without errors", e.shown(), [])
@@ -275,7 +275,7 @@ def test_errors(root):
     message = e.receive()
     check("errors come by themselves", message["method"], "textDocument/publishDiagnostics")
     check("and have the version", message["params"]["version"], 2)
-    check("unknown name", e.shown(), ["a%20b%25.axon:3:10-13: undefined name 'nme'"])
+    check("unknown name", e.shown(), ["a%20b%25.xo:3:10-13: undefined name 'nme'"])
     e.change(path, "/ std/io\n\nio.print(1\n")
     check("syntax error", len(e.shown()) > 0, True)
     e.change(path, "/ std/io\n$ f = (a) {\n  ^ a + 1\n}\n$ g = f(1)\n$ h = (\nio.print(g)\n")
@@ -283,33 +283,33 @@ def test_errors(root):
     e.change(path, "/ std/io\n/ std/str\nio.print('{'\n)\nstr.len(5)\n")
     e.change(path, "/ std/io\n/ std/str\n$ n = str.len(5)\nio.print(n)\n")
     check("an error in std is at the call",
-          [x for x in e.shown()], ["a%20b%25.axon:3:7-10: expected str or bytes, got i64"])
+          [x for x in e.shown()], ["a%20b%25.xo:3:7-10: expected str or bytes, got i64"])
     note = e.errors[uri_of(path)][0]["relatedInformation"][0]
-    check("and says where in std", note["location"]["uri"].endswith("/std/str.axon"), True)
+    check("and says where in std", note["location"]["uri"].endswith("/std/str.xo"), True)
     e.change(path, "/ std/io\n/ std/str\nio.print(1)\n")
-    check("unused", e.shown(), ["a%20b%25.axon:2:1-10: module 'str' is never used"])
+    check("unused", e.shown(), ["a%20b%25.xo:2:1-10: module 'str' is never used"])
     check("unused is gray", e.errors[uri_of(path)][0].get("tags"), [1])
     e.change(path, "/ std/io\n$ xs = [1]\n+ t = {\n  ~ xs[] = 2\n}\n- t\nio.print(xs)\n")
     check("an error about tasks", [x.split(": ")[0] for x in e.shown()],
-          ["a%20b%25.axon:4:5-7"])
+          ["a%20b%25.xo:4:5-7"])
     e.change(path, "/ std/io\nio.print(\"{nme} and {1 + }\")\n")
     check("errors in a text", len(e.shown()), 2)
     e.close(path)
     e.texts.clear()
-    e.open(write(root, "errors/ok.axon", "$ _ = 1\n"))
+    e.open(write(root, "errors/ok.xo", "$ _ = 1\n"))
     check("a closed file has none", e.shown(), [])
     e.end()
 
 
 def test_projects(root):
     folder = os.path.join(root, "project")
-    main = write(root, "project/main.axon",
+    main = write(root, "project/main.xo",
                  "/ std/io\n/ ./lib/shop\n/ ./parts\n\n"
                  "$ s = shop.cart{ items: ['a'] }\nio.print(shop.size(s))\nio.print(parts.both(2))\n")
-    shop = write(root, "project/lib/shop.axon",
+    shop = write(root, "project/lib/shop.xo",
                  "\\ cart, size\n\n% cart {\n  $ items\n}\n$ size = (c) {\n  ^ c.items.len\n}\n")
-    one = write(root, "project/parts/one.axon", "\\ both\n\n$ both = (n) {\n  ^ n + more\n}\n")
-    write(root, "project/parts/a_two.axon", "$ more = 1\n")
+    one = write(root, "project/parts/one.xo", "\\ both\n\n$ both = (n) {\n  ^ n + more\n}\n")
+    write(root, "project/parts/a_two.xo", "$ more = 1\n")
     e = Editor(folder, watch=True)
     e.open(shop)
     check("a module is checked with its program", e.shown(), [])
@@ -319,37 +319,37 @@ def test_projects(root):
     e.open(one)
     e.change(shop, e.texts[shop].replace("$ size", "$ count").replace("cart, size", "cart, count"))
     check("an unsaved change shows in others", e.shown(),
-          ["main.axon:6:15-19: module 'shop' does not export 'size'"])
+          ["main.xo:6:15-19: module 'shop' does not export 'size'"])
     e.open(main)
     e.change(main, e.texts[main].replace("shop.size", "shop.count"))
     e.change(one, e.texts[one].replace("n + more", "n + mor"))
-    check("a file of a folder module", e.shown(), ["one.axon:4:9-12: undefined name 'mor'"])
+    check("a file of a folder module", e.shown(), ["one.xo:4:9-12: undefined name 'mor'"])
     e.change(one, e.texts[one].replace("mor", "more"))
     e.change(main, e.texts[main] + "\\ x\n/ ./new\n$ _ = new.f(1)\n".replace("\\ x\n", ""))
-    check("a missing file", e.shown(), ["main.axon:8:1-8: cannot find module './new'"])
-    new = write(root, "project/new.axon", "\\ f\n$ f = (a) {\n  ^ a\n}\n")
+    check("a missing file", e.shown(), ["main.xo:8:1-8: cannot find module './new'"])
+    new = write(root, "project/new.xo", "\\ f\n$ f = (a) {\n  ^ a\n}\n")
     e.tell("workspace/didChangeWatchedFiles", {"changes": [{"uri": uri_of(new), "type": 1}]})
     check("is there after all", e.shown(), [])
-    check("goes to another file", e.definition(main, "new.@f(1)"), "new.axon:2:3")
-    check("goes to an import", e.definition(main, "/ ./@new\n"), "new.axon:1:1")
+    check("goes to another file", e.definition(main, "new.@f(1)"), "new.xo:2:3")
+    check("goes to an import", e.definition(main, "/ ./@new\n"), "new.xo:1:1")
     e.end()
 
     e = Editor(folder)
-    lone = write(root, "alone/lib.axon", "\\ job\n% job {\n  $ size\n}\n")
+    lone = write(root, "alone/lib.xo", "\\ job\n% job {\n  $ size\n}\n")
     e.open(lone)
     check("a module that nobody uses", e.shown(), [])
     e.end()
 
 
 def test_format(root):
-    path = write(root, "format.axon", "")
+    path = write(root, "format.xo", "")
     text = ("$  x=1\r\n\r\n\r\n\r\n$ e = 'ü'  ; ö\n\n\n\n~ y=[ x,x ]\n? x==1{\n~ y[]=2\n}\n"
             "$ _ = (y,e)\n\n\n")
     e = Editor(root)
     e.open(path, text)
     asked = {"textDocument": {"uri": uri_of(path)}, "options": {}}
     edits = e.ask("textDocument/formatting", asked)["result"]
-    file = write(root, "by_command.axon", text)
+    file = write(root, "by_command.xo", text)
     subprocess.run([BIN, "fmt", file], check=True, stdout=subprocess.DEVNULL)
     with open(file, encoding="utf-8", newline="") as want:
         done = want.read()
@@ -363,7 +363,7 @@ def test_format(root):
 
 
 def test_utf16(root):
-    path = write(root, "wide.axon", "$ a = 1\n$ b = ('é😀', a, nme)\n$ _ = b\n")
+    path = write(root, "wide.xo", "$ a = 1\n$ b = ('é😀', a, nme)\n$ _ = b\n")
     e = Editor(root, utf8=False)
     check("counts as the editor does", e.info["capabilities"]["positionEncoding"], "utf-16")
     e.open(path)
@@ -371,14 +371,14 @@ def test_utf16(root):
                                           "position": {"line": 1, "character": 14}})["result"]
     check("finds a name behind wide characters", result["range"],
           {"start": {"line": 1, "character": 14}, "end": {"line": 1, "character": 15}})
-    check("and shows errors there", [x.split(": ")[0] for x in e.shown()], ["wide.axon:2:18-21"])
+    check("and shows errors there", [x.split(": ")[0] for x in e.shown()], ["wide.xo:2:18-21"])
     e.end()
 
 
 def test_c(root):
     if "PKG_CONFIG_PATH" not in os.environ:
         return
-    path = write(root, "c.axon", "/ c/things\n/ std/io\nio.print(things.add(1, 2))\n")
+    path = write(root, "c.xo", "/ c/things\n/ std/io\nio.print(things.add(1, 2))\n")
     e = Editor(root)
     e.open(path)
     check("C has no errors", e.shown(), [])

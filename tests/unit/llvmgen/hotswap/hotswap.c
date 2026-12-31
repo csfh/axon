@@ -73,7 +73,7 @@ static void test_hotswap_lifecycle_and_cache(void) {
 
     axon_hotswap_stats_t st = {0};
     char err[512] = {0};
-    axon_hotswap_t *hs = axon_hotswap_create("hs_test.axon", str_from_cstr(v1), true,
+    axon_hotswap_t *hs = axon_hotswap_create("hs_test.xo", str_from_cstr(v1), true,
                                              &st, err, sizeof err);
     REQUIRE(hs != nullptr);
     CHECK(st.gen == 0);
@@ -212,7 +212,7 @@ static void test_hotswap_concurrent_monotonic(void) {
 
     axon_hotswap_stats_t st = {0};
     char err[512] = {0};
-    axon_hotswap_t *hs = axon_hotswap_create("conc.axon", str_from_cstr(v1), true,
+    axon_hotswap_t *hs = axon_hotswap_create("conc.xo", str_from_cstr(v1), true,
                                              &st, err, sizeof err);
     REQUIRE(hs != nullptr);
     uint32_t slot = axon_hotswap_find_slot(hs, "step");
@@ -276,7 +276,7 @@ static void test_hotswap_stored_closure_dispatches_new_code(void) {
 
     axon_hotswap_stats_t st = {0};
     char err[512] = {0};
-    axon_hotswap_t *hs = axon_hotswap_create("closure_hs.axon", str_from_cstr(v1), true,
+    axon_hotswap_t *hs = axon_hotswap_create("closure_hs.xo", str_from_cstr(v1), true,
                                              &st, err, sizeof err);
     REQUIRE(hs != nullptr);
     /* Save closure list returned by make_cb() BEFORE reloading step. */
@@ -355,7 +355,7 @@ static void test_hotswap_result_and_union(void) {
 
     axon_hotswap_stats_t st = {0};
     char err[512] = {0};
-    axon_hotswap_t *hs = axon_hotswap_create("sum_hs.axon", str_from_cstr(v1), true,
+    axon_hotswap_t *hs = axon_hotswap_create("sum_hs.xo", str_from_cstr(v1), true,
                                              &st, err, sizeof err);
     REQUIRE(hs != nullptr);
     uint32_t div_slot = axon_hotswap_find_slot(hs, "safe_div");

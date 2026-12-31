@@ -1,7 +1,7 @@
 #!/bin/sh
 # Golden tests for `xo parse`.
 #
-# Each tests/golden/parse/<name>.axon is parsed with the debug binary. Stdout must
+# Each tests/golden/parse/<name>.xo is parsed with the debug binary. Stdout must
 # match tests/golden/parse/<name>.ast. When tests/golden/parse/<name>.stderr exists, stderr
 # must match it and the exit status must be 1. Otherwise stderr must be empty
 # and the exit status must be 0. The tree is still required when the parser
@@ -18,10 +18,10 @@ tmp_out=$(mktemp)
 tmp_err=$(mktemp)
 trap 'rm -f "$tmp_out" "$tmp_err"' EXIT
 
-for src in tests/golden/parse/*.axon; do
+for src in tests/golden/parse/*.xo; do
     [ -f "$src" ] || continue
     found=$((found + 1))
-    name=$(basename "$src" .axon)
+    name=$(basename "$src" .xo)
     expected="tests/golden/parse/${name}.ast"
     expected_err="tests/golden/parse/${name}.stderr"
     ok=1
@@ -120,7 +120,7 @@ else
     failures=$((failures + 1))
 fi
 
-"$BIN" parse tests/golden/parse/no-such-file.axon >"$tmp_out" 2>"$tmp_err"
+"$BIN" parse tests/golden/parse/no-such-file.xo >"$tmp_out" 2>"$tmp_err"
 rc=$?
 if [ "$rc" -eq 1 ] && grep -q "cannot open" "$tmp_err"; then
     printf '  ok   parse_missing\n'

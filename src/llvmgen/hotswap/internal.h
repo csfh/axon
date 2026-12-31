@@ -58,7 +58,7 @@ struct axon_hotswap_t {
     size_t gen_rts_len;
     size_t gen_rts_cap;
 
-    /* Local user `.axon` files from the most recent successful load. */
+    /* Local user `.xo` files from the most recent successful load. */
     char **watch_paths;
     uint8_t (*watch_hashes)[AXON_BLAKE3_OUT_LEN]; /* of the text that was loaded */
     size_t watch_len;

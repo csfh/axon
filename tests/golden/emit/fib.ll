@@ -1,5 +1,5 @@
-; ModuleID = 'tests/golden/emit/fib.axon'
-source_filename = "tests/golden/emit/fib.axon"
+; ModuleID = 'tests/golden/emit/fib.xo'
+source_filename = "tests/golden/emit/fib.xo"
 
 ; Function Attrs: nounwind
 define i64 @axon.0() #0 {

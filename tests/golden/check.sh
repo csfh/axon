@@ -1,7 +1,7 @@
 #!/bin/sh
 # Golden tests for `xo check`.
 #
-# Each tests/golden/check/<name>.axon is checked with the debug binary. Stdout must
+# Each tests/golden/check/<name>.xo is checked with the debug binary. Stdout must
 # match tests/golden/check/<name>.check. When tests/golden/check/<name>.stderr exists,
 # stderr must match it and the exit status must be 1. Otherwise stderr must
 # be empty and the exit status must be 0. The instance dump is still
@@ -31,10 +31,10 @@ fail() {
     failures=$((failures + 1))
 }
 
-for src in tests/golden/check/*.axon; do
+for src in tests/golden/check/*.xo; do
     [ -f "$src" ] || continue
     found=$((found + 1))
-    name=$(basename "$src" .axon)
+    name=$(basename "$src" .xo)
     expected="tests/golden/check/${name}.check"
     expected_err="tests/golden/check/${name}.stderr"
     ok=1
@@ -82,7 +82,7 @@ for src in tests/golden/check/*.axon; do
 done
 
 # The example program must check cleanly, exactly as its copy in tests/check.
-if "$BIN" check examples/fib.axon >"$tmp_out" 2>"$tmp_err" && [ ! -s "$tmp_err" ] &&
+if "$BIN" check examples/fib.xo >"$tmp_out" 2>"$tmp_err" && [ ! -s "$tmp_err" ] &&
     cmp -s "$tmp_out" tests/golden/check/fib.check; then
     pass check_example_fib
 else
@@ -267,7 +267,7 @@ else
     fail "check_two_files: expected exit 2, got $rc"
 fi
 
-"$BIN" check tests/golden/check/no-such-file.axon >"$tmp_out" 2>"$tmp_err"
+"$BIN" check tests/golden/check/no-such-file.xo >"$tmp_out" 2>"$tmp_err"
 rc=$?
 if [ "$rc" -eq 1 ] && grep -q "cannot open" "$tmp_err"; then
     pass check_missing

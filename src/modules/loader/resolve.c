@@ -64,9 +64,11 @@ static bool extract_import_path(module_graph_t *g, const ast_t *ast, node_id_t i
     return true;
 }
 
-static bool has_axon_ext(const char *name) {
-    size_t n = strlen(name);
-    return n > 5 && strcmp(name + n - 5, ".axon") == 0;
+size_t loader_stem_len(const char *name) {
+    static const char ENDING[] = ".xo";
+    size_t len = strlen(name);
+    size_t ending = sizeof ENDING - 1;
+    return len > ending && strcmp(name + len - ending, ENDING) == 0 ? len - ending : 0;
 }
 
 module_id_t mod_find_or_create_module(module_graph_t *g, const char *key,
@@ -184,7 +186,7 @@ static module_id_t resolve_and_load_import(module_graph_t *g, const axon_module_
         return MODULE_NONE;
     }
 
-    char *cand_file = mod_fmt_arena(g->arena, "%s/%.*s.axon", importer->dir_path,
+    char *cand_file = mod_fmt_arena(g->arena, "%s/%.*s.xo", importer->dir_path,
                                     STR_ARG(imp_path));
     char *cand_dir = mod_fmt_arena(g->arena, "%s/%.*s", importer->dir_path, STR_ARG(imp_path));
     if (cand_file == nullptr || cand_dir == nullptr) {
@@ -246,7 +248,7 @@ static module_id_t resolve_and_load_import(module_graph_t *g, const axon_module_
             array_t(const char *) names = {0};
             struct dirent *de;
             while ((de = readdir(dp)) != nullptr) {
-                if (de->d_name[0] == '.' || !has_axon_ext(de->d_name)) {
+                if (de->d_name[0] == '.' || loader_stem_len(de->d_name) == 0) {
                     continue;
                 }
                 char *dup = arena_strndup(g->arena, de->d_name, strlen(de->d_name));
@@ -259,7 +261,7 @@ static module_id_t resolve_and_load_import(module_graph_t *g, const axon_module_
             closedir(dp);
             if (names.len == 0) {
                 mod_report_at_node(g, imp_file->path, &imp_file->ast, imp_node,
-                               "module directory '%s' contains no .axon files", cand_dir);
+                               "module directory '%s' contains no .xo files", cand_dir);
                 return MODULE_NONE;
             }
             qsort(names.items, names.len, sizeof names.items[0], mod_cmp_cstr_ptr);

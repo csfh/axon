@@ -256,7 +256,7 @@ static bool has_text(arena_t *arena, const char *path, str_t text) {
 }
 
 /*
- * A file with the text of a module of the standard library, such as `std/str.axon`, which is a
+ * A file with the text of a module of the standard library, such as `std/str.xo`, which is a
  * part of `xo` itself. That of an open folder if it is the same, or else a copy in the cache
  * folder. NULL if there can be none.
  */
@@ -660,7 +660,7 @@ static void on_initialized(server_t *s) {
         "{\"jsonrpc\":\"2.0\",\"id\":\"watch\",\"method\":\"client/registerCapability\","
         "\"params\":{\"registrations\":[{\"id\":\"watch\","
         "\"method\":\"workspace/didChangeWatchedFiles\","
-        "\"registerOptions\":{\"watchers\":[{\"globPattern\":\"**/*.axon\"}]}}]}}";
+        "\"registerOptions\":{\"watchers\":[{\"globPattern\":\"**/*.xo\"}]}}]}}";
     if (s->can_watch) {
         send(s, watch, strlen(watch));
     }

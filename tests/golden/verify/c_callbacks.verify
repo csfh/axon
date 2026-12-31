@@ -1,14 +1,14 @@
 ok      main: 1 obligation
 FAIL    calls([i64])
-  c_callbacks.axon:18: index out of bounds
+  c_callbacks.xo:18: index out of bounds
     counterexample: <values>
-  c_callbacks.axon:20: index is in bounds: cannot be proven; it depends on what a function that C called changed
-  c_callbacks.axon:18: postcondition of 'calls': ^ . == 1, at c_callbacks.axon:20: cannot be proven; it depends on what a function that C called changed
+  c_callbacks.xo:20: index is in bounds: cannot be proven; it depends on what a function that C called changed
+  c_callbacks.xo:18: postcondition of 'calls': ^ . == 1, at c_callbacks.xo:20: cannot be proven; it depends on what a function that C called changed
 FAIL    look([i64])
-  c_callbacks.axon:11: index out of bounds
+  c_callbacks.xo:11: index out of bounds
     counterexample: <values>
-  c_callbacks.axon:12: a function for C: what C calls it with cannot be checked
-  c_callbacks.axon:13: index is in bounds: cannot be proven; it depends on what a function that C called changed
-  c_callbacks.axon:10: postcondition of 'look': ^ . == 2, at c_callbacks.axon:14: cannot be proven; it depends on what a function that C called changed
+  c_callbacks.xo:12: a function for C: what C calls it with cannot be checked
+  c_callbacks.xo:13: index is in bounds: cannot be proven; it depends on what a function that C called changed
+  c_callbacks.xo:10: postcondition of 'look': ^ . == 2, at c_callbacks.xo:14: cannot be proven; it depends on what a function that C called changed
 ok      grow(i32, void *): 1 obligation
 2 ok, 2 failed, 0 unknown

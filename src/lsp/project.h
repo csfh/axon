@@ -2,7 +2,7 @@
  * lsp/project.h - Which source files of a folder import which.
  *
  * A file that others import has its types from their calls, so `xo lsp` checks the programs that
- * use it. These are found by reading the imports of all `.axon` files around it.
+ * use it. These are found by reading the imports of all `.xo` files around it.
  */
 
 #ifndef AXON_LSP_PROJECT_H

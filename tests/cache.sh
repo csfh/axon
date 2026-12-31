@@ -38,7 +38,7 @@ h="$tmp_root/home"
 for from in "XDG_CACHE_HOME=$h/x HOME=$h" "XDG_CACHE_HOME= HOME=$h"; do
     case $from in *"/x "*) want=$h/x/axon ;; *) want=$h/.cache/axon ;; esac
     # shellcheck disable=SC2086 # two settings
-    if env -u AXON_CACHE_DIR $from "$BIN" run examples/fib.axon >"$tmp_out" 2>"$tmp_err" &&
+    if env -u AXON_CACHE_DIR $from "$BIN" run examples/fib.xo >"$tmp_out" 2>"$tmp_err" &&
         [ -d "$want/v24/fn" ]; then
         pass "cache_folder ${want#"$h"/}"
     else
@@ -49,7 +49,7 @@ done
 # 1. Cold run populates one .o per reachable function; warm run, bench, and build are full hits.
 c1="$tmp_root/c1"
 mkdir -p "$c1"
-AXON_CACHE_DIR="$c1" "$BIN" run -p --json examples/fib.axon >"$tmp_out" 2>"$tmp_err"
+AXON_CACHE_DIR="$c1" "$BIN" run -p --json examples/fib.xo >"$tmp_out" 2>"$tmp_err"
 rc=$?
 n_objs=$(find "$c1" -path '*/v24/fn/*' -name '*.o' | wc -l | tr -d ' ')
 if [ "$rc" -eq 0 ] && [ "$(cat "$tmp_out")" = "55" ] && [ "$n_objs" -ge 2 ] &&
@@ -62,7 +62,7 @@ else
 fi
 
 snap1=$(snapshot_cache "$c1")
-AXON_CACHE_DIR="$c1" "$BIN" run -p --json examples/fib.axon >"$tmp_out" 2>"$tmp_err"
+AXON_CACHE_DIR="$c1" "$BIN" run -p --json examples/fib.xo >"$tmp_out" 2>"$tmp_err"
 snap2=$(snapshot_cache "$c1")
 if [ "$snap1" = "$snap2" ] && grep -q '"cache_hit":true' "$tmp_err" &&
     grep -q "\"cache_hits\":$n_objs,\"cache_misses\":0" "$tmp_err"; then
@@ -71,7 +71,7 @@ else
     fail "cache_warm_run_hit_preserves_inode_mtime: err=$(cat "$tmp_err")"
 fi
 
-AXON_CACHE_DIR="$c1" "$BIN" bench -n 5 --json examples/fib.axon >"$tmp_out" 2>"$tmp_err"
+AXON_CACHE_DIR="$c1" "$BIN" bench -n 5 --json examples/fib.xo >"$tmp_out" 2>"$tmp_err"
 if grep -q '"cache_hit":true' "$tmp_out" && [ "$snap1" = "$(snapshot_cache "$c1")" ]; then
     pass cache_run_reused_by_bench
 else
@@ -79,7 +79,7 @@ else
 fi
 
 fib_bin="$tmp_root/fib_bin"
-AXON_CACHE_DIR="$c1" "$BIN" build -p --json -o "$fib_bin" examples/fib.axon >"$tmp_out" 2>"$tmp_err"
+AXON_CACHE_DIR="$c1" "$BIN" build -p --json -o "$fib_bin" examples/fib.xo >"$tmp_out" 2>"$tmp_err"
 if [ -x "$fib_bin" ] && [ "$("$fib_bin")" = "55" ] &&
     grep -q '"cache_hit":true' "$tmp_err" && [ "$snap1" = "$(snapshot_cache "$c1")" ]; then
     pass cache_run_reused_by_build
@@ -90,9 +90,9 @@ fi
 # 2. Reverse direction: objects produced by `xo build` are reused by `xo run`.
 c2="$tmp_root/c2"
 mkdir -p "$c2"
-AXON_CACHE_DIR="$c2" "$BIN" build -p --json -o "$fib_bin" examples/fib.axon >"$tmp_out" 2>"$tmp_err"
+AXON_CACHE_DIR="$c2" "$BIN" build -p --json -o "$fib_bin" examples/fib.xo >"$tmp_out" 2>"$tmp_err"
 snap_b=$(snapshot_cache "$c2")
-AXON_CACHE_DIR="$c2" "$BIN" run -p --json examples/fib.axon >"$tmp_out" 2>"$tmp_err"
+AXON_CACHE_DIR="$c2" "$BIN" run -p --json examples/fib.xo >"$tmp_out" 2>"$tmp_err"
 if [ "$(cat "$tmp_out")" = "55" ] && grep -q '"cache_hit":true' "$tmp_err" &&
     [ "$snap_b" = "$(snapshot_cache "$c2")" ]; then
     pass cache_build_reused_by_run
@@ -105,7 +105,7 @@ fi
 c3="$tmp_root/c3"
 s3="$tmp_root/s3"
 mkdir -p "$c3" "$s3"
-cat <<'EOF' >"$s3/prog.axon"
+cat <<'EOF' >"$s3/prog.xo"
 / std/io
 $ untouched = (x) {
   ? x > 0 {
@@ -121,8 +121,8 @@ $ edited = (x) {
 }
 io.print(untouched(5) + edited(5))
 EOF
-AXON_CACHE_DIR="$c3" "$BIN" hash "$s3/prog.axon" >"$tmp_root/h1.txt" 2>"$tmp_err"
-AXON_CACHE_DIR="$c3" "$BIN" run -p --json "$s3/prog.axon" >"$tmp_out" 2>"$tmp_err"
+AXON_CACHE_DIR="$c3" "$BIN" hash "$s3/prog.xo" >"$tmp_root/h1.txt" 2>"$tmp_err"
+AXON_CACHE_DIR="$c3" "$BIN" run -p --json "$s3/prog.xo" >"$tmp_out" 2>"$tmp_err"
 h_untouched_1=$(awk '$3=="untouched"{print $4}' "$tmp_root/h1.txt")
 h_edited_1=$(awk '$3=="edited"{print $4}' "$tmp_root/h1.txt")
 h_main_1=$(awk '$3=="<main>"{print $4}' "$tmp_root/h1.txt")
@@ -131,13 +131,13 @@ untouched_stamp=$(file_stamp "$untouched_obj")
 
 # Make sure mtime would advance if rewritten.
 sleep 1
-sed -i 's/x + 1$/x + 2/' "$s3/prog.axon"
-AXON_CACHE_DIR="$c3" "$BIN" hash "$s3/prog.axon" >"$tmp_root/h2.txt" 2>"$tmp_err"
+sed -i 's/x + 1$/x + 2/' "$s3/prog.xo"
+AXON_CACHE_DIR="$c3" "$BIN" hash "$s3/prog.xo" >"$tmp_root/h2.txt" 2>"$tmp_err"
 h_untouched_2=$(awk '$3=="untouched"{print $4}' "$tmp_root/h2.txt")
 h_edited_2=$(awk '$3=="edited"{print $4}' "$tmp_root/h2.txt")
 h_main_2=$(awk '$3=="<main>"{print $4}' "$tmp_root/h2.txt")
 
-AXON_CACHE_DIR="$c3" "$BIN" run -p --json "$s3/prog.axon" >"$tmp_out" 2>"$tmp_err"
+AXON_CACHE_DIR="$c3" "$BIN" run -p --json "$s3/prog.xo" >"$tmp_out" 2>"$tmp_err"
 if [ "$(cat "$tmp_out")" = "22" ] &&
     [ "$h_untouched_1" = "$h_untouched_2" ] &&
     [ "$h_edited_1" != "$h_edited_2" ] &&
@@ -152,7 +152,7 @@ fi
 # 4. Renaming functions/locals and moving the file keep all hits.
 mv_dir="$tmp_root/moved"
 mkdir -p "$mv_dir"
-cat <<'EOF' >"$mv_dir/different_name.axon"
+cat <<'EOF' >"$mv_dir/different_name.xo"
 ; comment
 / std/io
 $ keep_me = (a) {
@@ -169,7 +169,7 @@ $ changed = (b) {
 }
 io.print(keep_me(5) + changed(5))
 EOF
-AXON_CACHE_DIR="$c3" "$BIN" run -p --json "$mv_dir/different_name.axon" >"$tmp_out" 2>"$tmp_err"
+AXON_CACHE_DIR="$c3" "$BIN" run -p --json "$mv_dir/different_name.xo" >"$tmp_out" 2>"$tmp_err"
 if [ "$(cat "$tmp_out")" = "22" ] && grep -q '"cache_hit":true' "$tmp_err"; then
     pass cache_rename_and_move_all_hits
 else
@@ -179,13 +179,13 @@ fi
 # 5. Corrupt or truncated .o falls back to miss, succeeds, and rewrites cleanly.
 corrupt_obj=$(find "$c3" -name '*.o' | head -n 1)
 printf 'corrupt' >"$corrupt_obj"
-AXON_CACHE_DIR="$c3" "$BIN" run -p --json "$mv_dir/different_name.axon" >"$tmp_out" 2>"$tmp_err"
+AXON_CACHE_DIR="$c3" "$BIN" run -p --json "$mv_dir/different_name.xo" >"$tmp_out" 2>"$tmp_err"
 if [ "$(cat "$tmp_out")" = "22" ] && grep -q '"cache_misses":1' "$tmp_err"; then
     pass cache_corrupt_obj_recovers
 else
     fail "cache_corrupt_obj_recovers: err=$(cat "$tmp_err")"
 fi
-AXON_CACHE_DIR="$c3" "$BIN" run -p --json "$mv_dir/different_name.axon" >"$tmp_out" 2>"$tmp_err"
+AXON_CACHE_DIR="$c3" "$BIN" run -p --json "$mv_dir/different_name.xo" >"$tmp_out" 2>"$tmp_err"
 if [ "$(cat "$tmp_out")" = "22" ] && grep -q '"cache_hit":true' "$tmp_err"; then
     pass cache_corrupt_obj_rewritten
 else
@@ -196,10 +196,10 @@ fi
 ro_parent="$tmp_root/ro_parent"
 mkdir -p "$ro_parent"
 chmod 555 "$ro_parent"
-AXON_CACHE_DIR="$ro_parent/sub" "$BIN" run examples/fib.axon >"$tmp_out" 2>"$tmp_err"
+AXON_CACHE_DIR="$ro_parent/sub" "$BIN" run examples/fib.xo >"$tmp_out" 2>"$tmp_err"
 rc_run=$?
 ro_bin="$tmp_root/ro_fib"
-AXON_CACHE_DIR="$ro_parent/sub" "$BIN" build -o "$ro_bin" examples/fib.axon >"$tmp_out" 2>"$tmp_err"
+AXON_CACHE_DIR="$ro_parent/sub" "$BIN" build -o "$ro_bin" examples/fib.xo >"$tmp_out" 2>"$tmp_err"
 rc_build=$?
 chmod 755 "$ro_parent"
 if [ "$rc_run" -eq 0 ] && [ "$rc_build" -eq 0 ] && [ "$("$ro_bin")" = "55" ]; then
@@ -211,8 +211,8 @@ fi
 # 7. --no-cache and AXON_NO_CACHE=1 neither read nor write the cache.
 c4="$tmp_root/c4"
 mkdir -p "$c4"
-AXON_CACHE_DIR="$c4" "$BIN" run --no-cache examples/fib.axon >"$tmp_out" 2>"$tmp_err"
-AXON_CACHE_DIR="$c4" AXON_NO_CACHE=1 "$BIN" run examples/fib.axon >"$tmp_out" 2>"$tmp_err"
+AXON_CACHE_DIR="$c4" "$BIN" run --no-cache examples/fib.xo >"$tmp_out" 2>"$tmp_err"
+AXON_CACHE_DIR="$c4" AXON_NO_CACHE=1 "$BIN" run examples/fib.xo >"$tmp_out" 2>"$tmp_err"
 if [ "$(find "$c4" -name '*.o' | wc -l | tr -d ' ')" = "0" ]; then
     pass cache_bypass_writes_nothing
 else
@@ -220,7 +220,7 @@ else
 fi
 
 # 8. `xo hash` format and error exit codes.
-"$BIN" hash examples/fib.axon >"$tmp_out" 2>"$tmp_err"
+"$BIN" hash examples/fib.xo >"$tmp_out" 2>"$tmp_err"
 rc=$?
 if [ "$rc" -eq 0 ] && grep -Eq '^fn 0 <main> [0-9a-f]{64}$' "$tmp_out"; then
     pass hash_cmd_format
@@ -229,7 +229,7 @@ else
 fi
 "$BIN" hash >"$tmp_out" 2>"$tmp_err"
 rc_noarg=$?
-"$BIN" hash "$tmp_root/missing.axon" >"$tmp_out" 2>"$tmp_err"
+"$BIN" hash "$tmp_root/missing.xo" >"$tmp_out" 2>"$tmp_err"
 rc_missing=$?
 if [ "$rc_noarg" -eq 2 ] && [ "$rc_missing" -eq 1 ]; then
     pass hash_cmd_errors
@@ -258,13 +258,13 @@ fi
 # 10. Cold, warm, and --no-cache produce identical stdout, stderr, and exit codes.
 c5="$tmp_root/c5"
 mkdir -p "$c5"
-cat <<'EOF' >"$tmp_root/exit_interp.axon"
+cat <<'EOF' >"$tmp_root/exit_interp.xo"
 / std/io
 $ xs = [10, 20, 30]
 io.print("len={xs.len} first={xs[0]}")
 ^ 7
 EOF
-for prog in examples/fib.axon examples/sieve.axon examples/quicksort.axon examples/gradebook.axon "$tmp_root/exit_interp.axon"; do
+for prog in examples/fib.xo examples/sieve.xo examples/quicksort.xo examples/gradebook.xo "$tmp_root/exit_interp.xo"; do
     AXON_CACHE_DIR="$c5" "$BIN" run "$prog" >"$tmp_root/o_cold" 2>"$tmp_root/e_cold"
     rc_cold=$?
     AXON_CACHE_DIR="$c5" "$BIN" run "$prog" >"$tmp_root/o_warm" 2>"$tmp_root/e_warm"
@@ -276,9 +276,9 @@ for prog in examples/fib.axon examples/sieve.axon examples/quicksort.axon exampl
         diff -u "$tmp_root/o_cold" "$tmp_root/o_noc" &&
         diff -u "$tmp_root/e_cold" "$tmp_root/e_warm" &&
         diff -u "$tmp_root/e_cold" "$tmp_root/e_noc"; then
-        pass "cache_equiv_$(basename "$prog" .axon)"
+        pass "cache_equiv_$(basename "$prog" .xo)"
     else
-        fail "cache_equiv_$(basename "$prog" .axon): rc=$rc_cold/$rc_warm/$rc_noc"
+        fail "cache_equiv_$(basename "$prog" .xo): rc=$rc_cold/$rc_warm/$rc_noc"
     fi
 done
 
@@ -286,7 +286,7 @@ done
 c6="$tmp_root/c6"
 md="$tmp_root/md"
 mkdir -p "$c6" "$md"
-cat <<'EOF' >"$md/lib.axon"
+cat <<'EOF' >"$md/lib.xo"
 $ keep = (x) {
   ? x > 0 {
     ^ x + 5
@@ -301,21 +301,21 @@ $ change = (x) {
 }
 \ keep, change
 EOF
-cat <<'EOF' >"$md/app.axon"
+cat <<'EOF' >"$md/app.xo"
 / std/io
 / ./lib
 io.print(lib.keep(3) + lib.change(3))
 EOF
-AXON_CACHE_DIR="$c6" "$BIN" hash "$md/app.axon" >"$tmp_root/mh1.txt"
-AXON_CACHE_DIR="$c6" "$BIN" run -p --json "$md/app.axon" >"$tmp_out" 2>"$tmp_err"
+AXON_CACHE_DIR="$c6" "$BIN" hash "$md/app.xo" >"$tmp_root/mh1.txt"
+AXON_CACHE_DIR="$c6" "$BIN" run -p --json "$md/app.xo" >"$tmp_out" 2>"$tmp_err"
 mk_1=$(awk '$3=="keep"{print $4}' "$tmp_root/mh1.txt")
 mc_1=$(awk '$3=="change"{print $4}' "$tmp_root/mh1.txt")
 sleep 1
-sed -i 's/x + 1/x + 9/' "$md/lib.axon"
-AXON_CACHE_DIR="$c6" "$BIN" hash "$md/app.axon" >"$tmp_root/mh2.txt"
+sed -i 's/x + 1/x + 9/' "$md/lib.xo"
+AXON_CACHE_DIR="$c6" "$BIN" hash "$md/app.xo" >"$tmp_root/mh2.txt"
 mk_2=$(awk '$3=="keep"{print $4}' "$tmp_root/mh2.txt")
 mc_2=$(awk '$3=="change"{print $4}' "$tmp_root/mh2.txt")
-AXON_CACHE_DIR="$c6" "$BIN" run -p --json "$md/app.axon" >"$tmp_out" 2>"$tmp_err"
+AXON_CACHE_DIR="$c6" "$BIN" run -p --json "$md/app.xo" >"$tmp_out" 2>"$tmp_err"
 if [ "$(cat "$tmp_out")" = "20" ] && [ "$mk_1" = "$mk_2" ] && [ "$mc_1" != "$mc_2" ] &&
     grep -Eq '"cache_hits":[1-9][0-9]*,"cache_misses":2' "$tmp_err"; then
     pass cache_module_per_fn_invalidation

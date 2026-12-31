@@ -5,23 +5,23 @@ binary files, and what `.gitignore`, `.ignore`, and `.rgignore` name. Flags,
 output, and exit codes follow ripgrep 16; `rg --help` lists the flags.
 
 ```sh
-xo build examples/ripgrep/main.axon -o rg
+xo build examples/ripgrep/main.xo -o rg
 ./rg -n 'fn \w+' src
 
-xo run examples/ripgrep/main.axon -- -n 'fn \w+' src
+xo run examples/ripgrep/main.xo -- -n 'fn \w+' src
 ```
 
 | Module | Does |
 | --- | --- |
-| `main.axon` | runs a search from arguments to exit status |
-| `options.axon` | the command line; the help text is the table of flags |
-| `pattern.axon` | makes one regex of the patterns and the flags about them |
-| `walk.axon`, `glob.axon`, `types.axon` | the directory walk, ignore rules, and file types |
-| `crew.axon` | searches files, and parts of large ones, in tasks, and writes what they give in order |
-| `input.axon` | reads files: compressed, through `--pre`, or in other encodings |
-| `search.axon` | finds what matches in one file, or in a part of it |
-| `print.axon`, `json.axon`, `color.axon` | output formats, colors, and links |
-| `util.axon` | small helpers |
+| `main.xo` | runs a search from arguments to exit status |
+| `options.xo` | the command line; the help text is the table of flags |
+| `pattern.xo` | makes one regex of the patterns and the flags about them |
+| `walk.xo`, `glob.xo`, `types.xo` | the directory walk, ignore rules, and file types |
+| `crew.xo` | searches files, and parts of large ones, in tasks, and writes what they give in order |
+| `input.xo` | reads files: compressed, through `--pre`, or in other encodings |
+| `search.xo` | finds what matches in one file, or in a part of it |
+| `print.xo`, `json.xo`, `color.xo` | output formats, colors, and links |
+| `util.xo` | small helpers |
 
 Matching is `std/regex`, a regex engine in C (`runtime/regex/`) for the syntax of
 Perl: byte-set prefilters with AVX2, a lazy DFA to find matches, and a

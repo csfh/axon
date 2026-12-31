@@ -45,7 +45,7 @@ static void test_llvmgen_rejects_errors(void) {
 
     ir_module_t ir = ir_lower(arena, &check);
     CHECK(!ir.ok);
-    llvmgen_result_t gen = llvmgen_emit(arena, &ir, "bad.axon");
+    llvmgen_result_t gen = llvmgen_emit(arena, &ir, "bad.xo");
     CHECK(!gen.ok);
     CHECK(gen.mod == NULL);
     CHECK(gen.ctx == NULL);

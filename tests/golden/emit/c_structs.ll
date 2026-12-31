@@ -1,5 +1,5 @@
-; ModuleID = 'tests/golden/emit/c_structs.axon'
-source_filename = "tests/golden/emit/c_structs.axon"
+; ModuleID = 'tests/golden/emit/c_structs.xo'
+source_filename = "tests/golden/emit/c_structs.xo"
 
 %axon.shape.2 = type { [8 x i64] }
 %axon.shape.0 = type { float, float }

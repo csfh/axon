@@ -1,1 +1,1 @@
-axon runtime: contract_field.axon:5: invariant of shape 'Box' failed: ? .count == .items.len
+axon runtime: contract_field.xo:5: invariant of shape 'Box' failed: ? .count == .items.len

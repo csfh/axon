@@ -1,3 +1,3 @@
-tests/golden/check/captures_tasks_called.axon:4:3: error: a task cannot change 'count', because others may use it at the same time; keep it in sync.from(..)
-tests/golden/check/captures_tasks_called.axon:7:3: note: in up, called here
-tests/golden/check/captures_tasks_called.axon:6:1: note: in a task, started here
+tests/golden/check/captures_tasks_called.xo:4:3: error: a task cannot change 'count', because others may use it at the same time; keep it in sync.from(..)
+tests/golden/check/captures_tasks_called.xo:7:3: note: in up, called here
+tests/golden/check/captures_tasks_called.xo:6:1: note: in a task, started here

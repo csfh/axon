@@ -1133,7 +1133,7 @@ bool textmate_emit(arena_t *arena, FILE *out) {
 
     w_key(&w, "fileTypes");
     w_arr_begin(&w);
-    w_arr_str(&w, "axon");
+    w_arr_str(&w, "xo");
     w_arr_end(&w);
 
     w_key(&w, "patterns");

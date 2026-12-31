@@ -35,7 +35,7 @@ static void run_case(void) {
     CHECK(ir_verify(&ir, &diags));
     axon_hotswap_stats_t st = {0};
     char err[256] = {0};
-    axon_hotswap_t *hs = axon_hotswap_create("mem.axon", STR("$ f = () {\n  ^ 1\n}\n^ f()\n"), false, &st, err, sizeof err);
+    axon_hotswap_t *hs = axon_hotswap_create("mem.xo", STR("$ f = () {\n  ^ 1\n}\n^ f()\n"), false, &st, err, sizeof err);
     REQUIRE(hs != nullptr);
     CHECK(axon_hotswap_reload(hs, STR("$ f = () {\n  ^ 2\n}\n^ f()\n"), &st));
     CHECK(st.gen == 1 && st.swapped == 1);
@@ -92,7 +92,7 @@ static void test_effects_reload(void) {
         "^ run(2) + run(0)\n";
     axon_hotswap_stats_t st = {0};
     char err[256] = {0};
-    axon_hotswap_t *hs = axon_hotswap_create("eff.axon", str_from_cstr(v1), false, &st, err,
+    axon_hotswap_t *hs = axon_hotswap_create("eff.xo", str_from_cstr(v1), false, &st, err,
                                              sizeof err);
     REQUIRE(hs != nullptr);
     CHECK(axon_hotswap_reload(hs, str_from_cstr(v2), &st));

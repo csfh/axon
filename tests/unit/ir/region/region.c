@@ -768,7 +768,7 @@ static void test_e2e_jit_and_aot_regions(void) {
         diag_array_t diags = {0};
         REQUIRE(ir_verify(&mod, &diags));
 
-        llvmgen_result_t gen = llvmgen_emit(arena, &mod, "region_e2e.axon");
+        llvmgen_result_t gen = llvmgen_emit(arena, &mod, "region_e2e.xo");
         REQUIRE(gen.ok);
         FILE *tmp = tmpfile();
         REQUIRE(tmp != nullptr);
@@ -794,7 +794,7 @@ static void test_e2e_jit_and_aot_regions(void) {
         diag_array_t diags = {0};
         REQUIRE(ir_verify(&mod, &diags));
 
-        llvmgen_result_t gen = llvmgen_emit(arena, &mod, "region_e2e.axon");
+        llvmgen_result_t gen = llvmgen_emit(arena, &mod, "region_e2e.xo");
         REQUIRE(gen.ok);
 
         char obj_path[] = "/tmp/axon_region_e2e_XXXXXX.o";

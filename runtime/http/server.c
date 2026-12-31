@@ -99,7 +99,7 @@ typedef struct conn_t {
     http_text_t body;
 } conn_t;
 
-/* Ends of the parts of a request, for std/http.axon. */
+/* Ends of the parts of a request, for std/http.xo. */
 enum { PART_BODY, PART_METHOD, PART_PATH, PART_QUERY, PART_HEADERS, PARTS };
 
 typedef struct asked_t {

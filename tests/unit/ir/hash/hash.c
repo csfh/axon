@@ -115,8 +115,8 @@ static void test_invariance(void) {
         "^ answer\n";
 
     hashed_prog_t a = {0}, b = {0};
-    REQUIRE(compile_and_hash(arena, "dir1/a.axon", src_a, &salt, &a));
-    REQUIRE(compile_and_hash(arena, "other/deep/b.axon", src_b, &salt, &b));
+    REQUIRE(compile_and_hash(arena, "dir1/a.xo", src_a, &salt, &a));
+    REQUIRE(compile_and_hash(arena, "other/deep/b.xo", src_b, &salt, &b));
 
     uint32_t fa = find_fn(&a.ir, "add_one");
     uint32_t fb = find_fn(&b.ir, "bump");
@@ -139,7 +139,7 @@ static void test_invariance(void) {
         "}\n"
         "^ answer\n";
     hashed_prog_t c = {0};
-    REQUIRE(compile_and_hash(arena, "c.axon", src_c, &salt, &c));
+    REQUIRE(compile_and_hash(arena, "c.xo", src_c, &salt, &c));
     uint32_t fc = find_fn(&c.ir, "bump");
     REQUIRE(fc != UINT32_MAX);
     CHECK(hash_eq(b.hashes[fb], c.hashes[fc]));
@@ -156,7 +156,7 @@ static void test_invariance(void) {
         "}\n"
         "^ bump(41) + unrelated(1)\n";
     hashed_prog_t d = {0};
-    REQUIRE(compile_and_hash(arena, "d.axon", src_d, &salt, &d));
+    REQUIRE(compile_and_hash(arena, "d.xo", src_d, &salt, &d));
     uint32_t fd = find_fn(&d.ir, "bump");
     uint32_t ud = find_fn(&d.ir, "unrelated");
     REQUIRE(fd != UINT32_MAX && ud != UINT32_MAX);
@@ -202,11 +202,11 @@ static void test_sensitivity(void) {
         "^ helper(<i32> 10)\n";
 
     hashed_prog_t pb = {0}, pl = {0}, po = {0}, pc = {0}, ps = {0};
-    REQUIRE(compile_and_hash(arena, "b.axon", base, &salt, &pb));
-    REQUIRE(compile_and_hash(arena, "l.axon", lit, &salt, &pl));
-    REQUIRE(compile_and_hash(arena, "o.axon", op, &salt, &po));
-    REQUIRE(compile_and_hash(arena, "c.axon", ctrl, &salt, &pc));
-    REQUIRE(compile_and_hash(arena, "s.axon", spec, &salt, &ps));
+    REQUIRE(compile_and_hash(arena, "b.xo", base, &salt, &pb));
+    REQUIRE(compile_and_hash(arena, "l.xo", lit, &salt, &pl));
+    REQUIRE(compile_and_hash(arena, "o.xo", op, &salt, &po));
+    REQUIRE(compile_and_hash(arena, "c.xo", ctrl, &salt, &pc));
+    REQUIRE(compile_and_hash(arena, "s.xo", spec, &salt, &ps));
 
     uint32_t hb = find_fn(&pb.ir, "helper");
     uint32_t hl = find_fn(&pl.ir, "helper");
@@ -228,8 +228,8 @@ static void test_sensitivity(void) {
     const char *sh1 = "% pt {\n  ~ x = 1\n}\n$ f = (p) {\n  ^ p.x\n}\n^ f(pt{})\n";
     const char *sh2 = "% pt {\n  ~ y = 1\n}\n$ f = (p) {\n  ^ p.y\n}\n^ f(pt{})\n";
     hashed_prog_t psh1 = {0}, psh2 = {0};
-    REQUIRE(compile_and_hash(arena, "s1.axon", sh1, &salt, &psh1));
-    REQUIRE(compile_and_hash(arena, "s2.axon", sh2, &salt, &psh2));
+    REQUIRE(compile_and_hash(arena, "s1.xo", sh1, &salt, &psh1));
+    REQUIRE(compile_and_hash(arena, "s2.xo", sh2, &salt, &psh2));
     CHECK(!hash_eq(psh1.hashes[find_fn(&psh1.ir, "f")], psh2.hashes[find_fn(&psh2.ir, "f")]));
     CHECK(!hash_eq(psh1.hashes[0], psh2.hashes[0]));
 
@@ -237,8 +237,8 @@ static void test_sensitivity(void) {
     const char *st1 = "^ 'abc'\n";
     const char *st2 = "^ 'abd'\n";
     hashed_prog_t pst1 = {0}, pst2 = {0};
-    REQUIRE(compile_and_hash(arena, "st1.axon", st1, &salt, &pst1));
-    REQUIRE(compile_and_hash(arena, "st2.axon", st2, &salt, &pst2));
+    REQUIRE(compile_and_hash(arena, "st1.xo", st1, &salt, &pst1));
+    REQUIRE(compile_and_hash(arena, "st2.xo", st2, &salt, &pst2));
     CHECK(!hash_eq(pst1.hashes[0], pst2.hashes[0]));
 
     /* Salt change sensitivity. */
@@ -259,7 +259,7 @@ static void test_float_bit_sensitivity(void) {
     ir_hash_salt_t salt = default_salt();
 
     hashed_prog_t p = {0};
-    REQUIRE(compile_and_hash(arena, "f.axon", "^ 0.0\n", &salt, &p));
+    REQUIRE(compile_and_hash(arena, "f.xo", "^ 0.0\n", &salt, &p));
 
     /* Find IR_CONST_FLOAT in <main> and compare +0.0 vs -0.0 and distinct NaN payloads. */
     ir_fn_t *fn = &p.ir.fns.items[0];
@@ -311,8 +311,8 @@ static void test_recursion_and_scc(void) {
         "}\n"
         "^ fact(5)\n";
     hashed_prog_t f1 = {0}, f2 = {0};
-    REQUIRE(compile_and_hash(arena, "f1.axon", fact_src, &salt, &f1));
-    REQUIRE(compile_and_hash(arena, "f2.axon", fact_src, &salt, &f2));
+    REQUIRE(compile_and_hash(arena, "f1.xo", fact_src, &salt, &f1));
+    REQUIRE(compile_and_hash(arena, "f2.xo", fact_src, &salt, &f2));
     CHECK(hash_eq(f1.hashes[find_fn(&f1.ir, "fact")], f2.hashes[find_fn(&f2.ir, "fact")]));
 
     /* Mutual recursion: swapping order keeps each function's exact hash. */
@@ -353,8 +353,8 @@ static void test_recursion_and_scc(void) {
         "^ is_even(6)\n";
 
     hashed_prog_t ab = {0}, ba = {0};
-    REQUIRE(compile_and_hash(arena, "ab.axon", mut_ab, &salt, &ab));
-    REQUIRE(compile_and_hash(arena, "ba.axon", mut_ba, &salt, &ba));
+    REQUIRE(compile_and_hash(arena, "ab.xo", mut_ab, &salt, &ab));
+    REQUIRE(compile_and_hash(arena, "ba.xo", mut_ba, &salt, &ba));
     uint32_t ab_e = find_fn(&ab.ir, "is_even");
     uint32_t ab_o = find_fn(&ab.ir, "is_odd");
     uint32_t ba_e = find_fn(&ba.ir, "is_even");
@@ -384,7 +384,7 @@ static void test_recursion_and_scc(void) {
         "}\n"
         "^ is_even(6)\n";
     hashed_prog_t eo = {0};
-    REQUIRE(compile_and_hash(arena, "eo.axon", mut_edit_odd, &salt, &eo));
+    REQUIRE(compile_and_hash(arena, "eo.xo", mut_edit_odd, &salt, &eo));
     CHECK(!hash_eq(ab.hashes[ab_e], eo.hashes[find_fn(&eo.ir, "is_even")]));
     CHECK(!hash_eq(ab.hashes[ab_o], eo.hashes[find_fn(&eo.ir, "is_odd")]));
     CHECK(!hash_eq(ab.hashes[0], eo.hashes[0]));
@@ -411,7 +411,7 @@ static void test_recursion_and_scc(void) {
         "}\n"
         "^ is_even(6)\n";
     hashed_prog_t ee = {0};
-    REQUIRE(compile_and_hash(arena, "ee.axon", mut_edit_ext, &salt, &ee));
+    REQUIRE(compile_and_hash(arena, "ee.xo", mut_edit_ext, &salt, &ee));
     CHECK(!hash_eq(ab.hashes[ab_e], ee.hashes[find_fn(&ee.ir, "is_even")]));
     CHECK(!hash_eq(ab.hashes[ab_o], ee.hashes[find_fn(&ee.ir, "is_odd")]));
     CHECK(!hash_eq(ab.hashes[0], ee.hashes[0]));
@@ -430,7 +430,7 @@ static void test_unreachable_fn_hashed(void) {
         "}\n"
         "^ used(3)\n";
     hashed_prog_t p = {0};
-    REQUIRE(compile_and_hash(arena, "u.axon", src, &salt, &p));
+    REQUIRE(compile_and_hash(arena, "u.xo", src, &salt, &p));
     uint32_t used_id = find_fn(&p.ir, "used");
     REQUIRE(used_id != UINT32_MAX);
     uint8_t orig_main[AXON_BLAKE3_OUT_LEN];
@@ -471,8 +471,8 @@ static void test_closure_and_fn_ref_hashing(void) {
         "$ ops = [inc]\n"
         "^ ops[0](5)\n";
     hashed_prog_t pa = {0}, pb = {0};
-    REQUIRE(compile_and_hash(arena, "ra.axon", ref_a, &salt, &pa));
-    REQUIRE(compile_and_hash(arena, "rb.axon", ref_b, &salt, &pb));
+    REQUIRE(compile_and_hash(arena, "ra.xo", ref_a, &salt, &pa));
+    REQUIRE(compile_and_hash(arena, "rb.xo", ref_b, &salt, &pb));
     CHECK(!hash_eq(pa.hashes[0], pb.hashes[0]));
 
     /* Changing a capturing closure target (IR_CLOSURE_NEW) invalidates the creator hash. */
@@ -493,8 +493,8 @@ static void test_closure_and_fn_ref_hashing(void) {
         "$ f = mk(5)\n"
         "^ f(3)\n";
     hashed_prog_t ca = {0}, cb = {0};
-    REQUIRE(compile_and_hash(arena, "ca.axon", cl_a, &salt, &ca));
-    REQUIRE(compile_and_hash(arena, "cb.axon", cl_b, &salt, &cb));
+    REQUIRE(compile_and_hash(arena, "ca.xo", cl_a, &salt, &ca));
+    REQUIRE(compile_and_hash(arena, "cb.xo", cl_b, &salt, &cb));
     uint32_t mka = find_fn(&ca.ir, "mk");
     uint32_t mkb = find_fn(&cb.ir, "mk");
     REQUIRE(mka != UINT32_MAX && mkb != UINT32_MAX);
@@ -521,8 +521,8 @@ static void test_closure_and_fn_ref_hashing(void) {
         "})\n"
         "^ fs[0](3)\n";
     hashed_prog_t ka = {0}, kb = {0};
-    REQUIRE(compile_and_hash(arena, "ka.axon", as_a, &salt, &ka));
-    REQUIRE(compile_and_hash(arena, "kb.axon", as_b, &salt, &kb));
+    REQUIRE(compile_and_hash(arena, "ka.xo", as_a, &salt, &ka));
+    REQUIRE(compile_and_hash(arena, "kb.xo", as_b, &salt, &kb));
     uint32_t keep_a = find_fn(&ka.ir, "keep");
     uint32_t keep_b = find_fn(&kb.ir, "keep");
     REQUIRE(keep_a != UINT32_MAX && keep_b != UINT32_MAX);
@@ -541,9 +541,9 @@ static void test_result_and_union_hashing(void) {
     const char *r_b = "$ f = (x) {\n  ? x == 0 {\n    ! 'b'\n  }\n  ^ x\n}\n^ f(1)\n";
     const char *r_c = "$ f = (x) {\n  ? x == 0 {\n    ! 0\n  }\n  ^ x\n}\n^ f(1)\n";
     hashed_prog_t pa = {0}, pb = {0}, pc = {0};
-    REQUIRE(compile_and_hash(arena, "ra.axon", r_a, &salt, &pa));
-    REQUIRE(compile_and_hash(arena, "rb.axon", r_b, &salt, &pb));
-    REQUIRE(compile_and_hash(arena, "rc.axon", r_c, &salt, &pc));
+    REQUIRE(compile_and_hash(arena, "ra.xo", r_a, &salt, &pa));
+    REQUIRE(compile_and_hash(arena, "rb.xo", r_b, &salt, &pb));
+    REQUIRE(compile_and_hash(arena, "rc.xo", r_c, &salt, &pc));
     CHECK(!hash_eq(pa.hashes[find_fn(&pa.ir, "f")], pb.hashes[find_fn(&pb.ir, "f")]));
     CHECK(!hash_eq(pa.hashes[find_fn(&pa.ir, "f")], pc.hashes[find_fn(&pc.ir, "f")]));
 
@@ -561,8 +561,8 @@ static void test_result_and_union_hashing(void) {
         "$ area = (s) {\n  | s {\n    % b {\n      ^ .y\n    }\n    % a {\n      ^ .x\n    }\n  }\n}\n"
         "^ area(pick(|))\n";
     hashed_prog_t ua = {0}, ub = {0};
-    REQUIRE(compile_and_hash(arena, "ua.axon", u_ab, &salt, &ua));
-    REQUIRE(compile_and_hash(arena, "ub.axon", u_ba, &salt, &ub));
+    REQUIRE(compile_and_hash(arena, "ua.xo", u_ab, &salt, &ua));
+    REQUIRE(compile_and_hash(arena, "ub.xo", u_ba, &salt, &ub));
     CHECK(hash_eq(ua.hashes[find_fn(&ua.ir, "pick")], ub.hashes[find_fn(&ub.ir, "pick")]));
     CHECK(!hash_eq(ua.hashes[find_fn(&ua.ir, "area")], ub.hashes[find_fn(&ub.ir, "area")]));
 

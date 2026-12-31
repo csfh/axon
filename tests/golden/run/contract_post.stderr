@@ -1,1 +1,1 @@
-axon runtime: contract_post.axon:6: postcondition of 'tag' failed: ^ . != "tag 3"
+axon runtime: contract_post.xo:6: postcondition of 'tag' failed: ^ . != "tag 3"

@@ -1,12 +1,12 @@
 ok      main: 1 obligation
 ok      short(str): 1 obligation
 FAIL    shorter(str)
-  text_search.axon:40: postcondition of 'shorter' failed: ^ .len <= 2, at text_search.axon:42
+  text_search.xo:40: postcondition of 'shorter' failed: ^ .len <= 2, at text_search.xo:42
     counterexample: <values>
 ok      second(str): 1 obligation
 ok      last_but_one(str): 1 obligation
 FAIL    too_far(str)
-  text_search.axon:21: index out of bounds
+  text_search.xo:21: index out of bounds
     counterexample: <values>
 ok      domain_len(str): 1 obligation
 5 ok, 2 failed, 0 unknown

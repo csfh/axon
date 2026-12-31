@@ -13,8 +13,8 @@ static void test_division_truncates_and_is_guarded(void) {
     CHECK(fixture_count(s, "divisor is not zero") == 2);
     CHECK(fixture_count(s, "division does not overflow") == 2);
     REQUIRE(s->obligations.len == 4);
-    CHECK(strstr(s->obligations.items[0].broken, "t.axon:2: division by zero") != nullptr);
-    CHECK(strstr(s->obligations.items[1].broken, "t.axon:2: signed division overflow") != nullptr);
+    CHECK(strstr(s->obligations.items[0].broken, "t.xo:2: division by zero") != nullptr);
+    CHECK(strstr(s->obligations.items[1].broken, "t.xo:2: signed division overflow") != nullptr);
     CHECK(strcmp(s->obligations.items[1].goal,
                  "(not (and (= arg.a (- 9223372036854775808)) (= arg.b (- 1))))") == 0);
     const char *text = fixture_text(&f, s);

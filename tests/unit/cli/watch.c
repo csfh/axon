@@ -6,7 +6,7 @@
 #include "test.h"
 
 static void test_cmd_run_watch_missing_file_fails(void) {
-    CHECK(axon_cli_cmd_run_watch("/tmp/axon_definitely_missing_watch_file.axon", false) != 0);
+    CHECK(axon_cli_cmd_run_watch("/tmp/axon_definitely_missing_watch_file.xo", false) != 0);
 }
 
 int main(void) {

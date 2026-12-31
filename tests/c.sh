@@ -1,6 +1,6 @@
 #!/bin/sh
 # Tests of programs that call C libraries, where the library or its header is missing, or changes
-# between two runs. What the calls themselves do is in tests/golden/run/c_*.axon.
+# between two runs. What the calls themselves do is in tests/golden/run/c_*.xo.
 
 set -u
 
@@ -67,7 +67,7 @@ case $BIN in
 *) axon=$root/$BIN ;;
 esac
 if pkg-config --exists sqlite3 2>/dev/null; then
-    notes=$root/examples/c/notes.axon
+    notes=$root/examples/c/notes.xo
     if (cd "$tmp_dir" && "$axon" run "$notes" -- add "buy milk" && "$axon" run "$notes" -- add tea &&
         "$axon" run "$notes" -- done 2 && "$axon" run "$notes") >"$tmp_out" 2>"$tmp_err" &&
         [ "$(cat "$tmp_out")" = "[ ] 1 buy milk
@@ -80,7 +80,7 @@ else
     printf '  skip example_notes: no sqlite3\n'
 fi
 if pkg-config --exists sdl3 2>/dev/null; then
-    if "$BIN" check examples/c/game.axon >"$tmp_out" 2>"$tmp_err"; then
+    if "$BIN" check examples/c/game.xo >"$tmp_out" 2>"$tmp_err"; then
         pass example_game
     else
         fail example_game
@@ -92,7 +92,7 @@ fi
 lib="$tmp_dir/lib"
 mkdir "$lib"
 export PKG_CONFIG_PATH="$lib"
-prog="$tmp_dir/prog.axon"
+prog="$tmp_dir/prog.xo"
 
 # library <header> <source>: makes the library `gizmo` anew.
 library() {
@@ -152,12 +152,12 @@ else
 fi
 
 # A function that is not called is not needed.
-cat <<'EOF' >"$tmp_dir/unused.axon"
+cat <<'EOF' >"$tmp_dir/unused.xo"
 / std/io
 / c/gizmo
 io.print("{gizmo.START}")
 EOF
-expect constants_need_no_library 0 1 '' run "$tmp_dir/unused.axon"
+expect constants_need_no_library 0 1 '' run "$tmp_dir/unused.xo"
 
 mv "$lib/gizmo.pc" "$lib/away.pc"
 expect no_package 1 '' "cannot find the C header 'gizmo.h'" run "$prog"
@@ -174,7 +174,7 @@ gizmo *gizmo_new(void) { return (gizmo *)&turns; }
 int gizmo_turn(gizmo *g) { return ++*(int *)g; }
 int gizmo_back(gizmo *g) { return --*(int *)g; }'
 live() {
-    cat <<EOF >"$tmp_dir/new.axon"
+    cat <<EOF >"$tmp_dir/new.xo"
 / std/io
 / std/time
 / c/gizmo
@@ -190,10 +190,10 @@ live() {
   }
 }
 EOF
-    mv "$tmp_dir/new.axon" "$tmp_dir/live.axon"
+    mv "$tmp_dir/new.xo" "$tmp_dir/live.xo"
 }
 live up turn
-"$BIN" run --watch "$tmp_dir/live.axon" >"$tmp_out" 2>"$tmp_err" &
+"$BIN" run --watch "$tmp_dir/live.xo" >"$tmp_out" 2>"$tmp_err" &
 pid=$!
 if wait_for 'up 3$' && live down back && wait_for 'down -2$' &&
     wait_in 'swapped 1 (step)' "$tmp_err"; then
@@ -221,7 +221,7 @@ int gizmo_call(int by);' 'static int (*kept)(int);
 void gizmo_keep(int (*fn)(int)) { kept = fn; }
 int gizmo_call(int by) { return kept(by); }'
 calls() {
-    cat <<EOF >"$tmp_dir/new.axon"
+    cat <<EOF >"$tmp_dir/new.xo"
 / std/io
 / std/time
 / c/gizmo
@@ -237,10 +237,10 @@ gizmo.keep(up)
   time.sleep_ms(20)
 }
 EOF
-    mv "$tmp_dir/new.axon" "$tmp_dir/live.axon"
+    mv "$tmp_dir/new.xo" "$tmp_dir/live.xo"
 }
 calls 1 2
-expect build_callback 0 '' '' build "$tmp_dir/live.axon" -o "$tmp_dir/prog"
+expect build_callback 0 '' '' build "$tmp_dir/live.xo" -o "$tmp_dir/prog"
 "$tmp_dir/prog" >"$tmp_out" 2>&1
 if [ "$(cat "$tmp_out")" = "$(printf 'got 2\ngot 4')" ]; then
     pass built_callback
@@ -248,7 +248,7 @@ else
     fail built_callback
 fi
 calls 1 100000
-"$BIN" run --watch "$tmp_dir/live.axon" >"$tmp_out" 2>"$tmp_err" &
+"$BIN" run --watch "$tmp_dir/live.xo" >"$tmp_out" 2>"$tmp_err" &
 pid=$!
 if wait_for 'got 6$' && calls -1 100000 && wait_for 'got -'; then
     pass watch_swaps_callback

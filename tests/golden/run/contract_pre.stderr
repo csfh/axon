@@ -1,1 +1,1 @@
-axon runtime: contract_pre.axon:6: precondition of 'head' failed: ? xs.len > 0
+axon runtime: contract_pre.xo:6: precondition of 'head' failed: ? xs.len > 0

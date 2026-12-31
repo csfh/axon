@@ -4,11 +4,11 @@
 # The `--emit-smt` cases always run. The rest needs z3 in PATH and is skipped
 # without it.
 #
-#   tests/golden/verify/<name>.axon      verified; output must match <name>.verify,
+#   tests/golden/verify/<name>.xo      verified; output must match <name>.verify,
 #                                      counterexample values aside (versions
 #                                      of z3 differ in which they pick)
-#   tests/golden/verify/traps/*.axon     fail at run time, so must not be proven
-#   tests/golden/run/contract_*.axon     likewise
+#   tests/golden/verify/traps/*.xo     fail at run time, so must not be proven
+#   tests/golden/run/contract_*.xo     likewise
 #
 # For the last two, traps/<name>.verdicts says of each function whether it is
 # proven ("ok") or not ("unproven"): another function being unproven must not
@@ -57,7 +57,7 @@ mkdir "$tmp_dir/empty"
 # The program that calls C needs this one.
 ln -s "$(command -v pkg-config)" "$tmp_dir/empty/pkg-config"
 
-PATH="$tmp_dir/empty" "$BIN" verify --emit-smt "$dir/clamp.axon" >"$tmp_out" 2>"$tmp_err"
+PATH="$tmp_dir/empty" "$BIN" verify --emit-smt "$dir/clamp.xo" >"$tmp_out" 2>"$tmp_err"
 rc=$?
 if [ "$rc" -eq 0 ] && [ ! -s "$tmp_err" ] && diff -u "$dir/clamp.smt2" "$tmp_out" >&2; then
     pass verify/emit_smt_golden
@@ -66,7 +66,7 @@ else
 fi
 
 emitted=1
-for src in "$dir"/*.axon "$dir"/traps/*.axon; do
+for src in "$dir"/*.xo "$dir"/traps/*.xo; do
     PATH="$tmp_dir/empty" "$BIN" verify --emit-smt "$src" >"$tmp_out" 2>"$tmp_err"
     rc=$?
     if [ "$rc" -ne 0 ] || [ -s "$tmp_err" ] || ! grep -q '^(check-sat)$' "$tmp_out"; then
@@ -76,7 +76,7 @@ for src in "$dir"/*.axon "$dir"/traps/*.axon; do
 done
 [ "$emitted" -eq 1 ] && pass verify/emit_smt_every_program
 
-PATH="$tmp_dir/empty" "$BIN" verify "$dir/clamp.axon" >"$tmp_out" 2>"$tmp_err"
+PATH="$tmp_dir/empty" "$BIN" verify "$dir/clamp.xo" >"$tmp_out" 2>"$tmp_err"
 rc=$?
 if [ "$rc" -eq 1 ] && [ ! -s "$tmp_out" ] && grep -q 'install z3' "$tmp_err"; then
     pass verify/no_solver
@@ -102,8 +102,8 @@ verdicts() {
     sed -n -E 's/^(FAIL|unknown) +([^:]*).*/unproven \2/p; s/^ok +([^:]*):.*/ok \1/p' "$tmp_out"
 }
 
-for src in "$dir"/*.axon; do
-    name=$(basename "$src" .axon)
+for src in "$dir"/*.xo; do
+    name=$(basename "$src" .xo)
     expected="$dir/${name}.verify"
     want_rc=1
     tail -n 1 "$expected" | grep -q ' 0 failed, 0 unknown$' && want_rc=0
@@ -118,8 +118,8 @@ for src in "$dir"/*.axon; do
     fi
 done
 
-for src in "$dir"/traps/*.axon tests/golden/run/contract_*.axon; do
-    name=$(basename "$src" .axon)
+for src in "$dir"/traps/*.xo tests/golden/run/contract_*.xo; do
+    name=$(basename "$src" .xo)
     run_trap "$BIN" run "$src" >"$tmp_out" 2>"$tmp_err"
     run_rc=$?
     prove "$src"
@@ -137,7 +137,7 @@ done
 mkdir "$tmp_dir/bin"
 printf '#!/bin/sh\necho started >>"%s"\nexec "%s" "$@"\n' "$tmp_dir/starts" "$z3" >"$tmp_dir/bin/z3"
 chmod +x "$tmp_dir/bin/z3"
-PATH="$tmp_dir/bin:$PATH" "$BIN" verify --no-cache --timeout 30000 "$dir/bugs.axon" >"$tmp_out" 2>"$tmp_err"
+PATH="$tmp_dir/bin:$PATH" "$BIN" verify --no-cache --timeout 30000 "$dir/bugs.xo" >"$tmp_out" 2>"$tmp_err"
 starts=$(wc -l <"$tmp_dir/starts")
 if [ "$starts" -eq 1 ] && grep -q ' failed, ' "$tmp_out"; then
     pass verify/one_z3_process
@@ -148,7 +148,7 @@ fi
 # Proofs are cached, failures are not, and a changed function is proven again.
 rm -rf "$tmp_cache"
 mkdir "$tmp_cache"
-edit="$tmp_dir/clamp.axon"
+edit="$tmp_dir/clamp.xo"
 
 # $1 = label, then pairs of "yes"/"no" and a line that must or must not show.
 cached_case() {
@@ -168,21 +168,21 @@ cached_case() {
     fi
 }
 
-cp "$dir/clamp.axon" "$edit"
+cp "$dir/clamp.xo" "$edit"
 cached_case first \
     yes 'ok      main: 1 obligation' \
     yes 'ok      clamp(i64, i64, i64): 3 obligations'
 cached_case second \
     yes 'ok      main: 1 obligation (cached)' \
     yes 'ok      clamp(i64, i64, i64): 3 obligations (cached)'
-sed 's/clamp(5, 0, 10)/clamp(6, 0, 10)/' "$dir/clamp.axon" >"$edit"
+sed 's/clamp(5, 0, 10)/clamp(6, 0, 10)/' "$dir/clamp.xo" >"$edit"
 cached_case changed_caller \
     yes 'ok      main: 1 obligation' \
     yes 'ok      clamp(i64, i64, i64): 3 obligations (cached)'
-sed 's/^  ^ x$/  ^ lo/' "$dir/clamp.axon" >"$edit"
+sed 's/^  ^ x$/  ^ lo/' "$dir/clamp.xo" >"$edit"
 cached_case changed_body \
     yes 'ok      clamp(i64, i64, i64): 3 obligations'
-cp "$dir/bugs.axon" "$edit"
+cp "$dir/bugs.xo" "$edit"
 cached_case failing_once \
     yes 'ok      half(i64): 2 obligations' \
     yes 'FAIL    div(i64, i64)'

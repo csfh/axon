@@ -2,7 +2,7 @@
 
 Axon is a small programming language that compiles to native code. You write no types, and
 the compiler finds them. Statements start with a sign instead of a keyword. The command is
-`xo`, which is short for Axon, and source files end in `.axon`.
+`xo`, which is short for Axon, and source files end in `.xo`.
 
 ```
 / std/io
@@ -76,15 +76,15 @@ You need:
 
 ```sh
 make                             # build/xo, and build/runtime/axon_rt.o for `xo build`
-build/xo run examples/fib.axon     # compile and run a program
-build/xo build examples/fib.axon   # make the executable ./fib
+build/xo run examples/fib.xo     # compile and run a program
+build/xo build examples/fib.xo   # make the executable ./fib
 ```
 
 If `llvm-config` isn't on your `PATH`, point the build at it:
 `make LLVM_CONFIG=/path/to/llvm-config`.
 
-[`examples/`](examples/) has programs to start from: `fib.axon`, `shapes.axon`, `tasks.axon`,
-`maps.axon`, two that use C libraries in `c/`, and a port of ripgrep. How to write Axon that
+[`examples/`](examples/) has programs to start from: `fib.xo`, `shapes.xo`, `tasks.xo`,
+`maps.xo`, two that use C libraries in `c/`, and a port of ripgrep. How to write Axon that
 looks like the rest is in [`docs/idiomatic.md`](docs/idiomatic.md).
 
 ## Commands
@@ -130,7 +130,7 @@ the functions that changed and puts them in the place of the old ones. Variables
 values, and a call that is still running finishes with the old code:
 
 ```
-$ xo run --watch examples/hotswap.axon
+$ xo run --watch examples/hotswap.xo
 [watch] gen 0: watching 1 file(s), 4 function(s) (cache 0 hit / 4 miss, 13.3 ms)
 v1 tick=0
 v1 tick=1
@@ -163,10 +163,10 @@ in use.
 
 ### Formatting and editors
 
-`xo fmt` lays out `.axon` files the one way there is (`src/fmt/fmt.h` has the
+`xo fmt` lays out `.xo` files the one way there is (`src/fmt/fmt.h` has the
 rules), and prints the names of those it changed. There are no settings. It
 keeps your line breaks: it never splits a long line and never joins short ones.
-Without arguments it formats every `.axon` file in the current folder and below,
+Without arguments it formats every `.xo` file in the current folder and below,
 except in folders whose names start with `.` and behind links. `--check` changes
 nothing, prints the files that are not formatted, and exits 1 if there are any.
 A file with a syntax error is left alone, and so is one where the result would
@@ -185,7 +185,7 @@ The types in a function come from its calls, so a module is checked as part of t
 the open folder that import it, up to 8 of them. If there are none it is checked alone, without
 errors about types that only a call can give. Text that is not saved yet counts, in every open
 file. Nothing of the program runs. Any editor that can start a language server can use it: the
-command is `xo lsp`, for files that end in `.axon`.
+command is `xo lsp`, for files that end in `.xo`.
 
 `xo syntax` prints a TextMate grammar (`source.axon`) made from the tables of the lexer
 (`src/syntax/spec.h`), for VS Code, Cursor, Shiki, JetBrains, Sublime Text, and GitHub
@@ -542,8 +542,8 @@ per call that led to it, innermost first, back to the call in the
 script:
 
 ```
-add.axon:2:5: error: mismatched operand types for '+': i64 and f64 (no implicit conversion)
-add.axon:5:9: note: in add(i64, f64), called here
+add.xo:2:5: error: mismatched operand types for '+': i64 and f64 (no implicit conversion)
+add.xo:5:9: note: in add(i64, f64), called here
 ```
 
 Calls with the same argument types share one instance, so the note names
@@ -554,8 +554,8 @@ pass (such as unreachable code) have no notes.
 ### Modules
 
 `/` imports a module and binds the last part of its path: `/ std/io` binds `io`, and `/ ./math`
-binds `math`. A path that starts with `.` is a file next to this one, `<path>.axon`, or a folder,
-whose `.axon` files then make one module together. Only the names that a module exports with
+binds `math`. A path that starts with `.` is a file next to this one, `<path>.xo`, or a folder,
+whose `.xo` files then make one module together. Only the names that a module exports with
 `\ name` or `\ a, b` can be seen from outside, as `mod.name` or `mod.shape{ ... }`. `/ runtime` is for the standard library alone.
 
 ## Standard library
@@ -718,7 +718,7 @@ A match is a list of where it starts and ends in the text, and then the same for
 }
 ```
 
-The top of [`std/regex.axon`](std/regex.axon) lists the flags.
+The top of [`std/regex.xo`](std/regex.xo) lists the flags.
 
 ### `std/net`
 
@@ -1030,7 +1030,7 @@ shape invariant is checked after each field write, so two fields that must
 change together cannot be updated one at a time: build a new value instead.
 
 `xo run` and `xo build` check every clause as the program runs. One that fails
-ends the program with status 1. For example, `half.axon` breaks its own promise
+ends the program with status 1. For example, `half.xo` breaks its own promise
 at zero:
 
 ```
@@ -1045,7 +1045,7 @@ half(0)
 ```
 
 ```
-axon runtime: half.axon:3: postcondition of 'half' failed: ^ . < n
+axon runtime: half.xo:3: postcondition of 'half' failed: ^ . < n
 ```
 
 Clauses inside `[ ... ]` are always comma-separated; newlines are up to the
@@ -1060,12 +1060,12 @@ as `? b > 0` rules out both. It needs
 [`z3`](https://github.com/Z3Prover/z3) on `PATH`, and starts it once per run.
 `--emit-smt` prints the SMT-LIB2 instead and needs no `z3`.
 
-For `half.axon` it says:
+For `half.xo` it says:
 
 ```
 ok      main: 1 obligation
 FAIL    half(i64)
-  half.axon:3: postcondition of 'half' failed: ^ . < n, at half.axon:5
+  half.xo:3: postcondition of 'half' failed: ^ . < n, at half.xo:5
     counterexample: n = 0
 1 ok, 1 failed, 0 unknown
 ```

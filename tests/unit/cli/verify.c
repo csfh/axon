@@ -54,13 +54,13 @@ static bool write_source(const char *body) {
 static void test_arguments(void) {
     char *none[] = {nullptr};
     CHECK(verify(0, none) == 2);
-    char *two[] = {"a.axon", "b.axon"};
+    char *two[] = {"a.xo", "b.xo"};
     CHECK(verify(2, two) == 2);
     char *bad_timeout[] = {"--timeout", "0", source};
     CHECK(verify(3, bad_timeout) == 2);
     char *unknown[] = {"--nope", source};
     CHECK(verify(2, unknown) == 2);
-    char *missing[] = {"/nonexistent/x.axon"};
+    char *missing[] = {"/nonexistent/x.xo"};
     CHECK(verify(1, missing) == 1);
 }
 
@@ -72,7 +72,7 @@ static void test_emit_smt_needs_no_solver(void) {
     CHECK(verify(2, argv) == 0);
     CHECK(strstr(text, "; ==== main ====") != nullptr);
     CHECK(strstr(text, "; ==== half(i64) ====") != nullptr);
-    CHECK(strstr(text, "precondition of 'half': ? n >= 0, called at p.axon:6") != nullptr);
+    CHECK(strstr(text, "precondition of 'half': ? n >= 0, called at p.xo:6") != nullptr);
     CHECK(strstr(text, "divisor is not zero") != nullptr);
     CHECK(strstr(text, "(check-sat)") != nullptr);
     CHECK(strstr(text, "(reset)") != nullptr);
@@ -107,8 +107,8 @@ static void test_verdicts_and_cache(void) {
                         "esac"));
     CHECK(verify(2, fresh) == 1);
     CHECK(strstr(text, "FAIL    inv(i64)\n") != nullptr);
-    CHECK(strstr(text, "  p.axon:4: division by zero\n    counterexample: n = 0\n") != nullptr);
-    CHECK(strstr(text, "precondition of 'inv' failed: ? n >= 0, called at p.axon:6") != nullptr);
+    CHECK(strstr(text, "  p.xo:4: division by zero\n    counterexample: n = 0\n") != nullptr);
+    CHECK(strstr(text, "precondition of 'inv' failed: ? n >= 0, called at p.xo:6") != nullptr);
     CHECK(strstr(text, "0 ok, 2 failed, 0 unknown") != nullptr);
 
     REQUIRE(fake_solver(solver, "echo unknown"));
@@ -137,7 +137,7 @@ static void test_uncalled_contracts_are_unknown(void) {
     char *argv[] = {source};
     CHECK(verify(1, argv) == 1);
     CHECK(strstr(text, "unknown unused\n") != nullptr);
-    CHECK(strstr(text, "p.axon:1: never called") != nullptr);
+    CHECK(strstr(text, "p.xo:1: never called") != nullptr);
 }
 
 static void test_counterexample_strings(void) {
@@ -173,10 +173,10 @@ static void test_unbuilt_shapes_are_unknown(void) {
     REQUIRE(fake_solver(solver, "echo unsat"));
     char *argv[] = {source};
     CHECK(verify(1, argv) == 1);
-    CHECK(strstr(text, "unknown Bad\n  p.axon:1: never built") != nullptr);
+    CHECK(strstr(text, "unknown Bad\n  p.xo:1: never built") != nullptr);
     char *emit[] = {"--emit-smt", source};
     CHECK(verify(2, emit) == 0);
-    CHECK(strstr(text, "; Bad: p.axon:1: never built") != nullptr);
+    CHECK(strstr(text, "; Bad: p.xo:1: never built") != nullptr);
 }
 
 /* A counterexample that a returned list explains away is not a failure. */
@@ -234,7 +234,7 @@ int main(void) {
     if (mkdtemp(dir) == nullptr) {
         return 1;
     }
-    snprintf(source, sizeof source, "%s/p.axon", dir);
+    snprintf(source, sizeof source, "%s/p.xo", dir);
     snprintf(solver, sizeof solver, "%s/z3", dir);
     snprintf(output, sizeof output, "%s/out", dir);
     char cache[128];

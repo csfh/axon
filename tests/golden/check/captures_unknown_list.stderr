@@ -1,1 +1,1 @@
-tests/golden/check/captures_unknown_list.axon:6:3: error: undefined name 'units'
+tests/golden/check/captures_unknown_list.xo:6:3: error: undefined name 'units'

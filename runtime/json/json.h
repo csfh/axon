@@ -2,7 +2,7 @@
  * runtime/json/json.h - What reading and writing JSON share.
  *
  * axon_json_parse() checks a text and makes its tape: a list of i64 that holds the values in
- * the order of the text, and which std/json.axon reads as well. Each value starts with a word:
+ * the order of the text, and which std/json.xo reads as well. Each value starts with a word:
  *
  *   bits 0..3    its kind
  *   bit 4        whether it belongs to a field, whose name is then the word before
@@ -31,7 +31,7 @@
 
 #include "axon_internal.h"
 
-/* std/json.axon has these numbers too. */
+/* std/json.xo has these numbers too. */
 typedef enum : uint8_t {
     JSON_NULL = 0,
     JSON_BOOL = 1,

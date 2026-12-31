@@ -18,7 +18,7 @@ static void test_parse_u64_and_default_output(void) {
 
     arena_t *arena = arena_create(4096);
     REQUIRE(arena != nullptr);
-    const char *out = axon_cli_default_output_name(arena, "dir/hello.axon");
+    const char *out = axon_cli_default_output_name(arena, "dir/hello.xo");
     REQUIRE(out != nullptr);
     CHECK(strcmp(out, "hello") == 0);
     arena_destroy(arena);

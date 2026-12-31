@@ -71,7 +71,7 @@ uint32_t axon_hotswap_find_slot(const axon_hotswap_t *hs, const char *name);
 bool axon_hotswap_run_main(axon_hotswap_t *hs, int *exit_code_out,
                            char *err_buf, size_t err_cap);
 
-/* Current local user `.axon` file paths to watch (excludes embedded stdlib). */
+/* Current local user `.xo` file paths to watch (excludes embedded stdlib). */
 const char *const *axon_hotswap_watch_paths(const axon_hotswap_t *hs, size_t *count_out);
 
 /* Whether a watched file has another text now than when it was loaded, as after an edit while

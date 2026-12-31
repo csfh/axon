@@ -44,14 +44,14 @@ typedef struct list_fn_t {
     arg_need_t arg;
 } list_fn_t;
 
-/* The exports of std/list.axon. */
+/* The exports of std/list.xo. */
 static const list_fn_t list_fns[] = {
     {"list.len", ELEM_ANY, ARG_NONE},    {"list.is_empty", ELEM_ANY, ARG_NONE},
     {"list.get", ELEM_ANY, ARG_INDEX},   {"list.contains", ELEM_EQ, ARG_ELEM},
     {"list.sort", ELEM_ORDER, ARG_NONE},
 };
 
-/* The export of std/collection.axon, and the methods of its shape that need something. */
+/* The export of std/collection.xo, and the methods of its shape that need something. */
 static const list_fn_t collection_fns[] = {
     {"collection.from", ELEM_ANY, ARG_NONE},
     {"collection.get", ELEM_ANY, ARG_INDEX},   {"collection.contains", ELEM_EQ, ARG_ELEM},
@@ -60,7 +60,7 @@ static const list_fn_t collection_fns[] = {
     {"collection.reduce", ELEM_ANY, ARG_REDUCE},
 };
 
-/* The methods of the shape of std/sync.axon that need something. T is what is inside. */
+/* The methods of the shape of std/sync.xo that need something. T is what is inside. */
 static const list_fn_t sync_fns[] = {
     {"sync.use", ELEM_ANY, ARG_USE},
     {"sync.change", ELEM_ANY, ARG_CHANGE},

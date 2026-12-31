@@ -41,7 +41,7 @@ static bool gives(math_fn_t fn, double a, double b, double want) {
     return isnan(want) ? isnan(got) : got == want && signbit(got) == signbit(want);
 }
 
-/* These have to agree with tests/golden/run/std_math.axon, where compiled code does it. */
+/* These have to agree with tests/golden/run/std_math.xo, where compiled code does it. */
 static void test_eval(void) {
     CHECK(gives(MATH_MIN, 1.5, 2.5, 1.5) && gives(MATH_MAX, 1.5, 2.5, 2.5));
     CHECK(gives(MATH_MIN, 0.0, -0.0, -0.0) && gives(MATH_MIN, -0.0, 0.0, -0.0));

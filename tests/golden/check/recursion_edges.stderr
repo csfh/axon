@@ -1,3 +1,3 @@
-tests/golden/check/recursion_edges.axon:4:7: error: undefined name 'nope'
-tests/golden/check/recursion_edges.axon:11:10: error: cannot infer the return type of 'down': every '^' depends on its own result
-tests/golden/check/recursion_edges.axon:17:1: note: in down(i64), called here
+tests/golden/check/recursion_edges.xo:4:7: error: undefined name 'nope'
+tests/golden/check/recursion_edges.xo:11:10: error: cannot infer the return type of 'down': every '^' depends on its own result
+tests/golden/check/recursion_edges.xo:17:1: note: in down(i64), called here

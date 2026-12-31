@@ -645,7 +645,7 @@ axon_list_t *axon_regex_lines(const char *re, int64_t re_len, const char *text, 
                               int64_t from, int64_t end, int64_t max, void (*drop_fn)(void *payload));
 
 /*
- * JSON (runtime/json/), in the same calling convention: std/json.axon reads values from the
+ * JSON (runtime/json/), in the same calling convention: std/json.xo reads values from the
  * tape that axon_json_parse() makes (see runtime/json/json.h). Compiled code writes values
  * with axon_strbuf_json_*().
  */

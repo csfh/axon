@@ -39,7 +39,7 @@ static str_t import_on(str_t line) {
 /* The file or folder that `path` names in a file in the folder `dir`, or NULL. */
 static const char *find_import(arena_t *arena, const char *dir, str_t path) {
     struct stat info;
-    char *file = mod_fmt_arena(arena, "%s/%.*s.axon", dir, STR_ARG(path));
+    char *file = mod_fmt_arena(arena, "%s/%.*s.xo", dir, STR_ARG(path));
     if (file != nullptr && stat(file, &info) == 0 && S_ISREG(info.st_mode)) {
         return mod_realpath_arena(arena, file);
     }
@@ -74,11 +74,6 @@ bool project_add_file(project_t *project, const char *path, str_t text) {
                    (void *)(uintptr_t)project->files.len);
 }
 
-static bool is_source_name(const char *name) {
-    size_t len = strlen(name);
-    return len > 5 && strcmp(name + len - 5, ".axon") == 0;
-}
-
 static bool add_folder(project_t *project, const char *path, const loader_source_t *sources,
                        size_t nsources, uint32_t depth) {
     DIR *dir = depth < MAX_DEPTH ? opendir(path) : nullptr;
@@ -92,7 +87,7 @@ static bool add_folder(project_t *project, const char *path, const loader_source
         project->seen++;
         struct stat info;
         if (entry->d_name[0] == '.' || strcmp(entry->d_name, "node_modules") == 0 ||
-            (entry->d_type == DT_REG && !is_source_name(entry->d_name))) {
+            (entry->d_type == DT_REG && loader_stem_len(entry->d_name) == 0)) {
             continue;
         }
         const char *child = mod_fmt_arena(project->arena, "%s/%s",
@@ -103,7 +98,7 @@ static bool add_folder(project_t *project, const char *path, const loader_source
             continue;
         } else if (S_ISDIR(info.st_mode)) {
             ok = add_folder(project, child, sources, nsources, depth + 1);
-        } else if (S_ISREG(info.st_mode) && is_source_name(entry->d_name)) {
+        } else if (S_ISREG(info.st_mode) && loader_stem_len(entry->d_name) > 0) {
             str_t text = {};
             bool found = false;
             for (size_t i = 0; i < nsources && !found; i++) {

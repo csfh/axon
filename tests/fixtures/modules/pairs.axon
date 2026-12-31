@@ -1,6 +1,0 @@
-; A module for tests/golden/run/modules_pairs.axon.
-$ swap = (pair) {
-  ^ (pair.1, pair.0)
-}
-
-\ swap

@@ -35,7 +35,7 @@ static const char READS[] = "/ c/things\n"
 /* The module for `source`. Its `ok` is false if anything goes wrong. */
 static ir_module_t lower_text(arena_t *arena, const char *source) {
     str_t src = {.ptr = source, .len = strlen(source)};
-    module_graph_t mods = loader_load(arena, "test.axon", src, "test");
+    module_graph_t mods = loader_load(arena, "test.xo", src, "test");
     diag_array_t diags = {0};
     check_t check = check_modules(arena, &mods, &diags);
     if (!mods.ok || mods.diags.len > 0 || check.oom || diags.len > 0) {

@@ -1,7 +1,7 @@
 /*
  * tests/unit/llvmgen/emit/map_table.c - Unit tests for src/llvmgen/emit/map_table.c.
  *
- * tests/golden/run/map_table.axon covers what the functions do.
+ * tests/golden/run/map_table.xo covers what the functions do.
  */
 
 #include "base/arena.h"
@@ -41,7 +41,7 @@ static void test_one_fn_per_type(void) {
         "$ c = map.make()\n"
         "c.put('k', 1)\n"
         "io.print(\"{a.get(1)} {a.has(2)} {b.get(3)} {c.remove('k')}\")\n");
-    module_graph_t graph = loader_load(arena, "unit_table.axon", src, "check");
+    module_graph_t graph = loader_load(arena, "unit_table.xo", src, "check");
     REQUIRE(graph.ok && !graph.oom && graph.diags.len == 0);
     diag_array_t diags = {0};
     check_t chk = check_modules(arena, &graph, &diags);

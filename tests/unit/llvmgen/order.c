@@ -22,7 +22,7 @@ static void ir_of(const char *list, char *buf, size_t size) {
     char src[256];
     int n = snprintf(src, sizeof src, "/ std/list\n$ _ = list.sort(%s)\n", list);
     REQUIRE(n > 0 && (size_t)n < sizeof src);
-    module_graph_t mods = loader_load(arena, "test.axon", str_from_cstr(src), "check");
+    module_graph_t mods = loader_load(arena, "test.xo", str_from_cstr(src), "check");
     REQUIRE(mods.ok);
     diag_array_t diags = {0};
     check_t chk = check_modules(arena, &mods, &diags);

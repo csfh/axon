@@ -584,7 +584,7 @@ name:
     goto value;
 }
 
-/* What std/json.axon calls, in the convention of src/types/rtcall.h */
+/* What std/json.xo calls, in the convention of src/types/rtcall.h */
 
 /* The tape of `text`, or what is wrong with it. */
 uint8_t axon_json_parse(const char *text, int64_t len, void (*drop_fn)(void *payload),

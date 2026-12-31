@@ -6,7 +6,7 @@
 #include "test.h"
 
 static void test_cmd_run_missing_file_fails(void) {
-    char *argv[] = {"/tmp/axon_definitely_missing_unit_file.axon"};
+    char *argv[] = {"/tmp/axon_definitely_missing_unit_file.xo"};
     CHECK(axon_cli_cmd_llvm("run", true, 1, argv) != 0);
 }
 

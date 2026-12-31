@@ -20,7 +20,7 @@
 
 /* A piece of a file. */
 typedef struct lsp_place_t {
-    const char *path; /* the real path, or as in `std/str.axon` for what is in this program */
+    const char *path; /* the real path, or as in `std/str.xo` for what is in this program */
     str_t text;       /* of the whole file */
     uint32_t start;   /* in bytes from the start of the file */
     uint32_t end;

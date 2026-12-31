@@ -1,14 +1,14 @@
-tests/golden/check/settle_errors.axon:9:9: error: cannot bind a value of type unit to 'w'
-tests/golden/check/settle_errors.axon:16:5: note: in e(), called here
-tests/golden/check/settle_errors.axon:18:1: note: in p(), called here
-tests/golden/check/settle_errors.axon:16:5: error: operator '+' needs numeric operands, found unit
-tests/golden/check/settle_errors.axon:18:1: note: in p(), called here
-tests/golden/check/settle_errors.axon:24:9: error: cannot bind a value of type unit to 'w'
-tests/golden/check/settle_errors.axon:33:1: note: in e2(), called here
-tests/golden/check/settle_errors.axon:31:5: error: operator '+' needs numeric operands, found unit
-tests/golden/check/settle_errors.axon:23:9: note: in p2(), called here
-tests/golden/check/settle_errors.axon:33:1: note: in e2(), called here
-tests/golden/check/settle_errors.axon:42:7: error: mismatched operand types for '+': i8 and i64 (no implicit conversion)
-tests/golden/check/settle_errors.axon:53:7: note: in f(), called here
-tests/golden/check/settle_errors.axon:47:7: error: mismatched operand types for '+': i8 and i64 (no implicit conversion)
-tests/golden/check/settle_errors.axon:54:7: note: in g(), called here
+tests/golden/check/settle_errors.xo:9:9: error: cannot bind a value of type unit to 'w'
+tests/golden/check/settle_errors.xo:16:5: note: in e(), called here
+tests/golden/check/settle_errors.xo:18:1: note: in p(), called here
+tests/golden/check/settle_errors.xo:16:5: error: operator '+' needs numeric operands, found unit
+tests/golden/check/settle_errors.xo:18:1: note: in p(), called here
+tests/golden/check/settle_errors.xo:24:9: error: cannot bind a value of type unit to 'w'
+tests/golden/check/settle_errors.xo:33:1: note: in e2(), called here
+tests/golden/check/settle_errors.xo:31:5: error: operator '+' needs numeric operands, found unit
+tests/golden/check/settle_errors.xo:23:9: note: in p2(), called here
+tests/golden/check/settle_errors.xo:33:1: note: in e2(), called here
+tests/golden/check/settle_errors.xo:42:7: error: mismatched operand types for '+': i8 and i64 (no implicit conversion)
+tests/golden/check/settle_errors.xo:53:7: note: in f(), called here
+tests/golden/check/settle_errors.xo:47:7: error: mismatched operand types for '+': i8 and i64 (no implicit conversion)
+tests/golden/check/settle_errors.xo:54:7: note: in g(), called here

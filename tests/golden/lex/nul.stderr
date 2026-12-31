@@ -1,1 +1,1 @@
-tests/golden/lex/nul.axon:1:2: error: unexpected character
+tests/golden/lex/nul.xo:1:2: error: unexpected character

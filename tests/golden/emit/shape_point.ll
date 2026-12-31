@@ -1,5 +1,5 @@
-; ModuleID = 'tests/golden/emit/shape_point.axon'
-source_filename = "tests/golden/emit/shape_point.axon"
+; ModuleID = 'tests/golden/emit/shape_point.xo'
+source_filename = "tests/golden/emit/shape_point.xo"
 
 %axon.shape.0 = type { i64, i64 }
 

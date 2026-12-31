@@ -78,11 +78,11 @@ build_and_compare() {
     fi
 }
 
-# Build and run examples/fib.axon using the default output name (stem in cwd).
+# Build and run examples/fib.xo using the default output name (stem in cwd).
 fib_bin="$tmp_dir/fib"
 (
     cd "$tmp_dir" || exit 1
-    "$OLDPWD/$BIN" build "$OLDPWD/examples/fib.axon"
+    "$OLDPWD/$BIN" build "$OLDPWD/examples/fib.xo"
 ) >"$tmp_out" 2>"$tmp_err"
 rc=$?
 if [ "$rc" -eq 0 ] && [ -x "$fib_bin" ] && [ ! -s "$tmp_err" ] &&
@@ -180,7 +180,7 @@ for name in \
     tasks \
     tasks_stress \
     tasks_detached_nonzero; do
-    build_and_compare "$name" "tests/golden/run/${name}.axon" "tests/golden/run/${name}.stdout"
+    build_and_compare "$name" "tests/golden/run/${name}.xo" "tests/golden/run/${name}.stdout"
 done
 
 # Bounds checks on list.get / list.set must trap in both `xo run` and `xo build`.
@@ -435,7 +435,7 @@ for case in \
 ^ s[-1]"; do
     label=${case%%|*}
     src=${case#*|}
-    trap_axon="$tmp_dir/${label}.axon"
+    trap_axon="$tmp_dir/${label}.xo"
     trap_bin="$tmp_dir/${label}"
     printf '%s\n' "$src" >"$trap_axon"
     run_trap "$BIN" run "$trap_axon" >"$tmp_out" 2>"$tmp_err"
@@ -484,7 +484,7 @@ io.print('hi')
     rest=${rest#*|}
     want_out=${rest%%|*}
     src=${rest#*|}
-    ex_axon="$tmp_dir/${label}.axon"
+    ex_axon="$tmp_dir/${label}.xo"
     ex_bin="$tmp_dir/${label}"
     printf '%s\n' "$src" >"$ex_axon"
     "$BIN" run "$ex_axon" >"$tmp_run" 2>"$tmp_err"
@@ -554,7 +554,7 @@ for name in \
     tasks_top_err \
     tasks_detached_err \
     tasks_double_join; do
-    src="tests/golden/run/${name}.axon"
+    src="tests/golden/run/${name}.xo"
     expected="tests/golden/run/${name}.stdout"
     expected_err="tests/golden/run/${name}.stderr"
     want_rc=0
@@ -582,7 +582,7 @@ done
 
 # Check error: prints diagnostics with notes, exits 1, creates no output binary.
 bad_bin="$tmp_dir/should_not_exist"
-"$BIN" build tests/golden/run/check_error.axon -o "$bad_bin" >"$tmp_out" 2>"$tmp_err"
+"$BIN" build tests/golden/run/check_error.xo -o "$bad_bin" >"$tmp_out" 2>"$tmp_err"
 rc=$?
 if [ "$rc" -eq 1 ] && [ ! -e "$bad_bin" ] && [ ! -s "$tmp_out" ] &&
     diff -u tests/golden/run/check_error.stderr "$tmp_err" >&2; then
@@ -595,9 +595,9 @@ fi
 for case in \
     "no_args|" \
     "two_files|a b" \
-    "missing_out_arg|examples/fib.axon -o" \
-    "duplicate_out|examples/fib.axon -o a -o b" \
-    "unknown_flag|--bogus examples/fib.axon"; do
+    "missing_out_arg|examples/fib.xo -o" \
+    "duplicate_out|examples/fib.xo -o a -o b" \
+    "unknown_flag|--bogus examples/fib.xo"; do
     label=${case%%|*}
     args=${case#*|}
     # shellcheck disable=SC2086

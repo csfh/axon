@@ -81,7 +81,7 @@ IMPLS: tuple[ImplSpec, ...] = (
     ImplSpec(
         id="axon-aot",
         label="Axon (AOT -O2)",
-        ext=".axon",
+        ext=".xo",
         tool="axon",
         compiled=True,
         version_cmd=("version",),
@@ -91,7 +91,7 @@ IMPLS: tuple[ImplSpec, ...] = (
     ImplSpec(
         id="axon-run",
         label="Axon (JIT warm)",
-        ext=".axon",
+        ext=".xo",
         tool="axon",
         compiled=False,
         version_cmd=("version",),
@@ -221,7 +221,7 @@ class TimingResult:
 def discover_benchmarks() -> list[str]:
     names: list[str] = []
     for entry in sorted(BENCH_ROOT.iterdir()):
-        if entry.is_dir() and (entry / f"{entry.name}.axon").is_file():
+        if entry.is_dir() and (entry / f"{entry.name}.xo").is_file():
             names.append(entry.name)
     return names
 

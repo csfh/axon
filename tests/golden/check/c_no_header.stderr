@@ -1,2 +1,2 @@
-tests/golden/check/c_no_header.axon:2:1: error: cannot find the C header 'no_such_library.h': install the library with its headers, or name its package first, as in 'c/libjpeg/jpeglib'
-tests/golden/check/c_no_header.axon:3:1: error: cannot find the C header '../things.h': install the library with its headers, or name its package first, as in 'c/libjpeg/jpeglib'
+tests/golden/check/c_no_header.xo:2:1: error: cannot find the C header 'no_such_library.h': install the library with its headers, or name its package first, as in 'c/libjpeg/jpeglib'
+tests/golden/check/c_no_header.xo:3:1: error: cannot find the C header '../things.h': install the library with its headers, or name its package first, as in 'c/libjpeg/jpeglib'

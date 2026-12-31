@@ -12,18 +12,17 @@
 #include "modules/loader/internal.h"
 #include "modules/std_embed.h"
 
-/* The name of the module in a path such as `/x/std/http/as_json.axon`: `std/http/as_json`. */
+/* The name of the module in a path such as `/x/std/http/as_json.xo`: `std/http/as_json`. */
 static str_t std_module_of(const char *path) {
-    str_t all = str_from_cstr(path);
-    if (all.len < 5 || strcmp(path + all.len - 5, ".axon") != 0) {
+    size_t len = loader_stem_len(path);
+    if (len == 0) {
         return (str_t){};
     }
     const char *found = nullptr;
     for (const char *at = strstr(path, "/std/"); at != nullptr; at = strstr(at + 1, "/std/")) {
         found = at + 1;
     }
-    return found == nullptr ? (str_t){}
-                            : (str_t){.ptr = found, .len = (size_t)(path + all.len - 5 - found)};
+    return found == nullptr ? (str_t){} : (str_t){.ptr = found, .len = (size_t)(path + len - found)};
 }
 
 bool lsp_is_std_path(arena_t *arena, const char *path) {

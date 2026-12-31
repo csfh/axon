@@ -11,7 +11,7 @@
 
 /* The one message that checking `src` gives, "" for none, or how many there are. */
 static const char *message_of(arena_t *arena, str_t src) {
-    module_graph_t mods = loader_load(arena, "test.axon", src, "check");
+    module_graph_t mods = loader_load(arena, "test.xo", src, "check");
     if (!mods.ok) {
         return "not loaded";
     }

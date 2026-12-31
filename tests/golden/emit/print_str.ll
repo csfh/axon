@@ -1,5 +1,5 @@
-; ModuleID = 'tests/golden/emit/print_str.axon'
-source_filename = "tests/golden/emit/print_str.axon"
+; ModuleID = 'tests/golden/emit/print_str.xo'
+source_filename = "tests/golden/emit/print_str.xo"
 
 %axon.shape.0 = type { { ptr, i64, ptr } }
 

@@ -77,7 +77,7 @@ static void test_emit_map_ops_and_keys(void) {
         "tm.put((|, 'k'), 99)\n"
         "$ idx = map.from_indexed(['a', 'b'])\n"
         "io.print(\"{m} {tm} {idx} {got} {rem} {seeded} {ks.len} {vs.len} {es.len} {m == m}\")\n");
-    module_graph_t graph = loader_load(arena, "unit_map.axon", src, "check");
+    module_graph_t graph = loader_load(arena, "unit_map.xo", src, "check");
     REQUIRE(graph.ok && !graph.oom && graph.diags.len == 0);
     diag_array_t diags = {0};
     check_t chk = check_modules(arena, &graph, &diags);

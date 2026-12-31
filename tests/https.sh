@@ -57,10 +57,10 @@ serve() {
 }
 
 ask() {
-    got=$("$BIN" run "$tmp_dir/ask.axon" -- "$1" 2>&1 | sed "s/:$port/:PORT/")
+    got=$("$BIN" run "$tmp_dir/ask.xo" -- "$1" 2>&1 | sed "s/:$port/:PORT/")
 }
 
-cat >"$tmp_dir/ask.axon" <<'EOF'
+cat >"$tmp_dir/ask.xo" <<'EOF'
 / std/io
 / std/os
 / std/http

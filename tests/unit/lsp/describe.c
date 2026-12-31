@@ -39,7 +39,7 @@ static bool says(const lsp_program_t *p, const char *mark, uint32_t after, const
 }
 
 static void test_describe(void) {
-    lsp_program_t *p = lsp_program_new("x.axon", str_from_cstr(source), nullptr, 0);
+    lsp_program_t *p = lsp_program_new("x.xo", str_from_cstr(source), nullptr, 0);
     REQUIRE(p != nullptr && p->is_checked);
     CHECK(says(p, "twice = ", 0, "twice(n: i64) -> i64\ntwice(n: f64) -> f64\n\nTwice\n"));
     CHECK(says(p, "twice(2)", 5, "twice(n: i64) -> i64\n\nTwice\n"));

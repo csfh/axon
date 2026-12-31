@@ -9,163 +9,163 @@
 #include <string.h>
 
 static const uint8_t std_io_src[] = {
-#embed "../../std/io.axon"
+#embed "../../std/io.xo"
 };
 
 static const uint8_t std_os_src[] = {
-#embed "../../std/os.axon"
+#embed "../../std/os.xo"
 };
 
 static const uint8_t std_fs_src[] = {
-#embed "../../std/fs.axon"
+#embed "../../std/fs.xo"
 };
 
 static const uint8_t std_str_src[] = {
-#embed "../../std/str.axon"
+#embed "../../std/str.xo"
 };
 
 static const uint8_t std_list_src[] = {
-#embed "../../std/list.axon"
+#embed "../../std/list.xo"
 };
 
 static const uint8_t std_collection_src[] = {
-#embed "../../std/collection.axon"
+#embed "../../std/collection.xo"
 };
 
 static const uint8_t std_regex_src[] = {
-#embed "../../std/regex.axon"
+#embed "../../std/regex.xo"
 };
 
 static const uint8_t std_time_src[] = {
-#embed "../../std/time.axon"
+#embed "../../std/time.xo"
 };
 
 static const uint8_t std_math_src[] = {
-#embed "../../std/math.axon"
+#embed "../../std/math.xo"
 };
 
 static const uint8_t std_json_src[] = {
-#embed "../../std/json.axon"
+#embed "../../std/json.xo"
 };
 
 static const uint8_t std_sync_src[] = {
-#embed "../../std/sync.axon"
+#embed "../../std/sync.xo"
 };
 
 static const uint8_t std_net_src[] = {
-#embed "../../std/net.axon"
+#embed "../../std/net.xo"
 };
 
 static const uint8_t std_http_src[] = {
-#embed "../../std/http.axon"
+#embed "../../std/http.xo"
 };
 
 static const uint8_t std_http_as_json_src[] = {
-#embed "../../std/http/as_json.axon"
+#embed "../../std/http/as_json.xo"
 };
 
 static const uint8_t std_map_src[] = {
-#embed "../../std/collections/map.axon"
+#embed "../../std/collections/map.xo"
 };
 
 static const uint8_t std_c_src[] = {
-#embed "../../std/c.axon"
+#embed "../../std/c.xo"
 };
 
 static const std_file_t std_files[] = {
     {
         .module_name = "std/io",
-        .rel_path = "std/io.axon",
+        .rel_path = "std/io.xo",
         .data = std_io_src,
         .len = sizeof std_io_src,
     },
     {
         .module_name = "std/os",
-        .rel_path = "std/os.axon",
+        .rel_path = "std/os.xo",
         .data = std_os_src,
         .len = sizeof std_os_src,
     },
     {
         .module_name = "std/fs",
-        .rel_path = "std/fs.axon",
+        .rel_path = "std/fs.xo",
         .data = std_fs_src,
         .len = sizeof std_fs_src,
     },
     {
         .module_name = "std/str",
-        .rel_path = "std/str.axon",
+        .rel_path = "std/str.xo",
         .data = std_str_src,
         .len = sizeof std_str_src,
     },
     {
         .module_name = "std/list",
-        .rel_path = "std/list.axon",
+        .rel_path = "std/list.xo",
         .data = std_list_src,
         .len = sizeof std_list_src,
     },
     {
         .module_name = "std/collection",
-        .rel_path = "std/collection.axon",
+        .rel_path = "std/collection.xo",
         .data = std_collection_src,
         .len = sizeof std_collection_src,
     },
     {
         .module_name = "std/regex",
-        .rel_path = "std/regex.axon",
+        .rel_path = "std/regex.xo",
         .data = std_regex_src,
         .len = sizeof std_regex_src,
     },
     {
         .module_name = "std/time",
-        .rel_path = "std/time.axon",
+        .rel_path = "std/time.xo",
         .data = std_time_src,
         .len = sizeof std_time_src,
     },
     {
         .module_name = "std/c",
-        .rel_path = "std/c.axon",
+        .rel_path = "std/c.xo",
         .data = std_c_src,
         .len = sizeof std_c_src,
     },
     {
         .module_name = "std/math",
-        .rel_path = "std/math.axon",
+        .rel_path = "std/math.xo",
         .data = std_math_src,
         .len = sizeof std_math_src,
     },
     {
         .module_name = "std/json",
-        .rel_path = "std/json.axon",
+        .rel_path = "std/json.xo",
         .data = std_json_src,
         .len = sizeof std_json_src,
     },
     {
         .module_name = "std/sync",
-        .rel_path = "std/sync.axon",
+        .rel_path = "std/sync.xo",
         .data = std_sync_src,
         .len = sizeof std_sync_src,
     },
     {
         .module_name = "std/net",
-        .rel_path = "std/net.axon",
+        .rel_path = "std/net.xo",
         .data = std_net_src,
         .len = sizeof std_net_src,
     },
     {
         .module_name = "std/http",
-        .rel_path = "std/http.axon",
+        .rel_path = "std/http.xo",
         .data = std_http_src,
         .len = sizeof std_http_src,
     },
     {
         .module_name = "std/http/as_json",
-        .rel_path = "std/http/as_json.axon",
+        .rel_path = "std/http/as_json.xo",
         .data = std_http_as_json_src,
         .len = sizeof std_http_as_json_src,
     },
     {
         .module_name = "std/collections/map",
-        .rel_path = "std/collections/map.axon",
+        .rel_path = "std/collections/map.xo",
         .data = std_map_src,
         .len = sizeof std_map_src,
     },

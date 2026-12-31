@@ -14,7 +14,7 @@
 static void test_arguments(void) {
     char *bad_option[] = {"--bogus"};
     CHECK(axon_cli_cmd_fmt(1, bad_option) == 2);
-    char *no_file[] = {"/nonexistent/a.axon"};
+    char *no_file[] = {"/nonexistent/a.xo"};
     CHECK(axon_cli_cmd_fmt(1, no_file) == 1);
 }
 

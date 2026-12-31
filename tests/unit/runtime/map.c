@@ -12,7 +12,7 @@
  *   7. The order of maps, whatever their seeds and the order of their entries.
  *
  * Compiled code puts and removes entries itself (llvmgen/emit/map_table.c), which
- * tests/golden/run/map_table.axon covers. Here `add_entry` and `take_entry` do.
+ * tests/golden/run/map_table.xo covers. Here `add_entry` and `take_entry` do.
  */
 
 #include <stddef.h>

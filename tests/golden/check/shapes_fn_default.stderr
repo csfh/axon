@@ -1,5 +1,5 @@
-tests/golden/check/shapes_fn_default.axon:9:15: error: a function cannot be the default of a field yet: leave 'ordered' without one, and give it where a 'job' is made
-tests/golden/check/shapes_fn_default.axon:10:11: error: a function cannot be the default of a field yet: leave 'add' without one, and give it where a 'job' is made
-tests/golden/check/shapes_fn_default.axon:13:9: error: a function cannot be the default of a field yet: leave 'f' without one, and give it where a 'job' is made
-tests/golden/check/shapes_fn_default.axon:14:5: error: cannot infer the type of field 'both' of shape 'job'
-tests/golden/check/shapes_fn_default.axon:14:12: error: default value for field 'both' of shape 'job' must be known at compile time
+tests/golden/check/shapes_fn_default.xo:9:15: error: a function cannot be the default of a field yet: leave 'ordered' without one, and give it where a 'job' is made
+tests/golden/check/shapes_fn_default.xo:10:11: error: a function cannot be the default of a field yet: leave 'add' without one, and give it where a 'job' is made
+tests/golden/check/shapes_fn_default.xo:13:9: error: a function cannot be the default of a field yet: leave 'f' without one, and give it where a 'job' is made
+tests/golden/check/shapes_fn_default.xo:14:5: error: cannot infer the type of field 'both' of shape 'job'
+tests/golden/check/shapes_fn_default.xo:14:12: error: default value for field 'both' of shape 'job' must be known at compile time

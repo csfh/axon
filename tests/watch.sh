@@ -47,7 +47,7 @@ fail() {
     failures=$((failures + 1))
 }
 
-prog="$tmp_dir/live.axon"
+prog="$tmp_dir/live.xo"
 cat <<'EOF' >"$prog"
 / std/io
 / std/time
@@ -75,7 +75,7 @@ else
 fi
 
 # Atomically replace step() with v2 (matching editor save via rename).
-cat <<'EOF' >"$tmp_dir/live.axon.new"
+cat <<'EOF' >"$tmp_dir/live.xo.new"
 / std/io
 / std/time
 
@@ -90,7 +90,7 @@ $ step = (i) {
   time.sleep_ms(30)
 }
 EOF
-mv "$tmp_dir/live.axon.new" "$prog"
+mv "$tmp_dir/live.xo.new" "$prog"
 
 if prints '^v2 i=' && says '\[watch\] gen 1: swapped 1 (step)'; then
     pass watch_swaps_step_only
@@ -108,8 +108,8 @@ else
 fi
 
 # Introduce a syntax error; process must log failure and keep running v2.
-printf '$ step = (i) { ^ }\n' >"$tmp_dir/live.axon.bad"
-mv "$tmp_dir/live.axon.bad" "$prog"
+printf '$ step = (i) { ^ }\n' >"$tmp_dir/live.xo.bad"
+mv "$tmp_dir/live.xo.bad" "$prog"
 if says '\[watch\] reload failed (keeping gen 1):' && kill -0 "$wpid" 2>/dev/null; then
     pass watch_survives_invalid_edit
 else
@@ -142,7 +142,7 @@ else
 fi
 
 # Tight loop without time.sleep_ms() must still exit promptly on SIGTERM (not hang).
-busy="$tmp_dir/busy.axon"
+busy="$tmp_dir/busy.xo"
 cat <<'EOF' >"$busy"
 ~ x = 0
 * {
@@ -164,7 +164,7 @@ fi
 # Hot-swap a function using `&` effect blocks (bound result + unbound propagation)
 # under `xo run --watch` with ASan+LSan, verifying both ok/err paths, preserved
 # loop counter, selective swap of only the edited function, and leak-free exit.
-eff_prog="$tmp_dir/effects_live.axon"
+eff_prog="$tmp_dir/effects_live.xo"
 cat <<'EOF' >"$eff_prog"
 / std/io
 / std/time
@@ -219,7 +219,7 @@ else
 fi
 
 # Atomically replace step() with v2 while leaving div() and checked_div() unchanged.
-cat <<'EOF' >"$tmp_dir/effects_live.axon.new"
+cat <<'EOF' >"$tmp_dir/effects_live.xo.new"
 / std/io
 / std/time
 
@@ -261,7 +261,7 @@ $ step = (i) {
   time.sleep_ms(25)
 }
 EOF
-mv "$tmp_dir/effects_live.axon.new" "$eff_prog"
+mv "$tmp_dir/effects_live.xo.new" "$eff_prog"
 
 if prints '^eff-v2 ok=130 ' &&
    prints '^eff-v2 err=div by zero' &&
@@ -292,7 +292,7 @@ fi
 # The spawned worker loops calling step(i); editing step() swaps its dispatch slot
 # so later calls from the already-running task execute the new code, and SIGTERM
 # stops both the main thread and worker cleanly without hanging or leaking.
-task_prog="$tmp_dir/task_live.axon"
+task_prog="$tmp_dir/task_live.xo"
 cat <<'EOF' >"$task_prog"
 / std/io
 / std/time
@@ -325,7 +325,7 @@ else
     fail "watch_task_starts_v1: out=$(cat "$tmp_out") err=$(cat "$tmp_err")"
 fi
 
-cat <<'EOF' >"$tmp_dir/task_live.axon.new"
+cat <<'EOF' >"$tmp_dir/task_live.xo.new"
 / std/io
 / std/time
 
@@ -346,7 +346,7 @@ $ step = (i) {
   time.sleep_ms(25)
 }
 EOF
-mv "$tmp_dir/task_live.axon.new" "$task_prog"
+mv "$tmp_dir/task_live.xo.new" "$task_prog"
 
 if prints '^task-v2 i=' && says '\[watch\] gen 1: swapped 1 (step)'; then
     pass watch_task_swaps_step_only
@@ -376,7 +376,7 @@ else
 fi
 
 # Hot-swap a helper mutating and querying a map(str, i64) parameter under ASan+LSan.
-map_prog="$tmp_dir/map_live.axon"
+map_prog="$tmp_dir/map_live.xo"
 cat <<'EOF' >"$map_prog"
 / std/io
 / std/time
@@ -418,7 +418,7 @@ else
     fail "watch_map_starts_v1: out=$(cat "$tmp_out") err=$(cat "$tmp_err")"
 fi
 
-cat <<'EOF' >"$tmp_dir/map_live.axon.new"
+cat <<'EOF' >"$tmp_dir/map_live.xo.new"
 / std/io
 / std/time
 / std/collections/map
@@ -449,7 +449,7 @@ $ run_tick = (i) {
   time.sleep_ms(25)
 }
 EOF
-mv "$tmp_dir/map_live.axon.new" "$map_prog"
+mv "$tmp_dir/map_live.xo.new" "$map_prog"
 
 if prints '^map-v2 len=3 ticks=' &&
    says '\[watch\] gen 1: swapped 1 (step)'; then
@@ -468,7 +468,7 @@ else
 fi
 
 # One function for several function arguments: each version goes on with its own code.
-fn_prog="$tmp_dir/fn_live.axon"
+fn_prog="$tmp_dir/fn_live.xo"
 write_fn_prog() {
     cat <<EOF >"$fn_prog.new"
 / std/io
@@ -517,7 +517,7 @@ fi
 
 # ---- An edit after which a task changes a list from outside ----
 
-change_prog="$tmp_dir/change_live.axon"
+change_prog="$tmp_dir/change_live.xo"
 write_change_prog() {
     cat <<EOF >"$change_prog.new"
 / std/io
@@ -542,10 +542,10 @@ cpid=$!
 prints '^change 2$'
 write_change_prog '~ xs[] = 3
   ^ xs.len'
-says "change_live.axon:5:3: a task cannot change 'xs'"
+says "change_live.xo:5:3: a task cannot change 'xs'"
 kill -TERM "$cpid" 2>/dev/null
 wait "$cpid"
-if grep -q "change_live.axon:5:3: a task cannot change 'xs'" "$tmp_err" &&
+if grep -q "change_live.xo:5:3: a task cannot change 'xs'" "$tmp_err" &&
     ! grep -qv '^change 2$' "$tmp_out"; then
     pass watch_refuses_task_changes
 else
@@ -554,7 +554,7 @@ fi
 
 # ---- An end in the middle of a turn with a sync value, while a task waits for one ----
 
-cat <<'EOF' >"$tmp_dir/turn.axon"
+cat <<'EOF' >"$tmp_dir/turn.xo"
 / std/io
 / std/sync
 / std/time
@@ -575,7 +575,7 @@ io.print("{n}")
 EOF
 # Nothing releases what the program has when it is left in the middle, so no leak check here.
 ASAN_OPTIONS=detect_leaks=0 \
-    AXON_CACHE_DIR="$tmp_cache" "$BIN" run --watch "$tmp_dir/turn.axon" >"$tmp_out" 2>"$tmp_err" &
+    AXON_CACHE_DIR="$tmp_cache" "$BIN" run --watch "$tmp_dir/turn.xo" >"$tmp_out" 2>"$tmp_err" &
 tpid=$!
 prints '^waits$'
 kill -TERM "$tpid" 2>/dev/null
@@ -589,7 +589,7 @@ fi
 
 # ---- Edits at any time, also while the one before is compiled ----
 
-often="$tmp_dir/often.axon"
+often="$tmp_dir/often.xo"
 write_often() {
     cat <<EOF >"$often.new"
 / std/io

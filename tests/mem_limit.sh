@@ -53,7 +53,7 @@ run_expect() {
 }
 
 # 1. Bounded list growth (~4 MiB peak): trips --mem-limit 1M, passes with 0.
-list_axon="$tmp_dir/list_grow.axon"
+list_axon="$tmp_dir/list_grow.xo"
 cat >"$list_axon" <<'EOF'
 ~ xs = [0]
 * i: 1..300000 {
@@ -62,7 +62,7 @@ cat >"$list_axon" <<'EOF'
 EOF
 
 # 2. Bounded string concatenation doubling (~4 MiB peak): trips --mem-limit 1M.
-str_axon="$tmp_dir/str_grow.axon"
+str_axon="$tmp_dir/str_grow.xo"
 cat >"$str_axon" <<'EOF'
 ~ s = 'abcd'
 * _: 1..20 {
@@ -71,14 +71,14 @@ cat >"$str_axon" <<'EOF'
 EOF
 
 # 2b. Bounded std/str repeat (~3 MiB): trips --mem-limit 1M.
-str_rep_axon="$tmp_dir/str_repeat.axon"
+str_rep_axon="$tmp_dir/str_repeat.xo"
 cat >"$str_rep_axon" <<'EOF'
 / std/str
 $ _ = str.repeat('abcd', 800000)
 EOF
 
 # 3. Bounded region allocation growth (~3 MiB in one region): trips --mem-limit 1M.
-reg_axon="$tmp_dir/reg_grow.axon"
+reg_axon="$tmp_dir/reg_grow.xo"
 cat >"$reg_axon" <<'EOF'
 $ hold = () {
   ~ acc = 0
@@ -93,7 +93,7 @@ $ _ = hold()
 EOF
 
 # 4. Live-byte churn: >12 MiB cumulative allocations, <256 KiB live at once.
-churn_axon="$tmp_dir/churn.axon"
+churn_axon="$tmp_dir/churn.xo"
 cat >"$churn_axon" <<'EOF'
 $ work = (seed) {
   ~ xs = [seed]
@@ -109,7 +109,7 @@ $ work = (seed) {
 EOF
 
 # 5. Deep non-tail recursion for stack-overflow guard (release + AOT).
-stack_axon="$tmp_dir/stack_ovf.axon"
+stack_axon="$tmp_dir/stack_ovf.xo"
 cat >"$stack_axon" <<'EOF'
 $ dive = (n, k) {
   ? n <= 0 {
@@ -122,7 +122,7 @@ $ _ = dive(2000000, 1)
 EOF
 
 # 6. Memory limit exceeded inside a spawned task.
-task_mem_axon="$tmp_dir/task_mem.axon"
+task_mem_axon="$tmp_dir/task_mem.xo"
 cat >"$task_mem_axon" <<'EOF'
 + h = {
   ~ xs = [0]
@@ -135,7 +135,7 @@ cat >"$task_mem_axon" <<'EOF'
 EOF
 
 # 7. Stack overflow inside a spawned worker task (release + AOT).
-task_stack_axon="$tmp_dir/task_stack_ovf.axon"
+task_stack_axon="$tmp_dir/task_stack_ovf.xo"
 cat >"$task_stack_axon" <<'EOF'
 $ dive = (n, k) {
   ? n <= 0 {

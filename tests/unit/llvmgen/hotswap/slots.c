@@ -35,7 +35,7 @@ static void run_case(void) {
     CHECK(ir_verify(&ir, &diags));
     axon_hotswap_stats_t st = {0};
     char err[256] = {0};
-    axon_hotswap_t *hs = axon_hotswap_create("mem.axon", STR("$ f = () {\n  ^ 42\n}\n^ f()\n"), false, &st, err, sizeof err);
+    axon_hotswap_t *hs = axon_hotswap_create("mem.xo", STR("$ f = () {\n  ^ 42\n}\n^ f()\n"), false, &st, err, sizeof err);
     REQUIRE(hs != nullptr);
     CHECK(axon_hotswap_find_slot(hs, "f") != UINT32_MAX);
     axon_hotswap_destroy(hs);

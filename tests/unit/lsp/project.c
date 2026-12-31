@@ -13,12 +13,12 @@
 #include "test.h"
 
 static const char *const files[][2] = {
-    {"main.axon", "/ std/io\n/ ./lib/a ; the first\n/ ./parts\n"},
-    {"other.axon", "/ ./lib/b\n"},
-    {"lib/a.axon", "/ ./b\n"},
-    {"lib/b.axon", "$ x = 1 / 2\n"},
-    {"parts/one.axon", "$ y = 1\n"},
-    {".hidden/c.axon", "/ ../lib/b\n"},
+    {"main.xo", "/ std/io\n/ ./lib/a ; the first\n/ ./parts\n"},
+    {"other.xo", "/ ./lib/b\n"},
+    {"lib/a.xo", "/ ./b\n"},
+    {"lib/b.xo", "$ x = 1 / 2\n"},
+    {"parts/one.xo", "$ y = 1\n"},
+    {".hidden/c.xo", "/ ../lib/b\n"},
 };
 
 static bool ends_with(const char *path, const char *end) {
@@ -68,16 +68,16 @@ static void test_users(void) {
     project_t project = {.arena = arena};
     REQUIRE(project_add_folder(&project, root, nullptr, 0));
     CHECK(project.files.len == 5);
-    CHECK(used_by(&project, root, "main.axon", ""));
-    CHECK(used_by(&project, root, "lib/a.axon", "main.axon"));
-    CHECK(used_by(&project, root, "lib/b.axon", "main.axon other.axon"));
-    CHECK(used_by(&project, root, "parts/one.axon", "main.axon"));
+    CHECK(used_by(&project, root, "main.xo", ""));
+    CHECK(used_by(&project, root, "lib/a.xo", "main.xo"));
+    CHECK(used_by(&project, root, "lib/b.xo", "main.xo other.xo"));
+    CHECK(used_by(&project, root, "parts/one.xo", "main.xo"));
 
-    snprintf(path, sizeof path, "%s/other.axon", root);
+    snprintf(path, sizeof path, "%s/other.xo", root);
     CHECK(project_add_file(&project, path, STR("$ x = 1\n")));
     CHECK(project.files.len == 5);
-    CHECK(used_by(&project, root, "lib/b.axon", "main.axon"));
-    CHECK(ends_with(project.files.items[0].path, ".axon"));
+    CHECK(used_by(&project, root, "lib/b.xo", "main.xo"));
+    CHECK(ends_with(project.files.items[0].path, ".xo"));
 
     for (size_t i = 0; i < sizeof files / sizeof files[0]; i++) {
         snprintf(path, sizeof path, "%s/%s", root, files[i][0]);

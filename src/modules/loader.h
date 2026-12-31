@@ -3,9 +3,9 @@
  *
  * Overview
  * --------
- * loader_load() reads, lexes, and parses an entry `.axon` file together with all
+ * loader_load() reads, lexes, and parses an entry `.xo` file together with all
  * modules reachable through `/` import statements (`std/io`, `std/str`,
- * `./path`, `../path`, directory modules of sorted `*.axon` files, and the
+ * `./path`, `../path`, directory modules of sorted `*.xo` files, and the
  * privileged virtual `runtime` module allowed only inside embedded stdlib
  * sources).
  *
@@ -31,6 +31,9 @@
 #include "cheader/cheader.h"
 #include "syntax/ast.h"
 #include "syntax/lexer.h"
+
+/* The length of a file name without its `.xo`, or 0 if it is not that of a source file. */
+size_t loader_stem_len(const char *name);
 
 typedef uint32_t module_id_t;
 constexpr module_id_t MODULE_NONE = UINT32_MAX;

@@ -52,7 +52,7 @@ class HttpBenchmarkTests(unittest.TestCase):
         self.assertTrue(rows[1].startswith("| Go (net/http) | 1,000 | 0.50x |"))
 
     def test_sources_exist(self) -> None:
-        for name in ("server.axon", "server.rs", "Cargo.toml", "Cargo.lock", "server.go",
+        for name in ("server.xo", "server.rs", "Cargo.toml", "Cargo.lock", "server.go",
                      "server.bun.js", "server.node.js", "server.c", "load.c"):
             self.assertTrue((run_http.HTTP_ROOT / name).is_file(), name)
 

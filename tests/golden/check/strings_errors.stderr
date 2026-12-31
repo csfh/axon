@@ -1,7 +1,7 @@
-tests/golden/check/strings_errors.axon:5:12: error: mismatched operand types for '==': str and i64 (no implicit conversion)
-tests/golden/check/strings_errors.axon:8:24: error: undefined name 'name'
-tests/golden/check/strings_errors.axon:14:1: error: 'io.print' takes 1 argument, but 0 were given
-tests/golden/check/strings_errors.axon:15:1: error: 'io.print' takes 1 argument, but 2 were given
-tests/golden/check/strings_errors.axon:16:10: error: cannot pass a value of type unit to 'io.print'
-std/io.axon:6:23: error: cannot print a function value
-tests/golden/check/strings_errors.axon:17:1: note: in print(fn#40), called here
+tests/golden/check/strings_errors.xo:5:12: error: mismatched operand types for '==': str and i64 (no implicit conversion)
+tests/golden/check/strings_errors.xo:8:24: error: undefined name 'name'
+tests/golden/check/strings_errors.xo:14:1: error: 'io.print' takes 1 argument, but 0 were given
+tests/golden/check/strings_errors.xo:15:1: error: 'io.print' takes 1 argument, but 2 were given
+tests/golden/check/strings_errors.xo:16:10: error: cannot pass a value of type unit to 'io.print'
+std/io.xo:6:23: error: cannot print a function value
+tests/golden/check/strings_errors.xo:17:1: note: in print(fn#40), called here

@@ -1,2 +1,2 @@
-tests/golden/check/returns.axon:41:5: error: return type mismatch: this '^' returns i64, but 'mixed' returns bool
-tests/golden/check/returns.axon:50:7: note: in mixed(i64), called here
+tests/golden/check/returns.xo:41:5: error: return type mismatch: this '^' returns i64, but 'mixed' returns bool
+tests/golden/check/returns.xo:50:7: note: in mixed(i64), called here

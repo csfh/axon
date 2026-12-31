@@ -1,1 +1,1 @@
-axon runtime: contract_loop_entry.axon:7: loop invariant in 'sum' failed: ? s > 0
+axon runtime: contract_loop_entry.xo:7: loop invariant in 'sum' failed: ? s > 0

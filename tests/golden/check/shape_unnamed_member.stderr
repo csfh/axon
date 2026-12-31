@@ -1,2 +1,2 @@
-tests/golden/check/shape_unnamed_member.axon:3:5: error: a member of a shape needs a name
-tests/golden/check/shape_unnamed_member.axon:4:5: error: a member of a shape needs a name
+tests/golden/check/shape_unnamed_member.xo:3:5: error: a member of a shape needs a name
+tests/golden/check/shape_unnamed_member.xo:4:5: error: a member of a shape needs a name

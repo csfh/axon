@@ -1,1 +1,1 @@
-tests/golden/check/c_structs_tasks.axon:15:1: error: a task cannot use a C pointer in a value from outside, because others may use it at the same time; keep it in sync.from(..)
+tests/golden/check/c_structs_tasks.xo:15:1: error: a task cannot use a C pointer in a value from outside, because others may use it at the same time; keep it in sync.from(..)

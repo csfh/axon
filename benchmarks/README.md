@@ -31,7 +31,7 @@ python3 benchmarks/run.py --check-only                    # fast build + stdout 
 - **Exact output parity:** Before timing any benchmark, every implementation runs
   once and must exit `0` with byte-for-byte identical stdout to `axon-aot`.
 - **Same algorithm, idiomatic code:** Each language implements the same algorithm
-  as the corresponding `examples/*.axon` file using 64-bit signed integers
+  as the corresponding `examples/*.xo` file using 64-bit signed integers
   (keeping intermediate values within IEEE-754 safe-integer range `< 2^53` so JS
   `Number` stays exact without `BigInt`). `sort` is the exception: it compares the
   sorts that the languages come with, whatever their algorithms (`qsort`, Rust's
@@ -49,13 +49,13 @@ python3 benchmarks/run.py --check-only                    # fast build + stdout 
 
 | Name | Modeled on | Workload |
 | --- | --- | --- |
-| `fib` | `examples/fib.axon` | Naive doubly-recursive `fib(36)` |
-| `fib_iter` | `examples/fib_iter.axon` | 1,000,000 data-dependent iterative `fib_iter(40..75)` rounds |
-| `sieve` | `examples/sieve.axon` | Sieve of Eratosthenes up to 5,000,000, collecting primes and summing them |
-| `quicksort` | `examples/quicksort.axon` | In-place Lomuto quicksort of 200,000 MINSTD pseudo-random integers |
+| `fib` | `examples/fib.xo` | Naive doubly-recursive `fib(36)` |
+| `fib_iter` | `examples/fib_iter.xo` | 1,000,000 data-dependent iterative `fib_iter(40..75)` rounds |
+| `sieve` | `examples/sieve.xo` | Sieve of Eratosthenes up to 5,000,000, collecting primes and summing them |
+| `quicksort` | `examples/quicksort.xo` | In-place Lomuto quicksort of 200,000 MINSTD pseudo-random integers |
 | `radix` | `examples/radix/` | LSD radix sort of 200,000 31-bit integers, 11 times |
 | `sort` | `list.sort` | The sort each language comes with, on 1,000,000 integers of 52 bits, 6 times |
-| `maps` | `examples/maps.axon` | 100,000 integer map inserts, overwrites, lookups, and removals |
+| `maps` | `examples/maps.xo` | 100,000 integer map inserts, overwrites, lookups, and removals |
 
 ## Web servers
 
@@ -88,7 +88,7 @@ The first build of the Rust server needs the internet for its packages.
 
 ## Adding a benchmark
 
-Create `benchmarks/<name>/` containing `<name>.axon`, `<name>.c`, `<name>.rs`,
+Create `benchmarks/<name>/` containing `<name>.xo`, `<name>.c`, `<name>.rs`,
 `<name>.go`, `<name>.js`, and `<name>.py`. `benchmarks/run.py` discovers new
-directories automatically when `<name>.axon` is present. (`http/` has none, as servers
+directories automatically when `<name>.xo` is present. (`http/` has none, as servers
 have a runner of their own.)

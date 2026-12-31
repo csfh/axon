@@ -1,16 +1,16 @@
-tests/golden/check/std_math_errors.axon:11:10: error: 'math.pow' takes 2 arguments, but 1 was given
-tests/golden/check/std_math_errors.axon:13:15: error: module 'math' does not export 'no_such'
-std/math.axon:16:22: error: 'math.min' takes numbers, got str
-tests/golden/check/std_math_errors.axon:7:10: note: in min(str, str), called here
-std/math.axon:20:5: error: 'math.max' takes numbers of one type, got i64 and f64
-tests/golden/check/std_math_errors.axon:6:10: note: in max(i64, f64), called here
-std/math.axon:25:22: error: 'math.max' takes numbers of one type, got i64 and f64
-tests/golden/check/std_math_errors.axon:9:10: note: in clamp(i64, f64, f64), called here
-std/math.axon:41:24: error: 'math.floor' takes f32 or f64, got i64: write 2.0 for 2, or cast with <f64>
-tests/golden/check/std_math_errors.axon:10:10: note: in floor(i64), called here
-std/math.axon:57:23: error: 'math.sqrt' takes f32 or f64, got i64: write 2.0 for 2, or cast with <f64>
-tests/golden/check/std_math_errors.axon:5:10: note: in sqrt(i64), called here
-std/math.axon:93:22: error: 'math.sin' takes f32 or f64, got str
-tests/golden/check/std_math_errors.axon:8:10: note: in sin(str), called here
-std/math.axon:127:25: error: 'math.is_nan' takes f32 or f64, got i64: write 2.0 for 2, or cast with <f64>
-tests/golden/check/std_math_errors.axon:12:10: note: in is_nan(i64), called here
+tests/golden/check/std_math_errors.xo:11:10: error: 'math.pow' takes 2 arguments, but 1 was given
+tests/golden/check/std_math_errors.xo:13:15: error: module 'math' does not export 'no_such'
+std/math.xo:16:22: error: 'math.min' takes numbers, got str
+tests/golden/check/std_math_errors.xo:7:10: note: in min(str, str), called here
+std/math.xo:20:5: error: 'math.max' takes numbers of one type, got i64 and f64
+tests/golden/check/std_math_errors.xo:6:10: note: in max(i64, f64), called here
+std/math.xo:25:22: error: 'math.max' takes numbers of one type, got i64 and f64
+tests/golden/check/std_math_errors.xo:9:10: note: in clamp(i64, f64, f64), called here
+std/math.xo:41:24: error: 'math.floor' takes f32 or f64, got i64: write 2.0 for 2, or cast with <f64>
+tests/golden/check/std_math_errors.xo:10:10: note: in floor(i64), called here
+std/math.xo:57:23: error: 'math.sqrt' takes f32 or f64, got i64: write 2.0 for 2, or cast with <f64>
+tests/golden/check/std_math_errors.xo:5:10: note: in sqrt(i64), called here
+std/math.xo:93:22: error: 'math.sin' takes f32 or f64, got str
+tests/golden/check/std_math_errors.xo:8:10: note: in sin(str), called here
+std/math.xo:127:25: error: 'math.is_nan' takes f32 or f64, got i64: write 2.0 for 2, or cast with <f64>
+tests/golden/check/std_math_errors.xo:12:10: note: in is_nan(i64), called here
