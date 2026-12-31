@@ -19,7 +19,7 @@
 #include "base/blake3.h"
 #include "llvmgen/inline_list.h"
 #include "llvmgen/inline_rc.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 
 /*
  * The most instructions that a function may have for others to get its body, and
@@ -85,10 +85,10 @@ static void import_callees(gen_t *g, uint32_t root) {
 
 static bool emit_fn_object_impl(arena_t *arena, const ir_module_t *mod_ir,
                                 uint32_t fn_index,
-                                const uint8_t (*fn_hashes)[XO_BLAKE3_OUT_LEN],
+                                const uint8_t (*fn_hashes)[AXON_BLAKE3_OUT_LEN],
                                 bool hotswap_mode, const uint32_t *fn_slots,
                                 const uint8_t **out_obj, size_t *out_size,
-                                const char **err_out, xo_profile_t *prof) {
+                                const char **err_out, axon_profile_t *prof) {
     if (arena == nullptr || mod_ir == nullptr || !mod_ir->ok || mod_ir->oom ||
         fn_hashes == nullptr || fn_index >= mod_ir->fns.len ||
         (hotswap_mode && fn_slots == nullptr) ||
@@ -97,11 +97,11 @@ static bool emit_fn_object_impl(arena_t *arena, const ir_module_t *mod_ir,
         return false;
     }
 
-    uint64_t t_emit0 = prof != nullptr ? xo_now_ns() : 0;
+    uint64_t t_emit0 = prof != nullptr ? axon_now_ns() : 0;
     size_t ninst = mod_ir->fns.len;
     size_t nshapes = mod_ir->shapes != nullptr ? mod_ir->shapes->len : 0;
     size_t nstrs = mod_ir->strings.len;
-    char self_sym[70];
+    char self_sym[72];
     llvmgen_fn_symbol(fn_hashes[fn_index], self_sym);
 
     LLVMContextRef ctx = LLVMContextCreate();
@@ -175,7 +175,7 @@ static bool emit_fn_object_impl(arena_t *arena, const ir_module_t *mod_ir,
     }
     if (verify_msg != nullptr) LLVMDisposeMessage(verify_msg);
     if (prof != nullptr) {
-        prof->llvm_emit_ns += xo_now_ns() - t_emit0;
+        prof->llvm_emit_ns += axon_now_ns() - t_emit0;
     }
 
     llvmgen_result_t tmp = {
@@ -196,29 +196,29 @@ static bool emit_fn_object_impl(arena_t *arena, const ir_module_t *mod_ir,
 
 bool llvmgen_emit_fn_object(arena_t *arena, const ir_module_t *mod_ir,
                             uint32_t fn_index,
-                            const uint8_t (*fn_hashes)[XO_BLAKE3_OUT_LEN],
+                            const uint8_t (*fn_hashes)[AXON_BLAKE3_OUT_LEN],
                             const uint8_t **out_obj, size_t *out_size,
-                            const char **err_out, xo_profile_t *prof) {
+                            const char **err_out, axon_profile_t *prof) {
     return emit_fn_object_impl(arena, mod_ir, fn_index, fn_hashes, false, nullptr,
                                out_obj, out_size, err_out, prof);
 }
 
 bool llvmgen_emit_fn_object_hotswap(arena_t *arena, const ir_module_t *mod_ir,
                                     uint32_t fn_index,
-                                    const uint8_t (*fn_hashes)[XO_BLAKE3_OUT_LEN],
+                                    const uint8_t (*fn_hashes)[AXON_BLAKE3_OUT_LEN],
                                     const uint32_t *fn_slots,
                                     const uint8_t **out_obj, size_t *out_size,
-                                    const char **err_out, xo_profile_t *prof) {
+                                    const char **err_out, axon_profile_t *prof) {
     return emit_fn_object_impl(arena, mod_ir, fn_index, fn_hashes, true, fn_slots,
                                out_obj, out_size, err_out, prof);
 }
 
 bool llvmgen_emit_glue_object(arena_t *arena, const ir_module_t *mod_ir,
-                              const uint8_t main_hash[XO_BLAKE3_OUT_LEN],
+                              const uint8_t main_hash[AXON_BLAKE3_OUT_LEN],
                               bool for_jit, bool with_bench,
                               const uint8_t **out_obj, size_t *out_size,
                               bool *out_uses_wrapper,
-                              const char **err_out, xo_profile_t *prof) {
+                              const char **err_out, axon_profile_t *prof) {
     if (arena == nullptr || mod_ir == nullptr || !mod_ir->ok || mod_ir->oom ||
         mod_ir->fns.len == 0 || main_hash == nullptr ||
         out_obj == nullptr || out_size == nullptr) {
@@ -243,8 +243,8 @@ bool llvmgen_emit_glue_object(arena_t *arena, const ir_module_t *mod_ir,
         return true;
     }
 
-    uint64_t t_emit0 = prof != nullptr ? xo_now_ns() : 0;
-    char main_sym[70];
+    uint64_t t_emit0 = prof != nullptr ? axon_now_ns() : 0;
+    char main_sym[72];
     llvmgen_fn_symbol(main_hash, main_sym);
 
     LLVMContextRef ctx = LLVMContextCreate();
@@ -252,7 +252,7 @@ bool llvmgen_emit_glue_object(arena_t *arena, const ir_module_t *mod_ir,
         if (err_out != nullptr) *err_out = "out of memory creating LLVM context";
         return false;
     }
-    LLVMModuleRef mod = LLVMModuleCreateWithNameInContext("xo.glue", ctx);
+    LLVMModuleRef mod = LLVMModuleCreateWithNameInContext("axon.glue", ctx);
     if (mod == nullptr) {
         LLVMContextDispose(ctx);
         if (err_out != nullptr) *err_out = "out of memory creating LLVM module";
@@ -288,9 +288,9 @@ bool llvmgen_emit_glue_object(arena_t *arena, const ir_module_t *mod_ir,
         if (err_out != nullptr) *err_out = g.error != nullptr ? g.error : "invalid main return type";
         return false;
     }
-    LLVMTypeRef xo_main_ty = LLVMFunctionType(main_ret_ty, nullptr, 0, 0);
-    LLVMValueRef xo_main = LLVMAddFunction(mod, main_sym, xo_main_ty);
-    LLVMSetLinkage(xo_main, LLVMExternalLinkage);
+    LLVMTypeRef axon_main_ty = LLVMFunctionType(main_ret_ty, nullptr, 0, 0);
+    LLVMValueRef axon_main = LLVMAddFunction(mod, main_sym, axon_main_ty);
+    LLVMSetLinkage(axon_main, LLVMExternalLinkage);
 
     llvmgen_result_t tmp = {
         .ctx = ctx,
@@ -308,9 +308,9 @@ bool llvmgen_emit_glue_object(arena_t *arena, const ir_module_t *mod_ir,
 
     bool ok = true;
     if (for_jit) {
-        ok = lg_emit_main_value_printer(arena, &tmp, main_sym, "xo.main_print", false, false);
+        ok = lg_emit_main_value_printer(arena, &tmp, main_sym, "axon.main_print", false, false);
         if (ok && with_bench) {
-            ok = lg_emit_main_value_printer(arena, &tmp, main_sym, "xo.main_bench", false, false);
+            ok = lg_emit_main_value_printer(arena, &tmp, main_sym, "axon.main_bench", false, false);
         }
     } else if (uses_wrapper) {
         ok = lg_emit_main_value_printer(arena, &tmp, main_sym, "main", true, false);
@@ -323,10 +323,10 @@ bool llvmgen_emit_glue_object(arena_t *arena, const ir_module_t *mod_ir,
         LLVMPositionBuilderAtEnd(b, entry);
         lg_emit_aot_init(ctx, mod, b, c_main);
         bool is_unit = main_ret == TYPE_UNIT;
-        LLVMValueRef val = LLVMBuildCall2(b, xo_main_ty, xo_main, nullptr, 0,
+        LLVMValueRef val = LLVMBuildCall2(b, axon_main_ty, axon_main, nullptr, 0,
                                           is_unit ? "" : "res");
         LLVMTypeRef take_ty = nullptr;
-        LLVMValueRef take_fn = lg_get_rt_fn(mod, ctx, "xo_take_err_exit", i32_ty,
+        LLVMValueRef take_fn = lg_get_rt_fn(mod, ctx, "axon_take_err_exit", i32_ty,
                                             nullptr, 0, &take_ty);
         LLVMValueRef err_flag = LLVMBuildCall2(b, take_ty, take_fn, nullptr, 0, "errf");
         LLVMValueRef is_err = LLVMBuildICmp(b, LLVMIntNE, err_flag, LLVMConstInt(i32_ty, 0, 0),
@@ -348,7 +348,7 @@ bool llvmgen_emit_glue_object(arena_t *arena, const ir_module_t *mod_ir,
         LLVMValueRef ret_code = LLVMBuildSelect(b, is_err, LLVMConstInt(i32_ty, 1, 0),
                                                 base_code, "exitc");
         LLVMTypeRef shut_ty = nullptr;
-        LLVMValueRef shut_fn = lg_get_rt_fn(mod, ctx, "xo_task_shutdown", i32_ty,
+        LLVMValueRef shut_fn = lg_get_rt_fn(mod, ctx, "axon_task_shutdown", i32_ty,
                                             &i32_ty, 1, &shut_ty);
         ret_code = LLVMBuildCall2(b, shut_ty, shut_fn, &ret_code, 1, "finexit");
         LLVMBuildRet(b, ret_code);
@@ -373,7 +373,7 @@ bool llvmgen_emit_glue_object(arena_t *arena, const ir_module_t *mod_ir,
     }
     if (verify_msg != nullptr) LLVMDisposeMessage(verify_msg);
     if (prof != nullptr) {
-        prof->llvm_emit_ns += xo_now_ns() - t_emit0;
+        prof->llvm_emit_ns += axon_now_ns() - t_emit0;
     }
 
     ok = lg_emit_module_to_bytes(arena, &tmp, "default<O2>", false, out_obj, out_size, prof);
@@ -420,20 +420,20 @@ LLVMTypeRef lg_c_main_type(LLVMContextRef ctx) {
 void lg_emit_aot_init(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef builder,
                       LLVMValueRef main_fn) {
     LLVMTypeRef init_ty = nullptr;
-    LLVMValueRef init_fn = lg_get_rt_helper(mod, ctx, "xo_rt_aot_init", nullptr, 0, &init_ty);
+    LLVMValueRef init_fn = lg_get_rt_helper(mod, ctx, "axon_rt_aot_init", nullptr, 0, &init_ty);
     LLVMBuildCall2(builder, init_ty, init_fn, nullptr, 0, "");
     LLVMTypeRef params[2] = {LLVMInt32TypeInContext(ctx), LLVMPointerTypeInContext(ctx, 0)};
     LLVMValueRef args[2] = {LLVMGetParam(main_fn, 0), LLVMGetParam(main_fn, 1)};
     LLVMTypeRef args_ty = nullptr;
-    LLVMValueRef args_fn = lg_get_rt_helper(mod, ctx, "xo_rt_set_main_args", params, 2, &args_ty);
+    LLVMValueRef args_fn = lg_get_rt_helper(mod, ctx, "axon_rt_set_main_args", params, 2, &args_ty);
     LLVMBuildCall2(builder, args_ty, args_fn, args, 2, "");
 }
 
 bool lg_emit_main_value_printer(arena_t *arena, llvmgen_result_t *res,
                                 const char *target_fn_name, const char *fn_name,
                                 bool returns_i32, bool print_it) {
-    LLVMValueRef xo_main = LLVMGetNamedFunction(res->mod, target_fn_name);
-    if (xo_main == nullptr) {
+    LLVMValueRef axon_main = LLVMGetNamedFunction(res->mod, target_fn_name);
+    if (axon_main == nullptr) {
         res->error = lg_fmt_error(arena, "missing entry function %s", target_fn_name);
         res->ok = false;
         return false;
@@ -452,8 +452,8 @@ bool lg_emit_main_value_printer(arena_t *arena, llvmgen_result_t *res,
         lg_emit_aot_init(res->ctx, res->mod, builder, wrap);
     }
 
-    LLVMValueRef val = LLVMBuildCall2(builder, LLVMGlobalGetValueType(xo_main), xo_main, nullptr,
-                                      0, "res");
+    LLVMValueRef val = LLVMBuildCall2(builder, LLVMGlobalGetValueType(axon_main), axon_main,
+                                      nullptr, 0, "res");
     if (print_it) {
         lg_emit_print_value(arena, res->ctx, res->mod, builder, res->types, res->shapes, res->nshapes,
                          res->main_return_type, val, &res->error, &res->oom);
@@ -476,7 +476,7 @@ bool lg_emit_main_value_printer(arena_t *arena, llvmgen_result_t *res,
         int code = res->main_return_type == TYPE_UNIT ? 0 : 1;
         LLVMValueRef base = LLVMConstInt(i32_ty, (uint64_t)code, 0);
         LLVMTypeRef take_ty = nullptr;
-        LLVMValueRef take_fn = lg_get_rt_fn(res->mod, res->ctx, "xo_take_err_exit", i32_ty,
+        LLVMValueRef take_fn = lg_get_rt_fn(res->mod, res->ctx, "axon_take_err_exit", i32_ty,
                                             nullptr, 0, &take_ty);
         LLVMValueRef err_flag = LLVMBuildCall2(builder, take_ty, take_fn, nullptr, 0, "errf");
         LLVMValueRef is_err = LLVMBuildICmp(builder, LLVMIntNE, err_flag, LLVMConstInt(i32_ty, 0, 0),
@@ -484,7 +484,7 @@ bool lg_emit_main_value_printer(arena_t *arena, llvmgen_result_t *res,
         LLVMValueRef ret_code = LLVMBuildSelect(builder, is_err, LLVMConstInt(i32_ty, 1, 0),
                                                 base, "exitc");
         LLVMTypeRef shut_ty = nullptr;
-        LLVMValueRef shut_fn = lg_get_rt_fn(res->mod, res->ctx, "xo_task_shutdown", i32_ty,
+        LLVMValueRef shut_fn = lg_get_rt_fn(res->mod, res->ctx, "axon_task_shutdown", i32_ty,
                                             &i32_ty, 1, &shut_ty);
         ret_code = LLVMBuildCall2(builder, shut_ty, shut_fn, &ret_code, 1, "finexit");
         LLVMBuildRet(builder, ret_code);

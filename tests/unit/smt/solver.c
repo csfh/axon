@@ -51,7 +51,7 @@ static void test_model_values(void) {
     arena_destroy(arena);
 }
 
-static char dir[] = "/tmp/xo_unit_solver_XXXXXX";
+static char dir[] = "/tmp/axon_unit_solver_XXXXXX";
 static char path[128];
 
 static void test_start(void) {
@@ -135,9 +135,9 @@ static void test_one_process(void) {
     /* Whatever happens to one question, the next is answered. */
     CHECK(smt_solve(&z3, "die", 3, &out) == SMT_FAILED);
     CHECK(smt_solve(&z3, "yes", 3, &out) == SMT_SAT);
-    uint64_t before = xo_now_ns();
+    uint64_t before = axon_now_ns();
     CHECK(smt_solve(&z3, "hang", 4, &out) == SMT_TIMEOUT);
-    CHECK(xo_now_ns() - before < 10ull * 1000 * 1000 * 1000);
+    CHECK(axon_now_ns() - before < 10ull * 1000 * 1000 * 1000);
     CHECK(smt_solve(&z3, "no", 2, &out) == SMT_UNSAT);
     CHECK(fake_starts(path) == 2);
     smt_solver_stop(&z3);

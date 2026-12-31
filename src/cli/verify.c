@@ -1,5 +1,5 @@
 /*
- * cli/verify.c - `xo verify`: contracts and runtime safety, proven.
+ * cli/verify.c - `axon verify`: contracts and runtime safety, proven.
  *
  * Every function instance of the user's own modules is encoded on its own
  * and each of its obligations put to the solver. A function is `ok` when all
@@ -224,7 +224,7 @@ static bool is_utf8(const unsigned char *s, size_t n) {
 }
 
 /*
- * The SMT-LIB string literal `lit`, `n` long, as an xo literal: '...' when
+ * The SMT-LIB string literal `lit`, `n` long, as an Axon literal: '...' when
  * that can say it, else "..." with escapes. A character is one byte, as
  * smt_str_literal() writes it; a larger one stays an escape.
  */
@@ -272,7 +272,7 @@ static const char *show_string(const verify_t *v, const char *lit, size_t n) {
     return out;
 }
 
-/* A model value as xo writes it. */
+/* A model value as Axon writes it. */
 static const char *show_value(const verify_t *v, smt_show_t show, const char *value) {
     if (show == SMT_SHOW_BOOL) {
         return strcmp(value, "true") == 0 ? "|" : "_";
@@ -415,30 +415,30 @@ static verdict_t check_obligation(verify_t *v, const smt_program_t *prog,
     return VERDICT_UNKNOWN;
 }
 
-static void hash_text(xo_blake3_t *h, const char *text, size_t len) {
+static void hash_text(axon_blake3_t *h, const char *text, size_t len) {
     uint64_t n = len;
-    xo_blake3_update(h, &n, sizeof n);
-    xo_blake3_update(h, text, len);
+    axon_blake3_update(h, &n, sizeof n);
+    axon_blake3_update(h, text, len);
 }
 
-static void proof_key(const verify_t *v, const uint8_t fn_hash[XO_BLAKE3_OUT_LEN],
-                      const smt_script_t *script, uint8_t key[XO_BLAKE3_OUT_LEN]) {
-    xo_blake3_t h;
-    xo_blake3_init(&h);
-    uint32_t version = XO_SMT_ENCODER_VERSION;
-    xo_blake3_update(&h, &version, sizeof version);
-    xo_blake3_update(&h, fn_hash, XO_BLAKE3_OUT_LEN);
+static void proof_key(const verify_t *v, const uint8_t fn_hash[AXON_BLAKE3_OUT_LEN],
+                      const smt_script_t *script, uint8_t key[AXON_BLAKE3_OUT_LEN]) {
+    axon_blake3_t h;
+    axon_blake3_init(&h);
+    uint32_t version = AXON_SMT_ENCODER_VERSION;
+    axon_blake3_update(&h, &version, sizeof version);
+    axon_blake3_update(&h, fn_hash, AXON_BLAKE3_OUT_LEN);
     hash_text(&h, script->prelude, script->prelude_len);
     hash_text(&h, script->body, script->body_len);
     for (size_t i = 0; i < script->obligations.len; i++) {
         const smt_obligation_t *ob = &script->obligations.items[i];
         uint64_t pos = ob->pos;
-        xo_blake3_update(&h, &pos, sizeof pos);
+        axon_blake3_update(&h, &pos, sizeof pos);
         hash_text(&h, ob->pc, strlen(ob->pc));
         hash_text(&h, ob->goal, strlen(ob->goal));
     }
     hash_text(&h, v->solver.version, strlen(v->solver.version));
-    xo_blake3_final(&h, key);
+    axon_blake3_final(&h, key);
 }
 
 static void report(verify_t *v, verdict_t verdict, const char *label, const char *tail,
@@ -465,7 +465,7 @@ static void emit_script(verify_t *v, const smt_script_t *script, const char *lab
 }
 
 static void verify_function(verify_t *v, smt_program_t *prog, uint32_t id,
-                            const uint8_t fn_hash[XO_BLAKE3_OUT_LEN]) {
+                            const uint8_t fn_hash[AXON_BLAKE3_OUT_LEN]) {
     const ir_fn_t *fn = &v->ir->fns.items[id];
     smt_script_t *script = smt_encode_function(prog, id);
     if (script == nullptr) {
@@ -482,10 +482,10 @@ static void verify_function(verify_t *v, smt_program_t *prog, uint32_t id,
         emit_script(v, script, label);
         return;
     }
-    uint8_t key[XO_BLAKE3_OUT_LEN];
+    uint8_t key[AXON_BLAKE3_OUT_LEN];
     proof_key(v, fn_hash, script, key);
     const char *count = format(v->arena, ": %zu obligation%s", n, n == 1 ? "" : "s");
-    if (n > 0 && v->opt->use_cache && xo_cache_has_proof(v->arena, key)) {
+    if (n > 0 && v->opt->use_cache && axon_cache_has_proof(v->arena, key)) {
         report(v, VERDICT_OK, label, format(v->arena, "%s (cached)", count), nullptr);
         return;
     }
@@ -496,7 +496,7 @@ static void verify_function(verify_t *v, smt_program_t *prog, uint32_t id,
         verdict = one > verdict ? one : verdict;
     }
     if (verdict == VERDICT_OK && n > 0 && v->opt->use_cache && !v->oom) {
-        (void)xo_cache_put_proof(v->arena, key);
+        (void)axon_cache_put_proof(v->arena, key);
     }
     report(v, verdict, label, verdict == VERDICT_OK ? count : "", &lines);
 }
@@ -669,10 +669,10 @@ static int verify_module(verify_t *v) {
     arena_t *arena = v->arena;
     const options_t *opt = v->opt;
     const ir_module_t *ir = v->ir;
-    uint8_t (*hashes)[XO_BLAKE3_OUT_LEN] = nullptr;
+    uint8_t (*hashes)[AXON_BLAKE3_OUT_LEN] = nullptr;
     smt_program_t *prog = smt_program_new(arena, ir, source_line, v);
-    if (prog == nullptr || !xo_cli_compute_fn_hashes(arena, ir, &hashes)) {
-        fprintf(stderr, "xo verify: out of memory\n");
+    if (prog == nullptr || !axon_cli_compute_fn_hashes(arena, ir, &hashes)) {
+        fprintf(stderr, "axon verify: out of memory\n");
         return 1;
     }
     for (uint32_t id = 0; id < ir->fns.len && !v->oom; id++) {
@@ -692,7 +692,7 @@ static int verify_module(verify_t *v) {
     report_uncalled(v);
     report_unbuilt(v);
     if (v->oom) {
-        fprintf(stderr, "xo verify: out of memory\n");
+        fprintf(stderr, "axon verify: out of memory\n");
         return 1;
     }
     if (opt->emit_smt) {
@@ -708,13 +708,13 @@ static int verify_module(verify_t *v) {
 static int verify_file(arena_t *arena, const options_t *opt) {
     check_t *check = nullptr;
     ir_module_t ir = {0};
-    if (xo_cli_compile_to_checked_ir(arena, "verify", opt->path, &check, &ir) != 0) {
+    if (axon_cli_compile_to_checked_ir(arena, "verify", opt->path, &check, &ir) != 0) {
         return 1;
     }
     verify_t v = {.arena = arena, .opt = opt, .check = check, .ir = &ir};
     const char *error = nullptr;
     if (!opt->emit_smt && !smt_solver_start(arena, opt->timeout_ms, &v.solver, &error)) {
-        fprintf(stderr, "xo verify: %s\n", error);
+        fprintf(stderr, "axon verify: %s\n", error);
         return 1;
     }
     int status = verify_module(&v);
@@ -722,7 +722,7 @@ static int verify_file(arena_t *arena, const options_t *opt) {
     return status;
 }
 
-int xo_cli_cmd_verify(int argc, char **argv) {
+int axon_cli_cmd_verify(int argc, char **argv) {
     options_t opt = {.timeout_ms = DEFAULT_TIMEOUT_MS, .use_cache = true};
     const char *problem = nullptr;
     for (int i = 0; i < argc && problem == nullptr; i++) {
@@ -733,7 +733,7 @@ int xo_cli_cmd_verify(int argc, char **argv) {
             opt.use_cache = false;
         } else if (strcmp(arg, "--timeout") == 0) {
             uint64_t ms = 0;
-            if (i + 1 >= argc || !xo_cli_parse_u64_arg(argv[i + 1], false, &ms) ||
+            if (i + 1 >= argc || !axon_cli_parse_u64_arg(argv[i + 1], false, &ms) ||
                 ms > 3600000) {
                 problem = "--timeout takes milliseconds, from 1 to 3600000";
             } else {
@@ -752,13 +752,13 @@ int xo_cli_cmd_verify(int argc, char **argv) {
         problem = "expected exactly one <file>";
     }
     if (problem != nullptr) {
-        fprintf(stderr, "xo verify: %s\n\n", problem);
-        xo_cli_print_usage(stderr);
+        fprintf(stderr, "axon verify: %s\n\n", problem);
+        axon_cli_print_usage(stderr);
         return 2;
     }
     arena_t *arena = arena_create(1024 * 1024);
     if (arena == nullptr) {
-        fprintf(stderr, "xo verify: out of memory\n");
+        fprintf(stderr, "axon verify: out of memory\n");
         return 1;
     }
     int status = verify_file(arena, &opt);

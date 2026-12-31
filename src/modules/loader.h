@@ -3,9 +3,9 @@
  *
  * Overview
  * --------
- * loader_load() reads, lexes, and parses an entry `.xo` file together with all
+ * loader_load() reads, lexes, and parses an entry `.axon` file together with all
  * modules reachable through `/` import statements (`std/io`, `std/str`,
- * `./path`, `../path`, directory modules of sorted `*.xo` files, and the
+ * `./path`, `../path`, directory modules of sorted `*.axon` files, and the
  * privileged virtual `runtime` module allowed only inside embedded stdlib
  * sources).
  *
@@ -13,14 +13,14 @@
  * Otherwise it merges every source file's tokens, nodes, child lists, and
  * source bytes into one flat `ast_t` with:
  *   - the entry module's `AST_FILE` always at node id 0 (preserving `<main>` =
- *     fn 0 = `xo.0` across the checker, IR, BLAKE3 cache, and LLVM backend);
+ *     fn 0 = `axon.0` across the checker, IR, BLAKE3 cache, and LLVM backend);
  *   - every token's original `line` and `col` preserved verbatim;
  *   - `file_spans[]` mapping any node id or source byte offset back to its
  *     originating file path for multi-file diagnostics and notes.
  */
 
-#ifndef XO_MODULES_LOADER_H
-#define XO_MODULES_LOADER_H
+#ifndef AXON_MODULES_LOADER_H
+#define AXON_MODULES_LOADER_H
 
 #include <stdint.h>
 
@@ -36,13 +36,13 @@ typedef uint32_t module_id_t;
 constexpr module_id_t MODULE_NONE = UINT32_MAX;
 
 /* One imported edge inside a module's file scope. */
-typedef struct xo_import_t {
+typedef struct axon_import_t {
     node_id_t import_node;  /* AST_IMPORT node id in the merged ast_t */
     str_t bind_name;        /* last path segment bound in the importer */
     module_id_t target_mod; /* target module id, or MODULE_NONE on error */
-} xo_import_t;
+} axon_import_t;
 
-typedef array_t(xo_import_t) xo_import_array_t;
+typedef array_t(axon_import_t) axon_import_array_t;
 
 /* One source file's range inside the merged `ast_t` (for diagnostics). */
 typedef struct mod_src_span_t {
@@ -69,7 +69,7 @@ typedef struct mod_file_t {
 typedef array_t(mod_file_t) mod_file_array_t;
 
 /* One loaded module in `module_graph_t`. */
-typedef struct xo_module_t {
+typedef struct axon_module_t {
     module_id_t id;
     const char *key;          /* canonical key: "std/io", "runtime", or realpath */
     const char *display_path; /* human-readable path for diagnostics */
@@ -88,13 +88,13 @@ typedef struct xo_module_t {
     node_id_t file_node;
 
     /* Resolved imports for this module. */
-    xo_import_array_t imports;
-} xo_module_t;
+    axon_import_array_t imports;
+} axon_module_t;
 
-typedef array_t(xo_module_t) xo_module_array_t;
+typedef array_t(axon_module_t) axon_module_array_t;
 
 /* False for the `runtime` and for C headers, whose names the compiler knows itself. */
-static inline bool module_has_source(const xo_module_t *mod) {
+static inline bool module_has_source(const axon_module_t *mod) {
     return !mod->is_virtual_runtime && !mod->is_c;
 }
 
@@ -106,7 +106,7 @@ static inline bool module_has_source(const xo_module_t *mod) {
  */
 typedef struct module_graph_t {
     arena_t *arena;
-    xo_module_array_t modules;
+    axon_module_array_t modules;
     map_t by_key;
 
     /* Topological order of module ids (entry module 0 is always last). */

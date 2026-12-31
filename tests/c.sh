@@ -1,17 +1,17 @@
 #!/bin/sh
 # Tests of programs that call C libraries, where the library or its header is missing, or changes
-# between two runs. What the calls themselves do is in tests/golden/run/c_*.xo.
+# between two runs. What the calls themselves do is in tests/golden/run/c_*.axon.
 
 set -u
 
-BIN="${1:-./build/debug/xo}"
+BIN="${1:-./build/debug/axon}"
 failures=0
 passed=0
 
 tmp_dir=$(mktemp -d)
 tmp_out=$(mktemp)
 tmp_err=$(mktemp)
-export XO_CACHE_DIR="$tmp_dir/cache"
+export AXON_CACHE_DIR="$tmp_dir/cache"
 trap 'rm -rf "$tmp_dir" "$tmp_out" "$tmp_err"' EXIT
 
 pass() {
@@ -24,7 +24,7 @@ fail() {
     failures=$((failures + 1))
 }
 
-# expect <name> <exit status> <stdout> <part of stderr, or none> <arguments of xo>...
+# expect <name> <exit status> <stdout> <part of stderr, or none> <arguments of Axon>...
 expect() {
     name=$1
     status=$2
@@ -58,13 +58,13 @@ wait_for() {
 # The examples, if their libraries are here. The game is only checked, since it takes a player.
 root=$(pwd)
 case $BIN in
-/*) xo=$BIN ;;
-*) xo=$root/$BIN ;;
+/*) axon=$BIN ;;
+*) axon=$root/$BIN ;;
 esac
 if pkg-config --exists sqlite3 2>/dev/null; then
-    notes=$root/examples/c/notes.xo
-    if (cd "$tmp_dir" && "$xo" run "$notes" -- add "buy milk" && "$xo" run "$notes" -- add tea &&
-        "$xo" run "$notes" -- done 2 && "$xo" run "$notes") >"$tmp_out" 2>"$tmp_err" &&
+    notes=$root/examples/c/notes.axon
+    if (cd "$tmp_dir" && "$axon" run "$notes" -- add "buy milk" && "$axon" run "$notes" -- add tea &&
+        "$axon" run "$notes" -- done 2 && "$axon" run "$notes") >"$tmp_out" 2>"$tmp_err" &&
         [ "$(cat "$tmp_out")" = "[ ] 1 buy milk
 [x] 2 tea" ]; then
         pass example_notes
@@ -75,7 +75,7 @@ else
     printf '  skip example_notes: no sqlite3\n'
 fi
 if pkg-config --exists sdl3 2>/dev/null; then
-    if "$BIN" check examples/c/game.xo >"$tmp_out" 2>"$tmp_err"; then
+    if "$BIN" check examples/c/game.axon >"$tmp_out" 2>"$tmp_err"; then
         pass example_game
     else
         fail example_game
@@ -87,7 +87,7 @@ fi
 lib="$tmp_dir/lib"
 mkdir "$lib"
 export PKG_CONFIG_PATH="$lib"
-prog="$tmp_dir/prog.xo"
+prog="$tmp_dir/prog.axon"
 
 # library <header> <source>: makes the library `gizmo` anew.
 library() {
@@ -147,12 +147,12 @@ else
 fi
 
 # A function that is not called is not needed.
-cat <<'EOF' >"$tmp_dir/unused.xo"
+cat <<'EOF' >"$tmp_dir/unused.axon"
 / std/io
 / c/gizmo
 io.print("{gizmo.START}")
 EOF
-expect constants_need_no_library 0 1 '' run "$tmp_dir/unused.xo"
+expect constants_need_no_library 0 1 '' run "$tmp_dir/unused.axon"
 
 mv "$lib/gizmo.pc" "$lib/away.pc"
 expect no_package 1 '' "cannot find the C header 'gizmo.h'" run "$prog"
@@ -169,7 +169,7 @@ gizmo *gizmo_new(void) { return (gizmo *)&turns; }
 int gizmo_turn(gizmo *g) { return ++*(int *)g; }
 int gizmo_back(gizmo *g) { return --*(int *)g; }'
 live() {
-    cat <<EOF >"$tmp_dir/new.xo"
+    cat <<EOF >"$tmp_dir/new.axon"
 / std/io
 / std/time
 / c/gizmo
@@ -185,10 +185,10 @@ live() {
   }
 }
 EOF
-    mv "$tmp_dir/new.xo" "$tmp_dir/live.xo"
+    mv "$tmp_dir/new.axon" "$tmp_dir/live.axon"
 }
 live up turn
-"$BIN" run --watch "$tmp_dir/live.xo" >"$tmp_out" 2>"$tmp_err" &
+"$BIN" run --watch "$tmp_dir/live.axon" >"$tmp_out" 2>"$tmp_err" &
 pid=$!
 if wait_for 'up 3$' && live down back && wait_for 'down -2$' &&
     grep -q 'swapped 1 (step)' "$tmp_err"; then

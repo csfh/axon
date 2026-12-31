@@ -1,6 +1,6 @@
 export type DocsBlock =
   | { kind: "p"; text: string }
-  | { kind: "code"; code: string; language?: string }
+  | { kind: "code"; code: string; language?: "axon" | "shell" | "text"; output?: string }
   | { kind: "list"; items: { term: string; text: string }[] };
 
 export type DocsSection = {
@@ -33,45 +33,21 @@ export function headingId(heading: string): string {
     .replace(/^-|-$/g, "");
 }
 
-export const docsNavigation: DocsNavGroup[] = [
-  {
-    title: "Start",
-    links: [
-      { label: "Overview", to: "/docs" },
-      { label: "Idiomatic xo", to: "/docs/idiomatic" },
-    ],
-  },
-  {
-    title: "Language",
-    links: [
-      { label: "Leaders", to: "/docs/leaders" },
-      { label: "Values & types", to: "/docs/values" },
-      { label: "Shapes & methods", to: "/docs/shapes" },
-      { label: "Closures", to: "/docs/closures" },
-      { label: "Results & unions", to: "/docs/results-unions" },
-      { label: "Modules & std", to: "/docs/modules" },
-    ],
-  },
-  {
-    title: "Compiler",
-    links: [{ label: "Toolchain & hot swap", to: "/docs/toolchain" }],
-  },
-];
-
+/* In texts, `...` is set as code. */
 export const docsPages: DocsPage[] = [
   {
     path: "/docs",
     category: "Start",
     title: "Overview",
     summary:
-      "xo is a small compiled language with sigil-led statements, Julia-style specialization, region inference with refcount fallback, and one LLVM-C backend.",
+      "Axon is a small language that compiles to native code. You write no types, and every statement starts with a sign that says what it does.",
     sections: [
       {
         title: "First program",
         blocks: [
           {
             kind: "p",
-            text: "Every program starts at top level without a main wrapper. Import std/io to print output.",
+            text: "The statements at the top of a file are the program. There is no main function. Nothing is printed by itself, so import `std/io` to print.",
           },
           {
             kind: "code",
@@ -85,39 +61,149 @@ $ fib = (n) {
 }
 
 io.print(fib(10))`,
+            output: "55",
           },
           {
             kind: "code",
-            language: "shellscript",
-            code: `xo run examples/fib.xo
-xo build -o fib examples/fib.xo`,
+            language: "shell",
+            code: `axon run fib.axon      # compile in memory and run
+axon build fib.axon    # make the executable ./fib`,
           },
         ],
       },
       {
-        title: "Compilation pipeline",
+        title: "What to expect",
         blocks: [
-          {
-            kind: "p",
-            text: "The compiler runs lex, parse, check (name resolution and per-specialization type inference), typed CFG IR lowering, region/escape inference with RC fallback, verification, and LLVM-C code generation.",
-          },
           {
             kind: "list",
             items: [
-              { term: "xo run / xo bench", text: "Compiles per function and executes in-process via ORC LLJIT." },
-              { term: "xo build", text: "Links the same cached PIC .o files plus a tiny glue object into a native executable." },
-              { term: "xo run --watch", text: "Reloads edited files and swaps changed functions atomically through a dispatch table." },
-              { term: "xo hash / xo cache", text: "Inspects BLAKE3 content hashes and manages the shared per-function object cache." },
+              {
+                term: "No type annotations",
+                text: "Each function is checked and compiled for the types it is called with. Nothing is converted behind your back.",
+              },
+              {
+                term: "Errors are values",
+                text: "`!` returns one, an `&` block stops at the first, and an error that nothing looks at does not compile.",
+              },
+              {
+                term: "Tasks",
+                text: "`+` starts one and `-` waits for it. They cannot change each other's lists and maps.",
+              },
+              {
+                term: "Contracts",
+                text: "Clauses in `[ ... ]` are checked while a program runs, and `axon verify` tries to prove them for every input.",
+              },
+              {
+                term: "Live code",
+                text: "`axon run --watch` replaces functions while the program runs.",
+              },
+              {
+                term: "No garbage collector",
+                text: "Most values are freed with the block they were made in. What lives longer is counted.",
+              },
             ],
           },
         ],
       },
       {
-        title: "Exit codes",
+        title: "How a program ends",
         blocks: [
           {
             kind: "p",
-            text: "Top-level ^ never prints. unit exits 0, signed and unsigned integers exit with their value (low 8 bits), and any other type exits 1. Top-level ! releases its payload and exits 1.",
+            text: "A `^` at the top level gives the exit status: 0 without a value, and an integer as itself. An error that reaches the top level is printed and ends the program with status 1.",
+          },
+          {
+            kind: "p",
+            text: "Dividing an integer by zero and reading past the end of a list stop the program with a message. They never give you a wrong value.",
+          },
+          {
+            kind: "p",
+            text: "This is version 0.1.0. The language still changes.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    path: "/docs/idiomatic",
+    category: "Start",
+    title: "Idiomatic Axon",
+    summary: "How to write code that looks like the standard library and the examples.",
+    sections: [
+      {
+        title: "Names and layout",
+        blocks: [
+          {
+            kind: "p",
+            text: "Names are lowercase with underscores, for shapes as well. The sign already says what a name is, so capitals would add nothing. Constants are `UPPER_CASE`. `axon fmt` takes care of the layout and has no settings.",
+          },
+          {
+            kind: "p",
+            text: "Bind with `$` unless you need to change something, and only then with `~`. Return early instead of nesting `?` and `:`.",
+          },
+          {
+            kind: "code",
+            code: `/ std/io
+
+$ grade = (score) {
+  ? score >= 90 {
+    ^ "A"
+  }
+  ? score >= 80 {
+    ^ "B"
+  }
+  ^ "C"
+}
+
+* score: [95, 82, 40] {
+  io.print("{score}: {grade(score)}")
+}`,
+            output: "95: A\n82: B\n40: C",
+          },
+        ],
+      },
+      {
+        title: "Loop over values",
+        blocks: [
+          {
+            kind: "p",
+            text: "Go through a list or a range itself, not through indexes, when you need every element.",
+          },
+          {
+            kind: "code",
+            code: `/ std/io
+
+~ total = 0
+* price: [3, 5, 8] {
+  ~ total = total + price
+}
+io.print(total)`,
+            output: "16",
+          },
+        ],
+      },
+      {
+        title: "Programs you change while they run",
+        blocks: [
+          {
+            kind: "p",
+            text: "Under `axon run --watch`, functions are replaced and the code at the top level goes on as it is. So keep the state in the loop at the top, and the logic in small functions.",
+          },
+          {
+            kind: "code",
+            code: `/ std/io
+/ std/time
+
+$ step = (tick) {
+  ^ tick + 1
+}
+
+~ tick = 0
+* {
+  ~ tick = step(tick)
+  io.print("tick {tick}")
+  time.sleep_ms(300)
+}`,
           },
         ],
       },
@@ -126,42 +212,87 @@ xo build -o fib examples/fib.xo`,
   {
     path: "/docs/leaders",
     category: "Language",
-    title: "Leaders",
-    summary: "Statements start with a single glyph that declares what the line does.",
+    title: "Signs",
+    summary:
+      "The first character of a line says what the line does. There are no keywords to learn, only these signs.",
     sections: [
       {
-        title: "Bindings and declarations",
+        title: "Names",
         blocks: [
           {
             kind: "list",
             items: [
-              { term: "$", text: "Immutable binding or function declaration." },
-              { term: "~", text: "Mutable binding or reassignment." },
-              { term: "#", text: "Compile-time constant." },
-              { term: "%", text: "Named shape declaration." },
-              { term: "@", text: "Shape extension block for methods." },
-              { term: "/", text: "Module import (for example, / std/io)." },
-              { term: "\\", text: "Module export (for example, \\ print)." },
+              { term: "$", text: "binds a name for good" },
+              { term: "~", text: "binds a name that can change, or changes it" },
+              { term: "#", text: "binds a constant" },
+              { term: "%", text: "makes a shape" },
+              { term: "@", text: "adds members to a shape" },
+              { term: "/", text: "imports a module" },
+              { term: "\\", text: "exports names" },
             ],
           },
         ],
       },
       {
-        title: "Control flow",
+        title: "Control",
         blocks: [
           {
             kind: "list",
             items: [
-              { term: "?", text: "Conditional branch (if)." },
-              { term: ":", text: "Else branch, conditional else, or default match arm." },
-              { term: "*", text: "Loop (infinite, while condition, range, or list iteration)." },
-              { term: "|", text: "Match expression statement (also boolean true literal inside expressions)." },
-              { term: "^", text: "Return a value (or bare ^ for unit)." },
-              { term: "!", text: "Return an error value (produces result(Ok, Err))." },
-              { term: "<", text: "Break out of the enclosing loop." },
-              { term: ">", text: "Continue to the next loop iteration." },
-              { term: ";", text: "Line comment." },
+              { term: "?", text: "if" },
+              { term: ":", text: "else, and the default of a match" },
+              { term: "|", text: "matches a value" },
+              { term: "*", text: "loops: forever, while something holds, or over a list or range" },
+              { term: "<", text: "leaves the loop" },
+              { term: ">", text: "goes on with its next round" },
+              { term: "^", text: "returns a value" },
+              { term: "!", text: "returns an error" },
+              { term: "&", text: "runs a block that stops at the first error" },
+              { term: "+", text: "starts a task" },
+              { term: "-", text: "waits for a task" },
+              { term: ";", text: "starts a comment" },
             ],
+          },
+          {
+            kind: "p",
+            text: "Inside an expression, `|` is true and `_` is false.",
+          },
+        ],
+      },
+      {
+        title: "Loops and matches",
+        blocks: [
+          {
+            kind: "code",
+            code: `/ std/io
+
+* i: 1..15 {
+  ? i % 15 == 0 {
+    io.print("fizzbuzz")
+  }
+  : i % 5 == 0 {
+    io.print("buzz")
+  }
+  : i > 9 {
+    <
+  }
+}
+
+$ say = (n) {
+  | n {
+    0 {
+      ^ "none"
+    }
+    1 {
+      ^ "one"
+    }
+    : {
+      ^ "many"
+    }
+  }
+}
+io.print(say(1))`,
+            output: "buzz\nbuzz\none",
           },
         ],
       },
@@ -170,58 +301,116 @@ xo build -o fib examples/fib.xo`,
   {
     path: "/docs/values",
     category: "Language",
-    title: "Values & types",
-    summary: "Explicit numeric widths, no implicit conversions, lists, ranges, and strings.",
+    title: "Values and types",
+    summary: "Numbers, text, lists, tuples, maps, and durations. All types are found by the compiler.",
     sections: [
       {
-        title: "Primitives and casts",
+        title: "Numbers",
         blocks: [
           {
             kind: "p",
-            text: "Primitive types are bool (| and _), signed integers (i8..i64), unsigned integers (ui8..ui64, byte), floats (f32, f64), str, and unit. Untagged integer literals adopt the type demanded by context and default to i64.",
-          },
-          {
-            kind: "p",
-            text: "xo never inserts implicit numeric conversions. Cast explicitly with <T> (expr).",
+            text: "Integers go from `i8` to `i64` and from `ui8` to `ui64`, and floats are `f32` and `f64`. A plain number takes the type that is needed where it stands, or else `i64`. Variables are never converted. A cast is written with the type in front.",
           },
           {
             kind: "code",
-            code: `$ avg = total / <f64> (scores.len)
-$ small = <ui8> 255`,
+            code: `/ std/io
+
+$ scores = [90, 85, 77]
+~ total = 0
+* s: scores {
+  ~ total = total + s
+}
+io.print(<f64> total / <f64> scores.len)
+io.print(<ui8> 255)`,
+            output: "84\n255",
           },
         ],
       },
       {
-        title: "Strings, bytes, locators, and durations",
+        title: "Text and bytes",
         blocks: [
           {
             kind: "p",
-            text: "Single quotes create plain strings ('text'); double quotes decode escapes and interpolate {expr} holes. Byte strings (b'...' / b\"...\") and locators (p'...' / p\"...\") share str's immutable slice representation and .len, equality, and ordering; bytes also supports +, b[i], and byte iteration. Durations (us, ms, s, m, h, e.g. 5s, 5010ms, 1h) are i64 nanosecond counts supporting +, -, unary -, and comparisons without mixing with integers.",
+            text: "Double quotes know escapes and put in what is between braces. Single quotes take everything as it is. A text cannot be changed, and `.len` counts its bytes.",
           },
           {
             kind: "code",
-            code: `io.print('plain text')
-io.print("sum = {total}")
-$ raw = b'hi' + b'!'
-$ loc = p"/var/{name}/file.txt"
-$ timeout = 5s + 10ms`,
+            code: `/ std/io
+
+$ name = "Ada"
+io.print("hello {name}, {1 + 2} new")
+io.print('no {holes} here')
+io.print("tea" + "pot")
+io.print(b"raw \\x00 bytes")`,
+            output: 'hello Ada, 3 new\nno {holes} here\nteapot\nb"raw \\x00 bytes"',
           },
         ],
       },
       {
-        title: "Lists and ranges",
+        title: "Lists and tuples",
         blocks: [
           {
             kind: "p",
-            text: "Lists are written [a, b, c]. Use xs.len for length, xs[i] for bounds-checked indexing, and ~ xs[] = val to append. Ranges a..b are inclusive and run directly in * x: a..b loops.",
+            text: "`~ xs[] = x` appends. A list that was bound with `$` cannot be changed, and neither can its elements. An index out of bounds stops the program.",
           },
           {
             kind: "code",
-            code: `~ primes = [0]
-~ primes = []
-* i: 2..20 {
-  ~ primes[] = i
-}`,
+            code: `/ std/io
+
+~ xs = []
+* i: 1..3 {
+  ~ xs[] = i * 10
+}
+~ xs[0] = 5
+io.print("{xs}, {xs.len} long")
+
+$ (name, age) = ("Ada", 36)
+io.print("{name} is {age}")`,
+            output: "[5, 20, 30], 3 long\nAda is 36",
+          },
+        ],
+      },
+      {
+        title: "Maps",
+        blocks: [
+          {
+            kind: "p",
+            text: "Maps are in the standard library. They keep the order in which keys were put in. `get` gives an option, because the key may be missing.",
+          },
+          {
+            kind: "code",
+            code: `/ std/io
+/ std/collections/map
+
+$ stock = map.make()
+stock.put("pear", 3).put("fig", 7)
+| stock.get("fig") {
+  $ n {
+    io.print("{n} figs")
+  }
+  : {
+    io.print("no figs")
+  }
+}
+io.print(stock)`,
+            output: '7 figs\nmap{ "pear": 3, "fig": 7 }',
+          },
+        ],
+      },
+      {
+        title: "Durations",
+        blocks: [
+          {
+            kind: "p",
+            text: "`100us`, `5010ms`, `5s`, `2m`, and `1h` are durations. They can be added and compared, but never mixed with plain numbers.",
+          },
+          {
+            kind: "code",
+            code: `/ std/io
+
+io.print(1m + 30s)
+io.print(5s > 4900ms)`,
+            output: "90s\n|",
           },
         ],
       },
@@ -230,19 +419,21 @@ $ timeout = 5s + 10ms`,
   {
     path: "/docs/shapes",
     category: "Language",
-    title: "Shapes & methods",
-    summary: "Named structs declared with % and extended with @.",
+    title: "Shapes and methods",
+    summary: "Shapes are named values with fields. Methods are added to them with @.",
     sections: [
       {
-        title: "Declaring shapes",
+        title: "Making a shape",
         blocks: [
           {
             kind: "p",
-            text: "Use lowercase snake_case names for shapes. Fields with defaults can be omitted when constructing with name{}.",
+            text: "`%` lists the fields, with `~` for those that may change. A field with a default can be left out. Shapes are values: binding or passing one makes a copy.",
           },
           {
             kind: "code",
-            code: `% point {
+            code: `/ std/io
+
+% point {
   ~ x = 0
   ~ y = 0
 }
@@ -258,17 +449,12 @@ $ timeout = 5s + 10ms`,
   }
 }
 
-$ p = point{}.moved(3, 4).doubled()
-io.print(p)`,
+io.print(point{}.moved(3, 4).doubled())`,
+            output: "point{ x: 6, y: 8 }",
           },
-        ],
-      },
-      {
-        title: "Receiver chaining",
-        blocks: [
           {
             kind: "p",
-            text: "Inside a method, . accesses the implicit receiver. A method with no ^ returns . automatically so mutating calls chain cleanly.",
+            text: "In a method, `.` is the value it was called on. A method that returns nothing gives `.` back, so calls can be chained.",
           },
         ],
       },
@@ -277,11 +463,13 @@ io.print(p)`,
         blocks: [
           {
             kind: "p",
-            text: "A field has one type in the whole program. List a field in parentheses after the name to let its type vary: each type it is given makes its own version of the shape, with its own methods. Versions are different types, so they cannot be mixed in one list or variable.",
+            text: "A field has one type in the whole program. List it in parentheses after the name to let its type vary. Each type makes a version of the shape of its own.",
           },
           {
             kind: "code",
-            code: `% box(v) {
+            code: `/ std/io
+
+% box(v) {
   $ v
 }
 
@@ -292,23 +480,28 @@ io.print(p)`,
 }
 
 io.print(box{ v: 2 }.then((x) {
-  ^ "{x}"
+  ^ "{x}!"
 }))`,
+            output: 'box{ v: "2!" }',
           },
         ],
       },
       {
-        title: "Anonymous objects",
+        title: "Objects",
         blocks: [
           {
             kind: "p",
-            text: "Anonymous { k: v } objects are structural stack value types with mutable (~) fields. Field order does not affect the type: fields are sorted byte-wise for layout and printing ({ a: 1, b: \"x\" }, or {} for empty). They support field access/writes, structural equality, match value arms, and # constants.",
+            text: "Values without a named shape are written in braces. Their type is the fields they have, in any order.",
           },
           {
             kind: "code",
-            code: `$ a = { y: 2, x: 1 }
+            code: `/ std/io
+
+$ a = { y: 2, x: 1 }
 $ b = { x: 1, y: 2 }
-io.print(a == b)`,
+io.print(a == b)
+io.print(a)`,
+            output: "|\n{ x: 1, y: 2 }",
           },
         ],
       },
@@ -317,46 +510,80 @@ io.print(a == b)`,
   {
     path: "/docs/closures",
     category: "Language",
-    title: "Closures",
-    summary: "First-class functions with capture-by-value semantics and zero-overhead specialization.",
+    title: "Functions",
+    summary: "Functions are values. One function works for every type that its body allows.",
     sections: [
       {
-        title: "Capturing by value",
+        title: "One function, many types",
         blocks: [
           {
             kind: "p",
-            text: "Nested functions capture outer bindings by value at closure creation time. Mutating an outer ~ variable afterward does not affect an already-created closure.",
+            text: "A function is compiled once for each combination of types it is called with. So there is nothing to declare, and nothing to look up while the program runs.",
           },
           {
             kind: "code",
-            code: `$ make_adder = (n) {
+            code: `/ std/io
+
+$ larger = (a, b) {
+  ? a > b {
+    ^ a
+  }
+  ^ b
+}
+
+io.print(larger(3, 8))
+io.print(larger(2.5, 1.5))
+io.print(larger("fig", "pear"))`,
+            output: "8\n2.5\npear",
+          },
+        ],
+      },
+      {
+        title: "Capturing values",
+        blocks: [
+          {
+            kind: "p",
+            text: "A function keeps a copy of what it uses from around it. What happens to those names later makes no difference to it.",
+          },
+          {
+            kind: "code",
+            code: `/ std/io
+
+$ make_adder = (n) {
   ^ (x) {
     ^ x + n
   }
 }
 
 $ add5 = make_adder(5)
-io.print(add5(3))`,
+$ add10 = make_adder(10)
+io.print("{add5(3)}, {add10(3)}")`,
+            output: "8, 13",
           },
         ],
       },
       {
-        title: "Static vs erased callables",
+        title: "Maybe a value",
         blocks: [
           {
             kind: "p",
-            text: "Passing a function or closure directly to a helper preserves static specialization (TYPE_KIND_FN) with direct calls and region-allocated environments. When distinct functions of the same signature meet in a list, shape field, conditional branch, or ~ reassignment, xo erases them to fn(T1, ...) -> R with an RC-managed environment.",
+            text: "A function that sometimes returns nothing gives an option. A match takes the value out.",
           },
           {
             kind: "code",
-            code: `$ add = (a, b) {
-  ^ a + b
+            code: `/ std/io
+
+$ first_even = (xs) {
+  * x: xs {
+    ? x % 2 == 0 {
+      ^ x
+    }
+  }
 }
-$ mul = (a, b) {
-  ^ a * b
-}
-$ ops = [add, mul]
-io.print("{ops[0](3, 4)}, {ops[1](3, 4)}")`,
+
+io.print(first_even([3, 4, 5]))
+io.print(first_even([3, 5]))`,
+            output: "some(4)\nnone",
           },
         ],
       },
@@ -365,51 +592,91 @@ io.print("{ops[0](3, 4)}, {ops[1](3, 4)}")`,
   {
     path: "/docs/results-unions",
     category: "Language",
-    title: "Results & unions",
-    summary: "Unboxed result(Ok, Err) error returns and canonical shape unions.",
+    title: "Errors and unions",
+    summary: "Errors are values that a function returns. The compiler makes sure that somebody looks at them.",
     sections: [
       {
-        title: "Result returns",
+        title: "Returning an error",
         blocks: [
           {
             kind: "p",
-            text: "Using ! expr inside a function produces result(Ok, Err). Functions with only ! (or bare ^ / falloff) produce result(unit, Err). Match both cases exhaustively with $ and ! (or add : as fallback).",
+            text: "`!` returns an error, `^` a value. A match has an arm for each.",
           },
           {
             kind: "code",
-            code: `$ div = (a, b) {
+            code: `/ std/io
+
+$ div = (a, b) {
   ? b == 0 {
-    ! 'div by zero'
+    ! "cannot divide {a} by zero"
   }
   ^ a / b
 }
 
-| div(10, 2) {
-  $ v {
-    io.print("ok:{v}")
-  }
-  ! e {
-    io.print("err:{e}")
+* b: [2, 0] {
+  | div(10, b) {
+    $ v {
+      io.print(v)
+    }
+    ! e {
+      io.print(e)
+    }
   }
 }`,
+            output: "5\ncannot divide 10 by zero",
           },
         ],
       },
       {
-        title: "Tagged shape unions",
+        title: "Stopping at the first error",
         blocks: [
           {
             kind: "p",
-            text: "Distinct shapes that meet in returns, lists, shape fields, or ~ reassignments unify into a canonical flattened union(S0, S1, ...). Inside a % shape match arm, access fields and methods via . or via the narrowed subject identifier.",
+            text: "In an `&` block every call that can fail gives its plain value, and the block stops at the first error. With a name, the block's result is bound to it. Without one, the error goes on to the function around it, or ends the program.",
           },
           {
             kind: "code",
-            code: `% circle {
-  ~ r = 0.0
+            code: `/ std/io
+/ std/str
+
+& sum = {
+  $ a = str.parse_int("12")
+  $ b = str.parse_int("x7")
+  ^ a + b
+}
+| sum {
+  $ n {
+    io.print(n)
+  }
+  ! e {
+    io.print("no sum: {e}")
+  }
+}`,
+            output: "no sum: parse failed",
+          },
+          {
+            kind: "p",
+            text: "A call that can fail cannot stand alone outside such a block: that is a compile error. `$ _ = f()` says that you do not care.",
+          },
+        ],
+      },
+      {
+        title: "Unions of shapes",
+        blocks: [
+          {
+            kind: "p",
+            text: "Where different shapes meet, in a list or in what a function returns, they make a union. A match with `%` tells them apart, and it has to cover all of them.",
+          },
+          {
+            kind: "code",
+            code: `/ std/io
+
+% circle {
+  $ r
 }
 % rect {
-  ~ w = 0.0
-  ~ h = 0.0
+  $ w
+  $ h
 }
 
 $ area = (s) {
@@ -418,19 +685,181 @@ $ area = (s) {
       ^ 3.14 * .r * .r
     }
     % rect {
-      ^ s.w * s.h
+      ^ .w * .h
     }
   }
+}
+
+* s: [circle{ r: 2.0 }, rect{ w: 3.0, h: 4.0 }] {
+  io.print(area(s))
 }`,
+            output: "12.56\n12",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    path: "/docs/tasks",
+    category: "Language",
+    title: "Tasks",
+    summary: "Tasks run at the same time on all processors, and cannot get in each other's way.",
+    sections: [
+      {
+        title: "Starting and waiting",
+        blocks: [
+          {
+            kind: "p",
+            text: "`+` starts a task and `-` waits for it and takes its result.",
+          },
+          {
+            kind: "code",
+            code: `/ std/io
+
+$ sum_to = (n) {
+  ~ sum = 0
+  * i: 1..n {
+    ~ sum = sum + i
+  }
+  ^ sum
+}
+
++ small = sum_to(10)
++ large = sum_to(1000)
+- a = small
+- b = large
+io.print("{a} and {b}")`,
+            output: "55 and 500500",
+          },
+          {
+            kind: "p",
+            text: "A `- { ... }` block waits for all tasks that were started in it, and passes on the first error.",
           },
         ],
       },
       {
-        title: "Unboxed layout and safety",
+        title: "Nothing is shared by accident",
         blocks: [
           {
             kind: "p",
-            text: "Results and unions lower to an unboxed { i8 tag, [N x align_int] payload } struct with zero heap allocation for the wrapper. Internal tag-dispatched helpers handle RC retain/release, structural == / !=, printing, and string interpolation.",
+            text: "A task sees lists and maps as they were when it started. It cannot change one that comes from outside: that is a compile error, not something to find out later.",
+          },
+          {
+            kind: "code",
+            code: `/ std/io
+
+$ first = (xs) {
+  ^ xs[0]
+}
+
+~ xs = [1, 2]
++ h = first(xs)
+~ xs[0] = 5
+- r = h
+io.print(r)`,
+            output: "1",
+          },
+        ],
+      },
+      {
+        title: "Changing something together",
+        blocks: [
+          {
+            kind: "p",
+            text: "`std/sync` holds a value that several tasks change. Each gets its turn.",
+          },
+          {
+            kind: "code",
+            code: `/ std/io
+/ std/sync
+
+$ count = sync.from(0)
+- {
+  * _: 1..100 {
+    + {
+      $ _ = count.change((n) {
+        ^ n + 1
+      })
+    }
+  }
+}
+io.print(count.get())`,
+            output: "100",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    path: "/docs/contracts",
+    category: "Language",
+    title: "Contracts",
+    summary: "Say what must hold. A running program checks it, and axon verify tries to prove it for every input.",
+    sections: [
+      {
+        title: "Clauses",
+        blocks: [
+          {
+            kind: "p",
+            text: "Clauses are in brackets before the body. `?` has to hold when the function is called, `^` for the value it returns, and `!` for its error. In those, `.` is the value.",
+          },
+          {
+            kind: "code",
+            code: `/ std/io
+
+$ clamp = (x, lo, hi) [
+  ? lo <= hi,
+  ^ . >= lo && . <= hi
+] {
+  ? x < lo {
+    ^ lo
+  }
+  ? x > hi {
+    ^ hi
+  }
+  ^ x
+}
+
+io.print(clamp(12, 0, 10))`,
+            output: "10",
+          },
+          {
+            kind: "p",
+            text: "On a shape, `?` holds for every value that is built or changed. On a loop, it holds before and after every round.",
+          },
+        ],
+      },
+      {
+        title: "Proving them",
+        blocks: [
+          {
+            kind: "p",
+            text: "This function breaks its own promise at zero. `axon verify` finds that without running the program, and gives the input that shows it.",
+          },
+          {
+            kind: "code",
+            code: `$ half = (n) [
+  ? n >= 0,
+  ^ . < n
+] {
+  ^ n / 2
+}
+
+$ _ = half(8)`,
+          },
+          {
+            kind: "code",
+            language: "text",
+            code: `$ axon verify half.axon
+ok      main: 1 obligation
+FAIL    half(i64)
+  half.axon:3: postcondition of 'half' failed: ^ . < n, at half.axon:5
+    counterexample: n = 0
+1 ok, 1 failed, 0 unknown`,
+          },
+          {
+            kind: "p",
+            text: "It also looks for indexes out of bounds and for divisions by zero. What it cannot decide it calls `unknown`, such as floats and values that a closure captured. It needs the solver `z3`.",
           },
         ],
       },
@@ -438,42 +867,186 @@ $ area = (s) {
   },
   {
     path: "/docs/modules",
-    category: "Language",
-    title: "Modules & std",
-    summary: "Import modules with /, export public symbols with \\.",
+    category: "Libraries",
+    title: "Modules and std",
+    summary: "Import with /, export with \\. The standard library is built into the compiler.",
     sections: [
       {
-        title: "Imports and exports",
+        title: "Your own modules",
         blocks: [
           {
             kind: "p",
-            text: "Each / import binds its last path segment (/ std/io binds io, / ./math binds math). Everything stays module-private unless exported with \\ name or \\ a, b.",
+            text: "An import binds the last part of its path. A path that starts with a dot is a file next to this one, or a folder whose files make one module together. Only exported names can be seen from outside.",
           },
           {
             kind: "code",
-            code: `/ std/io
-/ std/time
-/ ./helpers
+            language: "text",
+            code: `; greet.axon
+\\ hello
 
-\\ run_job`,
+$ hello = (name) {
+  ^ "hello {name}"
+}
+
+; main.axon
+/ std/io
+/ ./greet
+
+io.print(greet.hello("Ada"))`,
           },
         ],
       },
       {
-        title: "Embedded standard library",
+        title: "Standard library",
         blocks: [
           {
             kind: "list",
             items: [
-              { term: "std/io", text: "io.print(x) prints any value; io.write, io.eprint, io.read, and io.read_lines cover the standard streams, and io.hold() with io.held() collects what a task writes." },
-              { term: "std/str", text: "str.from(x) converts printable values to str." },
-              { term: "std/list", text: "list.len(xs), list.is_empty(xs), list.get(xs, i), an option, list.contains(xs, x), and list.sort(xs), which orders anything that == compares, for lists of any element type; all of them leave xs as it is." },
-              { term: "std/collection", text: "collection.from(xs) wraps a list so that operations chain: map, filter, reduce, sort, sort_by, reverse, first, last, get, contains, len, and is_empty. The result's list is .items." },
-              { term: "std/os", text: "os.args() lists the arguments after --, os.env(name) reads a variable, and os.run(command, input) runs a program." },
-              { term: "std/fs", text: "fs.read(path), fs.map(path), fs.list(path), fs.kind(path), and fs.stat(path) read files and directories." },
-              { term: "std/regex", text: "regex.compile(pattern, flags) gives a regex for has, find, find_all, and replace, in Perl syntax." },
-              { term: "std/time", text: "time.sleep_ms(ms) (interruptible) and time.now_ms() or time.now_ns() (monotonic)." },
+              { term: "std/io", text: "printing, and reading what comes in" },
+              { term: "std/fs", text: "files and folders" },
+              { term: "std/os", text: "arguments, environment, and other programs" },
+              { term: "std/time", text: "the clock, and sleeping" },
+              { term: "std/str", text: "text and bytes: split, replace, find, trim, parse" },
+              { term: "std/list", text: "length, contains, get, and sort, for lists of any type" },
+              { term: "std/collection", text: "map, filter, reduce, sort_by, and more, as a chain" },
+              { term: "std/collections/map", text: "hash maps that keep their order" },
+              { term: "std/math", text: "math functions" },
+              { term: "std/json", text: "reading and writing JSON" },
+              { term: "std/regex", text: "regular expressions, in the syntax of Perl" },
+              { term: "std/net", text: "TCP connections" },
+              { term: "std/http", text: "asking web servers, and being one" },
+              { term: "std/sync", text: "what several tasks change" },
+              { term: "std/c", text: "helpers for C libraries" },
             ],
+          },
+        ],
+      },
+      {
+        title: "Chained lists",
+        blocks: [
+          {
+            kind: "code",
+            code: `/ std/io
+/ std/collection
+
+$ tags = collection.from([5, 3, 8]).filter((x) {
+  ^ x > 4
+}).sort_by((a, b) {
+  ^ a > b
+}).map((x) {
+  ^ "#{x}"
+})
+io.print(tags.items)`,
+            output: '["#8", "#5"]',
+          },
+        ],
+      },
+      {
+        title: "JSON",
+        blocks: [
+          {
+            kind: "p",
+            text: "Any value of plain data can be written. When reading, a missing field is an error with its name in it.",
+          },
+          {
+            kind: "code",
+            code: `/ std/io
+/ std/json
+
+io.print(json.write({ name: "Ann", tags: ["a", "b"] }))
+& {
+  $ v = json.parse('{"user": {"name": "Ann"}}')
+  $ name = v.get("user").get("name").str()
+  io.print(name)
+}`,
+            output: '{"name":"Ann","tags":["a","b"]}\nAnn',
+          },
+        ],
+      },
+      {
+        title: "A web server",
+        blocks: [
+          {
+            kind: "p",
+            text: "`http.serve` calls a function for each request, in a task of its own. It speaks HTTP/1.1 without encryption, so put a server such as Caddy in front of it.",
+          },
+          {
+            kind: "code",
+            code: `/ std/http
+
+& {
+  http.serve("localhost:8080", (req) {
+    ? req.path == "/hello" {
+      ^ http.json({ hello: "world" })
+    }
+    ^ http.reply(404, "not found")
+  })
+}`,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    path: "/docs/c",
+    category: "Libraries",
+    title: "C libraries",
+    summary: "Import a C header and call it. There are no bindings to write.",
+    sections: [
+      {
+        title: "Using a header",
+        blocks: [
+          {
+            kind: "p",
+            text: "`/ c/sqlite3` reads `sqlite3.h` with libclang, so types, constants, and the layout of structs are those a C program gets. `pkg-config` finds the header and the library.",
+          },
+          {
+            kind: "code",
+            code: `/ std/io
+/ c/sqlite3
+
+~ db
+? sqlite3.open(':memory:', &db) != sqlite3.OK {
+  ! 'cannot open the database'
+}
+~ stmt
+? sqlite3.prepare_v2(db, "select 'pear', 3", -1, &stmt, 0) != sqlite3.OK {
+  ! 'bad query'
+}
+* sqlite3.step(stmt) == sqlite3.ROW {
+  $ count = sqlite3.column_int(stmt, 1)
+  | sqlite3.column_text(stmt, 0) {
+    $ name {
+      io.print("{name}: {count}")
+    }
+    : {}
+  }
+}
+sqlite3.finalize(stmt)
+sqlite3.close(db)`,
+            output: "pear: 3",
+          },
+          {
+            kind: "list",
+            items: [
+              { term: "Names", text: "`sqlite3.close` is `sqlite3_close`, and `sqlite3.OK` is `SQLITE_OK`. The full names work too." },
+              { term: "Results", text: "`&db` passes a variable for C to write to. Reading it before that is a compile error." },
+              { term: "NULL", text: "A pointer or text that a function returns is an option, and `none` for NULL." },
+              { term: "Structs", text: "They work as shapes do: `SDL.FRect{ x: 10, w: 50 }`." },
+            ],
+          },
+        ],
+      },
+      {
+        title: "Limits",
+        blocks: [
+          {
+            kind: "p",
+            text: "Axon cannot see what C does with memory. Using a pointer after the library freed it, or an index that is too large, crashes the program as it would in C.",
+          },
+          {
+            kind: "p",
+            text: "Callbacks, functions with any number of arguments, and structs passed by value do not work yet. Each is a compile error where a program uses it.",
           },
         ],
       },
@@ -481,109 +1054,87 @@ $ area = (s) {
   },
   {
     path: "/docs/toolchain",
-    category: "Compiler",
-    title: "Toolchain & hot swap",
-    summary: "Commands, BLAKE3 per-function caching, and live hot code swapping.",
+    category: "Tools",
+    title: "Commands",
+    summary: "One program compiles, runs, formats, measures, and proves your code.",
     sections: [
       {
-        title: "Commands",
+        title: "All commands",
         blocks: [
           {
-            kind: "code",
-            language: "shellscript",
-            code: `xo run [-p] [--json] [--no-cache] [--watch] <file>
-xo bench [-n <N>] [--warmup <W>] [--json] [--no-cache] <file>
-xo build [-o <out>] [-p] [--json] [--no-cache] <file>
-xo hash <file>
-xo cache stats|clear
-xo check <file>
-xo ir <file>
-xo llvm <file>`,
+            kind: "list",
+            items: [
+              { term: "axon run", text: "compiles a program in memory and runs it" },
+              { term: "axon build", text: "makes an executable" },
+              { term: "axon check", text: "looks for errors, and prints the types it found" },
+              { term: "axon verify", text: "tries to prove contracts, indexes, and divisions" },
+              { term: "axon fmt", text: "lays out source files, with no settings" },
+              { term: "axon bench", text: "runs a program many times and reports how long it takes" },
+              { term: "axon cache", text: "shows or empties the cache of compiled functions" },
+              { term: "axon syntax", text: "prints a TextMate grammar for editors" },
+              { term: "axon version", text: "prints the versions of Axon and LLVM" },
+            ],
+          },
+          {
+            kind: "p",
+            text: "`axon lex`, `parse`, `ir`, `llvm`, and `hash` print what each stage of the compiler made of a program.",
           },
         ],
       },
       {
-        title: "BLAKE3 per-function cache",
+        title: "Changing a program while it runs",
         blocks: [
           {
             kind: "p",
-            text: "Each specialized function is hashed canonically from its normalized IR, signature (without name), structural types, placement, and callee hashes (Tarjan SCCs handle direct and mutual recursion). Compiled PIC objects live under $XO_CACHE_DIR/v16/fn/<hh>/<64-hex>.o and are shared by run, bench, and build.",
-          },
-          {
-            kind: "p",
-            text: "Pass --no-cache or set XO_NO_CACHE=1 to bypass the cache. Comments, formatting, local/function renames, and file moves do not change hashes.",
-          },
-        ],
-      },
-      {
-        title: "Live hot swap",
-        blocks: [
-          {
-            kind: "p",
-            text: "xo run --watch compiles functions with indirect atomic dispatch through @xo.slot.<id> and caches them separately under v16/hs/. Editing a helper swaps only that function in place while preserving loop state. Failed edits report diagnostics and leave the running generation untouched.",
-          },
-        ],
-      },
-    ],
-  },
-  {
-    path: "/docs/idiomatic",
-    category: "Start",
-    title: "Idiomatic xo",
-    summary: "Conventions matching the compiler, standard library, and repository examples.",
-    sections: [
-      {
-        title: "Naming and formatting",
-        blocks: [
-          {
-            kind: "p",
-            text: "Use lowercase snake_case for variables, functions, methods, parameters, modules, and % shapes. Sigils already name the binding role, so capitalization carries no type meaning. Indent with 2 spaces, put one statement per line, and write short ; comments.",
-          },
-        ],
-      },
-      {
-        title: "Bindings and control flow",
-        blocks: [
-          {
-            kind: "p",
-            text: "Default to $. Reach for ~ only when you reassign or mutate through the binding. Use # for compile-time constants. Prefer flat early returns over nested ? / : chains, and use * x: a..b or * x: xs when you need every value or element.",
-          },
-        ],
-      },
-      {
-        title: "Hot-swap friendly loops",
-        blocks: [
-          {
-            kind: "p",
-            text: "Keep evolving logic in small helper functions and loop state in the outer loop or a shape. Sleep with time.sleep_ms(...) so SIGINT and SIGTERM exit cleanly.",
+            text: "`axon run --watch` compiles the functions you changed when you save, and puts them in the place of the old ones. Variables keep their values. If the new code has an error, that is printed and the old code goes on.",
           },
           {
             kind: "code",
-            code: `/ std/io
-/ std/time
-
-% counter {
-  ~ tick = 0
-  ~ total = 0
-}
-
-$ delta = (tick) {
-  ^ 1
-}
-
-~ state = counter{}
-* {
-  $ step = delta(state.tick)
-  ~ state.tick = state.tick + 1
-  ~ state.total = state.total + step
-  io.print("tick={state.tick} total={state.total}")
-  time.sleep_ms(300)
-}`,
+            language: "text",
+            code: `$ axon run --watch examples/hotswap.axon
+[watch] gen 0: watching 1 file(s), 4 function(s) (cache 0 hit / 4 miss, 13.3 ms)
+v1 tick=0
+v1 tick=1
+[watch] gen 1: swapped 1 (step), added 0, unchanged 3, cache 0 hit / 1 miss (8.6 ms)
+v2 tick=2`,
+          },
+        ],
+      },
+      {
+        title: "Only what changed is compiled",
+        blocks: [
+          {
+            kind: "p",
+            text: "Each compiled function is kept, and known by a hash of what it does. Comments, formatting, and new names make no difference to it. So a second run of the same program compiles nothing.",
+          },
+          {
+            kind: "p",
+            text: "The cache is in `~/.cache/axon`, or where `AXON_CACHE_DIR` says. `--no-cache` leaves it out.",
+          },
+        ],
+      },
+      {
+        title: "Memory limit",
+        blocks: [
+          {
+            kind: "p",
+            text: "`axon run` stops a program that uses more than half of the memory that is free. `--mem-limit 2G` sets another limit, and `--mem-limit off` none. Executables have no limit.",
           },
         ],
       },
     ],
   },
 ];
+
+/* The pages by category, in the order they are in above. */
+export const docsNavigation: DocsNavGroup[] = [];
+for (const page of docsPages) {
+  let group = docsNavigation.find((g) => g.title === page.category);
+  if (!group) {
+    group = { title: page.category, links: [] };
+    docsNavigation.push(group);
+  }
+  group.links.push({ label: page.title, to: page.path });
+}
 
 export const docsPageByPath = new Map(docsPages.map((page) => [page.path, page]));

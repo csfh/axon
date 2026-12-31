@@ -1,9 +1,9 @@
-; ModuleID = 'tests/golden/emit/c_structs.xo'
-source_filename = "tests/golden/emit/c_structs.xo"
+; ModuleID = 'tests/golden/emit/c_structs.axon'
+source_filename = "tests/golden/emit/c_structs.axon"
 
-%xo.shape.2 = type { [8 x i64] }
-%xo.shape.0 = type { float, float }
-%xo.shape.4 = type { i32, i16, i1 }
+%axon.shape.2 = type { [8 x i64] }
+%axon.shape.0 = type { float, float }
+%axon.shape.4 = type { i32, i16, i1 }
 
 @c.type = private unnamed_addr constant [23 x i8] c"const things_picture *\00"
 @c.type.1 = private unnamed_addr constant [13 x i8] c"const bool *\00"
@@ -14,7 +14,7 @@ source_filename = "tests/golden/emit/c_structs.xo"
 @c.type.5 = private unnamed_addr constant [7 x i8] c"ui16 *\00"
 
 ; Function Attrs: nounwind
-define void @xo.0() #0 {
+define void @axon.0() #0 {
 entry:
   %uunwrap79 = alloca { i8, [1 x i64] }, align 8
   %uwrap70 = alloca { i8, [1 x i64] }, align 8
@@ -25,8 +25,8 @@ entry:
   %uunwrap = alloca { i8, [1 x i64] }, align 8
   %uwrap20 = alloca { i8, [1 x i64] }, align 8
   %uwrap = alloca { i8, [1 x i64] }, align 8
-  %c.union = alloca %xo.shape.2, align 8
-  %c.home = alloca %xo.shape.2, align 8
+  %c.union = alloca %axon.shape.2, align 8
+  %c.home = alloca %axon.shape.2, align 8
   %slot.0 = alloca ptr, align 8
   %slot.1 = alloca ptr, align 8
   %slot.2 = alloca ptr, align 8
@@ -37,8 +37,8 @@ entry:
   %slot.7 = alloca ptr, align 8
   %slot.8 = alloca ptr, align 8
   %slot.9 = alloca ptr, align 8
-  %slot.10 = alloca %xo.shape.0, align 8
-  %slot.11 = alloca %xo.shape.2, align 8
+  %slot.10 = alloca %axon.shape.0, align 8
+  %slot.11 = alloca %axon.shape.2, align 8
   %slot.12 = alloca ptr, align 8
   %slot.13 = alloca ptr, align 8
   %slot.14 = alloca ptr, align 8
@@ -55,32 +55,32 @@ entry:
   %region.12 = alloca [288 x i8], align 16
   %strbuf = alloca { ptr, i64, i64, [104 x i8] }, align 8
   %strlen = alloca i64, align 8
-  store %xo.shape.0 { float 0.000000e+00, float 2.000000e+00 }, ptr %slot.10, align 4
-  store %xo.shape.2 zeroinitializer, ptr %slot.11, align 4
-  %load = load %xo.shape.2, ptr %slot.11, align 4
-  store %xo.shape.2 %load, ptr %c.home, align 4
+  store %axon.shape.0 { float 0.000000e+00, float 2.000000e+00 }, ptr %slot.10, align 4
+  store %axon.shape.2 zeroinitializer, ptr %slot.11, align 4
+  %load = load %axon.shape.2, ptr %slot.11, align 4
+  store %axon.shape.2 %load, ptr %c.home, align 4
   %c = call i1 @things_next_event(ptr %c.home)
-  %c.ret = insertvalue { i1, %xo.shape.2 } undef, i1 %c, 0
-  %c.out = load %xo.shape.2, ptr %c.home, align 4
-  %c.part = insertvalue { i1, %xo.shape.2 } %c.ret, %xo.shape.2 %c.out, 1
-  %tfld = extractvalue { i1, %xo.shape.2 } %c.part, 0
-  %tfld12 = extractvalue { i1, %xo.shape.2 } %c.part, 1
-  store %xo.shape.2 %tfld12, ptr %slot.11, align 4
+  %c.ret = insertvalue { i1, %axon.shape.2 } undef, i1 %c, 0
+  %c.out = load %axon.shape.2, ptr %c.home, align 4
+  %c.part = insertvalue { i1, %axon.shape.2 } %c.ret, %axon.shape.2 %c.out, 1
+  %tfld = extractvalue { i1, %axon.shape.2 } %c.part, 0
+  %tfld12 = extractvalue { i1, %axon.shape.2 } %c.part, 1
+  store %axon.shape.2 %tfld12, ptr %slot.11, align 4
   br i1 %tfld, label %if.then, label %if.next
 
 if.end:                                           ; preds = %if.next, %if.then
-  call void @xo_region_init(ptr %region.13)
+  call void @axon_region_init(ptr %region.13)
   %c13 = call ptr @things_picture_of(i32 1)
   %eq = icmp eq ptr %c13, null
   store ptr %c13, ptr %slot.16, align 8
   br i1 %eq, label %c.null, label %c.some
 
 if.then:                                          ; preds = %entry
-  call void @xo_region_init(ptr %region.12)
-  %load14 = load %xo.shape.2, ptr %slot.11, align 4
-  store %xo.shape.2 %load14, ptr %c.union, align 4
-  %c.member = load %xo.shape.4, ptr %c.union, align 4
-  %fld = extractvalue %xo.shape.4 %c.member, 1
+  call void @axon_region_init(ptr %region.12)
+  %load14 = load %axon.shape.2, ptr %slot.11, align 4
+  store %axon.shape.2 %load14, ptr %c.union, align 4
+  %c.member = load %axon.shape.4, ptr %c.union, align 4
+  %fld = extractvalue %axon.shape.4 %c.member, 1
   %sbroom = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 3
   %sbf = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 0
   store ptr %sbroom, ptr %sbf, align 8
@@ -89,14 +89,14 @@ if.then:                                          ; preds = %entry
   %sbf16 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 2
   store i64 104, ptr %sbf16, align 4
   %zext = zext i16 %fld to i64
-  call void @xo_strbuf_ui64(ptr %strbuf, i64 %zext)
-  %sbuf = call ptr @xo_strbuf_finish_region(ptr %strbuf, ptr %region.12, ptr %strlen)
+  call void @axon_strbuf_ui64(ptr %strbuf, i64 %zext)
+  %sbuf = call ptr @axon_strbuf_finish_region(ptr %strbuf, ptr %region.12, ptr %strlen)
   %slen = load i64, ptr %strlen, align 4
   %s0 = insertvalue { ptr, i64, ptr } undef, ptr %sbuf, 0
   %s1 = insertvalue { ptr, i64, ptr } %s0, i64 %slen, 1
   %s2 = insertvalue { ptr, i64, ptr } %s1, ptr null, 2
-  call void @xo.1({ ptr, i64, ptr } %s2)
-  call void @xo_region_destroy(ptr %region.12)
+  call void @axon.1({ ptr, i64, ptr } %s2)
+  call void @axon_region_destroy(ptr %region.12)
   br label %if.end
 
 if.next:                                          ; preds = %entry
@@ -147,7 +147,7 @@ eff.some:                                         ; preds = %c.found
   br i1 %eq29, label %c.null1, label %c.some2
 
 eff.none:                                         ; preds = %c.found
-  call void @xo_region_destroy(ptr %region.13)
+  call void @axon_region_destroy(ptr %region.13)
   br label %effect.end
 
 c.null1:                                          ; preds = %eff.some
@@ -183,14 +183,14 @@ eff.some4:                                        ; preds = %c.found3
   %upayp44 = getelementptr inbounds nuw { i8, [1 x i64] }, ptr %uunwrap43, i32 0, i32 1
   %upay45 = load ptr, ptr %upayp44, align 8
   store ptr %upay45, ptr %slot.13, align 8
-  %load46 = load %xo.shape.0, ptr %slot.10, align 4
-  %fld47 = extractvalue %xo.shape.0 %load46, 1
+  %load46 = load %axon.shape.0, ptr %slot.10, align 4
+  %fld47 = extractvalue %axon.shape.0 %load46, 1
   %load48 = load ptr, ptr %slot.12, align 8
   %c.isnull = icmp eq ptr %load48, null
   br i1 %c.isnull, label %c.null49, label %c.there
 
 eff.none5:                                        ; preds = %c.found3
-  call void @xo_region_destroy(ptr %region.13)
+  call void @axon_region_destroy(ptr %region.13)
   br label %effect.end
 
 effect.end6:                                      ; preds = %eff.none11, %c.there99
@@ -237,19 +237,19 @@ eff.none11:                                       ; preds = %c.found9
   br label %effect.end6
 
 c.null49:                                         ; preds = %eff.some4
-  call void @xo_c_null(ptr @c.type)
+  call void @axon_c_null(ptr @c.type)
   unreachable
 
 c.there:                                          ; preds = %eff.some4
   %c.field = getelementptr i8, ptr %load48, i64 44
-  %c.value = load %xo.shape.0, ptr %c.field, align 4
-  %fld50 = extractvalue %xo.shape.0 %c.value, 1
+  %c.value = load %axon.shape.0, ptr %c.field, align 4
+  %fld50 = extractvalue %axon.shape.0 %c.value, 1
   %load51 = load ptr, ptr %slot.13, align 8
   %c.isnull54 = icmp eq ptr %load51, null
   br i1 %c.isnull54, label %c.null52, label %c.there53
 
 c.null52:                                         ; preds = %c.there
-  call void @xo_c_null(ptr @c.type.1)
+  call void @axon_c_null(ptr @c.type.1)
   unreachable
 
 c.there53:                                        ; preds = %c.there
@@ -262,23 +262,23 @@ c.there53:                                        ; preds = %c.there
   store i64 0, ptr %sbf58, align 4
   %sbf59 = getelementptr inbounds nuw { ptr, i64, i64, [104 x i8] }, ptr %strbuf, i32 0, i32 2
   store i64 104, ptr %sbf59, align 4
-  call void @xo_strbuf_f32(ptr %strbuf, float %fld47)
-  call void @xo_strbuf_bytes(ptr %strbuf, ptr @.str.0, i64 1)
-  call void @xo_strbuf_f32(ptr %strbuf, float %fld50)
-  call void @xo_strbuf_bytes(ptr %strbuf, ptr @.str.0, i64 1)
+  call void @axon_strbuf_f32(ptr %strbuf, float %fld47)
+  call void @axon_strbuf_bytes(ptr %strbuf, ptr @.str.0, i64 1)
+  call void @axon_strbuf_f32(ptr %strbuf, float %fld50)
+  call void @axon_strbuf_bytes(ptr %strbuf, ptr @.str.0, i64 1)
   %zext60 = zext i1 %c.value55 to i8
-  call void @xo_strbuf_bool(ptr %strbuf, i8 %zext60)
-  %sbuf61 = call ptr @xo_strbuf_finish_region(ptr %strbuf, ptr %region.13, ptr %strlen)
+  call void @axon_strbuf_bool(ptr %strbuf, i8 %zext60)
+  %sbuf61 = call ptr @axon_strbuf_finish_region(ptr %strbuf, ptr %region.13, ptr %strlen)
   %slen62 = load i64, ptr %strlen, align 4
   %s063 = insertvalue { ptr, i64, ptr } undef, ptr %sbuf61, 0
   %s164 = insertvalue { ptr, i64, ptr } %s063, i64 %slen62, 1
   %s265 = insertvalue { ptr, i64, ptr } %s164, ptr null, 2
-  call void @xo.1({ ptr, i64, ptr } %s265)
-  call void @xo_region_destroy(ptr %region.13)
+  call void @axon.1({ ptr, i64, ptr } %s265)
+  call void @axon_region_destroy(ptr %region.13)
   br label %effect.end
 
 c.null83:                                         ; preds = %eff.some10
-  call void @xo_c_null(ptr @c.type.2)
+  call void @axon_c_null(ptr @c.type.2)
   unreachable
 
 c.there84:                                        ; preds = %eff.some10
@@ -288,7 +288,7 @@ c.there84:                                        ; preds = %eff.some10
   br i1 %c.isnull90, label %c.null88, label %c.there89
 
 c.null88:                                         ; preds = %c.there84
-  call void @xo_c_null(ptr @c.type.3)
+  call void @axon_c_null(ptr @c.type.3)
   unreachable
 
 c.there89:                                        ; preds = %c.there84
@@ -299,7 +299,7 @@ c.there89:                                        ; preds = %c.there84
   br i1 %c.isnull95, label %c.null93, label %c.there94
 
 c.null93:                                         ; preds = %c.there89
-  call void @xo_c_null(ptr @c.type.4)
+  call void @axon_c_null(ptr @c.type.4)
   unreachable
 
 c.there94:                                        ; preds = %c.there89
@@ -309,7 +309,7 @@ c.there94:                                        ; preds = %c.there89
   br i1 %c.isnull100, label %c.null98, label %c.there99
 
 c.null98:                                         ; preds = %c.there94
-  call void @xo_c_null(ptr @c.type.5)
+  call void @axon_c_null(ptr @c.type.5)
   unreachable
 
 c.there99:                                        ; preds = %c.there94
@@ -319,14 +319,14 @@ c.there99:                                        ; preds = %c.there94
 }
 
 ; Function Attrs: nounwind
-define void @xo.1({ ptr, i64, ptr } %0) #0 {
+define void @axon.1({ ptr, i64, ptr } %0) #0 {
 entry:
   %slot.0 = alloca { ptr, i64, ptr }, align 8
   store { ptr, i64, ptr } %0, ptr %slot.0, align 8
   %load = load { ptr, i64, ptr }, ptr %slot.0, align 8
   %sptr = extractvalue { ptr, i64, ptr } %load, 0
   %slen = extractvalue { ptr, i64, ptr } %load, 1
-  call void @xo_print_bytes(ptr %sptr, i64 %slen)
+  call void @axon_print_bytes(ptr %sptr, i64 %slen)
   ret void
 }
 
@@ -334,19 +334,19 @@ entry:
 declare i1 @things_next_event(ptr) #0
 
 ; Function Attrs: nounwind
-declare void @xo_region_init(ptr) #0
+declare void @axon_region_init(ptr) #0
 
 ; Function Attrs: nounwind
 declare ptr @things_picture_of(i32) #0
 
 ; Function Attrs: nounwind
-declare void @xo_strbuf_ui64(ptr, i64) #0
+declare void @axon_strbuf_ui64(ptr, i64) #0
 
 ; Function Attrs: nounwind
-declare ptr @xo_strbuf_finish_region(ptr, ptr, ptr) #0
+declare ptr @axon_strbuf_finish_region(ptr, ptr, ptr) #0
 
 ; Function Attrs: nounwind
-declare void @xo_region_destroy(ptr) #0
+declare void @axon_region_destroy(ptr) #0
 
 ; Function Attrs: nounwind
 declare ptr @things_new_canvas(i32) #0
@@ -355,18 +355,18 @@ declare ptr @things_new_canvas(i32) #0
 declare ptr @things_keys(ptr) #0
 
 ; Function Attrs: nounwind
-declare void @xo_c_null(ptr) #0
+declare void @axon_c_null(ptr) #0
 
 ; Function Attrs: nounwind
-declare void @xo_strbuf_f32(ptr, float) #0
+declare void @axon_strbuf_f32(ptr, float) #0
 
 ; Function Attrs: nounwind
-declare void @xo_strbuf_bytes(ptr, ptr, i64) #0
+declare void @axon_strbuf_bytes(ptr, ptr, i64) #0
 
 ; Function Attrs: nounwind
-declare void @xo_strbuf_bool(ptr, i8) #0
+declare void @axon_strbuf_bool(ptr, i8) #0
 
 ; Function Attrs: nounwind
-declare void @xo_print_bytes(ptr, i64) #0
+declare void @axon_print_bytes(ptr, i64) #0
 
 attributes #0 = { nounwind }

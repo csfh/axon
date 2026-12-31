@@ -809,9 +809,9 @@ type_id_t type_from_width_name(str_t name) {
         const char *name;
         type_id_t id;
     } widths[] = {
-#define XO_WIDTH_ROW(text, type) {text, TYPE_##type},
-        XO_WIDTH_TAGS(XO_WIDTH_ROW)
-#undef XO_WIDTH_ROW
+#define AXON_WIDTH_ROW(text, type) {text, TYPE_##type},
+        AXON_WIDTH_TAGS(AXON_WIDTH_ROW)
+#undef AXON_WIDTH_ROW
     };
     for (size_t i = 0; i < sizeof widths / sizeof widths[0]; i++) {
         if (str_eq_cstr(name, widths[i].name)) {

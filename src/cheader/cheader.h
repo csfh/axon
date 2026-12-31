@@ -1,5 +1,5 @@
 /*
- * cheader/cheader.h - What xo knows about the C libraries that a program uses.
+ * cheader/cheader.h - What Axon knows about the C libraries that a program uses.
  *
  * `/ c/sqlite3` stands for the header `sqlite3.h`. libclang reads it, and this table keeps what
  * the program uses of it: functions with their types, constants with their values, and the
@@ -19,8 +19,8 @@
  * them.
  */
 
-#ifndef XO_CHEADER_CHEADER_H
-#define XO_CHEADER_CHEADER_H
+#ifndef AXON_CHEADER_CHEADER_H
+#define AXON_CHEADER_CHEADER_H
 
 #include "base/arena.h"
 #include "base/array.h"
@@ -37,7 +37,7 @@ typedef enum : uint8_t {
     C_PTR,    /* a pointer to `of` */
     C_RECORD, /* the struct or union `of` in `c_table_t.records` */
     C_FN,     /* a function, which only pointers point to */
-    C_OTHER,  /* what xo has no type for, such as an array in a struct */
+    C_OTHER,  /* what Axon has no type for, such as an array in a struct */
 } c_kind_t;
 
 typedef struct c_type_t {
@@ -60,7 +60,7 @@ typedef struct c_field_t {
     str_t name; /* empty for one without */
     c_use_t use;
     uint32_t offset;     /* in bytes */
-    const char *why_not; /* xo cannot read it, or NULL */
+    const char *why_not; /* Axon cannot read it, or NULL */
 } c_field_t;
 
 typedef struct c_record_t {
@@ -71,7 +71,7 @@ typedef struct c_record_t {
     bool is_union;
     bool is_defined;     /* the headers say what is in it */
     bool is_read;        /* `fields` are here */
-    const char *why_not; /* there can be no value of it in xo, or NULL */
+    const char *why_not; /* there can be no value of it in Axon, or NULL */
     c_field_t *fields;
     uint32_t nfields;
 } c_record_t;
@@ -159,7 +159,7 @@ typedef struct c_path_t {
 
 /*
  * Finds the field `name` of the record, to read it or, with `sets`, to write to it. Returns NULL,
- * or a message in `arena` that says why xo cannot do that.
+ * or a message in `arena` that says why Axon cannot do that.
  */
 const char *c_find_field(arena_t *arena, const c_table_t *table, uint32_t record, str_t name,
                          bool sets, c_path_t *out);

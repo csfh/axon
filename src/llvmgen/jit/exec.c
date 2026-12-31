@@ -12,7 +12,7 @@
 #include <fcntl.h>
 
 #include "base/time.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 
 int lg_jit_run_exit_code(type_id_t ty, LLVMOrcExecutorAddress addr) {
     switch (ty) {

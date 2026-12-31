@@ -1,5 +1,5 @@
 /*
- * tests/unit/runtime/num.c - Unit tests for runtime/xo_num.c.
+ * tests/unit/runtime/num.c - Unit tests for runtime/axon_num.c.
  *
  * Numbers of all sizes are written and read, and the C library has to agree.
  */
@@ -12,7 +12,7 @@
 #include <string.h>
 
 #include "test.h"
-#include "xo_internal.h"
+#include "axon_internal.h"
 
 static constexpr uint32_t ROUNDS = 40000;
 
@@ -51,11 +51,11 @@ static bool same(const char *text, double val, bool is_f32) {
 
 /* `val` is above 0: the text is read as it, and none with a digit less is. */
 static bool writes(double val, bool is_f32) {
-    char text[XO_NUM_ROOM + 1];
+    char text[AXON_NUM_ROOM + 1];
     char less[64];
-    size_t n = xo_num_float(text, val, is_f32);
+    size_t n = axon_num_float(text, val, is_f32);
     text[n] = '\0';
-    if (n > XO_NUM_ROOM || !same(text, val, is_f32)) {
+    if (n > AXON_NUM_ROOM || !same(text, val, is_f32)) {
         return false;
     }
     /* Whole numbers are written in full. */
@@ -65,8 +65,8 @@ static bool writes(double val, bool is_f32) {
     }
     uint64_t digits = 0;
     int power = 0;
-    xo_num_shortest(val, is_f32, &digits, &power);
-    int count = (int)xo_num_digits(digits);
+    axon_num_shortest(val, is_f32, &digits, &power);
+    int count = (int)axon_num_digits(digits);
     if (digits % 10 == 0 || count > most) {
         return false;
     }
@@ -92,28 +92,28 @@ static bool writes(double val, bool is_f32) {
 }
 
 static bool gives(double val, bool is_f32, const char *want) {
-    char text[XO_NUM_ROOM];
-    size_t n = xo_num_float(text, val, is_f32);
+    char text[AXON_NUM_ROOM];
+    size_t n = axon_num_float(text, val, is_f32);
     return n == strlen(want) && memcmp(text, want, n) == 0;
 }
 
 static void test_integers(void) {
-    char text[XO_NUM_ROOM];
+    char text[AXON_NUM_ROOM];
     char want[64];
     bool ok = true;
     for (uint32_t i = 0; i < ROUNDS; i++) {
         uint64_t val = next_random() >> next_random() % 64;
-        size_t n = xo_num_ui64(text, val);
+        size_t n = axon_num_ui64(text, val);
         ok &= n == (size_t)snprintf(want, sizeof want, "%llu", (unsigned long long)val) &&
-              memcmp(text, want, n) == 0 && xo_num_digits(val) == n;
-        n = xo_num_i64(text, -(int64_t)(val >> 1));
+              memcmp(text, want, n) == 0 && axon_num_digits(val) == n;
+        n = axon_num_i64(text, -(int64_t)(val >> 1));
         ok &= n == (size_t)snprintf(want, sizeof want, "%lld", -(long long)(val >> 1)) &&
               memcmp(text, want, n) == 0;
     }
     CHECK(ok);
-    CHECK(xo_num_i64(text, INT64_MIN) == 20 && memcmp(text, "-9223372036854775808", 20) == 0);
-    CHECK(xo_num_ui64(text, UINT64_MAX) == 20 && memcmp(text, "18446744073709551615", 20) == 0);
-    CHECK(xo_num_ui64(text, 0) == 1 && text[0] == '0');
+    CHECK(axon_num_i64(text, INT64_MIN) == 20 && memcmp(text, "-9223372036854775808", 20) == 0);
+    CHECK(axon_num_ui64(text, UINT64_MAX) == 20 && memcmp(text, "18446744073709551615", 20) == 0);
+    CHECK(axon_num_ui64(text, 0) == 1 && text[0] == '0');
 }
 
 static void test_floats(void) {
@@ -171,7 +171,7 @@ static void test_floats(void) {
 static bool reads(const char *text) {
     double got = 0;
     double want = strtod(text, nullptr);
-    bool ok = xo_str_parse_float(text, (int64_t)strlen(text), &got);
+    bool ok = axon_str_parse_float(text, (int64_t)strlen(text), &got);
     return isfinite(want) ? ok && memcmp(&got, &want, sizeof got) == 0 : !ok;
 }
 

@@ -1,6 +1,6 @@
 /*
  * ir/verify/inst.c - Per-instruction structural, type, and def-before-use
- * verification for xo IR.
+ * verification for Axon IR.
  */
 
 #include "ir/verify/internal.h"

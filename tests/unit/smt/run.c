@@ -9,7 +9,7 @@
 #include "fake_solver.h"
 #include "smt_fixture.h"
 
-static char dir[] = "/tmp/xo_unit_smt_run_XXXXXX";
+static char dir[] = "/tmp/axon_unit_smt_run_XXXXXX";
 static char solver_path[128];
 
 static void test_smt_eval(void) {

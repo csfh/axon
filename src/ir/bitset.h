@@ -4,8 +4,8 @@
  * To bitset_next(), BITSET_EACH() and bitset_or(), nullptr is a set that stays empty.
  */
 
-#ifndef XO_IR_BITSET_H
-#define XO_IR_BITSET_H
+#ifndef AXON_IR_BITSET_H
+#define AXON_IR_BITSET_H
 
 #include <stdbit.h>
 #include <stddef.h>

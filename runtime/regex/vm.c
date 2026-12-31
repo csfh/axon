@@ -56,7 +56,7 @@ struct rx_vm_t {
 
 static void *checked(void *ptr) {
     if (ptr == nullptr) {
-        xo_rt_fatal("out of memory");
+        axon_rt_fatal("out of memory");
     }
     return ptr;
 }

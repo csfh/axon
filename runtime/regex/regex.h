@@ -1,6 +1,6 @@
 /*
  * runtime/regex/regex.h - Private interfaces between the parts of the regex
- * engine. What xo programs reach through `std/regex` is declared in xo_rt.h.
+ * engine. What Axon programs reach through `std/regex` is declared in axon_rt.h.
  *
  *   parse.c     pattern -> syntax tree
  *   unicode.c   sets of code points, `\p{..}`, case folding (tables.h)
@@ -15,15 +15,15 @@
  * regex comes from one region; running out of it ends the program.
  */
 
-#ifndef XO_RUNTIME_REGEX_H
-#define XO_RUNTIME_REGEX_H
+#ifndef AXON_RUNTIME_REGEX_H
+#define AXON_RUNTIME_REGEX_H
 
 #include <stddef.h>
 #include <stdint.h>
 
-#include "xo_internal.h"
+#include "axon_internal.h"
 
-#define RX_NEW(mem, type, n) ((type *)xo_region_alloc((mem), (n) * sizeof(type), alignof(type)))
+#define RX_NEW(mem, type, n) ((type *)axon_region_alloc((mem), (n) * sizeof(type), alignof(type)))
 
 /* No position: no match, or a group that took no part in one. */
 static constexpr size_t RX_NONE = SIZE_MAX;
@@ -43,24 +43,24 @@ typedef struct rx_set_t {
     uint32_t cap;
 } rx_set_t;
 
-void rx_set_add(xo_region_t *mem, rx_set_t *set, uint32_t lo, uint32_t hi);
-void rx_set_join(xo_region_t *mem, rx_set_t *set, const rx_set_t *other);
+void rx_set_add(axon_region_t *mem, rx_set_t *set, uint32_t lo, uint32_t hi);
+void rx_set_join(axon_region_t *mem, rx_set_t *set, const rx_set_t *other);
 
 /* Sorts the ranges and joins those that touch. */
 void rx_set_normalize(rx_set_t *set);
 
 /* Turns a set into everything up to `max` that it leaves out. */
-void rx_set_negate(xo_region_t *mem, rx_set_t *set, uint32_t max);
+void rx_set_negate(axon_region_t *mem, rx_set_t *set, uint32_t max);
 
 /* Adds the other cases of every character, or only those within ASCII. */
-void rx_set_fold(xo_region_t *mem, rx_set_t *set, bool unicode);
+void rx_set_fold(axon_region_t *mem, rx_set_t *set, bool unicode);
 
 /* Adds what `\p{name}` stands for; false when there is no such property. */
-bool rx_set_property(xo_region_t *mem, rx_set_t *set, const char *name, size_t len);
+bool rx_set_property(axon_region_t *mem, rx_set_t *set, const char *name, size_t len);
 
 /* Adds what the POSIX class `name` holds, or only what is ASCII of that; false
  * when there is no such class. */
-bool rx_set_class(xo_region_t *mem, rx_set_t *set, const char *name, size_t len, bool unicode);
+bool rx_set_class(axon_region_t *mem, rx_set_t *set, const char *name, size_t len, bool unicode);
 
 /* Whether a normalized set holds a code point. */
 bool rx_set_has(const rx_set_t *set, uint32_t cp);
@@ -145,7 +145,7 @@ typedef struct rx_error_t {
     uint32_t at;     /* how much of the pattern was read */
 } rx_error_t;
 
-bool rx_parse(xo_region_t *mem, const char *src, uint32_t len, uint32_t flags, rx_ast_t *ast,
+bool rx_parse(axon_region_t *mem, const char *src, uint32_t len, uint32_t flags, rx_ast_t *ast,
               rx_error_t *err);
 
 /* ---- Programs ---- */
@@ -202,7 +202,7 @@ typedef struct rx_prog_t {
 
 /* False when the program would be too large. One that reads `back` finds where a
  * match starts, given where it ends. */
-bool rx_compile(xo_region_t *mem, const rx_ast_t *ast, bool back, uint8_t term, rx_prog_t *out);
+bool rx_compile(axon_region_t *mem, const rx_ast_t *ast, bool back, uint8_t term, rx_prog_t *out);
 
 /* Where the instruction goes on after `byte`, or UINT32_MAX. */
 static inline uint32_t rx_step(const rx_prog_t *prog, const rx_inst_t *in, uint8_t byte) {
@@ -230,7 +230,7 @@ typedef struct rx_encodings_t {
 } rx_encodings_t;
 
 /* Lists how the characters of a normalized set are encoded. */
-rx_encodings_t rx_encodings(xo_region_t *mem, const rx_set_t *set);
+rx_encodings_t rx_encodings(axon_region_t *mem, const rx_set_t *set);
 
 /* A set of bytes. */
 typedef struct rx_bytes_t {
@@ -256,7 +256,7 @@ typedef struct rx_seqs_t {
 
 /* What every match starts with (`exact`: and is), and what every match holds.
  * Either may be empty. */
-void rx_examine(xo_region_t *mem, const rx_ast_t *ast, rx_seqs_t *prefix, rx_seqs_t *inner);
+void rx_examine(axon_region_t *mem, const rx_ast_t *ast, rx_seqs_t *prefix, rx_seqs_t *inner);
 
 static constexpr uint32_t RX_MAX_SEQS = 64;
 

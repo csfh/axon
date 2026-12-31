@@ -1,14 +1,14 @@
 ok      kept(ui32): 1 obligation
 ok      zero(): 1 obligation
 unknown written()
-  c_structs.xo:20: postcondition of 'written': ^ . == 0, at c_structs.xo:24: cannot be proven; it depends on a C function
+  c_structs.axon:20: postcondition of 'written': ^ . == 0, at c_structs.axon:24: cannot be proven; it depends on a C function
 unknown in_union()
-  c_structs.xo:28: postcondition of 'in_union': ^ . == 0, at c_structs.xo:31: cannot be proven; it depends on a C union
+  c_structs.axon:28: postcondition of 'in_union': ^ . == 0, at c_structs.axon:31: cannot be proven; it depends on a C union
 unknown behind()
-  c_structs.xo:35: postcondition of 'behind': ^ . == 3, at c_structs.xo:39: cannot be proven; it depends on what is at a C pointer
+  c_structs.axon:35: postcondition of 'behind': ^ . == 3, at c_structs.axon:39: cannot be proven; it depends on what is at a C pointer
 unknown same(const things_picture *)
-  c_structs.xo:48: postcondition of 'same': ^ . == 0, at c_structs.xo:50: cannot be proven; it depends on what is at a C pointer
+  c_structs.axon:48: postcondition of 'same': ^ . == 0, at c_structs.axon:50: cannot be proven; it depends on what is at a C pointer
 ok      list_kept(things_canvas *): 2 obligations
 unknown write_read(things_canvas *)
-  c_structs.xo:74: postcondition of 'write_read': ^ . == 5, at c_structs.xo:77: cannot be proven; it depends on what is at a C pointer
+  c_structs.axon:74: postcondition of 'write_read': ^ . == 5, at c_structs.axon:77: cannot be proven; it depends on what is at a C pointer
 3 ok, 0 failed, 5 unknown

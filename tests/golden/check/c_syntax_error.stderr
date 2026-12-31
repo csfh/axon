@@ -1,1 +1,1 @@
-tests/golden/check/c_syntax_error.xo:4:5: error: unexpected token
+tests/golden/check/c_syntax_error.axon:4:5: error: unexpected token

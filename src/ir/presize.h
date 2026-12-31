@@ -20,8 +20,8 @@
  * standard doubling growth unchanged.
  */
 
-#ifndef XO_IR_PRESIZE_H
-#define XO_IR_PRESIZE_H
+#ifndef AXON_IR_PRESIZE_H
+#define AXON_IR_PRESIZE_H
 
 #include "ir/ir.h"
 

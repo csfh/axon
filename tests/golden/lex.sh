@@ -1,7 +1,7 @@
 #!/bin/sh
-# Golden tests for `xo lex`.
+# Golden tests for `axon lex`.
 #
-# Each tests/golden/lex/<name>.xo is lexed with the debug binary. Stdout must match
+# Each tests/golden/lex/<name>.axon is lexed with the debug binary. Stdout must match
 # tests/golden/lex/<name>.tokens exactly. Diagnostics are not compared byte for byte:
 # a non-empty stderr must come with a non-zero exit status, and a clean file
 # must exit 0. Tokens are still required when the lexer reports errors.
@@ -10,7 +10,7 @@
 
 set -u
 
-BIN="${1:-./build/debug/xo}"
+BIN="${1:-./build/debug/axon}"
 failures=0
 passed=0
 found=0
@@ -19,10 +19,10 @@ tmp_out=$(mktemp)
 tmp_err=$(mktemp)
 trap 'rm -f "$tmp_out" "$tmp_err"' EXIT
 
-for src in tests/golden/lex/*.xo; do
+for src in tests/golden/lex/*.axon; do
     [ -f "$src" ] || continue
     found=$((found + 1))
-    name=$(basename "$src" .xo)
+    name=$(basename "$src" .axon)
     expected="tests/golden/lex/${name}.tokens"
     expected_err="tests/golden/lex/${name}.stderr"
 

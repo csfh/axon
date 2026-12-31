@@ -2,8 +2,8 @@
  * llvmgen/internal.h - Private state and helpers shared by llvmgen modules.
  */
 
-#ifndef XO_LLVMGEN_INTERNAL_H
-#define XO_LLVMGEN_INTERNAL_H
+#ifndef AXON_LLVMGEN_INTERNAL_H
+#define AXON_LLVMGEN_INTERNAL_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -40,7 +40,7 @@ typedef struct gen_t {
     LLVMValueRef *fn_vals;
     LLVMTypeRef *fn_types;
 
-    /* One named LLVM struct type (`xo.shape.<id>`) per shape. */
+    /* One named LLVM struct type (`axon.shape.<id>`) per shape. */
     LLVMTypeRef *shape_types;
 
     /* Arena-owned shape print metadata (shared with `print(shape)` and result printers). */
@@ -56,7 +56,7 @@ typedef struct gen_t {
     LLVMTypeRef trap_ty;
 
     /* Lazily initialized TBAA metadata tags for list headers vs elements. */
-    xo_list_tbaa_t list_tbaa;
+    axon_list_tbaa_t list_tbaa;
     bool has_list_tbaa;
 
     /* Lazily created host data layout for IR_ALLOC/list/strbuf size/align (never mutates mod). */
@@ -77,7 +77,7 @@ typedef struct gen_t {
     array_t(LLVMValueRef) region_allocas;
     array_t(uint32_t) join_frame_ids;
     array_t(LLVMValueRef) join_frame_allocas;
-    LLVMValueRef strbuf_alloca;  /* entry-block xo_strbuf_t (when fn has IR_STR_BUILD) */
+    LLVMValueRef strbuf_alloca;  /* entry-block axon_strbuf_t (when fn has IR_STR_BUILD) */
     LLVMValueRef strlen_alloca;  /* entry-block i64 out-len (when fn has IR_STR_BUILD) */
     LLVMValueRef texts_alloca;   /* for the parts of an IR_STR_BUILD of more than two texts */
     type_id_t *c_types;          /* of each value, or NULL until a call to C needs them */
@@ -88,10 +88,10 @@ typedef struct gen_t {
     LLVMBasicBlockRef main_exit;
     bool main_has_return;
 
-    /* Per-function object emission mode (uses `xo.h.<hex>` symbols, omits `main.exit`). */
+    /* Per-function object emission mode (uses `axon.h.<hex>` symbols, omits `main.exit`). */
     bool per_fn_mode;
     bool hotswap_mode;
-    const uint8_t (*fn_hashes)[XO_BLAKE3_OUT_LEN];
+    const uint8_t (*fn_hashes)[AXON_BLAKE3_OUT_LEN];
     const uint32_t *fn_slots;
 
     /* Failure state. */
@@ -157,7 +157,7 @@ void lg_emit_rc_op_raw(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef bui
                        bool is_retain);
 /* The same where the builder of `g` is, in the way that is best for the block. */
 void lg_emit_rc_op(gen_t *g, type_id_t ty, LLVMValueRef val, bool is_retain);
-/* The type of xo_text_t of the runtime. */
+/* The type of axon_text_t of the runtime. */
 LLVMTypeRef lg_llvm_text_type(LLVMContextRef ctx);
 /* How many parts the string that `in` builds has if all are texts, or else 0. */
 uint32_t lg_text_parts(const ir_fn_t *fn, const ir_inst_t *in);
@@ -180,7 +180,7 @@ bool lg_create_jit_with_rt(arena_t *arena, LLVMOrcLLJITRef *jit_out,
 bool lg_emit_module_to_bytes(arena_t *arena, llvmgen_result_t *res,
                              const char *pipeline, bool once,
                              const uint8_t **out_bytes, size_t *out_size,
-                             xo_profile_t *prof);
+                             axon_profile_t *prof);
 
 /* ops.c */
 LLVMValueRef lg_emit_eq(gen_t *g, LLVMValueRef lhs, LLVMValueRef rhs, type_id_t ty, bool negate);
@@ -224,12 +224,12 @@ void lg_emit_print_value(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
 
 
 /* Shared helpers across `src/llvmgen/emit/`. */
-#include "xo_rt.h"
-static constexpr size_t XO_REGION_ABI_SIZE =
-    ((sizeof(xo_region_t) + alignof(max_align_t) - 1) / alignof(max_align_t)) *
+#include "axon_rt.h"
+static constexpr size_t AXON_REGION_ABI_SIZE =
+    ((sizeof(axon_region_t) + alignof(max_align_t) - 1) / alignof(max_align_t)) *
     alignof(max_align_t);
-static constexpr size_t XO_JOIN_FRAME_ABI_SIZE =
-    ((sizeof(xo_join_frame_t) + alignof(max_align_t) - 1) / alignof(max_align_t)) *
+static constexpr size_t AXON_JOIN_FRAME_ABI_SIZE =
+    ((sizeof(axon_join_frame_t) + alignof(max_align_t) - 1) / alignof(max_align_t)) *
     alignof(max_align_t);
 LLVMTypeRef lg_llvm_str_type(LLVMContextRef ctx);
 LLVMTypeRef lg_llvm_strbuf_type(LLVMContextRef ctx);

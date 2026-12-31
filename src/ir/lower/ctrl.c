@@ -389,7 +389,7 @@ void lw_lower_match(lower_t *l, node_id_t id, const ast_node_t *node) {
     }
 
     /* Store the scrutinee in a temp slot so every arm block reloads it locally
-     * (xo IR values are block-local and may not cross CFG edges). */
+     * (Axon IR values are block-local and may not cross CFG edges). */
     ir_slot_id_t subj_slot = lw_alloc_temp_slot(l, subj_ty);
     lw_emit_store_slot(l, subj_slot, subj);
 

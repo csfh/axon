@@ -1,5 +1,5 @@
 Name: things
-Description: What the tests of xo call
+Description: What the tests of axon call
 Version: 1
 Cflags: -I@DIR@/include
 Libs: -L@DIR@ -lthings

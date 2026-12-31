@@ -1,13 +1,13 @@
 /*
  * cheader/clang.h - The part of libclang that reads headers.
  *
- * It is loaded when a program first imports a C header. So xo needs neither it nor its headers to
+ * It is loaded when a program first imports a C header. So Axon needs neither it nor its headers to
  * build, and programs without C do not need it. What is declared here is what clang calls the
  * stable interface; tests/unit/cheader compares it with the headers of clang if they are there.
  */
 
-#ifndef XO_CHEADER_CLANG_H
-#define XO_CHEADER_CLANG_H
+#ifndef AXON_CHEADER_CLANG_H
+#define AXON_CHEADER_CLANG_H
 
 #include <stdint.h>
 

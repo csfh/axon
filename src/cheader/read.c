@@ -284,7 +284,7 @@ static const char *shown_name(reader_t *r, const char *name) {
     return copy;
 }
 
-/* What xo has no type for. */
+/* What Axon has no type for. */
 static c_type_id_t other_type(reader_t *r, cx_type_t type) {
     long long size = r->cx->Type_getSizeOf(type);
     long long align = r->cx->Type_getAlignOf(type);
@@ -429,7 +429,7 @@ static uint32_t round_up(uint32_t n, uint32_t align) {
 }
 
 /*
- * xo lays out a shape as C does a struct: each field at the next offset that fits it. Says why
+ * Axon lays out a shape as C does a struct: each field at the next offset that fits it. Says why
  * the struct is not laid out so, or NULL.
  */
 static const char *check_layout(const c_table_t *table, const c_record_t *record) {
@@ -539,14 +539,14 @@ static entry_t *entry_of(reader_t *r, str_t name) {
     return entry;
 }
 
-/* The number at the end of the name of one of our own declarations, as in `xo_a_12`. */
+/* The number at the end of the name of one of our own declarations, as in `axon_a_12`. */
 static int own_number(str_t name, char *what) {
-    if (name.len < 6 || memcmp(name.ptr, "xo_", 3) != 0 || name.ptr[4] != '_' ||
-        !isdigit((unsigned char)name.ptr[5])) {
+    if (name.len < 8 || memcmp(name.ptr, "axon_", 5) != 0 || name.ptr[6] != '_' ||
+        !isdigit((unsigned char)name.ptr[7])) {
         return -1;
     }
-    *what = name.ptr[3];
-    return atoi(name.ptr + 5);
+    *what = name.ptr[5];
+    return atoi(name.ptr + 7);
 }
 
 static int see_declaration(cx_cursor_t cursor, cx_cursor_t parent, void *data) {
@@ -620,7 +620,7 @@ static c_name_t add_const(reader_t *r, c_const_t value) {
     return (c_name_t){.kind = C_NAME_CONST, .index = (uint32_t)r->table->consts.len - 1};
 }
 
-/* Whether xo can pass or get a value of the type `use`; else `*why` says why not. */
+/* Whether Axon can pass or get a value of the type `use`; else `*why` says why not. */
 static bool can_pass(reader_t *r, c_use_t use, const char **why) {
     if (use.type == C_TYPE_NONE) {
         *why = "out of memory";
@@ -640,11 +640,11 @@ static c_name_t read_function(reader_t *r, const entry_t *entry) {
     const clang_t *cx = r->cx;
     cx_type_t type = cx->getCanonicalType(cx->getCursorType(entry->decl));
     if (cx->Cursor_getStorageClass(entry->decl) == CXS_STATIC) {
-        return bad_name(c_fmt(table, "'%.*s' is only in the header, not in the library, so xo "
+        return bad_name(c_fmt(table, "'%.*s' is only in the header, not in the library, so Axon "
                                      "cannot call it", STR_ARG(entry->name)));
     }
     if (cx->isFunctionTypeVariadic(type) != 0 && type.kind == CXT_FN_PROTO) {
-        return bad_name(c_fmt(table, "'%.*s' takes any number of arguments, which xo cannot "
+        return bad_name(c_fmt(table, "'%.*s' takes any number of arguments, which Axon cannot "
                                      "pass yet", STR_ARG(entry->name)));
     }
     str_t symbol = take(r, cx->Cursor_getMangling(entry->decl));
@@ -667,7 +667,7 @@ static c_name_t read_function(reader_t *r, const entry_t *entry) {
     cx_type_t result = cx->getResultType(written);
     fn.ret = use_of(r, result);
     if (cx->getCanonicalType(result).kind != CXT_VOID && !can_pass(r, fn.ret, &why)) {
-        return bad_name(c_fmt(table, "'%.*s' returns %s, which xo cannot take yet",
+        return bad_name(c_fmt(table, "'%.*s' returns %s, which Axon cannot take yet",
                               STR_ARG(entry->name), why));
     }
     read_fields(r, result);
@@ -675,7 +675,7 @@ static c_name_t read_function(reader_t *r, const entry_t *entry) {
         cx_type_t param = cx->getArgType(written, i);
         fn.params[i] = use_of(r, param);
         if (!can_pass(r, fn.params[i], &why)) {
-            return bad_name(c_fmt(table, "'%.*s' takes %s, which xo cannot pass yet",
+            return bad_name(c_fmt(table, "'%.*s' takes %s, which Axon cannot pass yet",
                                   STR_ARG(entry->name), why));
         }
         read_fields(r, param);
@@ -741,7 +741,7 @@ static int see_reference(cx_cursor_t cursor, cx_cursor_t parent, void *data) {
 static c_name_t read_macro(reader_t *r, const entry_t *entry) {
     c_const_t value = {.type = C_TYPE_NONE};
     if (entry->takes_args) {
-        return bad_name(c_fmt(r->table, "'%.*s' is a macro with arguments, which xo cannot use",
+        return bad_name(c_fmt(r->table, "'%.*s' is a macro with arguments, which Axon cannot use",
                               STR_ARG(entry->name)));
     }
     if (entry->value.kind == CX_VAR) {
@@ -768,7 +768,7 @@ static c_name_t read_macro(reader_t *r, const entry_t *entry) {
             return add_const(r, value);
         }
     }
-    return bad_name(c_fmt(r->table, "'%.*s' is a macro whose value xo cannot tell",
+    return bad_name(c_fmt(r->table, "'%.*s' is a macro whose value Axon cannot tell",
                           STR_ARG(entry->name)));
 }
 
@@ -799,7 +799,7 @@ static c_name_t read_entry(reader_t *r, const entry_t *entry) {
     if (entry->is_macro) {
         return read_macro(r, entry);
     }
-    return bad_name(c_fmt(r->table, "'%.*s' is a %s in C, which xo cannot use",
+    return bad_name(c_fmt(r->table, "'%.*s' is a %s in C, which Axon cannot use",
                           STR_ARG(entry->name), entry->has_decl ? "variable" : "type"));
 }
 
@@ -841,14 +841,14 @@ static char *write_source(reader_t *r, const char *include) {
         return nullptr;
     }
     size_t n = (size_t)snprintf(text, cap,
-                                "#if !__has_include(<%s>)\nint xo_h_0;\n#else\n"
+                                "#if !__has_include(<%s>)\nint axon_h_0;\n#else\n"
                                 "#include <%s>\n#endif\n", include, include);
     for (size_t i = 0; i < r->macros.len; i++) {
         const char *name = r->macros.items[i];
         n += (size_t)snprintf(text + n, cap - n,
-                              "#ifdef %s\n__auto_type xo_a_%zu = (%s);\n"
-                              "static const char xo_t_%zu[] = %s;\n"
-                              "static const __INTPTR_TYPE__ xo_p_%zu = (__INTPTR_TYPE__)(%s);\n"
+                              "#ifdef %s\n__auto_type axon_a_%zu = (%s);\n"
+                              "static const char axon_t_%zu[] = %s;\n"
+                              "static const __INTPTR_TYPE__ axon_p_%zu = (__INTPTR_TYPE__)(%s);\n"
                               "#endif\n", name, i, name, i, name, i, name);
     }
     return text;
@@ -888,10 +888,10 @@ static outcome_t read_at(reader_t *r, const c_place_t *place, const char **why) 
         set_oom(r);
         return READ_FAILED;
     }
-    cx_unsaved_t file = {.name = "xo.c", .text = source, .len = strlen(source)};
+    cx_unsaved_t file = {.name = "axon.c", .text = source, .len = strlen(source)};
     cx_index_t index = r->cx->createIndex(0, 0);
     cx_unit_ptr_t unit = nullptr;
-    int err = r->cx->parseTranslationUnit2(index, "xo.c", args.items, (int)args.len, &file, 1,
+    int err = r->cx->parseTranslationUnit2(index, "axon.c", args.items, (int)args.len, &file, 1,
                                            CXO_MACROS | CXO_NO_BODIES | CXO_KEEP_GOING, &unit);
     outcome_t outcome = READ_FAILED;
     if (err != 0 || unit == nullptr) {

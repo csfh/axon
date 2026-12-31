@@ -1,11 +1,11 @@
-tests/golden/check/c_calls_unsupported.xo:5:8: error: 'things_print' takes any number of arguments, which xo cannot pass yet
-tests/golden/check/c_calls_unsupported.xo:6:14: error: 'things_origin' returns a struct that is not behind a pointer ('things_point'), which xo cannot take yet
-tests/golden/check/c_calls_unsupported.xo:7:14: error: 'things_length_of' takes a struct that is not behind a pointer ('things_point'), which xo cannot pass yet
-tests/golden/check/c_calls_unsupported.xo:8:14: error: 'things_long_double' returns the C type 'long double', which xo cannot take yet
-tests/golden/check/c_calls_unsupported.xo:9:14: error: 'things_inline' is only in the header, not in the library, so xo cannot call it
-tests/golden/check/c_calls_unsupported.xo:10:14: error: 'THINGS_TWICE' is a macro with arguments, which xo cannot use
-tests/golden/check/c_calls_unsupported.xo:11:14: error: 'THINGS_TWICE' is a macro with arguments, which xo cannot use
-tests/golden/check/c_calls_unsupported.xo:12:14: error: 'THINGS_NOTHING' is a macro whose value xo cannot tell
-tests/golden/check/c_calls_unsupported.xo:13:14: error: 'THINGS_ODD' is a macro whose value xo cannot tell
-tests/golden/check/c_calls_unsupported.xo:14:14: error: 'things_counter' is a variable in C, which xo cannot use
-tests/golden/check/c_calls_unsupported.xo:15:26: error: 'things_inline' is only in the header, not in the library, so xo cannot call it
+tests/golden/check/c_calls_unsupported.axon:5:8: error: 'things_print' takes any number of arguments, which Axon cannot pass yet
+tests/golden/check/c_calls_unsupported.axon:6:14: error: 'things_origin' returns a struct that is not behind a pointer ('things_point'), which Axon cannot take yet
+tests/golden/check/c_calls_unsupported.axon:7:14: error: 'things_length_of' takes a struct that is not behind a pointer ('things_point'), which Axon cannot pass yet
+tests/golden/check/c_calls_unsupported.axon:8:14: error: 'things_long_double' returns the C type 'long double', which Axon cannot take yet
+tests/golden/check/c_calls_unsupported.axon:9:14: error: 'things_inline' is only in the header, not in the library, so Axon cannot call it
+tests/golden/check/c_calls_unsupported.axon:10:14: error: 'THINGS_TWICE' is a macro with arguments, which Axon cannot use
+tests/golden/check/c_calls_unsupported.axon:11:14: error: 'THINGS_TWICE' is a macro with arguments, which Axon cannot use
+tests/golden/check/c_calls_unsupported.axon:12:14: error: 'THINGS_NOTHING' is a macro whose value Axon cannot tell
+tests/golden/check/c_calls_unsupported.axon:13:14: error: 'THINGS_ODD' is a macro whose value Axon cannot tell
+tests/golden/check/c_calls_unsupported.axon:14:14: error: 'things_counter' is a variable in C, which Axon cannot use
+tests/golden/check/c_calls_unsupported.axon:15:26: error: 'things_inline' is only in the header, not in the library, so Axon cannot call it

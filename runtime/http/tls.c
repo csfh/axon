@@ -1,7 +1,7 @@
 /*
  * runtime/http/tls.c - Connections, encrypted by the OpenSSL of the computer (see http.h).
  *
- * OpenSSL is loaded when a program first needs it. So xo needs neither it nor its headers to
+ * OpenSSL is loaded when a program first needs it. So Axon needs neither it nor its headers to
  * build, programs without https do not need it to run, and it gets the updates of the system.
  * What is declared here is the same in its versions 3 and 4.
  */
@@ -158,7 +158,7 @@ static void load(void) {
     if (ssl.OPENSSL_init_ssl(INIT_NO_ATEXIT, nullptr) != 1) {
         return;
     }
-    ssl.socket = ssl.BIO_meth_new(BIO_TYPE, "xo");
+    ssl.socket = ssl.BIO_meth_new(BIO_TYPE, "axon");
     ssl.ctx = ssl.SSL_CTX_new(ssl.TLS_client_method());
     if (ssl.socket == nullptr || ssl.ctx == nullptr) {
         return;

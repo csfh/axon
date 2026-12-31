@@ -4,7 +4,7 @@
  * Each type of list or map gets a function that copies one, and what is within it. The runtime
  * copies the bytes, and then each element that has to be is copied or retained in its place.
  * Texts are shared, as they never change, and so are tasks. What was already copied is found in
- * a table of the runtime (runtime/xo_copy.c).
+ * a table of the runtime (runtime/axon_copy.c).
  */
 
 #include "llvmgen/internal.h"
@@ -136,7 +136,7 @@ static LLVMValueRef return_found(gen_t *g, LLVMBuilderRef b, LLVMValueRef fn, ty
     return_unless(g, b, fn, from, false);
     LLVMValueRef owner = owner_of(g, b, type, from);
     LLVMTypeRef find_ty = nullptr;
-    LLVMValueRef find = lg_get_rt_fn(g->mod, g->ctx, "xo_copy_find", ptr_ty,
+    LLVMValueRef find = lg_get_rt_fn(g->mod, g->ctx, "axon_copy_find", ptr_ty,
                                      (LLVMTypeRef[]){ptr_ty, ptr_ty}, 2, &find_ty);
     LLVMValueRef args[2] = {from, owner};
     LLVMValueRef found = LLVMBuildCall2(b, find_ty, find, args, 2, "found");
@@ -149,7 +149,7 @@ static void note_copy(gen_t *g, LLVMBuilderRef b, LLVMValueRef fn, LLVMValueRef 
                       LLVMValueRef to) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
     LLVMTypeRef note_ty = nullptr;
-    LLVMValueRef note = lg_get_rt_helper(g->mod, g->ctx, "xo_copy_note",
+    LLVMValueRef note = lg_get_rt_helper(g->mod, g->ctx, "axon_copy_note",
                                          (LLVMTypeRef[]){ptr_ty, ptr_ty, ptr_ty}, 3, &note_ty);
     LLVMBuildCall2(b, note_ty, note, (LLVMValueRef[]){LLVMGetParam(fn, 0), owner, to}, 3, "");
 }
@@ -207,7 +207,7 @@ static void each_entry(gen_t *g, LLVMBuilderRef b, LLVMValueRef fn, type_id_t ty
 static LLVMValueRef copy_list_fn(gen_t *g, type_id_t type) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
     char name[48];
-    snprintf(name, sizeof name, "xo.copy.list.%" PRIu32, type);
+    snprintf(name, sizeof name, "axon.copy.list.%" PRIu32, type);
     bool is_new = false;
     LLVMValueRef fn = copy_fn(g, name, ptr_ty, &is_new);
     type_id_t elem = type_list_elem(g->ir->types, type);
@@ -220,7 +220,7 @@ static LLVMValueRef copy_list_fn(gen_t *g, type_id_t type) {
     LLVMPositionBuilderAtEnd(b, LLVMAppendBasicBlockInContext(g->ctx, fn, "entry"));
     LLVMValueRef owner = return_found(g, b, fn, type);
     LLVMValueRef to =
-        copy_bytes(g, b, "xo_list_copy", LLVMGetParam(fn, 0), LLVMABISizeOfType(dl, elem_ty),
+        copy_bytes(g, b, "axon_list_copy", LLVMGetParam(fn, 0), LLVMABISizeOfType(dl, elem_ty),
                    LLVMABIAlignmentOfType(dl, elem_ty), lg_get_list_drop_fn(g, type));
     note_copy(g, b, fn, owner, to);
     if (is_counted(g, elem)) {
@@ -234,7 +234,7 @@ static LLVMValueRef copy_list_fn(gen_t *g, type_id_t type) {
 static LLVMValueRef copy_map_fn(gen_t *g, type_id_t type) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
     char name[48];
-    snprintf(name, sizeof name, "xo.copy.map.%" PRIu32, type);
+    snprintf(name, sizeof name, "axon.copy.map.%" PRIu32, type);
     bool is_new = false;
     LLVMValueRef fn = copy_fn(g, name, ptr_ty, &is_new);
     const map_sig_t *sig = type_map_sig(g->ir->types, type);
@@ -246,7 +246,7 @@ static LLVMValueRef copy_map_fn(gen_t *g, type_id_t type) {
     LLVMBuilderRef b = LLVMCreateBuilderInContext(g->ctx);
     LLVMPositionBuilderAtEnd(b, LLVMAppendBasicBlockInContext(g->ctx, fn, "entry"));
     LLVMValueRef owner = return_found(g, b, fn, type);
-    LLVMValueRef to = copy_bytes(g, b, "xo_map_copy", LLVMGetParam(fn, 0), at.entry_sz,
+    LLVMValueRef to = copy_bytes(g, b, "axon_map_copy", LLVMGetParam(fn, 0), at.entry_sz,
                                  at.entry_al, lg_get_map_drop_fn(g, type));
     note_copy(g, b, fn, owner, to);
     if (is_counted(g, sig->key) || is_counted(g, sig->val)) {
@@ -260,7 +260,7 @@ static LLVMValueRef copy_map_fn(gen_t *g, type_id_t type) {
 /* For a value that is one of several types: has `make` replace what it is. */
 static LLVMValueRef sum_fn(gen_t *g, type_id_t type, make_fn_t *make) {
     char name[48];
-    snprintf(name, sizeof name, "xo.%s.union.%" PRIu32, make == emit_own ? "own" : "copy", type);
+    snprintf(name, sizeof name, "axon.%s.union.%" PRIu32, make == emit_own ? "own" : "copy", type);
     bool is_new = false;
     LLVMTypeRef sum_ty = lg_llvm_type_of(g, type);
     LLVMValueRef fn = copy_fn(g, name, sum_ty, &is_new);
@@ -296,7 +296,7 @@ static LLVMValueRef sum_fn(gen_t *g, type_id_t type, make_fn_t *make) {
 static LLVMValueRef copy_any_env_fn(gen_t *g) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
     bool is_new = false;
-    LLVMValueRef fn = copy_fn(g, "xo.copy.env", ptr_ty, &is_new);
+    LLVMValueRef fn = copy_fn(g, "axon.copy.env", ptr_ty, &is_new);
     if (!is_new) {
         return fn;
     }
@@ -311,7 +311,7 @@ static LLVMValueRef copy_any_env_fn(gen_t *g) {
     LLVMPositionBuilderAtEnd(b, share);
     LLVMTypeRef retain_ty = nullptr;
     LLVMValueRef retain_fn =
-        lg_get_rt_helper(g->mod, g->ctx, "xo_rc_retain", &ptr_ty, 1, &retain_ty);
+        lg_get_rt_helper(g->mod, g->ctx, "axon_rc_retain", &ptr_ty, 1, &retain_ty);
     LLVMBuildCall2(b, retain_ty, retain_fn, &env, 1, "");
     LLVMBuildRet(b, env);
     LLVMPositionBuilderAtEnd(b, copy);
@@ -356,7 +356,7 @@ static bool has_new(gen_t *g, type_id_t type, uint32_t depth) {
 }
 
 /*
- * Returns `internal ptr @xo.env.copy.<target_id>(ptr %env)`, which copies what a function
+ * Returns `internal ptr @axon.env.copy.<target_id>(ptr %env)`, which copies what a function
  * captured, or `ptr null` if that can be shared.
  */
 LLVMValueRef lg_get_env_copy_fn(gen_t *g, uint32_t target_id) {
@@ -371,7 +371,7 @@ LLVMValueRef lg_get_env_copy_fn(gen_t *g, uint32_t target_id) {
         return LLVMConstNull(ptr_ty);
     }
     char name[48];
-    snprintf(name, sizeof name, "xo.env.copy.%" PRIu32, target_id);
+    snprintf(name, sizeof name, "axon.env.copy.%" PRIu32, target_id);
     bool is_new = false;
     LLVMValueRef fn = copy_fn(g, name, ptr_ty, &is_new);
     if (!is_new) {
@@ -390,7 +390,8 @@ LLVMValueRef lg_get_env_copy_fn(gen_t *g, uint32_t target_id) {
     LLVMValueRef args[3] = {LLVMConstInt(i64_ty, LLVMABISizeOfType(dl, env_ty), 0),
                             LLVMConstInt(i64_ty, LLVMABIAlignmentOfType(dl, env_ty), 0), drop};
     LLVMTypeRef alloc_ty = nullptr;
-    LLVMValueRef alloc = lg_get_rt_fn(g->mod, g->ctx, "xo_rc_alloc", ptr_ty, params, 3, &alloc_ty);
+    LLVMValueRef alloc = lg_get_rt_fn(g->mod, g->ctx, "axon_rc_alloc", ptr_ty, params, 3,
+                                      &alloc_ty);
     LLVMValueRef to = LLVMBuildCall2(b, alloc_ty, alloc, args, 3, "to");
     LLVMBuildStore(b, fn, to);
     note_copy(g, b, fn, owner, to);
@@ -459,13 +460,13 @@ static const ir_inst_t *next_copy(const gen_t *g, const ir_inst_t *in) {
     return in < end ? in : nullptr;
 }
 
-/* A copy of `val` if xo_sync_copies() says so, and else that itself. */
+/* A copy of `val` if axon_sync_copies() says so, and else that itself. */
 static LLVMValueRef copy_in_turn(gen_t *g, type_id_t type, LLVMValueRef val) {
     LLVMBuilderRef b = g->builder;
     LLVMTypeRef i8_ty = LLVMInt8TypeInContext(g->ctx);
     LLVMTypeRef in_turn_ty = nullptr;
     LLVMValueRef in_turn =
-        lg_get_rt_fn(g->mod, g->ctx, "xo_sync_copies", i8_ty, nullptr, 0, &in_turn_ty);
+        lg_get_rt_fn(g->mod, g->ctx, "axon_sync_copies", i8_ty, nullptr, 0, &in_turn_ty);
     LLVMValueRef is_in = LLVMBuildCall2(b, in_turn_ty, in_turn, nullptr, 0, "turn");
     /* With one more count it is its own copy, unless others have it. */
     count(g, b, type, val, true);
@@ -488,7 +489,7 @@ static LLVMValueRef copy_in_turn(gen_t *g, type_id_t type, LLVMValueRef val) {
 static LLVMValueRef pause_copies(gen_t *g, LLVMValueRef paused) {
     LLVMTypeRef i8_ty = LLVMInt8TypeInContext(g->ctx);
     LLVMTypeRef fn_ty = nullptr;
-    LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, "xo_sync_pause", i8_ty, &i8_ty, 1, &fn_ty);
+    LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, "axon_sync_pause", i8_ty, &i8_ty, 1, &fn_ty);
     return LLVMBuildCall2(g->builder, fn_ty, fn, &paused, 1, "paused");
 }
 
@@ -522,7 +523,7 @@ void lg_emit_copies(gen_t *g, const ir_inst_t *in) {
         count(g, g->builder, one->type, g->vals[one->unop.operand], false);
     }
     LLVMTypeRef end_ty = nullptr;
-    LLVMValueRef end = lg_get_rt_helper(g->mod, g->ctx, "xo_copy_end", nullptr, 0, &end_ty);
+    LLVMValueRef end = lg_get_rt_helper(g->mod, g->ctx, "axon_copy_end", nullptr, 0, &end_ty);
     LLVMBuildCall2(g->builder, end_ty, end, nullptr, 0, "");
 }
 
@@ -530,19 +531,19 @@ void lg_emit_copies(gen_t *g, const ir_inst_t *in) {
 static void release_at_end(gen_t *g, LLVMBuilderRef b, LLVMValueRef owner) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
     LLVMTypeRef fn_ty = nullptr;
-    LLVMValueRef fn = lg_get_rt_helper(g->mod, g->ctx, "xo_copy_release", &ptr_ty, 1, &fn_ty);
+    LLVMValueRef fn = lg_get_rt_helper(g->mod, g->ctx, "axon_copy_release", &ptr_ty, 1, &fn_ty);
     LLVMBuildCall2(b, fn_ty, fn, &owner, 1, "");
 }
 
 /*
- * Returns `internal ptr @xo.own.<type>(ptr %box)`, which takes a list or map and returns it if
+ * Returns `internal ptr @axon.own.<type>(ptr %box)`, which takes a list or map and returns it if
  * nothing else has it, with what is within it as emit_own() makes it. Else it returns a copy.
  */
 static LLVMValueRef own_box_fn(gen_t *g, type_id_t type) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
     LLVMTypeRef i8_ty = LLVMInt8TypeInContext(g->ctx);
     char name[48];
-    snprintf(name, sizeof name, "xo.own.%" PRIu32, type);
+    snprintf(name, sizeof name, "axon.own.%" PRIu32, type);
     bool is_new = false;
     LLVMValueRef fn = copy_fn(g, name, ptr_ty, &is_new);
     if (!is_new) {
@@ -555,7 +556,7 @@ static LLVMValueRef own_box_fn(gen_t *g, type_id_t type) {
     LLVMValueRef owner = owner_of(g, b, type, box);
     LLVMTypeRef shared_ty = nullptr;
     LLVMValueRef shared_fn =
-        lg_get_rt_fn(g->mod, g->ctx, "xo_copy_is_shared", i8_ty, &ptr_ty, 1, &shared_ty);
+        lg_get_rt_fn(g->mod, g->ctx, "axon_copy_is_shared", i8_ty, &ptr_ty, 1, &shared_ty);
     LLVMValueRef shared = LLVMBuildCall2(b, shared_ty, shared_fn, &owner, 1, "shared");
     LLVMBasicBlockRef keep = LLVMAppendBasicBlockInContext(g->ctx, fn, "keep");
     LLVMBasicBlockRef copy = LLVMAppendBasicBlockInContext(g->ctx, fn, "copy");
@@ -604,7 +605,7 @@ LLVMValueRef lg_emit_own(gen_t *g, LLVMBuilderRef b, type_id_t type, LLVMValueRe
     }
     LLVMValueRef own = emit_own(g, b, type, val);
     LLVMTypeRef end_ty = nullptr;
-    LLVMValueRef end = lg_get_rt_helper(g->mod, g->ctx, "xo_copy_end", nullptr, 0, &end_ty);
+    LLVMValueRef end = lg_get_rt_helper(g->mod, g->ctx, "axon_copy_end", nullptr, 0, &end_ty);
     LLVMBuildCall2(b, end_ty, end, nullptr, 0, "");
     return own;
 }

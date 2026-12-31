@@ -1,14 +1,14 @@
 #!/bin/sh
-# End-to-end AOT tests for `xo build`.
+# End-to-end AOT tests for `axon build`.
 #
-# Builds native executables with the debug `xo` binary (so the compiler runs
+# Builds native executables with the debug `axon` binary (so the compiler runs
 # under ASan/UBSan/LSan while the emitted user binaries link the standalone
-# PIC runtime object build/runtime/xo_rt.o), executes them, and verifies
-# their stdout and exit status match both the `.stdout` goldens and `xo run`.
+# PIC runtime object build/runtime/axon_rt.o), executes them, and verifies
+# their stdout and exit status match both the `.stdout` goldens and `axon run`.
 
 set -u
 
-BIN="${1:-./build/debug/xo}"
+BIN="${1:-./build/debug/axon}"
 failures=0
 passed=0
 
@@ -17,7 +17,7 @@ tmp_out=$(mktemp)
 tmp_run=$(mktemp)
 tmp_err=$(mktemp)
 tmp_cache=$(mktemp -d)
-export XO_CACHE_DIR="$tmp_cache"
+export AXON_CACHE_DIR="$tmp_cache"
 trap 'rm -rf "$tmp_dir" "$tmp_out" "$tmp_run" "$tmp_err" "$tmp_cache"' EXIT
 
 pass() {
@@ -67,7 +67,7 @@ build_and_compare() {
     "$BIN" run "$src" >"$tmp_run" 2>"$tmp_err"
     run_rc=$?
     if [ "$run_rc" -ne "$expected_exit" ] || ! diff -u "$tmp_run" "$tmp_out" >&2; then
-        printf 'FAIL build/%s: mismatch vs xo run (run_rc=%s expected=%s)\n' "$label" "$run_rc" "$expected_exit" >&2
+        printf 'FAIL build/%s: mismatch vs axon run (run_rc=%s expected=%s)\n' "$label" "$run_rc" "$expected_exit" >&2
         ok=0
     fi
 
@@ -78,11 +78,11 @@ build_and_compare() {
     fi
 }
 
-# Build and run examples/fib.xo using the default output name (stem in cwd).
+# Build and run examples/fib.axon using the default output name (stem in cwd).
 fib_bin="$tmp_dir/fib"
 (
     cd "$tmp_dir" || exit 1
-    "$OLDPWD/$BIN" build "$OLDPWD/examples/fib.xo"
+    "$OLDPWD/$BIN" build "$OLDPWD/examples/fib.axon"
 ) >"$tmp_out" 2>"$tmp_err"
 rc=$?
 if [ "$rc" -eq 0 ] && [ -x "$fib_bin" ] && [ ! -s "$tmp_err" ] &&
@@ -180,10 +180,10 @@ for name in \
     tasks \
     tasks_stress \
     tasks_detached_nonzero; do
-    build_and_compare "$name" "tests/golden/run/${name}.xo" "tests/golden/run/${name}.stdout"
+    build_and_compare "$name" "tests/golden/run/${name}.axon" "tests/golden/run/${name}.stdout"
 done
 
-# Bounds checks on list.get / list.set must trap in both `xo run` and `xo build`.
+# Bounds checks on list.get / list.set must trap in both `axon run` and `axon build`.
 # Run expected-trap processes under ptrace so SIGILL is intercepted cleanly
 # without invoking systemd-coredump (which fires desktop crash notifications).
 # shellcheck source=../run_trap.sh
@@ -435,12 +435,12 @@ for case in \
 ^ s[-1]"; do
     label=${case%%|*}
     src=${case#*|}
-    trap_xo="$tmp_dir/${label}.xo"
+    trap_axon="$tmp_dir/${label}.axon"
     trap_bin="$tmp_dir/${label}"
-    printf '%s\n' "$src" >"$trap_xo"
-    run_trap "$BIN" run "$trap_xo" >"$tmp_out" 2>"$tmp_err"
+    printf '%s\n' "$src" >"$trap_axon"
+    run_trap "$BIN" run "$trap_axon" >"$tmp_out" 2>"$tmp_err"
     run_rc=$?
-    "$BIN" build "$trap_xo" -o "$trap_bin" >"$tmp_out" 2>"$tmp_err"
+    "$BIN" build "$trap_axon" -o "$trap_bin" >"$tmp_out" 2>"$tmp_err"
     build_rc=$?
     bin_rc=0
     if [ "$build_rc" -eq 0 ] && [ -x "$trap_bin" ]; then
@@ -484,12 +484,12 @@ io.print('hi')
     rest=${rest#*|}
     want_out=${rest%%|*}
     src=${rest#*|}
-    ex_xo="$tmp_dir/${label}.xo"
+    ex_axon="$tmp_dir/${label}.axon"
     ex_bin="$tmp_dir/${label}"
-    printf '%s\n' "$src" >"$ex_xo"
-    "$BIN" run "$ex_xo" >"$tmp_run" 2>"$tmp_err"
+    printf '%s\n' "$src" >"$ex_axon"
+    "$BIN" run "$ex_axon" >"$tmp_run" 2>"$tmp_err"
     run_rc=$?
-    "$BIN" build "$ex_xo" -o "$ex_bin" >"$tmp_out" 2>"$tmp_err"
+    "$BIN" build "$ex_axon" -o "$ex_bin" >"$tmp_out" 2>"$tmp_err"
     build_rc=$?
     bin_rc=999
     if [ "$build_rc" -eq 0 ] && [ -x "$ex_bin" ]; then
@@ -504,7 +504,7 @@ io.print('hi')
     fi
 done
 
-# Contracts that fail trap the same way from `xo run` and from a built binary,
+# Contracts that fail trap the same way from `axon run` and from a built binary,
 # and leave nothing behind: the binaries are linked with ASan, UBSan and LSan,
 # whose reports would land on stderr.
 asan_cc="$tmp_dir/asan-cc"
@@ -554,7 +554,7 @@ for name in \
     tasks_top_err \
     tasks_detached_err \
     tasks_double_join; do
-    src="tests/golden/run/${name}.xo"
+    src="tests/golden/run/${name}.axon"
     expected="tests/golden/run/${name}.stdout"
     expected_err="tests/golden/run/${name}.stderr"
     want_rc=0
@@ -582,7 +582,7 @@ done
 
 # Check error: prints diagnostics with notes, exits 1, creates no output binary.
 bad_bin="$tmp_dir/should_not_exist"
-"$BIN" build tests/golden/run/check_error.xo -o "$bad_bin" >"$tmp_out" 2>"$tmp_err"
+"$BIN" build tests/golden/run/check_error.axon -o "$bad_bin" >"$tmp_out" 2>"$tmp_err"
 rc=$?
 if [ "$rc" -eq 1 ] && [ ! -e "$bad_bin" ] && [ ! -s "$tmp_out" ] &&
     diff -u tests/golden/run/check_error.stderr "$tmp_err" >&2; then
@@ -595,9 +595,9 @@ fi
 for case in \
     "no_args|" \
     "two_files|a b" \
-    "missing_out_arg|examples/fib.xo -o" \
-    "duplicate_out|examples/fib.xo -o a -o b" \
-    "unknown_flag|--bogus examples/fib.xo"; do
+    "missing_out_arg|examples/fib.axon -o" \
+    "duplicate_out|examples/fib.axon -o a -o b" \
+    "unknown_flag|--bogus examples/fib.axon"; do
     label=${case%%|*}
     args=${case#*|}
     # shellcheck disable=SC2086

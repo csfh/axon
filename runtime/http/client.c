@@ -2,7 +2,7 @@
  * runtime/http/client.c - Making requests: the C side of `runtime.http_*`.
  *
  * A reply is one string: the body, the headers in the form of http.h, and in the last 24
- * bytes the status and how long the body is. std/http.xo cuts it up, without copying. The
+ * bytes the status and how long the body is. std/http.axon cuts it up, without copying. The
  * body comes first because a string cannot be cut in the middle of a character, and nobody
  * knows what a body starts with.
  *
@@ -60,7 +60,7 @@ static conn_t *new_conn(const char *server) {
     size_t size = strlen(server) + 1;
     conn_t *c = malloc(sizeof *c + size);
     if (c == nullptr) {
-        xo_rt_fatal("out of memory");
+        axon_rt_fatal("out of memory");
     }
     *c = (conn_t){.line = {.fd = -1}};
     memcpy(c->server, server, size);
@@ -79,7 +79,7 @@ static conn_t *take_idle(const char *server, int64_t keep) {
     for (;;) {
         conn_t *c = nullptr;
         conn_t *old = nullptr;
-        int64_t now = xo_time_ns();
+        int64_t now = axon_time_ns();
         (void)pthread_mutex_lock(&idle_mu);
         if (nidle > 0 && now - idle[0]->quiet_since > KEEP) {
             old = idle[0];
@@ -102,7 +102,7 @@ static conn_t *take_idle(const char *server, int64_t keep) {
 
 static void keep_idle(conn_t *c) {
     conn_t *old = nullptr;
-    c->quiet_since = xo_time_ns();
+    c->quiet_since = axon_time_ns();
     (void)pthread_mutex_lock(&idle_mu);
     if (nidle == MAX_IDLE) {
         old = idle[0];
@@ -133,14 +133,14 @@ typedef struct {
     http_text_t body;
     int64_t deadline;
     conn_t *conn;
-    xo_strbuf_t in; /* what has arrived and is not in `text` */
+    axon_strbuf_t in; /* what has arrived and is not in `text` */
     size_t from;    /* in.data[from..] was not read yet */
     bool ended;     /* nothing more will arrive */
     bool started;   /* something of the reply has arrived */
     char *text;     /* the reply, a counted string */
     size_t len;
     size_t cap;
-    xo_strbuf_t reply_headers;
+    axon_strbuf_t reply_headers;
     int status;
     problem_t problem;
 } exchange_t;
@@ -157,14 +157,14 @@ static bool is_repeatable(const exchange_t *x) {
 
 static char *body_room(exchange_t *x, size_t extra) {
     if (extra > SIZE_MAX / 4 - x->len) {
-        xo_rt_fatal("out of memory");
+        axon_rt_fatal("out of memory");
     }
     if (x->text == nullptr) {
         x->cap = extra;
-        x->text = xo_rc_alloc(x->cap, 1, nullptr);
+        x->text = axon_rc_alloc(x->cap, 1, nullptr);
     } else if (extra > x->cap - x->len) {
         x->cap = x->len + extra;
-        x->text = xo_rc_resize(x->text, x->cap);
+        x->text = axon_rc_resize(x->text, x->cap);
     }
     return x->text + x->len;
 }
@@ -217,7 +217,8 @@ static int send_all(exchange_t *x, const char *ptr, size_t len) {
             return err;
         }
         short read_events = 0;
-        err = http_line_read(line, xo_strbuf_room(&x->in, READ_SIZE), READ_SIZE, &n, &read_events);
+        err = http_line_read(line, axon_strbuf_room(&x->in, READ_SIZE), READ_SIZE, &n,
+                             &read_events);
         x->in.len += n;
         x->started = x->started || n > 0;
         if (err == 0 && n == 0) {
@@ -235,52 +236,52 @@ static int send_all(exchange_t *x, const char *ptr, size_t len) {
 }
 
 static int send_request(exchange_t *x, const http_url_t *url) {
-    xo_strbuf_t sb;
-    xo_strbuf_init(&sb);
-    char *method = xo_strbuf_room(&sb, x->method.len);
+    axon_strbuf_t sb;
+    axon_strbuf_init(&sb);
+    char *method = axon_strbuf_room(&sb, x->method.len);
     for (size_t i = 0; i < x->method.len; i++) {
         char c = x->method.ptr[i];
         method[i] = c >= 'a' && c <= 'z' ? (char)(c - ('a' - 'A')) : c;
     }
     sb.len = x->method.len;
-    xo_strbuf_str(&sb, " ");
-    xo_strbuf_str(&sb, url->target);
-    xo_strbuf_str(&sb, " HTTP/1.1\r\n");
+    axon_strbuf_str(&sb, " ");
+    axon_strbuf_str(&sb, url->target);
+    axon_strbuf_str(&sb, " HTTP/1.1\r\n");
     size_t at = 0;
     http_text_t value = {0};
     if (!http_find(x->headers, "Host", 4, &at, &value)) {
-        xo_strbuf_str(&sb, "Host: ");
-        xo_strbuf_str(&sb, url->authority);
-        xo_strbuf_str(&sb, "\r\n");
+        axon_strbuf_str(&sb, "Host: ");
+        axon_strbuf_str(&sb, url->authority);
+        axon_strbuf_str(&sb, "\r\n");
     }
     at = 0;
     if (!http_find(x->headers, "User-Agent", 10, &at, &value)) {
-        xo_strbuf_str(&sb, "User-Agent: xo\r\n");
+        axon_strbuf_str(&sb, "User-Agent: axon\r\n");
     }
     at = 0;
     if (!http_find(x->headers, "Accept", 6, &at, &value)) {
-        xo_strbuf_str(&sb, "Accept: */*\r\n");
+        axon_strbuf_str(&sb, "Accept: */*\r\n");
     }
     for (at = 0; at < x->headers.len;) {
         const char *line = x->headers.ptr + at;
         const char *nl = memchr(line, '\n', x->headers.len - at);
         size_t len = nl != nullptr ? (size_t)(nl - line) : x->headers.len - at;
-        xo_strbuf_bytes(&sb, line, (int64_t)len);
-        xo_strbuf_str(&sb, "\r\n");
+        axon_strbuf_bytes(&sb, line, (int64_t)len);
+        axon_strbuf_str(&sb, "\r\n");
         at += len + 1;
     }
     if (x->body.len > 0 || is_method(x, "POST") || is_method(x, "PUT") || is_method(x, "PATCH")) {
-        xo_strbuf_str(&sb, "Content-Length: ");
-        xo_strbuf_ui64(&sb, x->body.len);
-        xo_strbuf_str(&sb, "\r\n");
+        axon_strbuf_str(&sb, "Content-Length: ");
+        axon_strbuf_ui64(&sb, x->body.len);
+        axon_strbuf_str(&sb, "\r\n");
     }
-    xo_strbuf_str(&sb, "\r\n");
+    axon_strbuf_str(&sb, "\r\n");
     bool joined = x->body.len <= JOINED_BODY;
     if (joined) {
-        xo_strbuf_bytes(&sb, x->body.ptr, (int64_t)x->body.len);
+        axon_strbuf_bytes(&sb, x->body.ptr, (int64_t)x->body.len);
     }
     int err = send_all(x, sb.data, sb.len);
-    xo_strbuf_destroy(&sb);
+    axon_strbuf_destroy(&sb);
     return err != 0 || joined ? err : send_all(x, x->body.ptr, x->body.len);
 }
 
@@ -324,7 +325,7 @@ static int read_head(exchange_t *x, bool *old) {
                                    : "it hung up without a reply");
         }
         size_t n = 0;
-        int err = receive(x, xo_strbuf_room(&x->in, READ_SIZE), READ_SIZE, &n);
+        int err = receive(x, axon_strbuf_room(&x->in, READ_SIZE), READ_SIZE, &n);
         x->in.len += n;
         if (err != 0) {
             return line_problem(x, err);
@@ -459,7 +460,7 @@ static int exchange(exchange_t *x, const http_url_t *url) {
     (void)snprintf(server, sizeof server, "%s %s %s", url->tls ? "https" : "http", url->host,
                    url->port);
     /* What one task connected has to exist in the others too. */
-    bool may_keep = xo_task_share_files();
+    bool may_keep = axon_task_share_files();
     if (may_keep) {
         x->conn = take_idle(server, is_repeatable(x) ? KEEP : KEEP_FOR_ONCE);
     }
@@ -502,11 +503,11 @@ static bool same_server(const http_url_t *a, const http_url_t *b) {
 }
 
 /* Copies the headers without those that only the server they were meant for may see. */
-static void keep_public(http_text_t headers, xo_strbuf_t *out) {
+static void keep_public(http_text_t headers, axon_strbuf_t *out) {
     static const char *const PRIVATE[] = {"Authorization", "Cookie", "Proxy-Authorization",
                                           "Host"};
-    xo_strbuf_t kept;
-    xo_strbuf_init(&kept);
+    axon_strbuf_t kept;
+    axon_strbuf_init(&kept);
     size_t at = 0;
     while (at < headers.len) {
         const char *line = headers.ptr + at;
@@ -520,11 +521,11 @@ static void keep_public(http_text_t headers, xo_strbuf_t *out) {
                                                  strlen(PRIVATE[i]), &from, &value);
         }
         if (!is_private) {
-            xo_strbuf_bytes(&kept, line, (int64_t)len);
+            axon_strbuf_bytes(&kept, line, (int64_t)len);
         }
         at += len;
     }
-    xo_strbuf_destroy(out);
+    axon_strbuf_destroy(out);
     *out = kept;
 }
 
@@ -544,12 +545,12 @@ static char *redirect_of(const exchange_t *x, const http_url_t *from) {
 /* Lets go of everything but the reply. */
 static void end_exchange(exchange_t *x) {
     drop_conn(x->conn);
-    xo_strbuf_destroy(&x->in);
-    xo_strbuf_destroy(&x->reply_headers);
+    axon_strbuf_destroy(&x->in);
+    axon_strbuf_destroy(&x->reply_headers);
     x->conn = nullptr;
 }
 
-static void finish_reply(exchange_t *x, xo_str_t *out) {
+static void finish_reply(exchange_t *x, axon_str_t *out) {
     size_t body = x->len;
     size_t size = body + x->reply_headers.len + TAIL;
     char *end = body_room(x, x->reply_headers.len + TAIL + 1);
@@ -558,13 +559,13 @@ static void finish_reply(exchange_t *x, xo_str_t *out) {
     }
     (void)snprintf(end + x->reply_headers.len, TAIL + 1, "%03d %020zu", x->status, body);
     if (x->cap - size > size / 8) {
-        x->text = xo_rc_resize(x->text, size);
+        x->text = axon_rc_resize(x->text, size);
     }
-    *out = (xo_str_t){.ptr = x->text, .len = (int64_t)size, .owner = x->text};
+    *out = (axon_str_t){.ptr = x->text, .len = (int64_t)size, .owner = x->text};
 }
 
 static uint8_t fail_problem(const char *url, size_t len, problem_t p, int64_t timeout,
-                            xo_str_t *out) {
+                            axon_str_t *out) {
     if (p.err != -1) {
         return net_fail_errno(url, len, p.err, timeout, out);
     }
@@ -573,9 +574,9 @@ static uint8_t fail_problem(const char *url, size_t len, problem_t p, int64_t ti
     return net_fail(url, len, why, out);
 }
 
-uint8_t xo_http_send(const char *method, int64_t method_len, const char *url, int64_t url_len,
-                     const char *headers, int64_t headers_len, const char *body,
-                     int64_t body_len, int64_t timeout, xo_str_t *out) {
+uint8_t axon_http_send(const char *method, int64_t method_len, const char *url, int64_t url_len,
+                       const char *headers, int64_t headers_len, const char *body,
+                       int64_t body_len, int64_t timeout, axon_str_t *out) {
     http_text_t verb = http_text(method, method_len);
     if (!http_is_token(verb) || http_same(verb, "CONNECT", 7)) {
         return net_fail(method, verb.len, "this is no method: it is a word such as GET", out);
@@ -583,9 +584,9 @@ uint8_t xo_http_send(const char *method, int64_t method_len, const char *url, in
     int64_t deadline = net_deadline(timeout);
     http_text_t here = http_text(url, url_len);
     char *owned = nullptr; /* the memory of `here` after a redirect */
-    xo_strbuf_t kept;      /* the headers */
-    xo_strbuf_init(&kept);
-    xo_strbuf_bytes(&kept, headers, headers_len);
+    axon_strbuf_t kept;      /* the headers */
+    axon_strbuf_init(&kept);
+    axon_strbuf_bytes(&kept, headers, headers_len);
     http_url_t at = {0};
     problem_t problem = {0};
     const char *why = http_split_url(here, &at);
@@ -599,8 +600,8 @@ uint8_t xo_http_send(const char *method, int64_t method_len, const char *url, in
             .body = http_text(body, body_len),
             .deadline = deadline,
         };
-        xo_strbuf_init(&x.in);
-        xo_strbuf_init(&x.reply_headers);
+        axon_strbuf_init(&x.in);
+        axon_strbuf_init(&x.reply_headers);
         int err = exchange(&x, &at);
         problem = x.problem;
         char *next = err == 0 ? redirect_of(&x, &at) : nullptr;
@@ -610,7 +611,7 @@ uint8_t xo_http_send(const char *method, int64_t method_len, const char *url, in
             break;
         }
         end_exchange(&x);
-        xo_rc_release(x.text);
+        axon_rc_release(x.text);
         if (next == nullptr) {
             break;
         }
@@ -630,7 +631,7 @@ uint8_t xo_http_send(const char *method, int64_t method_len, const char *url, in
         here = http_text(next, (int64_t)strlen(next));
     }
     http_free_url(&at);
-    xo_strbuf_destroy(&kept);
+    axon_strbuf_destroy(&kept);
     uint8_t ok = 1;
     if (problem.err != 0) {
         /* A program that has to stop leaves inside of this, and then nothing may be left. */
@@ -648,8 +649,8 @@ uint8_t xo_http_send(const char *method, int64_t method_len, const char *url, in
 
 /* --- Parts of requests and replies --- */
 
-uint8_t xo_http_add_header(const char *headers, int64_t len, const char *name, int64_t name_len,
-                           const char *value, int64_t value_len, xo_str_t *out) {
+uint8_t axon_http_add_header(const char *headers, int64_t len, const char *name, int64_t name_len,
+                             const char *value, int64_t value_len, axon_str_t *out) {
     static const char *const OURS[] = {"Content-Length", "Transfer-Encoding"};
     http_text_t n = http_text(name, name_len);
     http_text_t v = http_text(value, value_len);
@@ -664,51 +665,51 @@ uint8_t xo_http_add_header(const char *headers, int64_t len, const char *name, i
     if (!http_is_value(v)) {
         return net_fail(name, n.len, "a header cannot have line breaks in it", out);
     }
-    xo_strbuf_t sb;
-    xo_strbuf_init(&sb);
-    xo_strbuf_bytes(&sb, headers, len);
-    xo_strbuf_bytes(&sb, name, name_len);
-    xo_strbuf_str(&sb, ": ");
-    xo_strbuf_bytes(&sb, value, value_len);
-    xo_strbuf_str(&sb, "\n");
-    *out = xo_rc_str(sb.data, sb.len);
-    xo_strbuf_destroy(&sb);
+    axon_strbuf_t sb;
+    axon_strbuf_init(&sb);
+    axon_strbuf_bytes(&sb, headers, len);
+    axon_strbuf_bytes(&sb, name, name_len);
+    axon_strbuf_str(&sb, ": ");
+    axon_strbuf_bytes(&sb, value, value_len);
+    axon_strbuf_str(&sb, "\n");
+    *out = axon_rc_str(sb.data, sb.len);
+    axon_strbuf_destroy(&sb);
     return 1;
 }
 
-uint8_t xo_http_add_query(const char *url, int64_t len, const char *name, int64_t name_len,
-                          const char *value, int64_t value_len, xo_str_t *out) {
+uint8_t axon_http_add_query(const char *url, int64_t len, const char *name, int64_t name_len,
+                            const char *value, int64_t value_len, axon_str_t *out) {
     size_t n = (size_t)len;
     const char *hash = n > 0 ? memchr(url, '#', n) : nullptr;
     n = hash != nullptr ? (size_t)(hash - url) : n;
     const char *query = n > 0 ? memchr(url, '?', n) : nullptr;
     bool fresh = n > 0 && (url[n - 1] == '?' || url[n - 1] == '&');
-    xo_strbuf_t sb;
-    xo_strbuf_init(&sb);
-    xo_strbuf_bytes(&sb, url, (int64_t)n);
-    xo_strbuf_str(&sb, query == nullptr ? "?" : fresh ? "" : "&");
+    axon_strbuf_t sb;
+    axon_strbuf_init(&sb);
+    axon_strbuf_bytes(&sb, url, (int64_t)n);
+    axon_strbuf_str(&sb, query == nullptr ? "?" : fresh ? "" : "&");
     http_escape(&sb, http_text(name, name_len));
-    xo_strbuf_str(&sb, "=");
+    axon_strbuf_str(&sb, "=");
     http_escape(&sb, http_text(value, value_len));
-    *out = xo_rc_str(sb.data, sb.len);
-    xo_strbuf_destroy(&sb);
+    *out = axon_rc_str(sb.data, sb.len);
+    axon_strbuf_destroy(&sb);
     return 1;
 }
 
 /* All headers of that name, with ", " between their values. */
-uint8_t xo_http_header(const char *headers, int64_t len, const char *name, int64_t name_len,
-                       xo_str_t *out) {
-    xo_strbuf_t sb;
-    xo_strbuf_init(&sb);
+uint8_t axon_http_header(const char *headers, int64_t len, const char *name, int64_t name_len,
+                         axon_str_t *out) {
+    axon_strbuf_t sb;
+    axon_strbuf_init(&sb);
     size_t at = 0;
     size_t found = 0;
     http_text_t value = {0};
     while (http_find(http_text(headers, len), name, (size_t)name_len, &at, &value)) {
-        xo_strbuf_str(&sb, found++ > 0 ? ", " : "");
-        xo_strbuf_bytes(&sb, value.ptr, (int64_t)value.len);
+        axon_strbuf_str(&sb, found++ > 0 ? ", " : "");
+        axon_strbuf_bytes(&sb, value.ptr, (int64_t)value.len);
     }
-    *out = found > 0 ? xo_rc_str(sb.data, sb.len) : (xo_str_t){0};
-    xo_strbuf_destroy(&sb);
+    *out = found > 0 ? axon_rc_str(sb.data, sb.len) : (axon_str_t){0};
+    axon_strbuf_destroy(&sb);
     return found > 0;
 }
 
@@ -720,10 +721,10 @@ static int64_t number_at(const char *digits, size_t n) {
     return val;
 }
 
-int64_t xo_http_status(const char *reply, int64_t len) {
+int64_t axon_http_status(const char *reply, int64_t len) {
     return len < (int64_t)TAIL ? 0 : number_at(reply + len - TAIL, 3);
 }
 
-int64_t xo_http_body_end(const char *reply, int64_t len) {
+int64_t axon_http_body_end(const char *reply, int64_t len) {
     return len < (int64_t)TAIL ? 0 : number_at(reply + len - TAIL + 4, TAIL - 4);
 }

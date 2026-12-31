@@ -35,7 +35,7 @@ static const char READS[] = "/ c/things\n"
 /* The module for `source`. Its `ok` is false if anything goes wrong. */
 static ir_module_t lower_text(arena_t *arena, const char *source) {
     str_t src = {.ptr = source, .len = strlen(source)};
-    module_graph_t mods = loader_load(arena, "test.xo", src, "test");
+    module_graph_t mods = loader_load(arena, "test.axon", src, "test");
     diag_array_t diags = {0};
     check_t check = check_modules(arena, &mods, &diags);
     if (!mods.ok || mods.diags.len > 0 || check.oom || diags.len > 0) {
@@ -124,7 +124,7 @@ static void test_verify(void) {
 }
 
 /* Puts the hash of `<main>` in `out`, for headers that `change` made different. */
-static void hash_with(int change, uint8_t out[XO_BLAKE3_OUT_LEN]) {
+static void hash_with(int change, uint8_t out[AXON_BLAKE3_OUT_LEN]) {
     arena_t *arena = arena_create(256 * 1024);
     REQUIRE(arena != nullptr);
     ir_module_t ir = lower(arena);
@@ -139,18 +139,18 @@ static void hash_with(int change, uint8_t out[XO_BLAKE3_OUT_LEN]) {
     } else if (change == 3) {
         fn->params[1].type = fn->params[0].type;
     }
-    ir_hash_salt_t salt = {.xo_version = "1", .llvm_version = "1", .target_triple = "", .cpu = "",
+    ir_hash_salt_t salt = {.axon_version = "1", .llvm_version = "1", .target_triple = "", .cpu = "",
                            .features = "", .opt_pipeline = "", .ptr_bits = 64};
-    uint8_t(*hashes)[XO_BLAKE3_OUT_LEN] =
+    uint8_t(*hashes)[AXON_BLAKE3_OUT_LEN] =
         arena_alloc(arena, ir.fns.len * sizeof *hashes);
     REQUIRE(hashes != nullptr && ir_hash_functions(arena, &ir, &salt, hashes));
-    memcpy(out, hashes[0], XO_BLAKE3_OUT_LEN);
+    memcpy(out, hashes[0], AXON_BLAKE3_OUT_LEN);
     arena_destroy(arena);
 }
 
 static void test_hash(void) {
-    uint8_t first[XO_BLAKE3_OUT_LEN];
-    uint8_t other[XO_BLAKE3_OUT_LEN];
+    uint8_t first[AXON_BLAKE3_OUT_LEN];
+    uint8_t other[AXON_BLAKE3_OUT_LEN];
     hash_with(0, first);
     hash_with(0, other);
     CHECK(memcmp(first, other, sizeof first) == 0);

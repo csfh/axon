@@ -11,7 +11,7 @@
 #include <ctype.h>
 #include <string.h>
 
-module_id_t mod_import_c(module_graph_t *g, const xo_module_t *importer, const mod_file_t *file,
+module_id_t mod_import_c(module_graph_t *g, const axon_module_t *importer, const mod_file_t *file,
                          node_id_t node, str_t path) {
     (void)importer;
     if (path.len > 4 && strcmp(path.ptr + path.len - 2, ".h") == 0) {
@@ -71,7 +71,7 @@ static bool add_names(map_t *names, str_t src, str_t before) {
 /* Reports `message` at each import of the module `id`. */
 static void report_imports(module_graph_t *g, module_id_t id, const char *message) {
     for (size_t m = 0; m < g->modules.len; m++) {
-        const xo_module_t *mod = &g->modules.items[m];
+        const axon_module_t *mod = &g->modules.items[m];
         uint32_t import = 0;
         for (size_t f = 0; f < mod->files.len; f++) {
             const mod_file_t *file = &mod->files.items[f];
@@ -94,7 +94,7 @@ static void report_imports(module_graph_t *g, module_id_t id, const char *messag
 
 void mod_read_c_headers(module_graph_t *g) {
     for (size_t m = 0; m < g->modules.len; m++) {
-        const xo_module_t *mod = &g->modules.items[m];
+        const axon_module_t *mod = &g->modules.items[m];
         for (size_t f = 0; f < mod->files.len && !mod->is_std; f++) {
             if (!add_names(&g->c->fields, mod->files.items[f].src, STR(""))) {
                 g->oom = true;
@@ -109,7 +109,7 @@ void mod_read_c_headers(module_graph_t *g) {
         map_t used;
         map_init(&used, g->arena);
         for (size_t m = 0; m < g->modules.len; m++) {
-            const xo_module_t *mod = &g->modules.items[m];
+            const axon_module_t *mod = &g->modules.items[m];
             for (size_t i = 0; i < mod->imports.len; i++) {
                 if (mod->imports.items[i].target_mod != c) {
                     continue;

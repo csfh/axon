@@ -7,8 +7,8 @@
  * arena_destroy(). Never pass arena pointers to free() or realloc().
  */
 
-#ifndef XO_BASE_ARENA_H
-#define XO_BASE_ARENA_H
+#ifndef AXON_BASE_ARENA_H
+#define AXON_BASE_ARENA_H
 
 #include <stddef.h>
 

@@ -14,7 +14,7 @@ static http_text_t text(const char *s) {
     return (http_text_t){.ptr = s, .len = strlen(s)};
 }
 
-static bool same(xo_strbuf_t *sb, const char *want) {
+static bool same(axon_strbuf_t *sb, const char *want) {
     bool ok = sb->len == strlen(want) && (sb->len == 0 || memcmp(sb->data, want, sb->len) == 0);
     if (!ok) {
         fprintf(stderr, "got '%.*s', want '%s'\n", (int)sb->len, sb->data, want);
@@ -67,18 +67,18 @@ static void test_urls(void) {
             CHECK(why != nullptr && strstr(why, cases[i].parts + 1) != nullptr);
         } else {
             CHECK(why == nullptr);
-            xo_strbuf_t sb;
-            xo_strbuf_init(&sb);
-            xo_strbuf_str(&sb, url.tls ? "s " : "- ");
-            xo_strbuf_str(&sb, url.host);
-            xo_strbuf_str(&sb, " ");
-            xo_strbuf_str(&sb, url.port);
-            xo_strbuf_str(&sb, " ");
-            xo_strbuf_str(&sb, url.authority);
-            xo_strbuf_str(&sb, " ");
-            xo_strbuf_str(&sb, url.target);
+            axon_strbuf_t sb;
+            axon_strbuf_init(&sb);
+            axon_strbuf_str(&sb, url.tls ? "s " : "- ");
+            axon_strbuf_str(&sb, url.host);
+            axon_strbuf_str(&sb, " ");
+            axon_strbuf_str(&sb, url.port);
+            axon_strbuf_str(&sb, " ");
+            axon_strbuf_str(&sb, url.authority);
+            axon_strbuf_str(&sb, " ");
+            axon_strbuf_str(&sb, url.target);
             CHECK(same(&sb, cases[i].parts));
-            xo_strbuf_destroy(&sb);
+            axon_strbuf_destroy(&sb);
         }
         http_free_url(&url);
     }
@@ -131,11 +131,11 @@ static void test_follow(void) {
 }
 
 static void test_escape(void) {
-    xo_strbuf_t sb;
-    xo_strbuf_init(&sb);
+    axon_strbuf_t sb;
+    axon_strbuf_init(&sb);
     http_escape(&sb, text("aZ09-._~ &=?/+%\xc3\xa4\n"));
     CHECK(same(&sb, "aZ09-._~%20%26%3D%3F%2F%2B%25%C3%A4%0A"));
-    xo_strbuf_destroy(&sb);
+    axon_strbuf_destroy(&sb);
 }
 
 /* However the text comes in pieces, the end is found as soon as it is there. */
@@ -181,12 +181,12 @@ static void test_headers(void) {
         {"A: b\x01\r\n\r\n", nullptr},
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
-        xo_strbuf_t sb;
-        xo_strbuf_init(&sb);
+        axon_strbuf_t sb;
+        axon_strbuf_init(&sb);
         const char *why = http_read_headers(text(cases[i].in), &sb);
         CHECK((why == nullptr) == (cases[i].out != nullptr));
         CHECK(cases[i].out == nullptr || same(&sb, cases[i].out));
-        xo_strbuf_destroy(&sb);
+        axon_strbuf_destroy(&sb);
     }
 
     http_text_t headers = text("Host: a\nX-Host: b\nhOST: c\nConnection: x, Close ,y\nEmpty: \n");
@@ -241,7 +241,7 @@ static void test_framing(void) {
 }
 
 /* Reads it in pieces of `step`. Returns how much of it was used, or SIZE_MAX. */
-static size_t unchunk(const char *in, size_t len, size_t step, xo_strbuf_t *out, bool *done) {
+static size_t unchunk(const char *in, size_t len, size_t step, axon_strbuf_t *out, bool *done) {
     http_chunks_t c = {0};
     size_t at = 0;
     while (at < len && c.state != CHUNK_DONE) {
@@ -253,7 +253,7 @@ static size_t unchunk(const char *in, size_t len, size_t step, xo_strbuf_t *out,
         if (got == SIZE_MAX) {
             return SIZE_MAX;
         }
-        xo_strbuf_bytes(out, piece, (int64_t)got);
+        axon_strbuf_bytes(out, piece, (int64_t)got);
         at += used;
     }
     *done = c.state == CHUNK_DONE;
@@ -285,8 +285,8 @@ static void test_chunks(void) {
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         size_t len = strlen(cases[i].in);
         for (size_t step = 1; step <= len; step++) {
-            xo_strbuf_t out;
-            xo_strbuf_init(&out);
+            axon_strbuf_t out;
+            axon_strbuf_init(&out);
             bool done = false;
             size_t used = unchunk(cases[i].in, len, step, &out, &done);
             if (cases[i].out == nullptr) {
@@ -294,7 +294,7 @@ static void test_chunks(void) {
             } else {
                 CHECK(done && used == len - cases[i].rest && same(&out, cases[i].out));
             }
-            xo_strbuf_destroy(&out);
+            axon_strbuf_destroy(&out);
         }
     }
 

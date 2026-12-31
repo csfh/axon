@@ -11,8 +11,8 @@
  * copy where that can happen (ir/tasks/copy.c).
  */
 
-#ifndef XO_IR_TASKS_H
-#define XO_IR_TASKS_H
+#ifndef AXON_IR_TASKS_H
+#define AXON_IR_TASKS_H
 
 #include "ir/ir.h"
 #include "types/check.h"

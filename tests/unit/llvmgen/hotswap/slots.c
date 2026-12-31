@@ -33,13 +33,13 @@ static void run_case(void) {
     REQUIRE(ir.ok);
     CHECK(ir_infer_regions(&ir));
     CHECK(ir_verify(&ir, &diags));
-    xo_hotswap_stats_t st = {0};
+    axon_hotswap_stats_t st = {0};
     char err[256] = {0};
-    xo_hotswap_t *hs = xo_hotswap_create("mem.xo", STR("$ f = () {\n  ^ 42\n}\n^ f()\n"), false, &st, err, sizeof err);
+    axon_hotswap_t *hs = axon_hotswap_create("mem.axon", STR("$ f = () {\n  ^ 42\n}\n^ f()\n"), false, &st, err, sizeof err);
     REQUIRE(hs != nullptr);
-    CHECK(xo_hotswap_find_slot(hs, "f") != UINT32_MAX);
-    xo_hotswap_destroy(hs);
-    xo_fn_table_reset();
+    CHECK(axon_hotswap_find_slot(hs, "f") != UINT32_MAX);
+    axon_hotswap_destroy(hs);
+    axon_fn_table_reset();
 
     arena_destroy(arena);
 }

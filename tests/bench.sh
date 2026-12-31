@@ -3,7 +3,7 @@
 
 set -eu
 
-BIN="${1:-./build/xo}"
+BIN="${1:-./build/axon}"
 
 if ! command -v python3 >/dev/null 2>&1; then
     echo "  skip benchmarks (python3 not found)"
@@ -15,9 +15,9 @@ trap 'rm -rf "$tmp_build"' EXIT
 
 PYTHONPATH=benchmarks python3 -B -m unittest benchmarks/test_run.py benchmarks/test_run_http.py
 
-# Verify all discovered benchmarks build and run cleanly with xo-aot and
+# Verify all discovered benchmarks build and run cleanly with axon-aot and
 # match C/Python reference output when gcc or clang is available.
-impls="xo-aot"
+impls="axon-aot"
 if command -v clang >/dev/null 2>&1; then
     impls="$impls,clang-o2"
 elif command -v gcc >/dev/null 2>&1; then
@@ -25,16 +25,16 @@ elif command -v gcc >/dev/null 2>&1; then
 fi
 
 python3 benchmarks/run.py \
-    --xo "$BIN" \
+    --axon "$BIN" \
     --build-dir "$tmp_build" \
     --check-only \
     --impl "$impls"
 
 # The servers for http.serve, but not those that need packages from the internet.
-if [ "$impls" != "xo-aot" ] && [ "$(uname)" = Linux ]; then
+if [ "$impls" != "axon-aot" ] && [ "$(uname)" = Linux ]; then
     python3 -B benchmarks/run_http.py \
-        --xo "$BIN" \
+        --axon "$BIN" \
         --build-dir "$tmp_build" \
         --check-only \
-        --server xo,c
+        --server axon,c
 fi

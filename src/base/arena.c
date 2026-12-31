@@ -10,14 +10,14 @@
 #include <string.h>
 
 #if defined(__SANITIZE_ADDRESS__)
-#define XO_ASAN 1
+#define AXON_ASAN 1
 #elif defined(__has_feature)
 #if __has_feature(address_sanitizer)
-#define XO_ASAN 1
+#define AXON_ASAN 1
 #endif
 #endif
 
-#ifdef XO_ASAN
+#ifdef AXON_ASAN
 #include <sanitizer/asan_interface.h>
 #define ARENA_POISON(addr, size)   ASAN_POISON_MEMORY_REGION((addr), (size))
 #define ARENA_UNPOISON(addr, size) ASAN_UNPOISON_MEMORY_REGION((addr), (size))
@@ -28,7 +28,7 @@
 #define ARENA_REDZONE              ((size_t)0)
 #endif
 
-#ifdef XO_TEST
+#ifdef AXON_TEST
 /* Lets `count` heap allocations succeed, fails the next one, then disables itself. */
 static int arena_fail_countdown = -1;
 

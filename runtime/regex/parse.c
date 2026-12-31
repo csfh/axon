@@ -14,7 +14,7 @@ static constexpr uint32_t MAX_COUNT = 65535;
 static constexpr uint32_t UNLIMITED = UINT32_MAX;
 
 typedef struct parser_t {
-    xo_region_t *mem;
+    axon_region_t *mem;
     const char *src;
     uint32_t len;
     uint32_t at;
@@ -758,7 +758,7 @@ static rx_node_t *alternation(parser_t *p) {
     return join(p, RX_ALT, &list);
 }
 
-bool rx_parse(xo_region_t *mem, const char *src, uint32_t len, uint32_t flags, rx_ast_t *ast,
+bool rx_parse(axon_region_t *mem, const char *src, uint32_t len, uint32_t flags, rx_ast_t *ast,
               rx_error_t *err) {
     *ast = (rx_ast_t){0};
     *err = (rx_error_t){0};

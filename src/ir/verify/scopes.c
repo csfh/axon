@@ -1,6 +1,6 @@
 /*
  * ir/verify/scopes.c - CFG scope and region stack balance verification for
- * xo IR.
+ * Axon IR.
  */
 
 #include "ir/verify/internal.h"

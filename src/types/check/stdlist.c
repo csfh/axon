@@ -44,14 +44,14 @@ typedef struct list_fn_t {
     arg_need_t arg;
 } list_fn_t;
 
-/* The exports of std/list.xo. */
+/* The exports of std/list.axon. */
 static const list_fn_t list_fns[] = {
     {"list.len", ELEM_ANY, ARG_NONE},    {"list.is_empty", ELEM_ANY, ARG_NONE},
     {"list.get", ELEM_ANY, ARG_INDEX},   {"list.contains", ELEM_EQ, ARG_ELEM},
     {"list.sort", ELEM_ORDER, ARG_NONE},
 };
 
-/* The export of std/collection.xo, and the methods of its shape that need something. */
+/* The export of std/collection.axon, and the methods of its shape that need something. */
 static const list_fn_t collection_fns[] = {
     {"collection.from", ELEM_ANY, ARG_NONE},
     {"collection.get", ELEM_ANY, ARG_INDEX},   {"collection.contains", ELEM_EQ, ARG_ELEM},
@@ -60,7 +60,7 @@ static const list_fn_t collection_fns[] = {
     {"collection.reduce", ELEM_ANY, ARG_REDUCE},
 };
 
-/* The methods of the shape of std/sync.xo that need something. T is what is inside. */
+/* The methods of the shape of std/sync.axon that need something. T is what is inside. */
 static const list_fn_t sync_fns[] = {
     {"sync.use", ELEM_ANY, ARG_USE},
     {"sync.change", ELEM_ANY, ARG_CHANGE},
@@ -83,7 +83,7 @@ static const list_fn_t *find_list_fn(const checker_t *k, node_id_t fn) {
     if (mods == nullptr || fi == UINT32_MAX) {
         return nullptr;
     }
-    const xo_module_t *mod = nullptr;
+    const axon_module_t *mod = nullptr;
     for (size_t i = 0; mod == nullptr && i < mods->file_spans.len; i++) {
         const mod_src_span_t *span = &mods->file_spans.items[i];
         if (fn >= span->node_lo && fn < span->node_hi) {

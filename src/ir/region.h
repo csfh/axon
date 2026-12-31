@@ -1,5 +1,5 @@
 /*
- * ir/region.h - Region inference and escape analysis on xo IR.
+ * ir/region.h - Region inference and escape analysis on Axon IR.
  *
  * Overview
  * --------
@@ -25,8 +25,8 @@
  * for real programs through `ir_type_needs_heap()` and `ir_inst_allocates()`.
  */
 
-#ifndef XO_IR_REGION_H
-#define XO_IR_REGION_H
+#ifndef AXON_IR_REGION_H
+#define AXON_IR_REGION_H
 
 #include "ir/ir.h"
 

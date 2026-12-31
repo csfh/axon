@@ -1,5 +1,5 @@
 {
-  "name": "xo-www",
+  "name": "axon-www",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -9,13 +9,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^6.0.2",
     "@fontsource/geist-mono": "^5.2.8",
-    "@fontsource/inter": "^5.2.8",
-    "@fontsource/space-grotesk": "^5.2.10",
     "@remixicon/react": "^4.9.0",
     "@tanstack/react-router": "^1.170.16",
     "minisearch": "^7.2.0",
-    "motion": "^12.40.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6"
   },

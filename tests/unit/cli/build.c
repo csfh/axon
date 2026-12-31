@@ -7,11 +7,11 @@
 
 static void test_cmd_build_arg_validation(void) {
     char *no_args[] = {""};
-    CHECK(xo_cli_cmd_build(0, no_args) != 0);
+    CHECK(axon_cli_cmd_build(0, no_args) != 0);
     char *missing_out[] = {"-o"};
-    CHECK(xo_cli_cmd_build(1, missing_out) != 0);
+    CHECK(axon_cli_cmd_build(1, missing_out) != 0);
     char *bad_flag[] = {"--bogus"};
-    CHECK(xo_cli_cmd_build(1, bad_flag) != 0);
+    CHECK(axon_cli_cmd_build(1, bad_flag) != 0);
 }
 
 int main(void) {

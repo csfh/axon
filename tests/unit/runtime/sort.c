@@ -1,5 +1,5 @@
 /*
- * tests/unit/runtime/sort.c - Unit tests for runtime/xo_sort.c.
+ * tests/unit/runtime/sort.c - Unit tests for runtime/axon_sort.c.
  *
  * Every type of number is sorted at lengths around the limits of the kernel and
  * with values that lead it down each of its paths. The result has to be, bit for
@@ -12,10 +12,10 @@
 #include <string.h>
 
 #include "test.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 
 static constexpr size_t MOST = 5000;
-static constexpr uint32_t KINDS = XO_NUM_F64 + 1;
+static constexpr uint32_t KINDS = AXON_NUM_F64 + 1;
 
 static const size_t widths[KINDS] = {1, 2, 4, 8, 1, 2, 4, 8, 4, 8};
 
@@ -52,8 +52,8 @@ static uint64_t from_f32(float x) {
 
 /* `x` as the bits of a `kind`. */
 static uint64_t number(uint32_t kind, int64_t x) {
-    return kind == XO_NUM_F64   ? from_f64((double)x / 8)
-           : kind == XO_NUM_F32 ? from_f32((float)x / 8)
+    return kind == AXON_NUM_F64   ? from_f64((double)x / 8)
+           : kind == AXON_NUM_F32 ? from_f32((float)x / 8)
                                 : (uint64_t)x;
 }
 
@@ -62,8 +62,8 @@ static uint64_t special(uint32_t kind, uint64_t r) {
     static const uint64_t ints[] = {0, 1, UINT64_MAX, INT64_MAX, 1ull << 63, INT32_MAX,
                                     1ull << 31, INT16_MAX, 1ull << 15, INT8_MAX, 1ull << 7};
     double f = floats[r % (sizeof floats / sizeof floats[0])];
-    return kind == XO_NUM_F64   ? from_f64(f)
-           : kind == XO_NUM_F32 ? from_f32((float)f)
+    return kind == AXON_NUM_F64   ? from_f64(f)
+           : kind == AXON_NUM_F32 ? from_f32((float)f)
                                 : ints[r % (sizeof ints / sizeof ints[0])];
 }
 
@@ -99,17 +99,17 @@ static bool before(uint32_t kind, const uint8_t *pa, const uint8_t *pb) {
         memcpy(&b, pb, sizeof b);                                                                  \
         return a < b || (a == a && b != b);                                                        \
     }
-    switch ((xo_num_t)kind) {
-        LESS(XO_NUM_I8, int8_t)
-        LESS(XO_NUM_I16, int16_t)
-        LESS(XO_NUM_I32, int32_t)
-        LESS(XO_NUM_I64, int64_t)
-        LESS(XO_NUM_U8, uint8_t)
-        LESS(XO_NUM_U16, uint16_t)
-        LESS(XO_NUM_U32, uint32_t)
-        LESS(XO_NUM_U64, uint64_t)
-        LESS(XO_NUM_F32, float)
-        LESS(XO_NUM_F64, double)
+    switch ((axon_num_t)kind) {
+        LESS(AXON_NUM_I8, int8_t)
+        LESS(AXON_NUM_I16, int16_t)
+        LESS(AXON_NUM_I32, int32_t)
+        LESS(AXON_NUM_I64, int64_t)
+        LESS(AXON_NUM_U8, uint8_t)
+        LESS(AXON_NUM_U16, uint16_t)
+        LESS(AXON_NUM_U32, uint32_t)
+        LESS(AXON_NUM_U64, uint64_t)
+        LESS(AXON_NUM_F32, float)
+        LESS(AXON_NUM_F64, double)
     }
 #undef LESS
     return false;
@@ -137,7 +137,7 @@ static void check_sort(uint32_t kind, values_t values, size_t n) {
     static uint8_t want[MOST * 8];
     static uint8_t spare[MOST * 8];
     size_t w = widths[kind];
-    xo_list_t *from = xo_list_new_rc((int64_t)n, w, w, nullptr);
+    axon_list_t *from = axon_list_new_rc((int64_t)n, w, w, nullptr);
     uint8_t *data = from->data;
     for (size_t i = 0; i < n; i++) {
         uint64_t bits = value(kind, values, i, n);
@@ -149,15 +149,15 @@ static void check_sort(uint32_t kind, values_t values, size_t n) {
     }
     merge_sort(kind, want, spare, n);
 
-    xo_list_t *to = xo_list_new_rc(0, w, w, nullptr);
-    xo_list_sort(to, from, kind);
+    axon_list_t *to = axon_list_new_rc(0, w, w, nullptr);
+    axon_list_sort(to, from, kind);
     CHECK(to->len == (int64_t)n);
     if (n > 0 && memcmp(to->data, want, n * w) != 0) {
         fprintf(stderr, "kind %u, values %d, length %zu\n", kind, (int)values, n);
         CHECK(false);
     }
-    xo_rc_release(to);
-    xo_rc_release(from);
+    axon_rc_release(to);
+    axon_rc_release(from);
 }
 
 static void test_all_kinds(void) {
@@ -174,25 +174,25 @@ static void test_all_kinds(void) {
 
 /* The list that is sorted keeps its elements, and only the result stays in memory. */
 static void test_input_and_memory(void) {
-    size_t live = xo_rt_mem_live();
-    xo_list_t *from = xo_list_new_rc(1000, 8, 8, nullptr);
+    size_t live = axon_rt_mem_live();
+    axon_list_t *from = axon_list_new_rc(1000, 8, 8, nullptr);
     int64_t *data = from->data;
     for (int64_t i = 0; i < 1000; i++) {
         data[i] = i * 7919 % 1000;
     }
     from->len = 1000;
-    xo_list_t *to = xo_list_new_rc(1000, 8, 8, nullptr);
-    size_t with_lists = xo_rt_mem_live();
-    xo_list_sort(to, from, XO_NUM_I64);
-    CHECK(xo_rt_mem_live() == with_lists);
+    axon_list_t *to = axon_list_new_rc(1000, 8, 8, nullptr);
+    size_t with_lists = axon_rt_mem_live();
+    axon_list_sort(to, from, AXON_NUM_I64);
+    CHECK(axon_rt_mem_live() == with_lists);
     const int64_t *sorted = to->data;
     for (int64_t i = 0; i < 1000; i++) {
         CHECK(data[i] == i * 7919 % 1000);
         CHECK(sorted[i] == i);
     }
-    xo_rc_release(to);
-    xo_rc_release(from);
-    CHECK(xo_rt_mem_live() == live);
+    axon_rc_release(to);
+    axon_rc_release(from);
+    CHECK(axon_rt_mem_live() == live);
 }
 
 int main(void) {

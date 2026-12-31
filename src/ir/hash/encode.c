@@ -37,72 +37,72 @@ static uint32_t canon_id(canon_map_t *c, uint32_t raw) {
     return c->map[raw];
 }
 
-static void hash_cstr(xo_blake3_t *h, const char *s) {
-    xo_blake3_bytes(h, s != nullptr ? s : "", s != nullptr ? strlen(s) : 0);
+static void hash_cstr(axon_blake3_t *h, const char *s) {
+    axon_blake3_bytes(h, s != nullptr ? s : "", s != nullptr ? strlen(s) : 0);
 }
 
-void hash_salt(const ir_hash_salt_t *salt, uint8_t out[XO_BLAKE3_OUT_LEN]) {
-    xo_blake3_t of_salt;
-    xo_blake3_t *h = &of_salt;
-    xo_blake3_init(h);
-    xo_blake3_u32(h, XO_IR_CACHE_SCHEMA);
-    xo_blake3_u32(h, XO_FN_OBJ_VERSION);
-    hash_cstr(h, salt->xo_version);
+void hash_salt(const ir_hash_salt_t *salt, uint8_t out[AXON_BLAKE3_OUT_LEN]) {
+    axon_blake3_t of_salt;
+    axon_blake3_t *h = &of_salt;
+    axon_blake3_init(h);
+    axon_blake3_u32(h, AXON_IR_CACHE_SCHEMA);
+    axon_blake3_u32(h, AXON_FN_OBJ_VERSION);
+    hash_cstr(h, salt->axon_version);
     hash_cstr(h, salt->llvm_version);
     hash_cstr(h, salt->target_triple);
     hash_cstr(h, salt->cpu);
     hash_cstr(h, salt->features);
     hash_cstr(h, salt->opt_pipeline);
-    xo_blake3_u32(h, salt->ptr_bits);
-    xo_blake3_u8(h, salt->endianness);
-    xo_blake3_final(h, out);
+    axon_blake3_u32(h, salt->ptr_bits);
+    axon_blake3_u8(h, salt->endianness);
+    axon_blake3_final(h, out);
 }
 
-static void hash_type(xo_blake3_t *h, const ir_module_t *mod, type_id_t tid, uint32_t depth);
+static void hash_type(axon_blake3_t *h, const ir_module_t *mod, type_id_t tid, uint32_t depth);
 
-static void hash_shape(xo_blake3_t *h, const ir_module_t *mod, shape_id_t sid, uint32_t depth) {
+static void hash_shape(axon_blake3_t *h, const ir_module_t *mod, shape_id_t sid, uint32_t depth) {
     if (mod->shapes != nullptr && sid < mod->shapes->len) {
         const shape_info_t *sh = &mod->shapes->items[sid];
-        xo_blake3_u8(h, sh->is_anon ? 'A' : 'S');
+        axon_blake3_u8(h, sh->is_anon ? 'A' : 'S');
         /* Shape and field names affect print() / interpolation formatting output. */
-        xo_blake3_bytes(h, sh->name.ptr, sh->name.len);
-        xo_blake3_u32(h, sh->nfields);
+        axon_blake3_bytes(h, sh->name.ptr, sh->name.len);
+        axon_blake3_u32(h, sh->nfields);
         for (uint32_t f = 0; f < sh->nfields; f++) {
             const shape_member_t *mem = &sh->members.items[f];
-            xo_blake3_bytes(h, mem->name.ptr, mem->name.len);
+            axon_blake3_bytes(h, mem->name.ptr, mem->name.len);
             hash_type(h, mod, ir_field_type(mod, sid, f), depth + 1);
         }
     } else {
-        xo_blake3_u8(h, 'S');
-        xo_blake3_u32(h, sid);
+        axon_blake3_u8(h, 'S');
+        axon_blake3_u32(h, sid);
     }
 }
 
 /* What the code of a call has to know about the type of an argument or a result. */
-static void hash_c_type(xo_blake3_t *h, const c_table_t *c, c_type_id_t id) {
+static void hash_c_type(axon_blake3_t *h, const c_table_t *c, c_type_id_t id) {
     const c_type_t *type = &c->types.items[id];
-    xo_blake3_u8(h, type->kind);
-    xo_blake3_u8(h, type->kind == C_NUM ? type->num : 0);
+    axon_blake3_u8(h, type->kind);
+    axon_blake3_u8(h, type->kind == C_NUM ? type->num : 0);
 }
 
-static void hash_type(xo_blake3_t *h, const ir_module_t *mod, type_id_t tid, uint32_t depth) {
+static void hash_type(axon_blake3_t *h, const ir_module_t *mod, type_id_t tid, uint32_t depth) {
     if (depth > 64) {
-        xo_blake3_u8(h, 0xFE);
+        axon_blake3_u8(h, 0xFE);
         return;
     }
     if (type_is_list(mod->types, tid)) {
-        xo_blake3_u8(h, 'L');
+        axon_blake3_u8(h, 'L');
         hash_type(h, mod, type_list_elem(mod->types, tid), depth + 1);
         return;
     }
     if (type_is_map(mod->types, tid)) {
         const map_sig_t *ms = type_map_sig(mod->types, tid);
-        xo_blake3_u8(h, 'M');
+        axon_blake3_u8(h, 'M');
         if (ms != nullptr) {
             hash_type(h, mod, ms->key, depth + 1);
             hash_type(h, mod, ms->val, depth + 1);
         } else {
-            xo_blake3_u32(h, UINT32_MAX);
+            axon_blake3_u32(h, UINT32_MAX);
         }
         return;
     }
@@ -113,143 +113,143 @@ static void hash_type(xo_blake3_t *h, const ir_module_t *mod, type_id_t tid, uin
     const type_t *t = type_get(mod->types, tid);
     if (t != nullptr && t->kind == TYPE_KIND_TUPLE) {
         const tuple_sig_t *ts = type_tuple_sig(mod->types, tid);
-        xo_blake3_u8(h, 'X');
+        axon_blake3_u8(h, 'X');
         if (ts != nullptr) {
-            xo_blake3_u32(h, ts->nelems);
+            axon_blake3_u32(h, ts->nelems);
             for (uint32_t i = 0; i < ts->nelems; i++) {
                 hash_type(h, mod, ts->elems[i], depth + 1);
             }
         } else {
-            xo_blake3_u32(h, 0);
+            axon_blake3_u32(h, 0);
         }
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_C_PTR) {
-        xo_blake3_u8(h, 'P'); /* they are all the same to the code */
+        axon_blake3_u8(h, 'P'); /* they are all the same to the code */
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_C_BYTES) {
         uint32_t size = 0;
         uint32_t align = 0;
         c_layout_of(mod->c, t->c_type, &size, &align);
-        xo_blake3_u8(h, 'B');
-        xo_blake3_u32(h, size);
-        xo_blake3_u32(h, align);
+        axon_blake3_u8(h, 'B');
+        axon_blake3_u32(h, size);
+        axon_blake3_u32(h, align);
         const char *name = type_c_bytes_name(mod->types, tid); /* which is printed */
-        xo_blake3_bytes(h, name, strlen(name));
+        axon_blake3_bytes(h, name, strlen(name));
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_SYNC) {
-        xo_blake3_u8(h, 'Y');
+        axon_blake3_u8(h, 'Y');
         hash_type(h, mod, t->elem_type, depth + 1);
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_OPTION) {
-        xo_blake3_u8(h, 'O');
+        axon_blake3_u8(h, 'O');
         hash_type(h, mod, t->elem_type, depth + 1);
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_RESULT) {
         const result_sig_t *rs = type_result_sig(mod->types, tid);
-        xo_blake3_u8(h, 'R');
+        axon_blake3_u8(h, 'R');
         if (rs != nullptr) {
             hash_type(h, mod, rs->ok, depth + 1);
             hash_type(h, mod, rs->err, depth + 1);
         } else {
-            xo_blake3_u32(h, UINT32_MAX);
+            axon_blake3_u32(h, UINT32_MAX);
         }
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_TASK) {
         const task_sig_t *ts = type_task_sig(mod->types, tid);
-        xo_blake3_u8(h, 'T');
+        axon_blake3_u8(h, 'T');
         if (ts != nullptr) {
             hash_type(h, mod, ts->ok, depth + 1);
             hash_type(h, mod, ts->err, depth + 1);
         } else {
-            xo_blake3_u32(h, UINT32_MAX);
+            axon_blake3_u32(h, UINT32_MAX);
         }
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_NEVER) {
-        xo_blake3_u8(h, 'V');
+        axon_blake3_u8(h, 'V');
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_UNION) {
         const union_sig_t *us = type_union_sig(mod->types, tid);
-        xo_blake3_u8(h, 'U');
+        axon_blake3_u8(h, 'U');
         if (us != nullptr) {
-            xo_blake3_u32(h, us->nvariants);
+            axon_blake3_u32(h, us->nvariants);
             for (uint32_t v = 0; v < us->nvariants; v++) {
                 hash_type(h, mod, us->variants[v], depth + 1);
             }
         } else {
-            xo_blake3_u32(h, UINT32_MAX);
+            axon_blake3_u32(h, UINT32_MAX);
         }
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_CLOSURE) {
         const closure_sig_t *cs = type_closure_sig(mod->types, tid);
-        xo_blake3_u8(h, 'C');
+        axon_blake3_u8(h, 'C');
         if (cs != nullptr) {
-            xo_blake3_u32(h, cs->nparams);
+            axon_blake3_u32(h, cs->nparams);
             for (uint32_t p = 0; p < cs->nparams; p++) {
                 hash_type(h, mod, cs->params[p], depth + 1);
             }
             hash_type(h, mod, cs->ret, depth + 1);
         } else {
-            xo_blake3_u32(h, UINT32_MAX);
+            axon_blake3_u32(h, UINT32_MAX);
         }
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_FN) {
-        xo_blake3_u8(h, 'F');
-        xo_blake3_u32(h, type_fn_captures(mod->types, tid)); /* a closure, else an opaque ptr */
+        axon_blake3_u8(h, 'F');
+        axon_blake3_u32(h, type_fn_captures(mod->types, tid)); /* a closure, else an opaque ptr */
         return;
     }
-    xo_blake3_u8(h, 'P');
-    xo_blake3_u32(h, tid);
+    axon_blake3_u8(h, 'P');
+    axon_blake3_u32(h, tid);
 }
 
-static void hash_str_id(xo_blake3_t *h, const ir_module_t *mod, uint32_t sid) {
+static void hash_str_id(axon_blake3_t *h, const ir_module_t *mod, uint32_t sid) {
     if (sid < mod->strings.len) {
         ir_str_t s = mod->strings.items[sid];
-        xo_blake3_bytes(h, s.ptr, s.len);
+        axon_blake3_bytes(h, s.ptr, s.len);
     } else {
-        xo_blake3_u64(h, UINT64_MAX);
+        axon_blake3_u64(h, UINT64_MAX);
     }
 }
-static void hash_call_target(xo_blake3_t *h, const call_enc_ctx_t *cc, uint32_t tgt) {
+static void hash_call_target(axon_blake3_t *h, const call_enc_ctx_t *cc, uint32_t tgt) {
     if (tgt >= cc->nfns) {
-        xo_blake3_u8(h, 'U');
-        xo_blake3_u32(h, tgt);
+        axon_blake3_u8(h, 'U');
+        axon_blake3_u32(h, tgt);
         return;
     }
     if (cc->mode == CALL_ENC_SLOT) {
-        xo_blake3_u8(h, 'S');
-        xo_blake3_u32(h, cc->fn_slots[tgt]);
+        axon_blake3_u8(h, 'S');
+        axon_blake3_u32(h, cc->fn_slots[tgt]);
         return;
     }
     if (cc->fn_scc[tgt] != cc->scc_id) {
-        xo_blake3_u8(h, 'E');
-        xo_blake3_update(h, cc->fn_hashes[tgt], XO_BLAKE3_OUT_LEN);
+        axon_blake3_u8(h, 'E');
+        axon_blake3_update(h, cc->fn_hashes[tgt], AXON_BLAKE3_OUT_LEN);
         return;
     }
     switch (cc->mode) {
     case CALL_ENC_PENDING:
-        xo_blake3_u8(h, 'P');
+        axon_blake3_u8(h, 'P');
         break;
     case CALL_ENC_RANK:
-        xo_blake3_u8(h, 'R');
-        xo_blake3_u32(h, cc->fn_local_or_rank[tgt]);
+        axon_blake3_u8(h, 'R');
+        axon_blake3_u32(h, cc->fn_local_or_rank[tgt]);
         break;
     case CALL_ENC_FINAL:
-        xo_blake3_u8(h, 'L');
-        xo_blake3_u32(h, cc->fn_local_or_rank[tgt]);
+        axon_blake3_u8(h, 'L');
+        axon_blake3_u32(h, cc->fn_local_or_rank[tgt]);
         break;
     case CALL_ENC_SLOT:
-        xo_blake3_u8(h, 'S');
-        xo_blake3_u32(h, cc->fn_slots[tgt]);
+        axon_blake3_u8(h, 'S');
+        axon_blake3_u32(h, cc->fn_slots[tgt]);
         break;
     }
 }
@@ -308,7 +308,7 @@ static bool build_block_order(arena_t *arena, const ir_fn_t *fn,
     return true;
 }
 
-void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
+void hash_fn_stream(arena_t *arena, axon_blake3_t *h, const ir_module_t *mod,
                            const ir_fn_t *fn, const call_enc_ctx_t *cc, bool *ok) {
     /* Discover max scope id and join-frame id present in this function for remapping. */
     uint32_t max_scope = 0;
@@ -344,26 +344,26 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
     }
 
     /* Signature (intentionally omits function name). */
-    xo_blake3_u32(h, fn->nparams);
+    axon_blake3_u32(h, fn->nparams);
     for (uint32_t p = 0; p < fn->nparams; p++) {
         ir_slot_id_t ps = fn->params[p];
-        xo_blake3_u32(h, canon_id(&slots, ps));
+        axon_blake3_u32(h, canon_id(&slots, ps));
         hash_type(h, mod, ps < fn->slots.len ? fn->slots.items[ps].type : TYPE_NONE, 0);
     }
-    xo_blake3_u32(h, fn->ncaptures);
+    axon_blake3_u32(h, fn->ncaptures);
     for (uint32_t c = 0; c < fn->ncaptures; c++) {
         ir_slot_id_t cs = fn->captures[c];
-        xo_blake3_u32(h, canon_id(&slots, cs));
+        axon_blake3_u32(h, canon_id(&slots, cs));
         hash_type(h, mod, cs < fn->slots.len ? fn->slots.items[cs].type : TYPE_NONE, 0);
     }
     hash_type(h, mod, fn->return_type, 0);
     /* Task metadata affects runner thunk codegen and error wrapping. */
-    xo_blake3_u8(h, mod->copies_captures ? 1u : 0u);
-    xo_blake3_u8(h, fn->is_task ? 1u : 0u);
+    axon_blake3_u8(h, mod->copies_captures ? 1u : 0u);
+    axon_blake3_u8(h, fn->is_task ? 1u : 0u);
     if (fn->is_task) {
-        xo_blake3_u8(h, fn->is_task_call_wrapper ? 1u : 0u);
-        xo_blake3_u8(h, fn->owns_result ? 1u : 0u);
-        xo_blake3_u8(h, fn->has_unjoined_err_children ? 1u : 0u);
+        axon_blake3_u8(h, fn->is_task_call_wrapper ? 1u : 0u);
+        axon_blake3_u8(h, fn->owns_result ? 1u : 0u);
+        axon_blake3_u8(h, fn->has_unjoined_err_children ? 1u : 0u);
         hash_type(h, mod, fn->task_ok_type, 0);
         hash_type(h, mod, fn->task_err_type, 0);
     }
@@ -373,34 +373,35 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
         (void)canon_id(&blocks, block_order[bi]);
     }
 
-    xo_blake3_u32(h, (uint32_t)nblocks);
+    axon_blake3_u32(h, (uint32_t)nblocks);
     for (size_t bi = 0; bi < nblocks; bi++) {
         uint32_t raw_b = block_order[bi];
         const ir_block_t *blk = &fn->blocks.items[raw_b];
-        xo_blake3_u32(h, canon_id(&blocks, raw_b));
-        xo_blake3_u32(h, blk->inst_count);
+        axon_blake3_u32(h, canon_id(&blocks, raw_b));
+        axon_blake3_u32(h, blk->inst_count);
 
         for (uint32_t i = 0; i < blk->inst_count; i++) {
             const ir_inst_t *in = &fn->insts.items[blk->first_inst + i];
-            xo_blake3_u8(h, (uint8_t)in->op);
-            xo_blake3_u8(h, (uint8_t)in->tok_op);
-            xo_blake3_u8(h, in->flags);
-            xo_blake3_u32(h, in->result == IR_VAL_NONE ? UINT32_MAX : canon_id(&vals, in->result));
+            axon_blake3_u8(h, (uint8_t)in->op);
+            axon_blake3_u8(h, (uint8_t)in->tok_op);
+            axon_blake3_u8(h, in->flags);
+            axon_blake3_u32(h, in->result == IR_VAL_NONE ? UINT32_MAX
+                                                         : canon_id(&vals, in->result));
             hash_type(h, mod, in->type, 0);
             hash_type(h, mod, in->aux_type, 0);
 
             switch (in->op) {
             case IR_CONST_INT:
-                xo_blake3_u64(h, in->ival);
+                axon_blake3_u64(h, in->ival);
                 break;
             case IR_CONST_FLOAT: {
                 uint64_t fbits = 0;
                 memcpy(&fbits, &in->fval, sizeof fbits);
-                xo_blake3_u64(h, fbits);
+                axon_blake3_u64(h, fbits);
                 break;
             }
             case IR_CONST_BOOL:
-                xo_blake3_u8(h, in->bval ? 1u : 0u);
+                axon_blake3_u8(h, in->bval ? 1u : 0u);
                 break;
             case IR_CONST_STR:
                 hash_str_id(h, mod, in->str_id);
@@ -408,8 +409,8 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
             case IR_CONST_UNIT:
                 break;
             case IR_MAP_NEW:
-                xo_blake3_u8(h, (uint8_t)in->map_new.kind);
-                xo_blake3_u32(h, in->map_new.kind == IR_ALLOC_REGION
+                axon_blake3_u8(h, (uint8_t)in->map_new.kind);
+                axon_blake3_u32(h, in->map_new.kind == IR_ALLOC_REGION
                                      ? canon_id(&scopes, in->map_new.scope_id)
                                      : UINT32_MAX);
                 break;
@@ -426,91 +427,91 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
             case IR_MAP_ENTRIES:
                 hash_type(h, mod, in->map_op.key_type, 0);
                 hash_type(h, mod, in->map_op.val_type, 0);
-                xo_blake3_u32(h, canon_id(&vals, in->map_op.map));
-                xo_blake3_u32(h, in->map_op.key == IR_VAL_NONE
+                axon_blake3_u32(h, canon_id(&vals, in->map_op.map));
+                axon_blake3_u32(h, in->map_op.key == IR_VAL_NONE
                                      ? UINT32_MAX
                                      : canon_id(&vals, in->map_op.key));
-                xo_blake3_u32(h, in->map_op.val == IR_VAL_NONE
+                axon_blake3_u32(h, in->map_op.val == IR_VAL_NONE
                                      ? UINT32_MAX
                                      : canon_id(&vals, in->map_op.val));
                 break;
             case IR_CONST_FN:
                 if (in->fn_ref.target != INSTANCE_NONE) {
-                    xo_blake3_u8(h, 'T');
+                    axon_blake3_u8(h, 'T');
                     hash_call_target(h, cc, in->fn_ref.target);
                 } else {
-                    xo_blake3_u8(h, 'N');
+                    axon_blake3_u8(h, 'N');
                 }
                 break;
             case IR_CLOSURE_NEW:
                 hash_call_target(h, cc, in->closure_new.target);
-                xo_blake3_u8(h, (uint8_t)in->closure_new.kind);
-                xo_blake3_u32(h, in->closure_new.kind == IR_ALLOC_REGION
+                axon_blake3_u8(h, (uint8_t)in->closure_new.kind);
+                axon_blake3_u32(h, in->closure_new.kind == IR_ALLOC_REGION
                                      ? canon_id(&scopes, in->closure_new.scope_id)
                                      : UINT32_MAX);
-                xo_blake3_u32(h, in->closure_new.arg_count);
+                axon_blake3_u32(h, in->closure_new.arg_count);
                 for (uint32_t k = 0; k < in->closure_new.arg_count; k++) {
-                    xo_blake3_u32(h, canon_id(&vals, fn->args.items[in->closure_new.arg_start + k]));
+                    axon_blake3_u32(h, canon_id(&vals, fn->args.items[in->closure_new.arg_start + k]));
                 }
                 break;
             case IR_CLOSURE_AS:
                 hash_call_target(h, cc, in->closure_as.target);
-                xo_blake3_u32(h, canon_id(&vals, in->closure_as.val));
+                axon_blake3_u32(h, canon_id(&vals, in->closure_as.val));
                 break;
             case IR_CALL_INDIRECT:
-                xo_blake3_u32(h, canon_id(&vals, in->call_indirect.callee));
-                xo_blake3_u32(h, in->call_indirect.arg_count);
+                axon_blake3_u32(h, canon_id(&vals, in->call_indirect.callee));
+                axon_blake3_u32(h, in->call_indirect.arg_count);
                 for (uint32_t k = 0; k < in->call_indirect.arg_count; k++) {
-                    xo_blake3_u32(h, canon_id(&vals, fn->args.items[in->call_indirect.arg_start + k]));
+                    axon_blake3_u32(h, canon_id(&vals, fn->args.items[in->call_indirect.arg_start + k]));
                 }
                 break;
             case IR_SPAWN:
                 hash_call_target(h, cc, in->spawn.target);
-                xo_blake3_u32(h, in->spawn.arg_count);
+                axon_blake3_u32(h, in->spawn.arg_count);
                 for (uint32_t k = 0; k < in->spawn.arg_count; k++) {
-                    xo_blake3_u32(h, canon_id(&vals, fn->args.items[in->spawn.arg_start + k]));
+                    axon_blake3_u32(h, canon_id(&vals, fn->args.items[in->spawn.arg_start + k]));
                 }
                 break;
             case IR_SYNC:
-                xo_blake3_u8(h, in->sync.op);
-                xo_blake3_u32(h, canon_id(&vals, in->sync.sync));
-                xo_blake3_u32(h, canon_id(&vals, in->sync.val));
+                axon_blake3_u8(h, in->sync.op);
+                axon_blake3_u32(h, canon_id(&vals, in->sync.sync));
+                axon_blake3_u32(h, canon_id(&vals, in->sync.val));
                 break;
             case IR_JOIN:
-                xo_blake3_u32(h, canon_id(&vals, in->unop.operand));
+                axon_blake3_u32(h, canon_id(&vals, in->unop.operand));
                 break;
             case IR_JOIN_FRAME_ENTER:
             case IR_JOIN_FRAME_EXIT:
-                xo_blake3_u32(h, canon_id(&jframes, in->scope_id));
+                axon_blake3_u32(h, canon_id(&jframes, in->scope_id));
                 break;
             case IR_UNION_WRAP:
             case IR_UNION_UNWRAP:
-                xo_blake3_u32(h, in->union_op.variant_idx);
-                xo_blake3_u32(h, canon_id(&vals, in->union_op.operand));
+                axon_blake3_u32(h, in->union_op.variant_idx);
+                axon_blake3_u32(h, canon_id(&vals, in->union_op.operand));
                 break;
             case IR_UNION_TAG:
-                xo_blake3_u32(h, canon_id(&vals, in->unop.operand));
+                axon_blake3_u32(h, canon_id(&vals, in->unop.operand));
                 break;
             case IR_SCOPE_ENTER:
             case IR_SCOPE_EXIT:
             case IR_REGION_ENTER:
             case IR_REGION_EXIT:
-                xo_blake3_u32(h, canon_id(&scopes, in->scope_id));
+                axon_blake3_u32(h, canon_id(&scopes, in->scope_id));
                 break;
             case IR_ALLOC:
-                xo_blake3_u8(h, (uint8_t)in->alloc.kind);
-                xo_blake3_u32(h, in->alloc.kind == IR_ALLOC_REGION
+                axon_blake3_u8(h, (uint8_t)in->alloc.kind);
+                axon_blake3_u32(h, in->alloc.kind == IR_ALLOC_REGION
                                      ? canon_id(&scopes, in->alloc.scope_id)
                                      : UINT32_MAX);
                 break;
             case IR_LIST_NEW:
-                xo_blake3_u8(h, (uint8_t)in->list_new.kind);
-                xo_blake3_u32(h, in->list_new.kind == IR_ALLOC_REGION
+                axon_blake3_u8(h, (uint8_t)in->list_new.kind);
+                axon_blake3_u32(h, in->list_new.kind == IR_ALLOC_REGION
                                      ? canon_id(&scopes, in->list_new.scope_id)
                                      : UINT32_MAX);
-                xo_blake3_u32(h, in->list_new.arg_count);
+                axon_blake3_u32(h, in->list_new.arg_count);
                 for (uint32_t k = 0; k < in->list_new.arg_count; k++) {
-                    xo_blake3_u32(h, canon_id(&vals, fn->args.items[in->list_new.arg_start + k]));
+                    axon_blake3_u32(h, canon_id(&vals, fn->args.items[in->list_new.arg_start + k]));
                 }
                 break;
             case IR_LIST_LEN:
@@ -521,53 +522,53 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
             case IR_CAST:
             case IR_PRINT:
             case IR_SLEEP_MS:
-                xo_blake3_u32(h, canon_id(&vals, in->unop.operand));
+                axon_blake3_u32(h, canon_id(&vals, in->unop.operand));
                 break;
             case IR_NOW_MS:
                 break;
             case IR_MATH:
-                xo_blake3_u8(h, (uint8_t)in->math.fn);
-                xo_blake3_u32(h, canon_id(&vals, in->math.a));
-                xo_blake3_u32(h, in->math.b == IR_VAL_NONE ? UINT32_MAX
-                                                           : canon_id(&vals, in->math.b));
+                axon_blake3_u8(h, (uint8_t)in->math.fn);
+                axon_blake3_u32(h, canon_id(&vals, in->math.a));
+                axon_blake3_u32(h, in->math.b == IR_VAL_NONE ? UINT32_MAX
+                                                             : canon_id(&vals, in->math.b));
                 break;
             case IR_RTCALL:
-                xo_blake3_u32(h, in->rtcall.id);
-                xo_blake3_u32(h, in->rtcall.nargs);
+                axon_blake3_u32(h, in->rtcall.id);
+                axon_blake3_u32(h, in->rtcall.nargs);
                 for (uint32_t k = 0; k < in->rtcall.nargs; k++) {
-                    xo_blake3_u32(h, canon_id(&vals, in->rtcall.args[k]));
+                    axon_blake3_u32(h, canon_id(&vals, in->rtcall.args[k]));
                 }
                 break;
             case IR_C_LOAD:
             case IR_C_STORE:
-                xo_blake3_u32(h, canon_id(&vals, in->c_mem.ptr));
-                xo_blake3_u32(h, in->c_mem.index == IR_VAL_NONE
+                axon_blake3_u32(h, canon_id(&vals, in->c_mem.ptr));
+                axon_blake3_u32(h, in->c_mem.index == IR_VAL_NONE
                                      ? UINT32_MAX
                                      : canon_id(&vals, in->c_mem.index));
                 hash_type(h, mod, in->c_mem.index_type, 0);
-                xo_blake3_u32(h, in->c_mem.stride);
-                xo_blake3_u32(h, in->c_mem.offset);
-                xo_blake3_u32(h, in->c_mem.align);
-                xo_blake3_u32(h, in->c_mem.val == IR_VAL_NONE ? UINT32_MAX
-                                                              : canon_id(&vals, in->c_mem.val));
+                axon_blake3_u32(h, in->c_mem.stride);
+                axon_blake3_u32(h, in->c_mem.offset);
+                axon_blake3_u32(h, in->c_mem.align);
+                axon_blake3_u32(h, in->c_mem.val == IR_VAL_NONE ? UINT32_MAX
+                                                                : canon_id(&vals, in->c_mem.val));
                 break;
             case IR_CCALL: {
                 const c_fn_t *cfn = &mod->c->fns.items[in->ccall.fn];
-                xo_blake3_bytes(h, cfn->symbol, strlen(cfn->symbol));
+                axon_blake3_bytes(h, cfn->symbol, strlen(cfn->symbol));
                 hash_c_type(h, mod->c, cfn->ret.type);
-                xo_blake3_u32(h, in->ccall.arg_count);
+                axon_blake3_u32(h, in->ccall.arg_count);
                 for (uint32_t k = 0; k < in->ccall.arg_count; k++) {
                     hash_c_type(h, mod->c, cfn->params[k].type);
-                    xo_blake3_u8(h, cfn->params[k].is_text ? 1u : 0u);
-                    xo_blake3_u32(h, canon_id(&vals, fn->args.items[in->ccall.arg_start + k]));
+                    axon_blake3_u8(h, cfn->params[k].is_text ? 1u : 0u);
+                    axon_blake3_u32(h, canon_id(&vals, fn->args.items[in->ccall.arg_start + k]));
                 }
-                xo_blake3_u32(h, in->ccall.ref_count);
+                axon_blake3_u32(h, in->ccall.ref_count);
                 for (uint32_t k = 0; k < in->ccall.ref_count; k++) {
                     ir_c_ref_t ref = fn->c_refs.items[in->ccall.ref_start + k];
-                    xo_blake3_u32(h, ref.arg);
-                    xo_blake3_u32(h, canon_id(&slots, ref.slot));
+                    axon_blake3_u32(h, ref.arg);
+                    axon_blake3_u32(h, canon_id(&slots, ref.slot));
                     hash_type(h, mod, fn->slots.items[ref.slot].type, 0);
-                    xo_blake3_u8(h, ref.is_out ? 1u : 0u);
+                    axon_blake3_u8(h, ref.is_out ? 1u : 0u);
                 }
                 break;
             }
@@ -578,45 +579,45 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
             case IR_LIST_ORDER:
             case IR_PTR_STORE:
             case IR_BINOP:
-                xo_blake3_u32(h, canon_id(&vals, in->binop.lhs));
-                xo_blake3_u32(h, canon_id(&vals, in->binop.rhs));
+                axon_blake3_u32(h, canon_id(&vals, in->binop.lhs));
+                axon_blake3_u32(h, canon_id(&vals, in->binop.rhs));
                 break;
             case IR_ROWS_FIND:
-                xo_blake3_u32(h, canon_id(&slots, in->rows_find.slot));
-                xo_blake3_u32(h, canon_id(&vals, in->rows_find.list));
-                xo_blake3_u32(h, canon_id(&vals, in->rows_find.first));
-                xo_blake3_u32(h, canon_id(&vals, in->rows_find.last));
+                axon_blake3_u32(h, canon_id(&slots, in->rows_find.slot));
+                axon_blake3_u32(h, canon_id(&vals, in->rows_find.list));
+                axon_blake3_u32(h, canon_id(&vals, in->rows_find.first));
+                axon_blake3_u32(h, canon_id(&vals, in->rows_find.last));
                 break;
             case IR_ROWS_GET:
             case IR_ROWS_SET:
-                xo_blake3_u32(h, canon_id(&slots, in->rows_op.slot));
-                xo_blake3_u32(h, canon_id(&vals, in->rows_op.row));
-                xo_blake3_u32(h, canon_id(&vals, in->rows_op.col));
+                axon_blake3_u32(h, canon_id(&slots, in->rows_op.slot));
+                axon_blake3_u32(h, canon_id(&vals, in->rows_op.row));
+                axon_blake3_u32(h, canon_id(&vals, in->rows_op.col));
                 if (in->op == IR_ROWS_SET) {
-                    xo_blake3_u32(h, canon_id(&vals, in->rows_op.val));
+                    axon_blake3_u32(h, canon_id(&vals, in->rows_op.val));
                 }
                 hash_type(h, mod, in->rows_op.row_type, 0);
                 hash_type(h, mod, in->rows_op.col_type, 0);
                 break;
             case IR_LIST_SET:
-                xo_blake3_u32(h, canon_id(&vals, in->list_set.list));
-                xo_blake3_u32(h, canon_id(&vals, in->list_set.index));
-                xo_blake3_u32(h, canon_id(&vals, in->list_set.val));
+                axon_blake3_u32(h, canon_id(&vals, in->list_set.list));
+                axon_blake3_u32(h, canon_id(&vals, in->list_set.index));
+                axon_blake3_u32(h, canon_id(&vals, in->list_set.val));
                 hash_type(h, mod, in->list_set.index_type, 0);
                 break;
             case IR_STR_BUILD:
-                xo_blake3_u8(h, (uint8_t)in->str_build.kind);
-                xo_blake3_u32(h, in->str_build.kind == IR_ALLOC_REGION
+                axon_blake3_u8(h, (uint8_t)in->str_build.kind);
+                axon_blake3_u32(h, in->str_build.kind == IR_ALLOC_REGION
                                      ? canon_id(&scopes, in->str_build.scope_id)
                                      : UINT32_MAX);
-                xo_blake3_u32(h, in->str_build.part_count);
+                axon_blake3_u32(h, in->str_build.part_count);
                 for (uint32_t k = 0; k < in->str_build.part_count; k++) {
                     ir_str_part_t part = fn->str_parts.items[in->str_build.part_start + k];
-                    xo_blake3_u8(h, part.is_hole ? 1u : 0u);
+                    axon_blake3_u8(h, part.is_hole ? 1u : 0u);
                     if (part.is_hole) {
-                        xo_blake3_u32(h, canon_id(&vals, part.val));
+                        axon_blake3_u32(h, canon_id(&vals, part.val));
                         hash_type(h, mod, part.type, 0);
-                        xo_blake3_u8(h, part.json != TYPE_NONE ? 1u : 0u);
+                        axon_blake3_u8(h, part.json != TYPE_NONE ? 1u : 0u);
                         if (part.json != TYPE_NONE) {
                             hash_type(h, mod, part.json, 0);
                         }
@@ -630,102 +631,102 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
             case IR_C_MEMBER:
             case IR_STR_PARSE_INT:
             case IR_STR_PARSE_FLOAT:
-                xo_blake3_u32(h, canon_id(&vals, in->unop.operand));
+                axon_blake3_u32(h, canon_id(&vals, in->unop.operand));
                 break;
             case IR_STR_GET:
-                xo_blake3_u32(h, canon_id(&vals, in->binop.lhs));
-                xo_blake3_u32(h, canon_id(&vals, in->binop.rhs));
+                axon_blake3_u32(h, canon_id(&vals, in->binop.lhs));
+                axon_blake3_u32(h, canon_id(&vals, in->binop.rhs));
                 break;
             case IR_STR_SLICE:
-                xo_blake3_u32(h, canon_id(&vals, in->str_slice.str));
-                xo_blake3_u32(h, canon_id(&vals, in->str_slice.start));
-                xo_blake3_u32(h, canon_id(&vals, in->str_slice.end));
+                axon_blake3_u32(h, canon_id(&vals, in->str_slice.str));
+                axon_blake3_u32(h, canon_id(&vals, in->str_slice.start));
+                axon_blake3_u32(h, canon_id(&vals, in->str_slice.end));
                 break;
             case IR_STR_CASE:
             case IR_STR_REPEAT:
             case IR_STR_JOIN:
-                xo_blake3_u8(h, (uint8_t)in->str_alloc.kind);
-                xo_blake3_u8(h, in->str_alloc.subop);
-                xo_blake3_u32(h, in->str_alloc.kind == IR_ALLOC_REGION
+                axon_blake3_u8(h, (uint8_t)in->str_alloc.kind);
+                axon_blake3_u8(h, in->str_alloc.subop);
+                axon_blake3_u32(h, in->str_alloc.kind == IR_ALLOC_REGION
                                      ? canon_id(&scopes, in->str_alloc.scope_id)
                                      : UINT32_MAX);
-                xo_blake3_u32(h, canon_id(&vals, in->str_alloc.a));
-                xo_blake3_u32(h, in->str_alloc.b != IR_VAL_NONE ? canon_id(&vals, in->str_alloc.b)
+                axon_blake3_u32(h, canon_id(&vals, in->str_alloc.a));
+                axon_blake3_u32(h, in->str_alloc.b != IR_VAL_NONE ? canon_id(&vals, in->str_alloc.b)
                                                                 : UINT32_MAX);
                 break;
             case IR_LOAD_SLOT:
             case IR_RELEASE_SLOT:
-                xo_blake3_u32(h, canon_id(&slots, in->slot_op.slot));
+                axon_blake3_u32(h, canon_id(&slots, in->slot_op.slot));
                 break;
             case IR_STORE_SLOT:
-                xo_blake3_u32(h, canon_id(&slots, in->slot_op.slot));
-                xo_blake3_u32(h, canon_id(&vals, in->slot_op.val));
+                axon_blake3_u32(h, canon_id(&slots, in->slot_op.slot));
+                axon_blake3_u32(h, canon_id(&vals, in->slot_op.val));
                 break;
             case IR_CHECK: {
                 /* The message (file, line and clause) is compiled into the object. */
                 const ir_clause_t *clause = &mod->clauses.items[in->check.clause];
-                xo_blake3_u32(h, canon_id(&vals, in->check.operand));
-                xo_blake3_u8(h, (uint8_t)clause->kind);
+                axon_blake3_u32(h, canon_id(&vals, in->check.operand));
+                axon_blake3_u8(h, (uint8_t)clause->kind);
                 hash_str_id(h, mod, clause->msg);
                 break;
             }
             case IR_TUPLE_INIT:
-                xo_blake3_u32(h, in->struct_init.arg_count);
+                axon_blake3_u32(h, in->struct_init.arg_count);
                 for (uint32_t k = 0; k < in->struct_init.arg_count; k++) {
-                    xo_blake3_u32(h, canon_id(&vals, fn->args.items[in->struct_init.arg_start + k]));
+                    axon_blake3_u32(h, canon_id(&vals, fn->args.items[in->struct_init.arg_start + k]));
                 }
                 break;
             case IR_STRUCT_INIT:
                 hash_shape(h, mod, in->struct_init.shape, 0);
-                xo_blake3_u32(h, in->struct_init.arg_count);
+                axon_blake3_u32(h, in->struct_init.arg_count);
                 for (uint32_t k = 0; k < in->struct_init.arg_count; k++) {
-                    xo_blake3_u32(h, canon_id(&vals, fn->args.items[in->struct_init.arg_start + k]));
+                    axon_blake3_u32(h, canon_id(&vals, fn->args.items[in->struct_init.arg_start + k]));
                 }
                 break;
             case IR_TUPLE_GET:
-                xo_blake3_u32(h, canon_id(&vals, in->field_get.base));
-                xo_blake3_u32(h, in->field_get.field_index);
+                axon_blake3_u32(h, canon_id(&vals, in->field_get.base));
+                axon_blake3_u32(h, in->field_get.field_index);
                 break;
             case IR_FIELD_GET:
-                xo_blake3_u32(h, canon_id(&vals, in->field_get.base));
+                axon_blake3_u32(h, canon_id(&vals, in->field_get.base));
                 hash_shape(h, mod, in->field_get.shape, 0);
-                xo_blake3_u32(h, in->field_get.field_index);
+                axon_blake3_u32(h, in->field_get.field_index);
                 break;
             case IR_FIELD_SET:
-                xo_blake3_u32(h, canon_id(&slots, in->field_set.slot));
-                xo_blake3_u32(h, in->field_set.path_len);
+                axon_blake3_u32(h, canon_id(&slots, in->field_set.slot));
+                axon_blake3_u32(h, in->field_set.path_len);
                 for (uint32_t k = 0; k < in->field_set.path_len; k++) {
-                    xo_blake3_u32(h, fn->field_paths.items[in->field_set.path_start + k]);
+                    axon_blake3_u32(h, fn->field_paths.items[in->field_set.path_start + k]);
                 }
-                xo_blake3_u32(h, canon_id(&vals, in->field_set.val));
+                axon_blake3_u32(h, canon_id(&vals, in->field_set.val));
                 break;
             case IR_CALL:
                 hash_call_target(h, cc, in->call.target);
-                xo_blake3_u8(h, in->call.env != IR_VAL_NONE ? 1u : 0u);
+                axon_blake3_u8(h, in->call.env != IR_VAL_NONE ? 1u : 0u);
                 if (in->call.env != IR_VAL_NONE) {
-                    xo_blake3_u32(h, canon_id(&vals, in->call.env));
+                    axon_blake3_u32(h, canon_id(&vals, in->call.env));
                 }
-                xo_blake3_u32(h, in->call.arg_count);
+                axon_blake3_u32(h, in->call.arg_count);
                 for (uint32_t k = 0; k < in->call.arg_count; k++) {
-                    xo_blake3_u32(h, canon_id(&vals, fn->args.items[in->call.arg_start + k]));
+                    axon_blake3_u32(h, canon_id(&vals, fn->args.items[in->call.arg_start + k]));
                 }
                 break;
             }
         }
 
-        xo_blake3_u8(h, (uint8_t)blk->term.kind);
+        axon_blake3_u8(h, (uint8_t)blk->term.kind);
         switch (blk->term.kind) {
         case IR_TERM_BR:
-            xo_blake3_u32(h, canon_id(&blocks, blk->term.target));
+            axon_blake3_u32(h, canon_id(&blocks, blk->term.target));
             break;
         case IR_TERM_COND_BR:
-            xo_blake3_u32(h, canon_id(&vals, blk->term.cond));
-            xo_blake3_u32(h, canon_id(&blocks, blk->term.target));
-            xo_blake3_u32(h, canon_id(&blocks, blk->term.else_bb));
+            axon_blake3_u32(h, canon_id(&vals, blk->term.cond));
+            axon_blake3_u32(h, canon_id(&blocks, blk->term.target));
+            axon_blake3_u32(h, canon_id(&blocks, blk->term.else_bb));
             break;
         case IR_TERM_RET:
-            xo_blake3_u8(h, blk->term.err_exit ? 1u : 0u);
-            xo_blake3_u32(h, blk->term.ret_val == IR_VAL_NONE
+            axon_blake3_u8(h, blk->term.err_exit ? 1u : 0u);
+            axon_blake3_u32(h, blk->term.ret_val == IR_VAL_NONE
                                  ? UINT32_MAX
                                  : canon_id(&vals, blk->term.ret_val));
             break;
@@ -736,7 +737,7 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
     }
 
     /* Emit canonicalized slot metadata in canonical id order (0..slots.next-1). */
-    xo_blake3_u32(h, slots.next);
+    axon_blake3_u32(h, slots.next);
     if (slots.next > 0) {
         uint32_t *canon_to_raw = arena_alloc(arena, (size_t)slots.next * sizeof(uint32_t));
         if (canon_to_raw == nullptr) {
@@ -750,11 +751,11 @@ void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
         }
         for (uint32_t cid = 0; cid < slots.next; cid++) {
             const ir_slot_t *sl = &fn->slots.items[canon_to_raw[cid]];
-            xo_blake3_u32(h, cid);
+            axon_blake3_u32(h, cid);
             hash_type(h, mod, sl->type, 0);
-            xo_blake3_u32(h, sl->scope_id == UINT32_MAX ? UINT32_MAX : canon_id(&scopes, sl->scope_id));
-            xo_blake3_u8(h, (uint8_t)sl->alloc_kind);
-            xo_blake3_u32(h, sl->alloc_kind == IR_ALLOC_REGION
+            axon_blake3_u32(h, sl->scope_id == UINT32_MAX ? UINT32_MAX : canon_id(&scopes, sl->scope_id));
+            axon_blake3_u8(h, (uint8_t)sl->alloc_kind);
+            axon_blake3_u32(h, sl->alloc_kind == IR_ALLOC_REGION
                                  ? canon_id(&scopes, sl->alloc_scope)
                                  : UINT32_MAX);
         }

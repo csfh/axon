@@ -1,6 +1,6 @@
 /*
  * ir/verify/inst_mem.c - Heap allocation, list, and string-build
- * instruction verification for xo IR.
+ * instruction verification for Axon IR.
  */
 
 #include "ir/verify/internal.h"

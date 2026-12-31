@@ -1,23 +1,23 @@
 unknown main
-  std_list.xo:66: a call of a function value: the preconditions of an unknown function cannot be checked
-  std_list.xo:67: index is in bounds: cannot be proven; it depends on what a function value changed
+  std_list.axon:66: a call of a function value: the preconditions of an unknown function cannot be checked
+  std_list.axon:67: index is in bounds: cannot be proven; it depends on what a function value changed
 ok      average([i64]): 2 obligations
 ok      fn(i64, i64): 0 obligations
 ok      first([i64]): 3 obligations
 unknown in_order([i64])
-  std_list.xo:23: postcondition of 'in_order': ^ .len == xs.len, at std_list.xo:25: cannot be proven; it depends on what 'sorted' does, which no postcondition states
+  std_list.axon:23: postcondition of 'in_order': ^ .len == xs.len, at std_list.axon:25: cannot be proven; it depends on what 'sorted' does, which no postcondition states
 ok      fn(i64): 0 obligations
 ok      fn(i64): 0 obligations
 ok      fn(i64, i64): 0 obligations
 ok      halves([i64]): 0 obligations
 ok      half(i64): 2 obligations
 unknown mapped([i64], fn)
-  std_list.xo:45: precondition of 'half': ? n >= 0, called at collection.xo:39: cannot be proven; the library calls it with any value
+  std_list.axon:45: precondition of 'half': ? n >= 0, called at collection.axon:39: cannot be proven; the library calls it with any value
 ok      signs([i64]): 0 obligations
 ok      sign(i64): 0 obligations
 unknown mapped([i64], fn)
-  collection.xo:39: a call of a function value: the preconditions of an unknown function cannot be checked
+  collection.axon:39: a call of a function value: the preconditions of an unknown function cannot be checked
 ok      add(i64, i64): 0 obligations
 unknown collection.reduce(i64, fn)
-  std_list.xo:71: precondition of 'add': ? acc == 0, called at collection.xo:207: cannot be proven; the library calls it with any value
+  std_list.axon:71: precondition of 'add': ? acc == 0, called at collection.axon:207: cannot be proven; the library calls it with any value
 11 ok, 0 failed, 5 unknown

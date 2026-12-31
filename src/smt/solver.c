@@ -137,7 +137,7 @@ static bool ask(smt_solver_t *z3, const char *text, size_t len, uint32_t timeout
     }
     char mark[32];
     char echo[48];
-    snprintf(mark, sizeof mark, "xo-answer-%u\n", ++z3->asked);
+    snprintf(mark, sizeof mark, "axon-answer-%u\n", ++z3->asked);
     snprintf(echo, sizeof echo, "\n(echo \"%.*s\")\n", (int)strlen(mark) - 1, mark);
     const struct {
         const char *ptr;
@@ -152,7 +152,7 @@ static bool ask(smt_solver_t *z3, const char *text, size_t len, uint32_t timeout
     sigemptyset(&ignore.sa_mask);
     (void)sigaction(SIGPIPE, &ignore, &before);
 
-    uint64_t deadline = xo_now_ns() + (uint64_t)timeout_ms * 1000000u;
+    uint64_t deadline = axon_now_ns() + (uint64_t)timeout_ms * 1000000u;
     size_t got = 0;
     bool done = false;
     while (!done) {
@@ -160,7 +160,7 @@ static bool ask(smt_solver_t *z3, const char *text, size_t len, uint32_t timeout
             part++;
             written = 0;
         }
-        uint64_t now = xo_now_ns();
+        uint64_t now = axon_now_ns();
         if (now >= deadline) {
             *timed_out = true;
             break;

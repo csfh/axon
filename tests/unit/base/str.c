@@ -31,10 +31,10 @@ static void test_str_slice_and_hash(void) {
 static void test_str_dup_nul_terminated(void) {
     arena_t *arena = arena_create(4096);
     REQUIRE(arena != nullptr);
-    str_t copy = str_dup(arena, str_slice(STR("xo-lang"), 0, 2));
-    CHECK(copy.len == 2);
-    CHECK(str_eq_cstr(copy, "xo"));
-    CHECK(copy.ptr[2] == '\0');
+    str_t copy = str_dup(arena, str_slice(STR("axon-lang"), 0, 4));
+    CHECK(copy.len == 4);
+    CHECK(str_eq_cstr(copy, "axon"));
+    CHECK(copy.ptr[4] == '\0');
     arena_destroy(arena);
 }
 

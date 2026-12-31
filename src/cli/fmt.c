@@ -1,5 +1,5 @@
 /*
- * cli/fmt.c - `xo fmt [--check] [<file or folder>...]`: lays out source files.
+ * cli/fmt.c - `axon fmt [--check] [<file or folder>...]`: lays out source files.
  */
 
 #include "cli/internal.h"
@@ -21,7 +21,7 @@ typedef struct fmt_run_t {
 } fmt_run_t;
 
 static void fail(fmt_run_t *run, const char *what, const char *path) {
-    fprintf(stderr, "xo fmt: cannot %s '%s': %s\n", what, path, strerror(errno));
+    fprintf(stderr, "axon fmt: cannot %s '%s': %s\n", what, path, strerror(errno));
     run->failed = true;
 }
 
@@ -71,11 +71,11 @@ static void format_file(fmt_run_t *run, const char *path) {
     str_t out = {};
     diag_array_t diags = {};
     if (arena == nullptr) {
-        fprintf(stderr, "xo fmt: out of memory\n");
+        fprintf(stderr, "axon fmt: out of memory\n");
         run->failed = true;
         return;
     }
-    if (xo_cli_read_source(arena, "fmt", path, &src) != 0) {
+    if (axon_cli_read_source(arena, "fmt", path, &src) != 0) {
         run->failed = true;
         arena_destroy(arena);
         return;
@@ -93,18 +93,18 @@ static void format_file(fmt_run_t *run, const char *path) {
         break;
     case FMT_REJECTED:
         run->failed = true;
-        if (xo_cli_print_diags(arena, path, &diags, nullptr)) {
+        if (axon_cli_print_diags(arena, path, &diags, nullptr)) {
             break;
         }
         [[fallthrough]];
     case FMT_OOM:
-        fprintf(stderr, "xo fmt: out of memory\n");
+        fprintf(stderr, "axon fmt: out of memory\n");
         run->failed = true;
         break;
     case FMT_UNSAFE:
         fprintf(stderr,
-                "xo fmt: left '%s' as it is, since formatting would change what it does; "
-                "this is a bug in xo\n",
+                "axon fmt: left '%s' as it is, since formatting would change what it does; "
+                "this is a bug in Axon\n",
                 path);
         run->failed = true;
         break;
@@ -114,7 +114,7 @@ static void format_file(fmt_run_t *run, const char *path) {
 
 static bool is_source_name(const char *name) {
     size_t len = strlen(name);
-    return len > 3 && strcmp(name + len - 3, ".xo") == 0;
+    return len > 5 && strcmp(name + len - 5, ".axon") == 0;
 }
 
 /* Entries whose names start with "." are left out, as in .git, and so are links. */
@@ -122,7 +122,7 @@ static int is_visible(const struct dirent *entry) {
     return entry->d_name[0] != '.';
 }
 
-/* Formats every .xo file in the folder `path` and below, by name. */
+/* Formats every .axon file in the folder `path` and below, by name. */
 static void format_folder(fmt_run_t *run, const char *path) {
     struct dirent **entries = nullptr;
     int n = scandir(path, &entries, is_visible, alphasort);
@@ -160,15 +160,15 @@ static void format_folder(fmt_run_t *run, const char *path) {
  * Exits with 1 when something could not be formatted, or, with --check, when
  * a file would change, and with 2 for wrong arguments.
  */
-int xo_cli_cmd_fmt(int argc, char **argv) {
+int axon_cli_cmd_fmt(int argc, char **argv) {
     fmt_run_t run = {};
     int npaths = 0;
     for (int i = 0; i < argc; i++) {
         if (strcmp(argv[i], "--check") == 0) {
             run.check = true;
         } else if (argv[i][0] == '-' && argv[i][1] != '\0') {
-            fprintf(stderr, "xo fmt: unknown option '%s'\n\n", argv[i]);
-            xo_cli_print_usage(stderr);
+            fprintf(stderr, "axon fmt: unknown option '%s'\n\n", argv[i]);
+            axon_cli_print_usage(stderr);
             return 2;
         } else {
             argv[npaths++] = argv[i];
@@ -186,7 +186,7 @@ int xo_cli_cmd_fmt(int argc, char **argv) {
         }
     }
     if (fflush(stdout) != 0) {
-        fprintf(stderr, "xo fmt: failed to write output\n");
+        fprintf(stderr, "axon fmt: failed to write output\n");
         run.failed = true;
     }
     return run.failed || (run.check && run.changed > 0) ? 1 : 0;

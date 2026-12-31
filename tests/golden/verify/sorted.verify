@@ -1,5 +1,5 @@
 ok      main: 2 obligations
 ok      kept([i64]): 3 obligations
 unknown least([i64])
-  sorted.xo:18: index is in bounds: cannot be proven; it depends on what 'sorted' does, which no postcondition states
+  sorted.axon:18: index is in bounds: cannot be proven; it depends on what 'sorted' does, which no postcondition states
 2 ok, 0 failed, 1 unknown

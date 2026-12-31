@@ -19,13 +19,13 @@
 #include "base/blake3.h"
 #include "llvmgen/inline_list.h"
 #include "llvmgen/inline_rc.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 
 /* ---- Function declaration & IR instruction emission ---- */
 
-void llvmgen_fn_symbol(const uint8_t hash[XO_BLAKE3_OUT_LEN], char buf[70]) {
-    memcpy(buf, "xo.h.", 5);
-    xo_blake3_hex(hash, buf + 5);
+void llvmgen_fn_symbol(const uint8_t hash[AXON_BLAKE3_OUT_LEN], char buf[72]) {
+    memcpy(buf, "axon.h.", 7);
+    axon_blake3_hex(hash, buf + 7);
 }
 
 static uint32_t count_parts(LLVMTypeRef ty) {
@@ -110,11 +110,11 @@ bool lg_declare_fn(gen_t *g, const ir_fn_t *fn) {
     if (fn_ty == nullptr) {
         return false;
     }
-    char name[70];
+    char name[72];
     if (g->per_fn_mode) {
         llvmgen_fn_symbol(g->fn_hashes[fn->id], name);
     } else {
-        snprintf(name, sizeof name, "xo.%" PRIu32, fn->id);
+        snprintf(name, sizeof name, "axon.%" PRIu32, fn->id);
     }
     /* Reuse existing declaration if two fn_ids share the exact same content hash. */
     LLVMValueRef llvm_fn = LLVMGetNamedFunction(g->mod, name);
@@ -257,7 +257,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
             }
             LLVMTypeRef rparams[3] = {ptr_ty, i64_ty, i64_ty};
             LLVMTypeRef rfn_ty = nullptr;
-            LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "xo_region_alloc", ptr_ty,
+            LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "axon_region_alloc", ptr_ty,
                                             rparams, 3, &rfn_ty);
             LLVMValueRef rargs[3] = {reg, LLVMConstInt(i64_ty, size, 0),
                                      LLVMConstInt(i64_ty, align, 0)};
@@ -269,7 +269,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
             }
             LLVMTypeRef rparams[3] = {i64_ty, i64_ty, ptr_ty};
             LLVMTypeRef rfn_ty = nullptr;
-            LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "xo_rc_alloc", ptr_ty,
+            LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "axon_rc_alloc", ptr_ty,
                                             rparams, 3, &rfn_ty);
             LLVMValueRef rargs[3] = {LLVMConstInt(i64_ty, size, 0),
                                      LLVMConstInt(i64_ty, align, 0),
@@ -534,7 +534,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
             }
             uint32_t slot_id = g->fn_slots[in->call.target];
             char slot_name[32];
-            snprintf(slot_name, sizeof slot_name, "xo.slot.%" PRIu32, slot_id);
+            snprintf(slot_name, sizeof slot_name, "axon.slot.%" PRIu32, slot_id);
             LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
             LLVMValueRef slot_gv = LLVMGetNamedGlobal(g->mod, slot_name);
             if (slot_gv == nullptr) {
@@ -621,7 +621,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
             }
             LLVMTypeRef rparams[3] = {i64_ty, i64_ty, ptr_ty};
             LLVMTypeRef rfn_ty = nullptr;
-            LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "xo_rc_alloc", ptr_ty,
+            LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "axon_rc_alloc", ptr_ty,
                                             rparams, 3, &rfn_ty);
             LLVMValueRef rargs[3] = {
                 LLVMConstInt(i64_ty, size, 0),
@@ -641,7 +641,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
         }
         LLVMTypeRef sparams[2] = {ptr_ty, ptr_ty};
         LLVMTypeRef sfn_ty = nullptr;
-        LLVMValueRef sfn = lg_get_rt_fn(g->mod, g->ctx, "xo_task_spawn", ptr_ty,
+        LLVMValueRef sfn = lg_get_rt_fn(g->mod, g->ctx, "axon_task_spawn", ptr_ty,
                                         sparams, 2, &sfn_ty);
         LLVMValueRef sargs[2] = {runner, env_ptr};
         out = LLVMBuildCall2(g->builder, sfn_ty, sfn, sargs, 2, "taskh");
@@ -694,7 +694,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
 
         LLVMTypeRef jparams[4] = {ptr_ty, ptr_ty, i64_ty, ptr_ty};
         LLVMTypeRef jfn_ty = nullptr;
-        LLVMValueRef jfn = lg_get_rt_fn(g->mod, g->ctx, "xo_task_join", i8_ty,
+        LLVMValueRef jfn = lg_get_rt_fn(g->mod, g->ctx, "axon_task_join", i8_ty,
                                         jparams, 4, &jfn_ty);
         LLVMValueRef jargs[4] = {
             g->vals[in->unop.operand],
@@ -717,7 +717,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
         } else if (res_slot != nullptr && res_llvm_ty != nullptr) {
             LLVMBuildStore(g->builder, LLVMConstNull(res_llvm_ty), res_slot);
             LLVMValueRef is_ok = LLVMBuildICmp(g->builder, LLVMIntEQ, status,
-                                               LLVMConstInt(i8_ty, XO_TASK_OK, 0), "jisok");
+                                               LLVMConstInt(i8_ty, AXON_TASK_OK, 0), "jisok");
             LLVMBasicBlockRef ok_bb = LLVMAppendBasicBlockInContext(g->ctx, g->cur_fn, "join.okv");
             LLVMBasicBlockRef err_bb = LLVMAppendBasicBlockInContext(g->ctx, g->cur_fn, "join.errv");
             LLVMBasicBlockRef done_bb = LLVMAppendBasicBlockInContext(g->ctx, g->cur_fn, "join.done");
@@ -758,7 +758,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
         }
         LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef jfn = lg_get_rt_helper(g->mod, g->ctx, "xo_task_frame_enter",
+        LLVMValueRef jfn = lg_get_rt_helper(g->mod, g->ctx, "axon_task_frame_enter",
                                             &ptr_ty, 1, &fn_ty);
         LLVMBuildCall2(g->builder, fn_ty, jfn, &jf, 1, "");
         return;
@@ -772,7 +772,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
         LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
         if (in->type == TYPE_UNIT) {
             LLVMTypeRef fn_ty = nullptr;
-            LLVMValueRef jfn = lg_get_rt_helper(g->mod, g->ctx, "xo_task_frame_exit_discard",
+            LLVMValueRef jfn = lg_get_rt_helper(g->mod, g->ctx, "axon_task_frame_exit_discard",
                                                 &ptr_ty, 1, &fn_ty);
             LLVMBuildCall2(g->builder, fn_ty, jfn, &jf, 1, "");
             return;
@@ -806,7 +806,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
 
         LLVMTypeRef fparams[4] = {ptr_ty, ptr_ty, i64_ty, ptr_ty};
         LLVMTypeRef ffn_ty = nullptr;
-        LLVMValueRef ffn = lg_get_rt_fn(g->mod, g->ctx, "xo_task_frame_exit", i8_ty,
+        LLVMValueRef ffn = lg_get_rt_fn(g->mod, g->ctx, "axon_task_frame_exit", i8_ty,
                                         fparams, 4, &ffn_ty);
         LLVMValueRef fargs[4] = {jf, buf_ptr, LLVMConstInt(i64_ty, buf_sz, 0), hash_slot};
         LLVMValueRef failed = LLVMBuildCall2(g->builder, ffn_ty, ffn, fargs, 4, "jffail");
@@ -919,14 +919,14 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
             LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
             LLVMTypeRef init_ty = nullptr;
             LLVMValueRef init_fn =
-                lg_get_rt_helper(g->mod, g->ctx, "xo_strbuf_init", &ptr_ty, 1, &init_ty);
+                lg_get_rt_helper(g->mod, g->ctx, "axon_strbuf_init", &ptr_ty, 1, &init_ty);
             LLVMBuildCall2(g->builder, init_ty, init_fn, &g->strbuf_alloca, 1, "");
             lg_emit_fmt_value(g->arena, g->ctx, g->mod, g->builder, g->strbuf_alloca,
                               g->ir->types, g->shape_descs, g->nshape_descs,
                               in->aux_type, g->vals[in->unop.operand], false,
                               TYPE_NONE, &g->error, &g->oom);
             LLVMTypeRef ep_ty = nullptr;
-            LLVMValueRef ep_fn = lg_get_rt_helper(g->mod, g->ctx, "xo_strbuf_eprint_destroy",
+            LLVMValueRef ep_fn = lg_get_rt_helper(g->mod, g->ctx, "axon_strbuf_eprint_destroy",
                                                   &ptr_ty, 1, &ep_ty);
             LLVMBuildCall2(g->builder, ep_ty, ep_fn, &g->strbuf_alloca, 1, "");
             return;
@@ -938,7 +938,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
     case IR_SLEEP_MS: {
         LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef sfn = lg_get_rt_helper(g->mod, g->ctx, "xo_sleep_ms", &i64_ty, 1, &fn_ty);
+        LLVMValueRef sfn = lg_get_rt_helper(g->mod, g->ctx, "axon_sleep_ms", &i64_ty, 1, &fn_ty);
         LLVMValueRef arg = g->vals[in->unop.operand];
         LLVMBuildCall2(g->builder, fn_ty, sfn, &arg, 1, "");
         return;
@@ -946,7 +946,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
     case IR_NOW_MS: {
         LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef nfn = lg_get_rt_fn(g->mod, g->ctx, "xo_now_ms", i64_ty, nullptr, 0, &fn_ty);
+        LLVMValueRef nfn = lg_get_rt_fn(g->mod, g->ctx, "axon_now_ms", i64_ty, nullptr, 0, &fn_ty);
         out = LLVMBuildCall2(g->builder, fn_ty, nfn, nullptr, 0, "nowms");
         break;
     }
@@ -965,7 +965,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
         LLVMTypeRef params[2] = {LLVMPointerTypeInContext(g->ctx, 0),
                                  LLVMInt64TypeInContext(g->ctx)};
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef ffn = lg_get_rt_helper(g->mod, g->ctx, "xo_rt_contract_fail", params, 2,
+        LLVMValueRef ffn = lg_get_rt_helper(g->mod, g->ctx, "axon_rt_contract_fail", params, 2,
                                             &fn_ty);
         LLVMValueRef args[2] = {LLVMBuildExtractValue(g->builder, msg, 0, "cmsg"),
                                 LLVMBuildExtractValue(g->builder, msg, 1, "clen")};
@@ -986,7 +986,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
         }
         LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef rfn = lg_get_rt_helper(g->mod, g->ctx, "xo_region_init", &ptr_ty, 1, &fn_ty);
+        LLVMValueRef rfn = lg_get_rt_helper(g->mod, g->ctx, "axon_region_init", &ptr_ty, 1, &fn_ty);
         LLVMBuildCall2(g->builder, fn_ty, rfn, &reg, 1, "");
         return;
     }
@@ -998,7 +998,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
         }
         LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef rfn = lg_get_rt_helper(g->mod, g->ctx, "xo_region_destroy", &ptr_ty, 1, &fn_ty);
+        LLVMValueRef rfn = lg_get_rt_helper(g->mod, g->ctx, "axon_region_destroy", &ptr_ty, 1, &fn_ty);
         LLVMBuildCall2(g->builder, fn_ty, rfn, &reg, 1, "");
         return;
     }

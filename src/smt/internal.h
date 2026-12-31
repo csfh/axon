@@ -8,8 +8,8 @@
  * the callees evaluated in place are walked the same way, in other modes.
  */
 
-#ifndef XO_SMT_INTERNAL_H
-#define XO_SMT_INTERNAL_H
+#ifndef AXON_SMT_INTERNAL_H
+#define AXON_SMT_INTERNAL_H
 
 #include "base/map.h"
 #include "base/str.h"

@@ -1,11 +1,11 @@
 # Build the release binary (default)
 default: build
 
-# Compile the release binary: build/xo
+# Compile the release binary: build/axon
 build:
     make
 
-# Compile with ASan/UBSan and debug info: build/debug/xo
+# Compile with ASan/UBSan and debug info: build/debug/axon
 debug:
     make debug
 
@@ -13,12 +13,12 @@ debug:
 test:
     make test
 
-# Build and run xo, forwarding optional arguments (e.g. `just run version`)
+# Build and run Axon, forwarding optional arguments (e.g. `just run version`)
 [positional-arguments]
 run *args: build
-    ./build/xo "$@"
+    ./build/axon "$@"
 
-# Build release xo and run the cross-language benchmark suite
+# Build release Axon and run the cross-language benchmark suite
 [positional-arguments]
 bench *args: build
     python3 benchmarks/run.py "$@"

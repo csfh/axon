@@ -38,7 +38,7 @@ class Server:
     label: str
     tool: str
     version_cmd: tuple[str, ...]
-    build_cmd: Callable[[Path, Path], list[str]] | None  # of the compiler of xo, and the output
+    build_cmd: Callable[[Path, Path], list[str]] | None  # of the compiler of Axon, and the output
     run_cmd: Callable[[Path], list[str]]  # of that output, without the port
 
 
@@ -47,26 +47,26 @@ def _source(name: str) -> str:
 
 
 def _c_build_cmd(name: str) -> Callable[[Path, Path], list[str]]:
-    def _build(_xo_bin: Path, out: Path) -> list[str]:
+    def _build(_axon_bin: Path, out: Path) -> list[str]:
         return [c_compiler(), "-O3", "-march=native", "-std=c23", "-Wall", "-Wextra", "-Werror",
                 "-pthread", "-o", str(out), _source(name)]
 
     return _build
 
 
-def _rust_build_cmd(_xo_bin: Path, out: Path) -> list[str]:
+def _rust_build_cmd(_axon_bin: Path, out: Path) -> list[str]:
     return ["cargo", "build", "--release", "--locked", "--quiet",
             "--manifest-path", _source("Cargo.toml"), "--target-dir", str(out.parent / "cargo")]
 
 
 SERVERS: tuple[Server, ...] = (
     Server(
-        id="xo",
-        label="xo (http.serve)",
-        tool="xo",
+        id="axon",
+        label="axon (http.serve)",
+        tool="axon",
         version_cmd=("version",),
-        build_cmd=lambda xo_bin, out: [str(xo_bin), "build", "--no-cache", "-o", str(out),
-                                       _source("server.xo")],
+        build_cmd=lambda axon_bin, out: [str(axon_bin), "build", "--no-cache", "-o", str(out),
+                                       _source("server.axon")],
         run_cmd=lambda out: [str(out)],
     ),
     Server(
@@ -82,7 +82,7 @@ SERVERS: tuple[Server, ...] = (
         label="Go (net/http)",
         tool="go",
         version_cmd=("go", "version"),
-        build_cmd=lambda _xo_bin, out: ["go", "build", "-o", str(out), _source("server.go")],
+        build_cmd=lambda _axon_bin, out: ["go", "build", "-o", str(out), _source("server.go")],
         run_cmd=lambda out: [str(out)],
     ),
     Server(
@@ -130,14 +130,14 @@ def c_compiler() -> str:
     raise RuntimeError("the load tool needs gcc or clang")
 
 
-def is_available(server: Server, xo_bin: Path) -> bool:
-    if server.tool == "xo":
-        return xo_bin.is_file() and os.access(xo_bin, os.X_OK)
+def is_available(server: Server, axon_bin: Path) -> bool:
+    if server.tool == "axon":
+        return axon_bin.is_file() and os.access(axon_bin, os.X_OK)
     return shutil.which(c_compiler() if server.tool == "cc" else server.tool) is not None
 
 
-def version_of(server: Server, xo_bin: Path) -> str:
-    cmd = {"xo": [str(xo_bin), *server.version_cmd], "cc": [c_compiler(), "--version"]}.get(
+def version_of(server: Server, axon_bin: Path) -> str:
+    cmd = {"axon": [str(axon_bin), *server.version_cmd], "cc": [c_compiler(), "--version"]}.get(
         server.tool, list(server.version_cmd)
     )
     try:
@@ -280,27 +280,27 @@ def median_of(samples: list[Sample]) -> Sample:
     return sorted(samples, key=lambda s: s.per_second)[(len(samples) - 1) // 2]
 
 
-def compare_to(per_second: float, xo: float | None) -> str:
-    if xo is None:
+def compare_to(per_second: float, axon: float | None) -> str:
+    if axon is None:
         return "-"
-    return f"{per_second / xo:.2f}x"
+    return f"{per_second / axon:.2f}x"
 
 
 def print_table(results: dict[str, list[Sample]]) -> None:
     middle = {id: median_of(samples) for id, samples in results.items()}
-    xo = middle["xo"].per_second if "xo" in middle else None
-    print("\n| Server | Requests/s | vs xo | Half took | 99% took | Busy CPUs | Peak RSS | All rounds |")
+    axon = middle["axon"].per_second if "axon" in middle else None
+    print("\n| Server | Requests/s | vs axon | Half took | 99% took | Busy CPUs | Peak RSS | All rounds |")
     print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |")
     for id, s in sorted(middle.items(), key=lambda item: -item[1].per_second):
         rounds = ", ".join(f"{one.per_second / 1000:,.0f}k" for one in results[id])
         print(
-            f"| {SERVER_BY_ID[id].label} | {s.per_second:,.0f} | {compare_to(s.per_second, xo)} | "
+            f"| {SERVER_BY_ID[id].label} | {s.per_second:,.0f} | {compare_to(s.per_second, axon)} | "
             f"{s.half_us:,.0f} µs | {s.most_us:,.0f} µs | {s.cpus:.1f} | "
             f"{run.fmt_size(s.peak_rss_bytes)} | {rounds} |"
         )
 
 
-def select_servers(names: list[str], xo_bin: Path) -> list[Server]:
+def select_servers(names: list[str], axon_bin: Path) -> list[Server]:
     unknown = [name for name in names if name not in SERVER_BY_ID]
     if unknown:
         raise RuntimeError(
@@ -308,10 +308,10 @@ def select_servers(names: list[str], xo_bin: Path) -> list[Server]:
         )
     selected: list[Server] = []
     for server in [SERVER_BY_ID[name] for name in names] or SERVERS:
-        if is_available(server, xo_bin):
+        if is_available(server, axon_bin):
             selected.append(server)
-        elif names or server.tool == "xo":
-            hint = f" at {xo_bin} (run `make` first)" if server.tool == "xo" else ""
+        elif names or server.tool == "axon":
+            hint = f" at {axon_bin} (run `make` first)" if server.tool == "axon" else ""
             raise RuntimeError(f"'{server.tool}' for '{server.id}' not found{hint}")
         else:
             print(f"warning: skipping '{server.id}', as there is no '{server.tool}'", file=sys.stderr)
@@ -319,21 +319,21 @@ def select_servers(names: list[str], xo_bin: Path) -> list[Server]:
 
 
 def run_all(args: argparse.Namespace) -> None:
-    xo_bin = args.xo.resolve()
-    servers = select_servers(run.parse_csv_arg(args.server), xo_bin)
+    axon_bin = args.axon.resolve()
+    servers = select_servers(run.parse_csv_arg(args.server), axon_bin)
     cores = cores_of(os.sched_getaffinity(0))
     server_cpus, load_cpus = split_cores(cores, args.server_cores)
     out_dir = args.build_dir.resolve() / "http"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # xo builds for the processor at hand, so C and Rust may do that, too.
-    env = {**run.run_env(out_dir / ".xo-cache"), "RUSTFLAGS": "-C target-cpu=native"}
+    # Axon builds for the processor at hand, so C and Rust may do that, too.
+    env = {**run.run_env(out_dir / ".axon-cache"), "RUSTFLAGS": "-C target-cpu=native"}
     load = out_dir / "load"
-    build(_c_build_cmd("load.c")(xo_bin, load), env)
+    build(_c_build_cmd("load.c")(axon_bin, load), env)
     outs = {server.id: out_dir / f"server_{server.id}" for server in servers}
     for server in servers:
         if server.build_cmd is not None:
-            build(server.build_cmd(xo_bin, outs[server.id]), env)
+            build(server.build_cmd(axon_bin, outs[server.id]), env)
         with running(server, outs[server.id], server_cpus) as (_, port):
             check_answers(server, port)
         if args.check_only:
@@ -341,7 +341,7 @@ def run_all(args: argparse.Namespace) -> None:
     if args.check_only:
         return
 
-    versions = {server.id: version_of(server, xo_bin) for server in servers}
+    versions = {server.id: version_of(server, axon_bin) for server in servers}
     print("## HTTP servers")
     print(f"- CPU: `{run.get_cpu_model()}`, {len(server_cpus)} threads for the server, "
           f"{len(load_cpus)} for the load tool")
@@ -391,7 +391,7 @@ def main(argv: list[str]) -> int:
         default=None,
         help="Processor cores for the server (default: a quarter). The load tool has the others.",
     )
-    parser.add_argument("--xo", type=Path, default=run.DEFAULT_XO_BIN, help="Path to the xo compiler")
+    parser.add_argument("--axon", type=Path, default=run.DEFAULT_AXON_BIN, help="Path to the axon compiler")
     parser.add_argument(
         "--build-dir", type=Path, default=run.DEFAULT_BUILD_DIR, help="Directory for what is built"
     )

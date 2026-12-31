@@ -15,7 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef XO_TEST
+#ifdef AXON_TEST
 /* Test-only, like arena_test_fail_after(): lets `count` token-buffer growths
  * succeed, fails the next one, then turns itself off. Negative disables it. */
 static int growth_fail_countdown = -1;
@@ -84,11 +84,11 @@ void lx_emit(lexer_t *lx, token_kind_t kind, size_t start) {
 
 const char *token_kind_name(token_kind_t kind) {
     switch (kind) {
-#define XO_TOKEN_NAME(kind, name) \
+#define AXON_TOKEN_NAME(kind, name) \
     case TOK_##kind:              \
         return name;
-        XO_TOKEN_KINDS(XO_TOKEN_NAME)
-#undef XO_TOKEN_NAME
+        AXON_TOKEN_KINDS(AXON_TOKEN_NAME)
+#undef AXON_TOKEN_NAME
     case TOK_KIND_COUNT:
         break;
     }
@@ -97,11 +97,11 @@ const char *token_kind_name(token_kind_t kind) {
 
 static token_kind_t string_prefix_kind(unsigned char c) {
     switch (c) {
-#define XO_PREFIX_CASE(ch, kind, scope) \
+#define AXON_PREFIX_CASE(ch, kind, scope) \
     case (unsigned char)(ch):           \
         return TOK_##kind;
-        XO_STRING_PREFIXES(XO_PREFIX_CASE)
-#undef XO_PREFIX_CASE
+        AXON_STRING_PREFIXES(AXON_PREFIX_CASE)
+#undef AXON_PREFIX_CASE
     default:
         return TOK_EOF;
     }

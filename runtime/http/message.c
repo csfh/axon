@@ -82,7 +82,7 @@ bool http_is_value(http_text_t value) {
     return true;
 }
 
-const char *http_read_headers(http_text_t text, xo_strbuf_t *sb) {
+const char *http_read_headers(http_text_t text, axon_strbuf_t *sb) {
     static const char NO_HEADER[] = "a line among its headers is no header";
     size_t at = 0;
     size_t start = sb->len;
@@ -106,9 +106,9 @@ const char *http_read_headers(http_text_t text, xo_strbuf_t *sb) {
             /* One blank between both parts, if there are both. */
             sb->len--;
             bool empty = sb->data[sb->len - 1] == ' ';
-            xo_strbuf_str(sb, empty || more.len == 0 ? "" : " ");
-            xo_strbuf_bytes(sb, more.ptr, (int64_t)more.len);
-            xo_strbuf_str(sb, "\n");
+            axon_strbuf_str(sb, empty || more.len == 0 ? "" : " ");
+            axon_strbuf_bytes(sb, more.ptr, (int64_t)more.len);
+            axon_strbuf_str(sb, "\n");
             continue;
         }
         const char *colon = memchr(line.ptr, ':', line.len);
@@ -120,10 +120,10 @@ const char *http_read_headers(http_text_t text, xo_strbuf_t *sb) {
         if (!http_is_value(value)) {
             return NO_HEADER;
         }
-        xo_strbuf_bytes(sb, line.ptr, (int64_t)name_len);
-        xo_strbuf_str(sb, ": ");
-        xo_strbuf_bytes(sb, value.ptr, (int64_t)value.len);
-        xo_strbuf_str(sb, "\n");
+        axon_strbuf_bytes(sb, line.ptr, (int64_t)name_len);
+        axon_strbuf_str(sb, ": ");
+        axon_strbuf_bytes(sb, value.ptr, (int64_t)value.len);
+        axon_strbuf_str(sb, "\n");
     }
     return nullptr;
 }

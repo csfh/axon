@@ -8,21 +8,21 @@
  *
  * C ABI. Arguments are passed in order: `str` as `(const char *ptr, int64_t
  * len)`, `i64` as `int64_t`, `duration` as `int64_t` nanoseconds, `[i64]` as
- * `const xo_list_t *`, and a pointer of a C library as `const void *`. The result
+ * `const axon_list_t *`, and a pointer of a C library as `const void *`. The result
  * shape decides the rest:
  *
  *   RTCALL_UNIT      void f(args...)
  *   RTCALL_I64       int64_t f(args...)
- *   RTCALL_LIST      xo_list_t *f(args..., drop_fn)
- *   RTCALL_INTS      xo_list_t *f(args..., drop_fn)
- *   RTCALL_RES_STR   uint8_t f(args..., xo_str_t *out)
- *   RTCALL_RES_UNIT  uint8_t f(args..., xo_str_t *out)
- *   RTCALL_RES_LIST  uint8_t f(args..., drop_fn, xo_list_t **out, xo_str_t *err)
- *   RTCALL_RES_INTS  uint8_t f(args..., drop_fn, xo_list_t **out, xo_str_t *err)
- *   RTCALL_OPT_STR   uint8_t f(args..., xo_str_t *out)
- *   RTCALL_BYTES     void f(args..., xo_str_t *out)
- *   RTCALL_TEXT      void f(args..., xo_str_t *out)
- *   RTCALL_TEXTS     xo_list_t *f(args..., drop_fn)
+ *   RTCALL_LIST      axon_list_t *f(args..., drop_fn)
+ *   RTCALL_INTS      axon_list_t *f(args..., drop_fn)
+ *   RTCALL_RES_STR   uint8_t f(args..., axon_str_t *out)
+ *   RTCALL_RES_UNIT  uint8_t f(args..., axon_str_t *out)
+ *   RTCALL_RES_LIST  uint8_t f(args..., drop_fn, axon_list_t **out, axon_str_t *err)
+ *   RTCALL_RES_INTS  uint8_t f(args..., drop_fn, axon_list_t **out, axon_str_t *err)
+ *   RTCALL_OPT_STR   uint8_t f(args..., axon_str_t *out)
+ *   RTCALL_BYTES     void f(args..., axon_str_t *out)
+ *   RTCALL_TEXT      void f(args..., axon_str_t *out)
+ *   RTCALL_TEXTS     axon_list_t *f(args..., drop_fn)
  *
  * The `RES` forms return 1 with the `ok` value (an empty string for unit) or 0
  * with an `str` error, and the `OPT` form returns 0 for `none`.
@@ -33,8 +33,8 @@
  * caller, or have a null owner when static.
  */
 
-#ifndef XO_TYPES_RTCALL_H
-#define XO_TYPES_RTCALL_H
+#ifndef AXON_TYPES_RTCALL_H
+#define AXON_TYPES_RTCALL_H
 
 #include <stdint.h>
 
@@ -93,10 +93,10 @@ bool rtcall_shares_files(const rtcall_t *call);
 /* Whether it gives the same for the same arguments, and does nothing else: contracts may call it. */
 bool rtcall_is_pure(const rtcall_t *call);
 
-/* The xo type of argument `i`, or TYPE_NONE when out of memory. */
+/* The Axon type of argument `i`, or TYPE_NONE when out of memory. */
 type_id_t rtcall_arg_type(type_table_t *types, const rtcall_t *call, uint32_t i);
 
-/* The xo type a call returns, or TYPE_NONE when out of memory. */
+/* The Axon type a call returns, or TYPE_NONE when out of memory. */
 type_id_t rtcall_type(type_table_t *types, const rtcall_t *call);
 
 /* Whether `type` is the one rtcall_type() gives, without interning anything. */

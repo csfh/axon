@@ -56,12 +56,12 @@ static inline bool copy_short(char *to, const uint8_t *at, const uint8_t *end) {
     return true;
 }
 
-void xo_strbuf_json_str(xo_strbuf_t *sb, const char *ptr, int64_t len) {
+void axon_strbuf_json_str(axon_strbuf_t *sb, const char *ptr, int64_t len) {
     /* Room for an escape, for a block that is copied as a whole, and for the last quote. */
     static constexpr size_t MORE = 32;
     const uint8_t *at = (const uint8_t *)ptr;
     const uint8_t *end = at + len;
-    char *to = xo_strbuf_room(sb, (size_t)len + MORE);
+    char *to = axon_strbuf_room(sb, (size_t)len + MORE);
     *to++ = '"';
     while (at < end) {
 #if defined(__SSE2__)
@@ -96,20 +96,20 @@ void xo_strbuf_json_str(xo_strbuf_t *sb, const char *ptr, int64_t len) {
         to += put_escape(to, *at++);
         /* It is longer than what it stands for. */
         sb->len = (size_t)(to - sb->data);
-        to = xo_strbuf_room(sb, (size_t)(end - at) + MORE);
+        to = axon_strbuf_room(sb, (size_t)(end - at) + MORE);
     }
     *to++ = '"';
     sb->len = (size_t)(to - sb->data);
 }
 
-void xo_strbuf_json_bool(xo_strbuf_t *sb, uint8_t val) {
-    xo_strbuf_str(sb, (val & 1u) != 0 ? "true" : "false");
+void axon_strbuf_json_bool(axon_strbuf_t *sb, uint8_t val) {
+    axon_strbuf_str(sb, (val & 1u) != 0 ? "true" : "false");
 }
 
-void xo_strbuf_json_duration(xo_strbuf_t *sb, int64_t ns) {
-    xo_strbuf_bytes(sb, "\"", 1);
-    xo_strbuf_duration(sb, ns);
-    xo_strbuf_bytes(sb, "\"", 1);
+void axon_strbuf_json_duration(axon_strbuf_t *sb, int64_t ns) {
+    axon_strbuf_bytes(sb, "\"", 1);
+    axon_strbuf_duration(sb, ns);
+    axon_strbuf_bytes(sb, "\"", 1);
 }
 
 /*
@@ -121,11 +121,11 @@ static int shortest(double val, bool is_f32, char digits[24]) {
     int power = 0;
     if (val < 0x1p53 && val == (double)(uint64_t)val) {
         found = (uint64_t)val;
-        power = (int)xo_num_digits(found) - 1;
+        power = (int)axon_num_digits(found) - 1;
     } else {
-        xo_num_shortest(val, is_f32, &found, &power);
+        axon_num_shortest(val, is_f32, &found, &power);
     }
-    size_t n = xo_num_ui64(digits, found);
+    size_t n = axon_num_ui64(digits, found);
     while (digits[n - 1] == '0') {
         n--;
     }
@@ -134,13 +134,13 @@ static int shortest(double val, bool is_f32, char digits[24]) {
 }
 
 /* Writes a number as JavaScript does. */
-static void write_float(xo_strbuf_t *sb, double val, bool is_f32) {
+static void write_float(axon_strbuf_t *sb, double val, bool is_f32) {
     if (!isfinite(val)) {
-        xo_strbuf_str(sb, "null");
+        axon_strbuf_str(sb, "null");
         return;
     }
     static constexpr size_t ROOM = 48;
-    char *start = xo_strbuf_room(sb, ROOM);
+    char *start = axon_strbuf_room(sb, ROOM);
     char *to = start;
     if (signbit(val)) {
         *to++ = '-';
@@ -163,7 +163,7 @@ static void write_float(xo_strbuf_t *sb, double val, bool is_f32) {
         }
         *to++ = 'e';
         *to++ = point > 0 ? '+' : '-';
-        to += xo_num_ui64(to, (uint64_t)(point > 0 ? point - 1 : 1 - point));
+        to += axon_num_ui64(to, (uint64_t)(point > 0 ? point - 1 : 1 - point));
     } else if (point <= 0) {
         memcpy(to, "0.000000", 8);
         to += 2 - point;
@@ -182,11 +182,11 @@ static void write_float(xo_strbuf_t *sb, double val, bool is_f32) {
     sb->len += (size_t)(to - start);
 }
 
-void xo_strbuf_json_f32(xo_strbuf_t *sb, float val) {
+void axon_strbuf_json_f32(axon_strbuf_t *sb, float val) {
     write_float(sb, (double)val, true);
 }
 
-void xo_strbuf_json_f64(xo_strbuf_t *sb, double val) {
+void axon_strbuf_json_f64(axon_strbuf_t *sb, double val) {
     write_float(sb, val, false);
 }
 
@@ -194,8 +194,8 @@ void xo_strbuf_json_f64(xo_strbuf_t *sb, double val) {
  * as they were. The lists and objects that are open are kept in a buffer and not on the
  * stack, so that they can be nested however deeply. `problem` is the length of what went
  * wrong if get() did not find a value, which makes it null. */
-void xo_strbuf_json_value(xo_strbuf_t *sb, const char *text, int64_t len, const xo_list_t *tape,
-                          int64_t at, int64_t problem) {
+void axon_strbuf_json_value(axon_strbuf_t *sb, const char *text, int64_t len,
+                            const axon_list_t *tape, int64_t at, int64_t problem) {
     typedef struct {
         size_t end;    /* on the tape */
         uint32_t left; /* elements or fields */
@@ -203,13 +203,13 @@ void xo_strbuf_json_value(xo_strbuf_t *sb, const char *text, int64_t len, const 
         bool first;
     } open_t;
     if (problem > 0) {
-        xo_strbuf_str(sb, "null");
+        axon_strbuf_str(sb, "null");
         return;
     }
     const int64_t *words = tape->data;
     size_t k = (size_t)at;
-    xo_strbuf_t opened;
-    xo_strbuf_init(&opened);
+    axon_strbuf_t opened;
+    axon_strbuf_init(&opened);
     for (;;) {
         int64_t word = words[k];
         json_kind_t kind = json_kind(word);
@@ -218,35 +218,35 @@ void xo_strbuf_json_value(xo_strbuf_t *sb, const char *text, int64_t len, const 
                            .left = (uint32_t)((uint64_t)words[k + 1] >> 32),
                            .object = kind == JSON_OBJECT,
                            .first = true};
-            xo_strbuf_bytes(sb, list.object ? "{" : "[", 1);
-            xo_strbuf_bytes(&opened, (const char *)&list, sizeof list);
+            axon_strbuf_bytes(sb, list.object ? "{" : "[", 1);
+            axon_strbuf_bytes(&opened, (const char *)&list, sizeof list);
             k += 2;
         } else {
             if (kind == JSON_INT) {
-                xo_strbuf_i64(sb, word >> JSON_SHIFT);
+                axon_strbuf_i64(sb, word >> JSON_SHIFT);
             } else if (kind == JSON_BOOL) {
-                xo_strbuf_json_bool(sb, (uint8_t)(word >> JSON_SHIFT));
+                axon_strbuf_json_bool(sb, (uint8_t)(word >> JSON_SHIFT));
             } else if (kind == JSON_NULL) {
-                xo_strbuf_str(sb, "null");
+                axon_strbuf_str(sb, "null");
             } else {
                 size_t quote = kind != JSON_NUMBER;
                 size_t start = json_start(word) - quote;
                 size_t end = json_end(text, (size_t)len, word) + quote;
-                xo_strbuf_bytes(sb, text + start, (int64_t)(end - start));
+                axon_strbuf_bytes(sb, text + start, (int64_t)(end - start));
             }
             k++;
         }
         open_t *in = nullptr;
         for (;;) {
             if (opened.len == 0) {
-                xo_strbuf_destroy(&opened);
+                axon_strbuf_destroy(&opened);
                 return;
             }
             in = (open_t *)(opened.data + opened.len) - 1;
             if (in->left > 0) {
                 break;
             }
-            xo_strbuf_bytes(sb, in->object ? "}" : "]", 1);
+            axon_strbuf_bytes(sb, in->object ? "}" : "]", 1);
             k = in->end;
             opened.len -= sizeof *in;
         }
@@ -259,31 +259,31 @@ void xo_strbuf_json_value(xo_strbuf_t *sb, const char *text, int64_t len, const 
             }
             size_t start = json_start(words[k]) - 1;
             size_t n = json_end(text, (size_t)len, words[k]) + 1 - start;
-            char *to = xo_strbuf_room(sb, n + 2);
+            char *to = axon_strbuf_room(sb, n + 2);
             to[0] = ',';
             memcpy(to + comma, text + start, n);
             to[comma + n] = ':';
             sb->len += comma + n + 1;
             k++;
         } else {
-            xo_strbuf_bytes(sb, ",", (int64_t)comma);
+            axon_strbuf_bytes(sb, ",", (int64_t)comma);
         }
     }
 }
 
 /* A new line and two blanks for each list or object that is open. */
-static void new_line(xo_strbuf_t *sb, size_t depth) {
-    char *to = xo_strbuf_room(sb, 1 + depth * 2);
+static void new_line(axon_strbuf_t *sb, size_t depth) {
+    char *to = axon_strbuf_room(sb, 1 + depth * 2);
     to[0] = '\n';
     memset(to + 1, ' ', depth * 2);
     sb->len += 1 + depth * 2;
 }
 
 /* `text`, JSON without blanks, with each element and field on a line of its own. */
-uint8_t xo_json_indent(const char *text, int64_t len, xo_str_t *out) {
-    xo_strbuf_t sb;
-    xo_strbuf_init(&sb);
-    (void)xo_strbuf_room(&sb, (size_t)len + (size_t)len / 2);
+uint8_t axon_json_indent(const char *text, int64_t len, axon_str_t *out) {
+    axon_strbuf_t sb;
+    axon_strbuf_init(&sb);
+    (void)axon_strbuf_room(&sb, (size_t)len + (size_t)len / 2);
     size_t depth = 0;
     for (const char *at = text, *end = text + len; at < end;) {
         /* Up to the next mark, and with it. Those in strings are none. */
@@ -310,20 +310,20 @@ uint8_t xo_json_indent(const char *text, int64_t len, xo_str_t *out) {
             c = 0;
         }
         if (c == ']' || c == '}') {
-            xo_strbuf_bytes(&sb, from, at - 1 - from);
+            axon_strbuf_bytes(&sb, from, at - 1 - from);
             new_line(&sb, --depth);
             from = at - 1;
         }
-        xo_strbuf_bytes(&sb, from, at - from);
+        axon_strbuf_bytes(&sb, from, at - from);
         if (c == ':') {
-            xo_strbuf_bytes(&sb, " ", 1);
+            axon_strbuf_bytes(&sb, " ", 1);
         } else if (opens || c == ',') {
             depth += opens;
             new_line(&sb, depth);
         }
     }
     int64_t n = 0;
-    char *own = xo_strbuf_finish_rc(&sb, &n);
-    *out = (xo_str_t){.ptr = own, .len = n, .owner = own};
+    char *own = axon_strbuf_finish_rc(&sb, &n);
+    *out = (axon_str_t){.ptr = own, .len = n, .owner = own};
     return 1;
 }

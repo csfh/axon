@@ -74,7 +74,7 @@ static bool host_info(arena_t *arena, ir_hash_salt_t *out) {
 
 bool llvmgen_hash_salt(arena_t *arena, ir_hash_salt_t *out) {
     *out = (ir_hash_salt_t){
-        .xo_version = XO_VERSION,
+        .axon_version = AXON_VERSION,
         .llvm_version = LLVM_VERSION_STRING,
         .opt_pipeline = "default<O2>",
         .ptr_bits = (uint32_t)(sizeof(void *) * 8u),

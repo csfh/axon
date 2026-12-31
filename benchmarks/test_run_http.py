@@ -43,16 +43,16 @@ class HttpBenchmarkTests(unittest.TestCase):
     def test_table_has_the_fastest_first(self) -> None:
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            run_http.print_table({"go": [sample(1000)], "xo": [sample(2000), sample(4000)]})
+            run_http.print_table({"go": [sample(1000)], "axon": [sample(2000), sample(4000)]})
         rows = out.getvalue().strip().splitlines()[2:]
         self.assertEqual(
             rows[0],
-            "| xo (http.serve) | 2,000 | 1.00x | 10 µs | 20 µs | 1.5 | 4.00 MiB | 2k, 4k |",
+            "| axon (http.serve) | 2,000 | 1.00x | 10 µs | 20 µs | 1.5 | 4.00 MiB | 2k, 4k |",
         )
         self.assertTrue(rows[1].startswith("| Go (net/http) | 1,000 | 0.50x |"))
 
     def test_sources_exist(self) -> None:
-        for name in ("server.xo", "server.rs", "Cargo.toml", "Cargo.lock", "server.go",
+        for name in ("server.axon", "server.rs", "Cargo.toml", "Cargo.lock", "server.go",
                      "server.bun.js", "server.node.js", "server.c", "load.c"):
             self.assertTrue((run_http.HTTP_ROOT / name).is_file(), name)
 

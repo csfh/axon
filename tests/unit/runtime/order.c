@@ -1,8 +1,8 @@
 /*
- * tests/unit/runtime/order.c - Unit tests for runtime/xo_order.c.
+ * tests/unit/runtime/order.c - Unit tests for runtime/axon_order.c.
  *
  * Lists of many lengths and kinds of text are put in order, and the result has to be that of a
- * plain stable sort by xo_str_cmp().
+ * plain stable sort by axon_str_cmp().
  */
 
 #include <stdint.h>
@@ -10,7 +10,7 @@
 #include <string.h>
 
 #include "test.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 
 static uint64_t state = 1;
 
@@ -59,13 +59,13 @@ static size_t fill(char *to, kind_t kind) {
     }
 }
 
-static const xo_str_t *sorted_texts;
+static const axon_str_t *sorted_texts;
 
 static int compare(const void *a, const void *b) {
     int64_t i = *(const int64_t *)a;
     int64_t k = *(const int64_t *)b;
-    int32_t c = xo_str_cmp(sorted_texts[i].ptr, sorted_texts[i].len, sorted_texts[k].ptr,
-                           sorted_texts[k].len);
+    int32_t c = axon_str_cmp(sorted_texts[i].ptr, sorted_texts[i].len, sorted_texts[k].ptr,
+                             sorted_texts[k].len);
     return c != 0 ? c : (i > k) - (i < k);
 }
 
@@ -75,22 +75,22 @@ static void order_is_that_of_a_plain_sort(void) {
         for (size_t l = 0; l < sizeof lens / sizeof lens[0]; l++) {
             size_t n = lens[l];
             char *bytes = malloc(n * 50 + 1);
-            xo_str_t *texts = malloc((n + 1) * sizeof *texts);
+            axon_str_t *texts = malloc((n + 1) * sizeof *texts);
             int64_t *want = malloc((n + 1) * sizeof *want);
             CHECK(bytes != nullptr && texts != nullptr && want != nullptr);
             for (size_t i = 0; i < n; i++) {
                 char *at = bytes + i * 50;
-                texts[i] = (xo_str_t){.ptr = at, .len = (int64_t)fill(at, kind)};
+                texts[i] = (axon_str_t){.ptr = at, .len = (int64_t)fill(at, kind)};
                 want[i] = (int64_t)i;
             }
             sorted_texts = texts;
             qsort(want, n, sizeof *want, compare);
-            xo_list_t from = {.data = texts, .len = (int64_t)n, .cap = (int64_t)n};
-            xo_list_t *to = xo_list_new_rc(0, sizeof(int64_t), alignof(int64_t), nullptr);
-            xo_text_order(to, &from);
+            axon_list_t from = {.data = texts, .len = (int64_t)n, .cap = (int64_t)n};
+            axon_list_t *to = axon_list_new_rc(0, sizeof(int64_t), alignof(int64_t), nullptr);
+            axon_text_order(to, &from);
             CHECK(to->len == (int64_t)n);
             CHECK(n == 0 || memcmp(to->data, want, n * sizeof *want) == 0);
-            xo_rc_release(to);
+            axon_rc_release(to);
             free(bytes);
             free(texts);
             free(want);
@@ -103,14 +103,14 @@ static void equal_starts_do_not_need_a_deep_stack(void) {
     char *bytes = malloc(LEN);
     CHECK(bytes != nullptr);
     memset(bytes, 'a', LEN);
-    xo_str_t texts[3] = {
+    axon_str_t texts[3] = {
         {.ptr = bytes, .len = LEN}, {.ptr = bytes, .len = LEN - 1}, {.ptr = bytes, .len = LEN}};
-    xo_list_t from = {.data = texts, .len = 3, .cap = 3};
-    xo_list_t *to = xo_list_new_rc(0, sizeof(int64_t), alignof(int64_t), nullptr);
-    xo_text_order(to, &from);
+    axon_list_t from = {.data = texts, .len = 3, .cap = 3};
+    axon_list_t *to = axon_list_new_rc(0, sizeof(int64_t), alignof(int64_t), nullptr);
+    axon_text_order(to, &from);
     const int64_t *order = to->data;
     CHECK(order[0] == 1 && order[1] == 0 && order[2] == 2);
-    xo_rc_release(to);
+    axon_rc_release(to);
     free(bytes);
 }
 

@@ -1,5 +1,5 @@
 /*
- * ir/lower/expr.c - Expression lowering from checked AST to xo IR.
+ * ir/lower/expr.c - Expression lowering from checked AST to Axon IR.
  */
 
 #include "ir/lower/internal.h"

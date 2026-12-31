@@ -3,8 +3,8 @@
  * decoding plus type diagnostic reporting.
  */
 
-#ifndef XO_TYPES_TYPES_LITERAL_H
-#define XO_TYPES_TYPES_LITERAL_H
+#ifndef AXON_TYPES_TYPES_LITERAL_H
+#define AXON_TYPES_TYPES_LITERAL_H
 
 #include "types/types/core.h"
 

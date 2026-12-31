@@ -1,18 +1,18 @@
-tests/golden/check/std_json_errors.xo:27:26: error: cannot call method 'get' on value of type result(value([i64]), str)
-std/json.xo:43:24: error: 'runtime.json_parse' expects str, got bytes
-tests/golden/check/std_json_errors.xo:26:10: note: in parse(bytes), called here
-std/json.xo:45:22: error: field 'text' of shape 'value' expects str, found bytes
-tests/golden/check/std_json_errors.xo:26:10: note: in parse(bytes), called here
-std/json.xo:57:23: error: cannot write a function as JSON
-tests/golden/check/std_json_errors.xo:15:10: note: in write(fn#30), called here
-std/json.xo:57:23: error: cannot write this as JSON, because it holds a map: its keys have to be str
-tests/golden/check/std_json_errors.xo:16:10: note: in write([map(i64, str)]), called here
-std/json.xo:57:23: error: cannot write this as JSON, because it holds bytes: JSON is text
-tests/golden/check/std_json_errors.xo:17:10: note: in write((i64, bytes)), called here
-std/json.xo:57:23: error: cannot write a result as JSON: take the value out first
-tests/golden/check/std_json_errors.xo:18:10: note: in write(result(value([i64]), str)), called here
-std/json.xo:57:23: error: cannot write this as JSON, because it holds a function
-std/json.xo:62:25: note: in write(button), called here
-tests/golden/check/std_json_errors.xo:22:10: note: in pretty(button), called here
-std/json.xo:57:23: error: cannot write a task as JSON
-tests/golden/check/std_json_errors.xo:24:10: note: in write(task(i64, never)), called here
+tests/golden/check/std_json_errors.axon:27:26: error: cannot call method 'get' on value of type result(value([i64]), str)
+std/json.axon:43:24: error: 'runtime.json_parse' expects str, got bytes
+tests/golden/check/std_json_errors.axon:26:10: note: in parse(bytes), called here
+std/json.axon:45:22: error: field 'text' of shape 'value' expects str, found bytes
+tests/golden/check/std_json_errors.axon:26:10: note: in parse(bytes), called here
+std/json.axon:57:23: error: cannot write a function as JSON
+tests/golden/check/std_json_errors.axon:15:10: note: in write(fn#30), called here
+std/json.axon:57:23: error: cannot write this as JSON, because it holds a map: its keys have to be str
+tests/golden/check/std_json_errors.axon:16:10: note: in write([map(i64, str)]), called here
+std/json.axon:57:23: error: cannot write this as JSON, because it holds bytes: JSON is text
+tests/golden/check/std_json_errors.axon:17:10: note: in write((i64, bytes)), called here
+std/json.axon:57:23: error: cannot write a result as JSON: take the value out first
+tests/golden/check/std_json_errors.axon:18:10: note: in write(result(value([i64]), str)), called here
+std/json.axon:57:23: error: cannot write this as JSON, because it holds a function
+std/json.axon:62:25: note: in write(button), called here
+tests/golden/check/std_json_errors.axon:22:10: note: in pretty(button), called here
+std/json.axon:57:23: error: cannot write a task as JSON
+tests/golden/check/std_json_errors.axon:24:10: note: in write(task(i64, never)), called here

@@ -1,5 +1,5 @@
 /*
- * smt/smt.h - Verification of xo contracts with an SMT solver.
+ * smt/smt.h - Verification of Axon contracts with an SMT solver.
  *
  * Each function instance of a lowered module (before region inference)
  * becomes one SMT-LIB2 script: its definitions and assumptions in program
@@ -22,8 +22,8 @@
  * instead of as a bug. Proofs are of partial correctness.
  */
 
-#ifndef XO_SMT_SMT_H
-#define XO_SMT_SMT_H
+#ifndef AXON_SMT_SMT_H
+#define AXON_SMT_SMT_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -35,7 +35,7 @@
 #include "ir/ir.h"
 
 /* Bumped when the meaning of a cached `ok` changes. */
-static constexpr uint32_t XO_SMT_ENCODER_VERSION = 1;
+static constexpr uint32_t AXON_SMT_ENCODER_VERSION = 1;
 
 /* How a value of the model prints in a counterexample. */
 typedef enum : uint8_t {

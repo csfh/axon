@@ -3,8 +3,8 @@
  * hot-swap sessions.
  */
 
-#ifndef XO_LLVMGEN_HOTSWAP_INTERNAL_H
-#define XO_LLVMGEN_HOTSWAP_INTERNAL_H
+#ifndef AXON_LLVMGEN_HOTSWAP_INTERNAL_H
+#define AXON_LLVMGEN_HOTSWAP_INTERNAL_H
 
 #include "llvmgen/hotswap.h"
 
@@ -24,14 +24,14 @@ typedef struct hs_slot_entry_t {
     char *sig_key;
     char *display_name;
     uint32_t slot_id;
-    uint8_t hash[XO_BLAKE3_OUT_LEN];
+    uint8_t hash[AXON_BLAKE3_OUT_LEN];
 } hs_slot_entry_t;
 
 typedef struct hs_loaded_hash_t {
-    uint8_t hash[XO_BLAKE3_OUT_LEN];
+    uint8_t hash[AXON_BLAKE3_OUT_LEN];
 } hs_loaded_hash_t;
 
-struct xo_hotswap_t {
+struct axon_hotswap_t {
     char *entry_path;
     bool use_cache;
 
@@ -58,11 +58,11 @@ struct xo_hotswap_t {
     size_t gen_rts_len;
     size_t gen_rts_cap;
 
-    /* Local user `.xo` files from the most recent successful load. */
+    /* Local user `.axon` files from the most recent successful load. */
     char **watch_paths;
     size_t watch_len;
 
-    /* Heap-owned status strings returned in `xo_hotswap_stats_t`. */
+    /* Heap-owned status strings returned in `axon_hotswap_stats_t`. */
     char *last_swapped;
     char *last_error;
 };
@@ -77,7 +77,7 @@ typedef struct str_builder_t {
 char *hs_dup_cstr(const char *s);
 void hs_sb_append(str_builder_t *sb, const char *s, size_t n);
 void hs_sb_cstr(str_builder_t *sb, const char *s);
-void hs_set_err(xo_hotswap_t *hs, const char *msg);
+void hs_set_err(axon_hotswap_t *hs, const char *msg);
 void hs_set_err_buf(char *buf, size_t cap, const char *msg);
 bool hs_read_file_into_arena(arena_t *arena, const char *path, str_t *out,
                              char *err_buf, size_t err_cap);
@@ -89,12 +89,12 @@ char *hs_build_fn_sig_key(const ir_module_t *ir, const ir_fn_t *fn, char **displ
  * code that is running keeps the ones it had. False when out of memory.
  */
 bool hs_number_same_keys(char **sig_keys, const bool *reachable, size_t nfns);
-bool hs_hash_is_loaded(const xo_hotswap_t *hs, const uint8_t hash[XO_BLAKE3_OUT_LEN]);
-bool hs_record_loaded_hash(xo_hotswap_t *hs, const uint8_t hash[XO_BLAKE3_OUT_LEN]);
-hs_slot_entry_t *hs_find_entry(xo_hotswap_t *hs, const char *sig_key);
-bool hs_register_slot_symbol(xo_hotswap_t *hs, uint32_t slot_id, char *err_buf, size_t err_cap);
-void hs_collect_watch_paths(xo_hotswap_t *hs, const module_graph_t *mods);
-bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
-                        xo_hotswap_stats_t *stats_out, char *err_buf, size_t err_cap);
+bool hs_hash_is_loaded(const axon_hotswap_t *hs, const uint8_t hash[AXON_BLAKE3_OUT_LEN]);
+bool hs_record_loaded_hash(axon_hotswap_t *hs, const uint8_t hash[AXON_BLAKE3_OUT_LEN]);
+hs_slot_entry_t *hs_find_entry(axon_hotswap_t *hs, const char *sig_key);
+bool hs_register_slot_symbol(axon_hotswap_t *hs, uint32_t slot_id, char *err_buf, size_t err_cap);
+void hs_collect_watch_paths(axon_hotswap_t *hs, const module_graph_t *mods);
+bool hs_load_generation(axon_hotswap_t *hs, str_t entry_src, bool is_initial,
+                        axon_hotswap_stats_t *stats_out, char *err_buf, size_t err_cap);
 
 #endif

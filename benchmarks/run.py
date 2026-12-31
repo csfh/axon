@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Benchmark harness comparing xo against C (GCC/Clang), Rust, Go, Bun, Node, and Python.
+Benchmark harness comparing axon against C (GCC/Clang), Rust, Go, Bun, Node, and Python.
 
 Builds compiled targets into build/benchmarks/, verifies byte-for-byte stdout parity
 across every implementation, and measures wall-clock execution time via hyperfine
@@ -28,7 +28,7 @@ from typing import Callable
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BENCH_ROOT = Path(__file__).resolve().parent
 DEFAULT_BUILD_DIR = REPO_ROOT / "build" / "benchmarks"
-DEFAULT_XO_BIN = REPO_ROOT / "build" / "xo"
+DEFAULT_AXON_BIN = REPO_ROOT / "build" / "axon"
 
 
 @dataclass(frozen=True)
@@ -43,35 +43,35 @@ class ImplSpec:
     run_cmd: Callable[[Path, Path, Path], list[str]]
 
 
-def _xo_build_cmd(src: Path, out: Path, xo_bin: Path) -> list[str]:
-    return [str(xo_bin), "build", "--no-cache", "-o", str(out), str(src)]
+def _axon_build_cmd(src: Path, out: Path, axon_bin: Path) -> list[str]:
+    return [str(axon_bin), "build", "--no-cache", "-o", str(out), str(src)]
 
 
-def _xo_run_cmd(src: Path, _out: Path, xo_bin: Path) -> list[str]:
-    return [str(xo_bin), "run", str(src)]
+def _axon_run_cmd(src: Path, _out: Path, axon_bin: Path) -> list[str]:
+    return [str(axon_bin), "run", str(src)]
 
 
 def _c_build_cmd(cc: str, opt: str) -> Callable[[Path, Path, Path], list[str]]:
-    def _build(src: Path, out: Path, _xo_bin: Path) -> list[str]:
+    def _build(src: Path, out: Path, _axon_bin: Path) -> list[str]:
         return [cc, opt, "-std=c23", "-Wall", "-Wextra", "-Werror", "-o", str(out), str(src)]
 
     return _build
 
 
-def _rust_build_cmd(src: Path, out: Path, _xo_bin: Path) -> list[str]:
+def _rust_build_cmd(src: Path, out: Path, _axon_bin: Path) -> list[str]:
     return ["rustc", "-O", "-o", str(out), str(src)]
 
 
-def _go_build_cmd(src: Path, out: Path, _xo_bin: Path) -> list[str]:
+def _go_build_cmd(src: Path, out: Path, _axon_bin: Path) -> list[str]:
     return ["go", "build", "-o", str(out), str(src)]
 
 
-def _bin_run_cmd(_src: Path, out: Path, _xo_bin: Path) -> list[str]:
+def _bin_run_cmd(_src: Path, out: Path, _axon_bin: Path) -> list[str]:
     return [str(out)]
 
 
 def _interp_run_cmd(*prefix: str) -> Callable[[Path, Path, Path], list[str]]:
-    def _run(src: Path, _out: Path, _xo_bin: Path) -> list[str]:
+    def _run(src: Path, _out: Path, _axon_bin: Path) -> list[str]:
         return [*prefix, str(src)]
 
     return _run
@@ -79,24 +79,24 @@ def _interp_run_cmd(*prefix: str) -> Callable[[Path, Path, Path], list[str]]:
 
 IMPLS: tuple[ImplSpec, ...] = (
     ImplSpec(
-        id="xo-aot",
-        label="xo (AOT -O2)",
-        ext=".xo",
-        tool="xo",
+        id="axon-aot",
+        label="axon (AOT -O2)",
+        ext=".axon",
+        tool="axon",
         compiled=True,
         version_cmd=("version",),
-        build_cmd=_xo_build_cmd,
+        build_cmd=_axon_build_cmd,
         run_cmd=_bin_run_cmd,
     ),
     ImplSpec(
-        id="xo-run",
-        label="xo (JIT warm)",
-        ext=".xo",
-        tool="xo",
+        id="axon-run",
+        label="axon (JIT warm)",
+        ext=".axon",
+        tool="axon",
         compiled=False,
         version_cmd=("version",),
         build_cmd=None,
-        run_cmd=_xo_run_cmd,
+        run_cmd=_axon_run_cmd,
     ),
     ImplSpec(
         id="clang-o2",
@@ -221,7 +221,7 @@ class TimingResult:
 def discover_benchmarks() -> list[str]:
     names: list[str] = []
     for entry in sorted(BENCH_ROOT.iterdir()):
-        if entry.is_dir() and (entry / f"{entry.name}.xo").is_file():
+        if entry.is_dir() and (entry / f"{entry.name}.axon").is_file():
             names.append(entry.name)
     return names
 
@@ -238,14 +238,14 @@ def parse_csv_arg(values: list[str] | None) -> list[str]:
     return out
 
 
-def tool_available(spec: ImplSpec, xo_bin: Path) -> bool:
-    if spec.tool == "xo":
-        return xo_bin.is_file() and os.access(xo_bin, os.X_OK)
+def tool_available(spec: ImplSpec, axon_bin: Path) -> bool:
+    if spec.tool == "axon":
+        return axon_bin.is_file() and os.access(axon_bin, os.X_OK)
     return shutil.which(spec.tool) is not None
 
 
-def get_tool_version(spec: ImplSpec, xo_bin: Path) -> str:
-    cmd = [str(xo_bin), *spec.version_cmd] if spec.tool == "xo" else list(spec.version_cmd)
+def get_tool_version(spec: ImplSpec, axon_bin: Path) -> str:
+    cmd = [str(axon_bin), *spec.version_cmd] if spec.tool == "axon" else list(spec.version_cmd)
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
         first = (proc.stdout or proc.stderr).strip().splitlines()
@@ -267,14 +267,14 @@ def get_cpu_model() -> str:
 
 def run_env(cache_dir: Path) -> dict[str, str]:
     env = os.environ.copy()
-    env["XO_CACHE_DIR"] = str(cache_dir)
+    env["AXON_CACHE_DIR"] = str(cache_dir)
     return env
 
 
 def build_and_verify(
     bench: str,
     specs: list[ImplSpec],
-    xo_bin: Path,
+    axon_bin: Path,
     build_dir: Path,
     cache_dir: Path,
 ) -> list[BuildArtifact]:
@@ -298,7 +298,7 @@ def build_and_verify(
 
         if spec.compiled and spec.build_cmd is not None:
             bin_path = out_dir / f"{bench}_{spec.id}"
-            cmd = spec.build_cmd(src, bin_path, xo_bin)
+            cmd = spec.build_cmd(src, bin_path, axon_bin)
             t0 = time.perf_counter_ns()
             proc = subprocess.run(cmd, capture_output=True, text=True, env=env)
             compile_s = (time.perf_counter_ns() - t0) / 1e9
@@ -309,8 +309,8 @@ def build_and_verify(
                 )
             binary_bytes = bin_path.stat().st_size
 
-        run_cmd = spec.run_cmd(src, bin_path or src, xo_bin)
-        # Execute once for parity verification (also warms the xo-run cache).
+        run_cmd = spec.run_cmd(src, bin_path or src, axon_bin)
+        # Execute once for parity verification (also warms the axon-run cache).
         proc = subprocess.run(run_cmd, capture_output=True, text=True, env=env)
         if proc.returncode != 0:
             detail = (proc.stderr or proc.stdout).strip()
@@ -494,7 +494,7 @@ def print_benchmark_table(
     rows: list[tuple[BuildArtifact, TimingResult]],
 ) -> None:
     by_id = {art.spec.id: res for art, res in rows}
-    xo_med = by_id["xo-aot"].median_s if "xo-aot" in by_id else None
+    axon_med = by_id["axon-aot"].median_s if "axon-aot" in by_id else None
     clang_med = by_id["clang-o2"].median_s if "clang-o2" in by_id else None
     sorted_rows = sorted(rows, key=lambda pair: pair[1].median_s)
 
@@ -502,7 +502,7 @@ def print_benchmark_table(
     print(f"\n### {bench}")
     print(f"Output: `{output_preview}`\n")
     print(
-        "| Implementation | Median | Mean ± σ | Min | vs xo-aot | vs clang-o2 | Peak RSS | Compile | Size |"
+        "| Implementation | Median | Mean ± σ | Min | vs axon-aot | vs clang-o2 | Peak RSS | Compile | Size |"
     )
     print(
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
@@ -514,7 +514,7 @@ def print_benchmark_table(
         size_col = fmt_size(art.binary_bytes)
         print(
             f"| {art.spec.label} | {fmt_ms(res.median_s)} | {mean_sigma} | "
-            f"{fmt_ms(res.min_s)} | {fmt_ratio(res.median_s, xo_med)} | "
+            f"{fmt_ms(res.min_s)} | {fmt_ratio(res.median_s, axon_med)} | "
             f"{fmt_ratio(res.median_s, clang_med)} | {rss_col} | {compile_col} | {size_col} |"
         )
 
@@ -526,16 +526,16 @@ def print_summary_table(
     if len(all_results) < 2:
         return
 
-    ratios_vs_xo: dict[str, list[float]] = {s.id: [] for s in specs}
+    ratios_vs_axon: dict[str, list[float]] = {s.id: [] for s in specs}
     ratios_vs_clang: dict[str, list[float]] = {s.id: [] for s in specs}
 
     for rows in all_results.values():
         by_id = {art.spec.id: res.median_s for art, res in rows}
-        xo_med = by_id.get("xo-aot")
+        axon_med = by_id.get("axon-aot")
         clang_med = by_id.get("clang-o2")
         for impl_id, med in by_id.items():
-            if xo_med is not None and xo_med > 0:
-                ratios_vs_xo[impl_id].append(med / xo_med)
+            if axon_med is not None and axon_med > 0:
+                ratios_vs_axon[impl_id].append(med / axon_med)
             if clang_med is not None and clang_med > 0:
                 ratios_vs_clang[impl_id].append(med / clang_med)
 
@@ -546,28 +546,28 @@ def print_summary_table(
 
     summary_rows: list[tuple[ImplSpec, float | None, float | None]] = []
     for spec in specs:
-        gm_xo = geomean(ratios_vs_xo[spec.id])
+        gm_axon = geomean(ratios_vs_axon[spec.id])
         gm_clang = geomean(ratios_vs_clang[spec.id])
-        if gm_xo is not None or gm_clang is not None:
-            summary_rows.append((spec, gm_xo, gm_clang))
+        if gm_axon is not None or gm_clang is not None:
+            summary_rows.append((spec, gm_axon, gm_clang))
 
     summary_rows.sort(
         key=lambda item: item[2] if item[2] is not None else (item[1] if item[1] is not None else 1e9)
     )
 
     print("\n### Summary (geometric mean across benchmarks, lower is faster)\n")
-    print("| Implementation | GeoMean vs xo-aot | GeoMean vs clang-o2 |")
+    print("| Implementation | GeoMean vs axon-aot | GeoMean vs clang-o2 |")
     print("| --- | ---: | ---: |")
-    for spec, gm_xo, gm_clang in summary_rows:
-        col_xo = f"{gm_xo:.2f}x" if gm_xo is not None else "-"
+    for spec, gm_axon, gm_clang in summary_rows:
+        col_axon = f"{gm_axon:.2f}x" if gm_axon is not None else "-"
         col_clang = f"{gm_clang:.2f}x" if gm_clang is not None else "-"
-        print(f"| {spec.label} | {col_xo} | {col_clang} |")
+        print(f"| {spec.label} | {col_axon} | {col_clang} |")
 
 
 def main(argv: list[str]) -> int:
     available_benches = discover_benchmarks()
     parser = argparse.ArgumentParser(
-        description="Build, parity-check, and benchmark xo against C, Rust, Go, JS, and Python."
+        description="Build, parity-check, and benchmark axon against C, Rust, Go, JS, and Python."
     )
     parser.add_argument(
         "--bench",
@@ -580,10 +580,10 @@ def main(argv: list[str]) -> int:
         help=f"Implementations to run (comma-separated or repeatable). Available: {', '.join(IMPL_BY_ID)}",
     )
     parser.add_argument(
-        "--xo",
+        "--axon",
         type=Path,
-        default=DEFAULT_XO_BIN,
-        help=f"Path to xo compiler binary (default: {DEFAULT_XO_BIN})",
+        default=DEFAULT_AXON_BIN,
+        help=f"Path to axon compiler binary (default: {DEFAULT_AXON_BIN})",
     )
     parser.add_argument(
         "--build-dir",
@@ -661,7 +661,7 @@ def main(argv: list[str]) -> int:
         print("error: no benchmarks discovered under benchmarks/", file=sys.stderr)
         return 1
 
-    xo_bin = args.xo.resolve()
+    axon_bin = args.axon.resolve()
     requested_impls = parse_csv_arg(args.impl)
     selected_specs: list[ImplSpec] = []
     if requested_impls:
@@ -675,8 +675,8 @@ def main(argv: list[str]) -> int:
             return 2
         for impl_id in requested_impls:
             spec = IMPL_BY_ID[impl_id]
-            if not tool_available(spec, xo_bin):
-                hint = " (run `make` first)" if spec.tool == "xo" else ""
+            if not tool_available(spec, axon_bin):
+                hint = " (run `make` first)" if spec.tool == "axon" else ""
                 print(
                     f"error: required tool '{spec.tool}' for '{impl_id}' not found{hint}",
                     file=sys.stderr,
@@ -685,12 +685,12 @@ def main(argv: list[str]) -> int:
             selected_specs.append(spec)
     else:
         for spec in IMPLS:
-            if tool_available(spec, xo_bin):
+            if tool_available(spec, axon_bin):
                 selected_specs.append(spec)
             else:
-                if spec.tool == "xo":
+                if spec.tool == "axon":
                     print(
-                        f"error: xo compiler not found at {xo_bin} (run `make` first)",
+                        f"error: axon compiler not found at {axon_bin} (run `make` first)",
                         file=sys.stderr,
                     )
                     return 2
@@ -701,15 +701,15 @@ def main(argv: list[str]) -> int:
 
     use_hyperfine = (not args.no_hyperfine) and (shutil.which("hyperfine") is not None)
     build_dir = args.build_dir.resolve()
-    cache_dir = build_dir / ".xo-cache"
+    cache_dir = build_dir / ".axon-cache"
     cache_dir.mkdir(parents=True, exist_ok=True)
     env = run_env(cache_dir)
 
-    versions = {spec.id: get_tool_version(spec, xo_bin) for spec in selected_specs}
+    versions = {spec.id: get_tool_version(spec, axon_bin) for spec in selected_specs}
     timer_name = "hyperfine (--shell=none)" if use_hyperfine else "python perf_counter_ns"
 
     if not args.check_only:
-        print("## xo Benchmark Suite")
+        print("## axon Benchmark Suite")
         print(f"- CPU: `{get_cpu_model()}`")
         print(f"- OS: `{platform.system()} {platform.release()} ({platform.machine()})`")
         print(f"- Timer: `{timer_name}` (warmup={args.warmup})")
@@ -733,7 +733,7 @@ def main(argv: list[str]) -> int:
 
     for bench in selected_benches:
         try:
-            artifacts = build_and_verify(bench, selected_specs, xo_bin, build_dir, cache_dir)
+            artifacts = build_and_verify(bench, selected_specs, axon_bin, build_dir, cache_dir)
         except RuntimeError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 1

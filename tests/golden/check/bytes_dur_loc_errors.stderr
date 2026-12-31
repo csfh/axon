@@ -1,15 +1,15 @@
-tests/golden/check/bytes_dur_loc_errors.xo:7:8: error: mismatched operand types for '+': str and bytes (no implicit conversion)
-tests/golden/check/bytes_dur_loc_errors.xo:8:8: error: mismatched operand types for '==': str and bytes (no implicit conversion)
-tests/golden/check/bytes_dur_loc_errors.xo:9:8: error: mismatched operand types for '==': str and locator (no implicit conversion)
-tests/golden/check/bytes_dur_loc_errors.xo:10:8: error: operator '+' needs numeric operands, found locator
-tests/golden/check/bytes_dur_loc_errors.xo:11:8: error: cannot index a value of type locator
-tests/golden/check/bytes_dur_loc_errors.xo:14:3: error: cannot assign to element of bytes: bytes are immutable
-tests/golden/check/bytes_dur_loc_errors.xo:16:8: error: mismatched operand types for '+': duration and i64 (no implicit conversion)
-tests/golden/check/bytes_dur_loc_errors.xo:17:8: error: mismatched operand types for '<': duration and i64 (no implicit conversion)
-tests/golden/check/bytes_dur_loc_errors.xo:19:11: error: list index must be an integer, found duration
-tests/golden/check/bytes_dur_loc_errors.xo:20:8: error: duration literal '9999999999h' is out of range
-tests/golden/check/bytes_dur_loc_errors.xo:22:8: error: the value of '#' constant 'N1' must be known at compile time (literals, '#' constants, functions, operators, and casts)
-tests/golden/check/bytes_dur_loc_errors.xo:23:8: error: the value of '#' constant 'N2' must be known at compile time (literals, '#' constants, functions, operators, and casts)
-tests/golden/check/bytes_dur_loc_errors.xo:24:8: error: the value of '#' constant 'N3' must be known at compile time (literals, '#' constants, functions, operators, and casts)
-tests/golden/check/bytes_dur_loc_errors.xo:25:8: error: the value of '#' constant 'B1' must be known at compile time (literals, '#' constants, functions, operators, and casts)
-tests/golden/check/bytes_dur_loc_errors.xo:26:8: error: the value of '#' constant 'S1' must be known at compile time (literals, '#' constants, functions, operators, and casts)
+tests/golden/check/bytes_dur_loc_errors.axon:7:8: error: mismatched operand types for '+': str and bytes (no implicit conversion)
+tests/golden/check/bytes_dur_loc_errors.axon:8:8: error: mismatched operand types for '==': str and bytes (no implicit conversion)
+tests/golden/check/bytes_dur_loc_errors.axon:9:8: error: mismatched operand types for '==': str and locator (no implicit conversion)
+tests/golden/check/bytes_dur_loc_errors.axon:10:8: error: operator '+' needs numeric operands, found locator
+tests/golden/check/bytes_dur_loc_errors.axon:11:8: error: cannot index a value of type locator
+tests/golden/check/bytes_dur_loc_errors.axon:14:3: error: cannot assign to element of bytes: bytes are immutable
+tests/golden/check/bytes_dur_loc_errors.axon:16:8: error: mismatched operand types for '+': duration and i64 (no implicit conversion)
+tests/golden/check/bytes_dur_loc_errors.axon:17:8: error: mismatched operand types for '<': duration and i64 (no implicit conversion)
+tests/golden/check/bytes_dur_loc_errors.axon:19:11: error: list index must be an integer, found duration
+tests/golden/check/bytes_dur_loc_errors.axon:20:8: error: duration literal '9999999999h' is out of range
+tests/golden/check/bytes_dur_loc_errors.axon:22:8: error: the value of '#' constant 'N1' must be known at compile time (literals, '#' constants, functions, operators, and casts)
+tests/golden/check/bytes_dur_loc_errors.axon:23:8: error: the value of '#' constant 'N2' must be known at compile time (literals, '#' constants, functions, operators, and casts)
+tests/golden/check/bytes_dur_loc_errors.axon:24:8: error: the value of '#' constant 'N3' must be known at compile time (literals, '#' constants, functions, operators, and casts)
+tests/golden/check/bytes_dur_loc_errors.axon:25:8: error: the value of '#' constant 'B1' must be known at compile time (literals, '#' constants, functions, operators, and casts)
+tests/golden/check/bytes_dur_loc_errors.axon:26:8: error: the value of '#' constant 'S1' must be known at compile time (literals, '#' constants, functions, operators, and casts)

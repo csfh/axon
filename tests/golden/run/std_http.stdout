@@ -2,12 +2,12 @@ error: example.com: a URL starts with http:// or https://
 error: ftp://example.com: a URL starts with http:// or https://
 error: NO GOOD: this is no method: it is a word such as GET
 error: A: a header cannot have line breaks in it
-200: GET /a%20b?c=d HTTP/1.1|Host: HOST|User-Agent: xo|Accept: */*|
-200: POST /post HTTP/1.1|Host: HOST|User-Agent: xo|Accept: */*|Content-Length: 9|some text
-200: PUT /put HTTP/1.1|Host: HOST|User-Agent: xo|Accept: text/csv|Content-Length: 3|x,y
-200: GET /search?q=bread%20%26%20butter&page=2 HTTP/1.1|Host: HOST|User-Agent: xo|Accept: */*|
+200: GET /a%20b?c=d HTTP/1.1|Host: HOST|User-Agent: axon|Accept: */*|
+200: POST /post HTTP/1.1|Host: HOST|User-Agent: axon|Accept: */*|Content-Length: 9|some text
+200: PUT /put HTTP/1.1|Host: HOST|User-Agent: axon|Accept: text/csv|Content-Length: 3|x,y
+200: GET /search?q=bread%20%26%20butter&page=2 HTTP/1.1|Host: HOST|User-Agent: axon|Accept: */*|
 200: {"name":"Ann","tags":["a","b"]}
-404: GET /missing HTTP/1.1|Host: HOST|User-Agent: xo|Accept: */*|
+404: GET /missing HTTP/1.1|Host: HOST|User-Agent: axon|Accept: */*|
 [some("a, b"), some(""), none]
 ok("Ann")
 "X-Tag: a\nx-tag: b\nEmpty: \nContent-Length: 31\n"

@@ -1,1 +1,1 @@
-tests/golden/parse/unclosed_list.xo:2:1: error: expected ']'
+tests/golden/parse/unclosed_list.axon:2:1: error: expected ']'

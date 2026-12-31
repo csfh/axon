@@ -11,13 +11,13 @@
 #include "fake_solver.h"
 #include "test.h"
 
-static char dir[] = "/tmp/xo_unit_verify_XXXXXX";
+static char dir[] = "/tmp/axon_unit_verify_XXXXXX";
 static char source[128];
 static char solver[128];
 static char output[128];
 static char text[64 * 1024];
 
-/* Runs `xo verify args...` with what it prints, both streams, in `text`. */
+/* Runs `axon verify args...` with what it prints, both streams, in `text`. */
 static int verify(int argc, char **argv) {
     fflush(stdout);
     fflush(stderr);
@@ -28,7 +28,7 @@ static int verify(int argc, char **argv) {
         dup2(fileno(fp), STDOUT_FILENO) < 0 || dup2(fileno(fp), STDERR_FILENO) < 0) {
         return -1;
     }
-    int status = xo_cli_cmd_verify(argc, argv);
+    int status = axon_cli_cmd_verify(argc, argv);
     fflush(stdout);
     fflush(stderr);
     (void)dup2(saved, STDOUT_FILENO);
@@ -54,13 +54,13 @@ static bool write_source(const char *body) {
 static void test_arguments(void) {
     char *none[] = {nullptr};
     CHECK(verify(0, none) == 2);
-    char *two[] = {"a.xo", "b.xo"};
+    char *two[] = {"a.axon", "b.axon"};
     CHECK(verify(2, two) == 2);
     char *bad_timeout[] = {"--timeout", "0", source};
     CHECK(verify(3, bad_timeout) == 2);
     char *unknown[] = {"--nope", source};
     CHECK(verify(2, unknown) == 2);
-    char *missing[] = {"/nonexistent/x.xo"};
+    char *missing[] = {"/nonexistent/x.axon"};
     CHECK(verify(1, missing) == 1);
 }
 
@@ -72,7 +72,7 @@ static void test_emit_smt_needs_no_solver(void) {
     CHECK(verify(2, argv) == 0);
     CHECK(strstr(text, "; ==== main ====") != nullptr);
     CHECK(strstr(text, "; ==== half(i64) ====") != nullptr);
-    CHECK(strstr(text, "precondition of 'half': ? n >= 0, called at p.xo:6") != nullptr);
+    CHECK(strstr(text, "precondition of 'half': ? n >= 0, called at p.axon:6") != nullptr);
     CHECK(strstr(text, "divisor is not zero") != nullptr);
     CHECK(strstr(text, "(check-sat)") != nullptr);
     CHECK(strstr(text, "(reset)") != nullptr);
@@ -107,8 +107,8 @@ static void test_verdicts_and_cache(void) {
                         "esac"));
     CHECK(verify(2, fresh) == 1);
     CHECK(strstr(text, "FAIL    inv(i64)\n") != nullptr);
-    CHECK(strstr(text, "  p.xo:4: division by zero\n    counterexample: n = 0\n") != nullptr);
-    CHECK(strstr(text, "precondition of 'inv' failed: ? n >= 0, called at p.xo:6") != nullptr);
+    CHECK(strstr(text, "  p.axon:4: division by zero\n    counterexample: n = 0\n") != nullptr);
+    CHECK(strstr(text, "precondition of 'inv' failed: ? n >= 0, called at p.axon:6") != nullptr);
     CHECK(strstr(text, "0 ok, 2 failed, 0 unknown") != nullptr);
 
     REQUIRE(fake_solver(solver, "echo unknown"));
@@ -137,7 +137,7 @@ static void test_uncalled_contracts_are_unknown(void) {
     char *argv[] = {source};
     CHECK(verify(1, argv) == 1);
     CHECK(strstr(text, "unknown unused\n") != nullptr);
-    CHECK(strstr(text, "p.xo:1: never called") != nullptr);
+    CHECK(strstr(text, "p.axon:1: never called") != nullptr);
 }
 
 static void test_counterexample_strings(void) {
@@ -173,10 +173,10 @@ static void test_unbuilt_shapes_are_unknown(void) {
     REQUIRE(fake_solver(solver, "echo unsat"));
     char *argv[] = {source};
     CHECK(verify(1, argv) == 1);
-    CHECK(strstr(text, "unknown Bad\n  p.xo:1: never built") != nullptr);
+    CHECK(strstr(text, "unknown Bad\n  p.axon:1: never built") != nullptr);
     char *emit[] = {"--emit-smt", source};
     CHECK(verify(2, emit) == 0);
-    CHECK(strstr(text, "; Bad: p.xo:1: never built") != nullptr);
+    CHECK(strstr(text, "; Bad: p.axon:1: never built") != nullptr);
 }
 
 /* A counterexample that a returned list explains away is not a failure. */
@@ -234,13 +234,13 @@ int main(void) {
     if (mkdtemp(dir) == nullptr) {
         return 1;
     }
-    snprintf(source, sizeof source, "%s/p.xo", dir);
+    snprintf(source, sizeof source, "%s/p.axon", dir);
     snprintf(solver, sizeof solver, "%s/z3", dir);
     snprintf(output, sizeof output, "%s/out", dir);
     char cache[128];
     snprintf(cache, sizeof cache, "%s/cache", dir);
-    setenv("XO_CACHE_DIR", cache, 1);
-    unsetenv("XO_NO_CACHE");
+    setenv("AXON_CACHE_DIR", cache, 1);
+    unsetenv("AXON_NO_CACHE");
     const char *old = getenv("PATH");
     char with_dir[4096];
     snprintf(with_dir, sizeof with_dir, "%s:%s", dir, old != nullptr ? old : "");
@@ -257,7 +257,7 @@ int main(void) {
 
     arena_t *arena = arena_create(64 * 1024);
     if (arena != nullptr) {
-        (void)xo_cache_clear(arena);
+        (void)axon_cache_clear(arena);
         arena_destroy(arena);
     }
     (void)unlink(source);

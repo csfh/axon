@@ -1,8 +1,8 @@
 /*
  * llvmgen/jit/link.c - Links object files in memory, without LLVM.
  *
- * The objects are those of xo's own functions, so this knows what is in them and no more: code and
- * data at fixed places, and the few kinds of references between them that x86-64 code from LLVM
+ * The objects are those of Axon's own functions, so this knows what is in them and no more: code
+ * and data at fixed places, and the few kinds of references between them that x86-64 code from LLVM
  * has. When there is anything else, it gives up, and LLVM's own linker takes over. That one takes
  * longer, not least to load.
  */

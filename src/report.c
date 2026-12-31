@@ -29,8 +29,8 @@ static void print_json_str(FILE *out, const char *s) {
     fputc('"', out);
 }
 
-static void print_json_compile_ns(FILE *out, const xo_profile_t *p, bool is_build) {
-    uint64_t total = xo_profile_compile_ns(p);
+static void print_json_compile_ns(FILE *out, const axon_profile_t *p, bool is_build) {
+    uint64_t total = axon_profile_compile_ns(p);
     fprintf(out,
             "{\"read\":%" PRIu64 ",\"lex\":%" PRIu64 ",\"parse\":%" PRIu64
             ",\"check\":%" PRIu64 ",\"ir_lower\":%" PRIu64 ",\"ir_region\":%" PRIu64
@@ -47,7 +47,7 @@ static void print_json_compile_ns(FILE *out, const xo_profile_t *p, bool is_buil
     }
 }
 
-static void print_json_alloc(FILE *out, const xo_rt_stats_t *st) {
+static void print_json_alloc(FILE *out, const axon_rt_stats_t *st) {
     fprintf(out,
             "{\"region_inits\":%" PRIu64 ",\"region_allocs\":%" PRIu64
             ",\"region_bytes\":%" PRIu64 ",\"region_chunks\":%" PRIu64
@@ -59,7 +59,7 @@ static void print_json_alloc(FILE *out, const xo_rt_stats_t *st) {
             st->peak_bytes);
 }
 
-static void print_alloc_lines(FILE *out, const char *header, const xo_rt_stats_t *st) {
+static void print_alloc_lines(FILE *out, const char *header, const axon_rt_stats_t *st) {
     fprintf(out, "  %s:\n", header);
     fprintf(out, "    region   %" PRIu64 " %s, %" PRIu64 " %s (%" PRIu64 " B), %" PRIu64 " %s\n",
             st->region_inits, st->region_inits == 1 ? "init" : "inits",
@@ -76,9 +76,9 @@ static void print_alloc_lines(FILE *out, const char *header, const xo_rt_stats_t
     fprintf(out, "    peak     %" PRIu64 " B\n", st->peak_bytes);
 }
 
-void print_profile_report(FILE *out, const char *path, const xo_profile_t *p,
-                                 const xo_rt_stats_t *st, bool is_build, bool json) {
-    uint64_t compile_total = xo_profile_compile_ns(p);
+void print_profile_report(FILE *out, const char *path, const axon_profile_t *p,
+                                 const axon_rt_stats_t *st, bool is_build, bool json) {
+    uint64_t compile_total = axon_profile_compile_ns(p);
     uint64_t total = is_build ? (compile_total + p->link_ns) : (compile_total + p->exec_ns);
     if (json) {
         fprintf(out, "{\"mode\":\"%s\",\"file\":", is_build ? "build-profile" : "run-profile");
@@ -112,25 +112,25 @@ void print_profile_report(FILE *out, const char *path, const xo_profile_t *p,
     char b_read[32], b_lex[32], b_parse[32], b_check[32];
     char b_ir[32], b_low[32], b_reg[32], b_ver[32];
     char b_llvm[32], b_opt[32], b_tail[32], b_link[32], b_exec[32], b_tot[32];
-    xo_fmt_duration(p->read_ns, b_read, sizeof b_read);
-    xo_fmt_duration(p->lex_ns, b_lex, sizeof b_lex);
-    xo_fmt_duration(p->parse_ns, b_parse, sizeof b_parse);
-    xo_fmt_duration(p->check_ns, b_check, sizeof b_check);
-    xo_fmt_duration(p->ir_lower_ns + p->ir_region_ns + p->ir_verify_ns, b_ir, sizeof b_ir);
-    xo_fmt_duration(p->ir_lower_ns, b_low, sizeof b_low);
-    xo_fmt_duration(p->ir_region_ns, b_reg, sizeof b_reg);
-    xo_fmt_duration(p->ir_verify_ns, b_ver, sizeof b_ver);
-    xo_fmt_duration(p->llvm_emit_ns, b_llvm, sizeof b_llvm);
-    xo_fmt_duration(p->llvm_opt_ns, b_opt, sizeof b_opt);
-    xo_fmt_duration(is_build ? p->llvm_codegen_ns : p->llvm_jit_ns, b_tail, sizeof b_tail);
-    xo_fmt_duration(p->link_ns, b_link, sizeof b_link);
-    xo_fmt_duration(p->exec_ns, b_exec, sizeof b_exec);
-    xo_fmt_duration(total, b_tot, sizeof b_tot);
+    axon_fmt_duration(p->read_ns, b_read, sizeof b_read);
+    axon_fmt_duration(p->lex_ns, b_lex, sizeof b_lex);
+    axon_fmt_duration(p->parse_ns, b_parse, sizeof b_parse);
+    axon_fmt_duration(p->check_ns, b_check, sizeof b_check);
+    axon_fmt_duration(p->ir_lower_ns + p->ir_region_ns + p->ir_verify_ns, b_ir, sizeof b_ir);
+    axon_fmt_duration(p->ir_lower_ns, b_low, sizeof b_low);
+    axon_fmt_duration(p->ir_region_ns, b_reg, sizeof b_reg);
+    axon_fmt_duration(p->ir_verify_ns, b_ver, sizeof b_ver);
+    axon_fmt_duration(p->llvm_emit_ns, b_llvm, sizeof b_llvm);
+    axon_fmt_duration(p->llvm_opt_ns, b_opt, sizeof b_opt);
+    axon_fmt_duration(is_build ? p->llvm_codegen_ns : p->llvm_jit_ns, b_tail, sizeof b_tail);
+    axon_fmt_duration(p->link_ns, b_link, sizeof b_link);
+    axon_fmt_duration(p->exec_ns, b_exec, sizeof b_exec);
+    axon_fmt_duration(total, b_tot, sizeof b_tot);
 
     fprintf(out, "profile: %s\n", path);
     if (p->cache_used) {
         char b_hash[32];
-        xo_fmt_duration(p->hash_ns, b_hash, sizeof b_hash);
+        axon_fmt_duration(p->hash_ns, b_hash, sizeof b_hash);
         fprintf(out, "  cache      %" PRIu64 " hit, %" PRIu64 " miss (%s)\n",
                 p->cache_hits, p->cache_misses, b_hash);
     }
@@ -157,7 +157,7 @@ void print_profile_report(FILE *out, const char *path, const xo_profile_t *p,
 }
 
 void print_bench_report(FILE *out, const char *path, const llvmgen_bench_t *b,
-                               const xo_profile_t *p, bool json) {
+                               const axon_profile_t *p, bool json) {
     double rate = b->total_ns > 0 ? ((double)b->iters * 1e9) / (double)b->total_ns : 0.0;
     if (json) {
         fputs("{\"mode\":\"bench\",\"file\":", out);
@@ -184,12 +184,12 @@ void print_bench_report(FILE *out, const char *path, const llvmgen_bench_t *b,
     }
 
     char b_min[32], b_p50[32], b_mean[32], b_p95[32], b_max[32], b_comp[32];
-    xo_fmt_duration(b->min_ns, b_min, sizeof b_min);
-    xo_fmt_duration(b->p50_ns, b_p50, sizeof b_p50);
-    xo_fmt_duration(b->mean_ns, b_mean, sizeof b_mean);
-    xo_fmt_duration(b->p95_ns, b_p95, sizeof b_p95);
-    xo_fmt_duration(b->max_ns, b_max, sizeof b_max);
-    xo_fmt_duration(xo_profile_compile_ns(p), b_comp, sizeof b_comp);
+    axon_fmt_duration(b->min_ns, b_min, sizeof b_min);
+    axon_fmt_duration(b->p50_ns, b_p50, sizeof b_p50);
+    axon_fmt_duration(b->mean_ns, b_mean, sizeof b_mean);
+    axon_fmt_duration(b->p95_ns, b_p95, sizeof b_p95);
+    axon_fmt_duration(b->max_ns, b_max, sizeof b_max);
+    axon_fmt_duration(axon_profile_compile_ns(p), b_comp, sizeof b_comp);
 
     fprintf(out, "bench: %s (%" PRIu64 " iters, batch %" PRIu64 ", warmup %" PRIu64 ")\n",
             path, b->iters, b->batch, b->warmup);

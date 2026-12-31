@@ -65,7 +65,7 @@ static inline void mix(uint32_t *a, uint32_t *b, uint32_t *c, uint32_t *d, uint3
         mix(&s3, &s4, &s9, &s14, w[o], w[p]);                 \
     } while (false)
 
-static void compress(const uint32_t cv[8], const uint8_t block[XO_BLAKE3_BLOCK_LEN],
+static void compress(const uint32_t cv[8], const uint8_t block[AXON_BLAKE3_BLOCK_LEN],
                      uint8_t block_len, uint64_t counter, uint32_t flags,
                      uint32_t out[16]) {
     uint32_t w[16];
@@ -105,17 +105,17 @@ static void compress(const uint32_t cv[8], const uint8_t block[XO_BLAKE3_BLOCK_L
 #undef ROUND
 
 static void parent_cv(const uint32_t left[8], const uint32_t right[8], uint32_t out[8]) {
-    uint8_t block[XO_BLAKE3_BLOCK_LEN];
+    uint8_t block[AXON_BLAKE3_BLOCK_LEN];
     for (size_t i = 0; i < 8; i++) {
         store_le32(block + i * 4, left[i]);
         store_le32(block + (i + 8) * 4, right[i]);
     }
     uint32_t words[16];
-    compress(IV, block, XO_BLAKE3_BLOCK_LEN, 0, PARENT, words);
+    compress(IV, block, AXON_BLAKE3_BLOCK_LEN, 0, PARENT, words);
     memcpy(out, words, 8 * sizeof(uint32_t));
 }
 
-static void push_cv(xo_blake3_t *h, const uint32_t new_cv[8], uint64_t total_chunks) {
+static void push_cv(axon_blake3_t *h, const uint32_t new_cv[8], uint64_t total_chunks) {
     uint32_t cur[8];
     memcpy(cur, new_cv, sizeof cur);
     while ((total_chunks & 1u) == 0u && h->cv_stack_len > 0) {
@@ -129,11 +129,11 @@ static void push_cv(xo_blake3_t *h, const uint32_t new_cv[8], uint64_t total_chu
     h->cv_stack_len++;
 }
 
-static uint32_t chunk_start_flag(const xo_blake3_t *h) {
+static uint32_t chunk_start_flag(const axon_blake3_t *h) {
     return h->blocks_compressed == 0 ? CHUNK_START : 0u;
 }
 
-void xo_blake3_init(xo_blake3_t *h) {
+void axon_blake3_init(axon_blake3_t *h) {
     /* The rest is written before it is read, and large. */
     memcpy(h->cv, IV, sizeof IV);
     h->buf_len = 0;
@@ -142,17 +142,17 @@ void xo_blake3_init(xo_blake3_t *h) {
     h->cv_stack_len = 0;
 }
 
-void xo_blake3_update(xo_blake3_t *h, const void *data, size_t len) {
+void axon_blake3_update(axon_blake3_t *h, const void *data, size_t len) {
     const uint8_t *in = (const uint8_t *)data;
     while (len > 0) {
         /* If the buffer holds a full block and more input arrives, compress it now:
          * the 16th block ends the chunk and pushes its CV onto the Merkle stack. */
-        if (h->buf_len == XO_BLAKE3_BLOCK_LEN) {
+        if (h->buf_len == AXON_BLAKE3_BLOCK_LEN) {
             uint32_t words[16];
             bool last_in_chunk =
-                h->blocks_compressed == (XO_BLAKE3_CHUNK_LEN / XO_BLAKE3_BLOCK_LEN) - 1;
+                h->blocks_compressed == (AXON_BLAKE3_CHUNK_LEN / AXON_BLAKE3_BLOCK_LEN) - 1;
             uint32_t flags = chunk_start_flag(h) | (last_in_chunk ? CHUNK_END : 0u);
-            compress(h->cv, h->buf, XO_BLAKE3_BLOCK_LEN, h->chunk_counter, flags, words);
+            compress(h->cv, h->buf, AXON_BLAKE3_BLOCK_LEN, h->chunk_counter, flags, words);
             h->buf_len = 0;
             if (last_in_chunk) {
                 push_cv(h, words, h->chunk_counter + 1);
@@ -164,7 +164,7 @@ void xo_blake3_update(xo_blake3_t *h, const void *data, size_t len) {
                 h->blocks_compressed++;
             }
         }
-        size_t want = XO_BLAKE3_BLOCK_LEN - h->buf_len;
+        size_t want = AXON_BLAKE3_BLOCK_LEN - h->buf_len;
         size_t take = len < want ? len : want;
         memcpy(h->buf + h->buf_len, in, take);
         h->buf_len = (uint8_t)(h->buf_len + take);
@@ -173,8 +173,8 @@ void xo_blake3_update(xo_blake3_t *h, const void *data, size_t len) {
     }
 }
 
-void xo_blake3_final(const xo_blake3_t *h, uint8_t out[XO_BLAKE3_OUT_LEN]) {
-    uint8_t last_block[XO_BLAKE3_BLOCK_LEN] = {0};
+void axon_blake3_final(const axon_blake3_t *h, uint8_t out[AXON_BLAKE3_OUT_LEN]) {
+    uint8_t last_block[AXON_BLAKE3_BLOCK_LEN] = {0};
     memcpy(last_block, h->buf, h->buf_len);
     uint32_t flags = chunk_start_flag(h) | CHUNK_END;
     uint32_t words[16];
@@ -190,13 +190,13 @@ void xo_blake3_final(const xo_blake3_t *h, uint8_t out[XO_BLAKE3_OUT_LEN]) {
             depth--;
             uint32_t left[8];
             memcpy(left, &h->cv_stack[depth * 8], sizeof left);
-            uint8_t pblock[XO_BLAKE3_BLOCK_LEN];
+            uint8_t pblock[AXON_BLAKE3_BLOCK_LEN];
             for (size_t i = 0; i < 8; i++) {
                 store_le32(pblock + i * 4, left[i]);
                 store_le32(pblock + (i + 8) * 4, cur[i]);
             }
             uint32_t pflags = PARENT | (depth == 0 ? ROOT : 0u);
-            compress(IV, pblock, XO_BLAKE3_BLOCK_LEN, 0, pflags, words);
+            compress(IV, pblock, AXON_BLAKE3_BLOCK_LEN, 0, pflags, words);
             memcpy(cur, words, sizeof cur);
         }
     }
@@ -205,16 +205,16 @@ void xo_blake3_final(const xo_blake3_t *h, uint8_t out[XO_BLAKE3_OUT_LEN]) {
     }
 }
 
-void xo_blake3_hash(const void *data, size_t len, uint8_t out[XO_BLAKE3_OUT_LEN]) {
-    xo_blake3_t h;
-    xo_blake3_init(&h);
-    xo_blake3_update(&h, data, len);
-    xo_blake3_final(&h, out);
+void axon_blake3_hash(const void *data, size_t len, uint8_t out[AXON_BLAKE3_OUT_LEN]) {
+    axon_blake3_t h;
+    axon_blake3_init(&h);
+    axon_blake3_update(&h, data, len);
+    axon_blake3_final(&h, out);
 }
 
-void xo_blake3_hex(const uint8_t digest[XO_BLAKE3_OUT_LEN], char buf[65]) {
+void axon_blake3_hex(const uint8_t digest[AXON_BLAKE3_OUT_LEN], char buf[65]) {
     static const char hex[] = "0123456789abcdef";
-    for (size_t i = 0; i < XO_BLAKE3_OUT_LEN; i++) {
+    for (size_t i = 0; i < AXON_BLAKE3_OUT_LEN; i++) {
         buf[i * 2] = hex[(digest[i] >> 4) & 0xFu];
         buf[i * 2 + 1] = hex[digest[i] & 0xFu];
     }
@@ -222,35 +222,35 @@ void xo_blake3_hex(const uint8_t digest[XO_BLAKE3_OUT_LEN], char buf[65]) {
 }
 
 /* Adds `n` bytes, a few that are known when this is compiled, which mostly fit in the block. */
-static inline void add_few(xo_blake3_t *h, const uint8_t *bytes, size_t n) {
-    if (XO_BLAKE3_BLOCK_LEN - h->buf_len < n) {
-        xo_blake3_update(h, bytes, n);
+static inline void add_few(axon_blake3_t *h, const uint8_t *bytes, size_t n) {
+    if (AXON_BLAKE3_BLOCK_LEN - h->buf_len < n) {
+        axon_blake3_update(h, bytes, n);
         return;
     }
     memcpy(h->buf + h->buf_len, bytes, n);
     h->buf_len = (uint8_t)(h->buf_len + n);
 }
 
-void xo_blake3_u8(xo_blake3_t *h, uint8_t v) {
+void axon_blake3_u8(axon_blake3_t *h, uint8_t v) {
     add_few(h, &v, 1);
 }
 
-void xo_blake3_u32(xo_blake3_t *h, uint32_t v) {
+void axon_blake3_u32(axon_blake3_t *h, uint32_t v) {
     uint8_t b[4];
     store_le32(b, v);
     add_few(h, b, 4);
 }
 
-void xo_blake3_u64(xo_blake3_t *h, uint64_t v) {
+void axon_blake3_u64(axon_blake3_t *h, uint64_t v) {
     uint8_t b[8];
     store_le32(b, (uint32_t)(v & 0xFFFFFFFFu));
     store_le32(b + 4, (uint32_t)(v >> 32));
     add_few(h, b, 8);
 }
 
-void xo_blake3_bytes(xo_blake3_t *h, const void *data, size_t len) {
-    xo_blake3_u64(h, (uint64_t)len);
+void axon_blake3_bytes(axon_blake3_t *h, const void *data, size_t len) {
+    axon_blake3_u64(h, (uint64_t)len);
     if (len > 0 && data != nullptr) {
-        xo_blake3_update(h, data, len);
+        axon_blake3_update(h, data, len);
     }
 }

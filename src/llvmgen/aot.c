@@ -21,9 +21,9 @@ static void init_native_target(void) {
     LLVMInitializeNativeAsmPrinter();
     /*
      * LLVM unrolls a loop with a second way out only if told that it is hardly ever taken.
-     * In xo that is mostly a check that traps.
+     * In Axon that is mostly a check that traps.
      */
-    const char *const options[] = {"xo", "-unroll-runtime-other-exit-predictable"};
+    const char *const options[] = {"axon", "-unroll-runtime-other-exit-predictable"};
     LLVMParseCommandLineOptions(2, options, nullptr);
 }
 
@@ -158,7 +158,7 @@ static bool has_no_loop(arena_t *arena, LLVMModuleRef mod) {
 bool lg_emit_module_to_bytes(arena_t *arena, llvmgen_result_t *res,
                              const char *pipeline, bool once,
                              const uint8_t **out_bytes, size_t *out_size,
-                             xo_profile_t *prof) {
+                             axon_profile_t *prof) {
     LLVMTargetMachineRef tm = nullptr;
     char *triple = nullptr;
     if (!create_host_tm(arena, LLVMCodeGenLevelDefault, &tm, &triple, &res->error)) {
@@ -172,13 +172,13 @@ bool lg_emit_module_to_bytes(arena_t *arena, llvmgen_result_t *res,
     LLVMSetModuleDataLayout(res->mod, dl);
     LLVMDisposeTargetData(dl);
 
-    uint64_t t_opt0 = prof != nullptr ? xo_now_ns() : 0;
+    uint64_t t_opt0 = prof != nullptr ? axon_now_ns() : 0;
     if (!lg_run_passes(arena, res, pipeline, tm)) {
         LLVMDisposeTargetMachine(tm);
         return false;
     }
     if (prof != nullptr) {
-        prof->llvm_opt_ns += xo_now_ns() - t_opt0;
+        prof->llvm_opt_ns += axon_now_ns() - t_opt0;
     }
     if (once && has_no_loop(arena, res->mod)) {
         LLVMDisposeTargetMachine(tm);
@@ -191,7 +191,7 @@ bool lg_emit_module_to_bytes(arena_t *arena, llvmgen_result_t *res,
 
     char *msg = nullptr;
     LLVMMemoryBufferRef mb = nullptr;
-    uint64_t t_cg0 = prof != nullptr ? xo_now_ns() : 0;
+    uint64_t t_cg0 = prof != nullptr ? axon_now_ns() : 0;
     if (LLVMTargetMachineEmitToMemoryBuffer(tm, res->mod, LLVMObjectFile, &msg, &mb) != 0) {
         res->error = lg_fmt_error(arena, "failed to emit object buffer: %s",
                                   msg != nullptr ? msg : "unknown error");
@@ -201,7 +201,7 @@ bool lg_emit_module_to_bytes(arena_t *arena, llvmgen_result_t *res,
         return false;
     }
     if (prof != nullptr) {
-        prof->llvm_codegen_ns += xo_now_ns() - t_cg0;
+        prof->llvm_codegen_ns += axon_now_ns() - t_cg0;
     }
     if (msg != nullptr) LLVMDisposeMessage(msg);
     LLVMDisposeTargetMachine(tm);
@@ -227,15 +227,15 @@ static bool emit_c_main(arena_t *arena, llvmgen_result_t *res) {
         res->main_is_list || type_is_closure(res->types, res->main_return_type) ||
         type_is_sum(res->types, res->main_return_type) ||
         type_is_task(res->types, res->main_return_type)) {
-        return lg_emit_main_value_printer(arena, res, "xo.0", "main", true, false);
+        return lg_emit_main_value_printer(arena, res, "axon.0", "main", true, false);
     }
-    LLVMValueRef xo_main = LLVMGetNamedFunction(res->mod, "xo.0");
-    if (xo_main == nullptr) {
-        res->error = lg_fmt_error(arena, "missing entry function xo.0");
+    LLVMValueRef axon_main = LLVMGetNamedFunction(res->mod, "axon.0");
+    if (axon_main == nullptr) {
+        res->error = lg_fmt_error(arena, "missing entry function axon.0");
         res->ok = false;
         return false;
     }
-    LLVMTypeRef xo_main_ty = LLVMGlobalGetValueType(xo_main);
+    LLVMTypeRef axon_main_ty = LLVMGlobalGetValueType(axon_main);
     LLVMContextRef ctx = res->ctx;
     LLVMTypeRef i32_ty = LLVMInt32TypeInContext(ctx);
     LLVMTypeRef main_ty = lg_c_main_type(ctx);
@@ -249,7 +249,7 @@ static bool emit_c_main(arena_t *arena, llvmgen_result_t *res) {
 
     type_id_t ty = res->main_return_type;
     bool is_unit = ty == TYPE_UNIT;
-    LLVMValueRef val = LLVMBuildCall2(builder, xo_main_ty, xo_main, nullptr, 0,
+    LLVMValueRef val = LLVMBuildCall2(builder, axon_main_ty, axon_main, nullptr, 0,
                                       is_unit ? "" : "res");
 
     LLVMValueRef ret_code = nullptr;
@@ -279,7 +279,7 @@ static bool emit_c_main(arena_t *arena, llvmgen_result_t *res) {
     }
 
     LLVMTypeRef take_ty = nullptr;
-    LLVMValueRef take_fn = lg_get_rt_fn(res->mod, ctx, "xo_take_err_exit", i32_ty,
+    LLVMValueRef take_fn = lg_get_rt_fn(res->mod, ctx, "axon_take_err_exit", i32_ty,
                                         nullptr, 0, &take_ty);
     LLVMValueRef err_flag = LLVMBuildCall2(builder, take_ty, take_fn, nullptr, 0, "errf");
     LLVMValueRef is_err = LLVMBuildICmp(builder, LLVMIntNE, err_flag, LLVMConstInt(i32_ty, 0, 0),
@@ -287,7 +287,7 @@ static bool emit_c_main(arena_t *arena, llvmgen_result_t *res) {
     ret_code = LLVMBuildSelect(builder, is_err, LLVMConstInt(i32_ty, 1, 0), ret_code, "exitc");
 
     LLVMTypeRef shut_ty = nullptr;
-    LLVMValueRef shut_fn = lg_get_rt_fn(res->mod, ctx, "xo_task_shutdown", i32_ty,
+    LLVMValueRef shut_fn = lg_get_rt_fn(res->mod, ctx, "axon_task_shutdown", i32_ty,
                                         &i32_ty, 1, &shut_ty);
     ret_code = LLVMBuildCall2(builder, shut_ty, shut_fn, &ret_code, 1, "finexit");
 
@@ -301,7 +301,7 @@ bool llvmgen_emit_object(arena_t *arena, llvmgen_result_t *res, const char *obj_
 }
 
 bool llvmgen_emit_object_ex(arena_t *arena, llvmgen_result_t *res, const char *obj_path,
-                            xo_profile_t *prof) {
+                            axon_profile_t *prof) {
     if (res == nullptr || !res->ok || res->mod == nullptr || res->ctx == nullptr) {
         if (res != nullptr) {
             res->error = lg_fmt_error(arena, "no verified LLVM module to emit");
@@ -376,16 +376,16 @@ bool llvmgen_emit_object_ex(arena_t *arena, llvmgen_result_t *res, const char *o
         msg = nullptr;
     }
 
-    uint64_t t_opt0 = prof != nullptr ? xo_now_ns() : 0;
+    uint64_t t_opt0 = prof != nullptr ? axon_now_ns() : 0;
     if (!lg_run_passes(arena, res, AOT_OPT_PIPELINE, tm)) {
         LLVMDisposeTargetMachine(tm);
         return false;
     }
     if (prof != nullptr) {
-        prof->llvm_opt_ns = xo_now_ns() - t_opt0;
+        prof->llvm_opt_ns = axon_now_ns() - t_opt0;
     }
 
-    uint64_t t_cg0 = prof != nullptr ? xo_now_ns() : 0;
+    uint64_t t_cg0 = prof != nullptr ? axon_now_ns() : 0;
     if (LLVMTargetMachineEmitToFile(tm, res->mod, obj_path, LLVMObjectFile, &msg) != 0) {
         res->error = lg_fmt_error(arena, "failed to emit object '%s': %s", obj_path,
                                msg != nullptr ? msg : "unknown error");
@@ -395,7 +395,7 @@ bool llvmgen_emit_object_ex(arena_t *arena, llvmgen_result_t *res, const char *o
         return false;
     }
     if (prof != nullptr) {
-        prof->llvm_codegen_ns = xo_now_ns() - t_cg0;
+        prof->llvm_codegen_ns = axon_now_ns() - t_cg0;
     }
     if (msg != nullptr) LLVMDisposeMessage(msg);
 

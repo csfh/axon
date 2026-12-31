@@ -99,9 +99,9 @@ void *sc_alloc_filled(arena_t *arena, size_t count, size_t size, int fill) {
     return items;
 }
 
-static void declare_module_imports(resolver_t *r, const xo_module_t *mod) {
+static void declare_module_imports(resolver_t *r, const axon_module_t *mod) {
     for (size_t i = 0; i < mod->imports.len && !r->out->oom; i++) {
-        const xo_import_t *imp = &mod->imports.items[i];
+        const axon_import_t *imp = &mod->imports.items[i];
         if (imp->target_mod == MODULE_NONE || imp->bind_name.len == 0) {
             continue;
         }
@@ -133,7 +133,7 @@ static void declare_module_imports(resolver_t *r, const xo_module_t *mod) {
     }
 }
 
-static void collect_module_exports(resolver_t *r, const xo_module_t *mod) {
+static void collect_module_exports(resolver_t *r, const axon_module_t *mod) {
     node_list_t stmts = ast_kids(r->ast, mod->file_node);
     for (uint32_t i = 0; i < stmts.len && !r->out->oom; i++) {
         node_id_t sid = stmts.items[i];
@@ -368,7 +368,7 @@ resolve_t resolve_modules(arena_t *arena, const struct module_graph_t *mods,
     sc_add_c_shapes(&r);
     for (uint32_t ti = 0; ti < mods->ntopo && !out.oom; ti++) {
         module_id_t mi = mods->topo_order[ti];
-        const xo_module_t *mod = &mods->modules.items[mi];
+        const axon_module_t *mod = &mods->modules.items[mi];
         if (!module_has_source(mod)) {
             continue;
         }

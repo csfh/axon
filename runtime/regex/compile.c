@@ -15,7 +15,7 @@
 static constexpr uint32_t MAX_INSTS = 1u << 20;
 
 typedef struct compiler_t {
-    xo_region_t *mem; /* gone once the program is done */
+    axon_region_t *mem; /* gone once the program is done */
     rx_prog_t *prog;
     bool groups; /* record them */
     bool back;
@@ -123,7 +123,7 @@ static uint32_t byte_inst(compiler_t *c, uint32_t first) {
     return pc;
 }
 
-static void add_encoded(xo_region_t *mem, rx_encodings_t *out, uint32_t lo, uint32_t hi) {
+static void add_encoded(axon_region_t *mem, rx_encodings_t *out, uint32_t lo, uint32_t hi) {
     if (out->len == out->cap) {
         out->cap = out->cap == 0 ? 16 : out->cap * 2;
         rx_encoded_t *items = RX_NEW(mem, rx_encoded_t, out->cap);
@@ -144,7 +144,7 @@ static void add_encoded(xo_region_t *mem, rx_encodings_t *out, uint32_t lo, uint
 
 /* Cuts each range where the encoding changes in length, and where a byte would
  * not run over all its values while one before it changes. */
-rx_encodings_t rx_encodings(xo_region_t *mem, const rx_set_t *set) {
+rx_encodings_t rx_encodings(axon_region_t *mem, const rx_set_t *set) {
     static const rx_range_t lengths[] = {
         {0, 0x7F}, {0x80, 0x7FF}, {0x800, 0xD7FF}, {0xE000, 0xFFFF}, {0x10000, RX_MAX_CODE_POINT}};
     rx_encodings_t out = {0};
@@ -419,10 +419,10 @@ static void number_classes(rx_prog_t *p, uint32_t ntrans) {
     }
 }
 
-bool rx_compile(xo_region_t *mem, const rx_ast_t *ast, bool back, uint8_t term, rx_prog_t *out) {
+bool rx_compile(axon_region_t *mem, const rx_ast_t *ast, bool back, uint8_t term, rx_prog_t *out) {
     *out = (rx_prog_t){.back = back, .backtracks = ast->backtracks, .term = term};
-    xo_region_t scratch;
-    xo_region_init(&scratch);
+    axon_region_t scratch;
+    axon_region_init(&scratch);
     compiler_t c = {.mem = &scratch,
                     .prog = out,
                     .groups = !back,
@@ -450,6 +450,6 @@ bool rx_compile(xo_region_t *mem, const rx_ast_t *ast, bool back, uint8_t term, 
     rx_trans_t *trans = RX_NEW(mem, rx_trans_t, c.ntrans);
     memcpy(trans, out->trans, c.ntrans * sizeof *trans);
     out->trans = trans;
-    xo_region_destroy(&scratch);
+    axon_region_destroy(&scratch);
     return !c.overflow;
 }

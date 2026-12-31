@@ -2,8 +2,8 @@
  * ir/lower/internal.h - Private state and helpers shared by IR lowering modules.
  */
 
-#ifndef XO_IR_LOWER_INTERNAL_H
-#define XO_IR_LOWER_INTERNAL_H
+#ifndef AXON_IR_LOWER_INTERNAL_H
+#define AXON_IR_LOWER_INTERNAL_H
 
 #include <inttypes.h>
 #include <stdarg.h>

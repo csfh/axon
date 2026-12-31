@@ -3,8 +3,8 @@
  * and core IR query/verify/print entry points.
  */
 
-#ifndef XO_IR_IR_MODULE_H
-#define XO_IR_IR_MODULE_H
+#ifndef AXON_IR_IR_MODULE_H
+#define AXON_IR_IR_MODULE_H
 
 #include <stdbool.h>
 #include <stdint.h>

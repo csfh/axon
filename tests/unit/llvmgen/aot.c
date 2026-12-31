@@ -37,7 +37,7 @@ static void run_case(void) {
     CHECK(ir_verify(&ir, &diags));
     llvmgen_result_t res = llvmgen_emit(arena, &ir, "unit_aot");
     REQUIRE(res.ok);
-    char path[] = "/tmp/xo_unit_aot_XXXXXX";
+    char path[] = "/tmp/axon_unit_aot_XXXXXX";
     int fd = mkstemp(path);
     REQUIRE(fd >= 0); close(fd);
     CHECK(llvmgen_emit_object(arena, &res, path));

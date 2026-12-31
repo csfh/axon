@@ -17,12 +17,12 @@
 #include "ir/region.h"
 #include "ir/tasks.h"
 #include "types/check.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 
-bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
-                            xo_hotswap_stats_t *stats_out, char *err_buf, size_t err_cap) {
-    uint64_t t0 = xo_now_ns();
-    xo_hotswap_stats_t st = {0};
+bool hs_load_generation(axon_hotswap_t *hs, str_t entry_src, bool is_initial,
+                            axon_hotswap_stats_t *stats_out, char *err_buf, size_t err_cap) {
+    uint64_t t0 = axon_now_ns();
+    axon_hotswap_stats_t st = {0};
 
     arena_t *arena = arena_create(64 * 1024);
     if (arena == nullptr) {
@@ -193,7 +193,7 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
             if (existing != nullptr) {
                 fn_slots[f] = existing->slot_id;
             } else {
-                uint32_t slot_id = xo_fn_slot_alloc(nullptr);
+                uint32_t slot_id = axon_fn_slot_alloc(nullptr);
                 if (!hs_register_slot_symbol(hs, slot_id, err_buf, err_cap)) {
                     ok = false;
                     break;
@@ -205,9 +205,9 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
     }
 
     ir_hash_salt_t salt = {0};
-    uint8_t (*hashes)[XO_BLAKE3_OUT_LEN] = nullptr;
+    uint8_t (*hashes)[AXON_BLAKE3_OUT_LEN] = nullptr;
     if (ok) {
-        hashes = arena_alloc(arena, nfns * XO_BLAKE3_OUT_LEN);
+        hashes = arena_alloc(arena, nfns * AXON_BLAKE3_OUT_LEN);
         if (hashes == nullptr || !llvmgen_hash_salt(arena, &salt) ||
             !ir_hash_functions_hotswap(arena, &ir, &salt, fn_slots, hashes)) {
             hs_set_err_buf(err_buf, err_cap, "failed to compute hot-swap function hashes");
@@ -228,7 +228,7 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
                 st.added++;
             } else {
                 hs_slot_entry_t *existing = hs_find_entry(hs, sig_keys[f]);
-                if (memcmp(existing->hash, hashes[f], XO_BLAKE3_OUT_LEN) == 0) {
+                if (memcmp(existing->hash, hashes[f], AXON_BLAKE3_OUT_LEN) == 0) {
                     st.unchanged++;
                 } else {
                     need_compile[f] = true;
@@ -243,7 +243,7 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
     const uint8_t **obj_bytes = arena_alloc_zeroed(arena, nfns * sizeof *obj_bytes);
     size_t *obj_sizes = arena_alloc_zeroed(arena, nfns * sizeof *obj_sizes);
     bool *obj_from_cache = arena_alloc_zeroed(arena, nfns * sizeof(bool));
-    bool cache_enabled = hs->use_cache && xo_cache_dir(arena) != nullptr;
+    bool cache_enabled = hs->use_cache && axon_cache_dir(arena) != nullptr;
     if (ok && (obj_bytes == nullptr || obj_sizes == nullptr || obj_from_cache == nullptr)) {
         hs_set_err_buf(err_buf, err_cap, "out of memory");
         ok = false;
@@ -265,7 +265,7 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
             if (cache_enabled) {
                 const uint8_t *cb = nullptr;
                 size_t cs = 0;
-                if (xo_cache_get_hs(arena, hashes[f], nullptr, &cb, &cs) &&
+                if (axon_cache_get_hs(arena, hashes[f], nullptr, &cb, &cs) &&
                     llvmgen_validate_object(cb, cs)) {
                     obj_bytes[f] = cb;
                     obj_sizes[f] = cs;
@@ -293,7 +293,7 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
             obj_bytes[f] = objs[i].bytes;
             obj_sizes[f] = objs[i].size;
             if (cache_enabled) {
-                (void)xo_cache_put_hs(arena, hashes[f], obj_bytes[f], obj_sizes[f]);
+                (void)axon_cache_put_hs(arena, hashes[f], obj_bytes[f], obj_sizes[f]);
             }
         }
     }
@@ -318,7 +318,7 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
                 bool dup_in_gen = false;
                 for (size_t prev = 0; prev < f; prev++) {
                     if (need_compile[prev] &&
-                        memcmp(hashes[prev], hashes[f], XO_BLAKE3_OUT_LEN) == 0) {
+                        memcmp(hashes[prev], hashes[f], AXON_BLAKE3_OUT_LEN) == 0) {
                         dup_in_gen = true;
                         break;
                     }
@@ -327,7 +327,7 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
                     continue;
                 }
 
-                char sym_name[70];
+                char sym_name[72];
                 llvmgen_fn_symbol(hashes[f], sym_name);
                 LLVMMemoryBufferRef mb = LLVMCreateMemoryBufferWithMemoryRangeCopy(
                     (const char *)obj_bytes[f], obj_sizes[f], sym_name);
@@ -344,7 +344,7 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
                     if (st.cache_hits > 0) st.cache_hits--;
                     st.cache_misses++;
                     if (cache_enabled) {
-                        (void)xo_cache_put_hs(arena, hashes[f], obj_bytes[f], obj_sizes[f]);
+                        (void)axon_cache_put_hs(arena, hashes[f], obj_bytes[f], obj_sizes[f]);
                     }
                     mb = LLVMCreateMemoryBufferWithMemoryRangeCopy(
                         (const char *)obj_bytes[f], obj_sizes[f], sym_name);
@@ -365,7 +365,7 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
                 if (!need_compile[f]) {
                     continue;
                 }
-                char sym_name[70];
+                char sym_name[72];
                 llvmgen_fn_symbol(hashes[f], sym_name);
                 LLVMOrcExecutorAddress addr = 0;
                 LLVMErrorRef err = LLVMOrcLLJITLookup(hs->jit, &addr, sym_name);
@@ -402,7 +402,7 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
                 ok = false;
             } else if (uses_w && glue_bytes != nullptr && glue_size > 0) {
                 LLVMMemoryBufferRef gmb = LLVMCreateMemoryBufferWithMemoryRangeCopy(
-                    (const char *)glue_bytes, glue_size, "xo.glue");
+                    (const char *)glue_bytes, glue_size, "axon.glue");
                 LLVMErrorRef gerr_ref = LLVMOrcLLJITAddObjectFileWithRT(hs->jit, gen_rt, gmb);
                 if (gerr_ref != nullptr) {
                     char *raw = LLVMGetErrorMessage(gerr_ref);
@@ -410,7 +410,7 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
                     if (raw != nullptr) LLVMDisposeErrorMessage(raw);
                     ok = false;
                 } else {
-                    gerr_ref = LLVMOrcLLJITLookup(hs->jit, &main_wrapper_addr, "xo.main_print");
+                    gerr_ref = LLVMOrcLLJITLookup(hs->jit, &main_wrapper_addr, "axon.main_print");
                     if (gerr_ref != nullptr) {
                         char *raw = LLVMGetErrorMessage(gerr_ref);
                         hs_set_err_buf(err_buf, err_cap, raw != nullptr ? raw : "glue lookup failed");
@@ -470,8 +470,8 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
     }
 
     if (!ok) {
-        /* Note: any `xo.slot.N` allocated for a brand-new function in this
-         * aborted reload remains unreferenced until `xo_fn_table_reset()`. */
+        /* Note: any `axon.slot.N` allocated for a brand-new function in this
+         * aborted reload remains unreferenced until `axon_fn_table_reset()`. */
         if (gen_rt != nullptr) {
             LLVMErrorRef rerr = LLVMOrcResourceTrackerRemove(gen_rt);
             if (rerr != nullptr) LLVMConsumeError(rerr);
@@ -493,13 +493,13 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
         if (!need_compile[f] || !is_new_fn[f]) {
             continue;
         }
-        xo_fn_slot_store(fn_slots[f], (void *)(uintptr_t)resolved_addrs[f]);
+        axon_fn_slot_store(fn_slots[f], (void *)(uintptr_t)resolved_addrs[f]);
     }
     for (size_t f = 0; f < nfns; f++) {
         if (!need_compile[f] || !need_swap[f]) {
             continue;
         }
-        xo_fn_slot_store(fn_slots[f], (void *)(uintptr_t)resolved_addrs[f]);
+        axon_fn_slot_store(fn_slots[f], (void *)(uintptr_t)resolved_addrs[f]);
         if (swapped_sb.len > 0) hs_sb_cstr(&swapped_sb, ", ");
         hs_sb_cstr(&swapped_sb, disp_names[f]);
     }
@@ -525,14 +525,14 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
                     .display_name = disp_names[f],
                     .slot_id = fn_slots[f],
                 };
-                memcpy(hs->entries[hs->entries_len - 1].hash, hashes[f], XO_BLAKE3_OUT_LEN);
+                memcpy(hs->entries[hs->entries_len - 1].hash, hashes[f], AXON_BLAKE3_OUT_LEN);
                 sig_keys[f] = nullptr;
                 disp_names[f] = nullptr;
             }
         } else {
             hs_slot_entry_t *existing = hs_find_entry(hs, sig_keys[f]);
             if (existing != nullptr) {
-                memcpy(existing->hash, hashes[f], XO_BLAKE3_OUT_LEN);
+                memcpy(existing->hash, hashes[f], AXON_BLAKE3_OUT_LEN);
             }
         }
     }
@@ -543,7 +543,7 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
         hs->main_return_type = ir.fns.items[0].return_type;
         hs->main_uses_wrapper = main_wrapper_addr != 0;
         if (main_wrapper_addr != 0) {
-            hs->main_slot_id = xo_fn_slot_alloc((void *)(uintptr_t)main_wrapper_addr);
+            hs->main_slot_id = axon_fn_slot_alloc((void *)(uintptr_t)main_wrapper_addr);
         }
         hs->gen = 0;
     } else if (n_compile > 0) {
@@ -581,7 +581,7 @@ bool hs_load_generation(xo_hotswap_t *hs, str_t entry_src, bool is_initial,
 
     st.gen = hs->gen;
     st.swapped_names = hs->last_swapped;
-    st.elapsed_ms = (double)(xo_now_ns() - t0) / 1e6;
+    st.elapsed_ms = (double)(axon_now_ns() - t0) / 1e6;
     if (stats_out != nullptr) {
         *stats_out = st;
     }

@@ -2,8 +2,8 @@
  * fmt/internal.h - Tokens with their roles, shared by the files of the formatter.
  */
 
-#ifndef XO_FMT_INTERNAL_H
-#define XO_FMT_INTERNAL_H
+#ifndef AXON_FMT_INTERNAL_H
+#define AXON_FMT_INTERNAL_H
 
 #include "base/array.h"
 #include "fmt/fmt.h"

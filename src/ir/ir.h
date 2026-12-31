@@ -1,9 +1,9 @@
 /*
- * ir/ir.h - Typed control-flow graph (xo IR), verifier, and text dump.
+ * ir/ir.h - Typed control-flow graph (Axon IR), verifier, and text dump.
  *
  * Overview
  * --------
- * xo IR sits between `check` and `llvmgen` (`lex -> parse -> check -> ir ->
+ * Axon IR sits between `check` and `llvmgen` (`lex -> parse -> check -> ir ->
  * region -> verify -> llvmgen`). It is NOT SSA: locals and parameters live in
  * typed frame slots (`ir_fn_t.slots`), and LLVM `mem2reg`/SROA builds SSA during
  * codegen.
@@ -94,8 +94,8 @@
  * - `ir/ir/module.h` — functions, strings, module container, public functions
  */
 
-#ifndef XO_IR_IR_H
-#define XO_IR_IR_H
+#ifndef AXON_IR_IR_H
+#define AXON_IR_IR_H
 
 #include "ir/ir/types.h"
 #include "ir/ir/inst.h"

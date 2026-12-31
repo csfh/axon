@@ -7,8 +7,8 @@
  * into an arena with str_dup() when it must outlive its source.
  */
 
-#ifndef XO_BASE_STR_H
-#define XO_BASE_STR_H
+#ifndef AXON_BASE_STR_H
+#define AXON_BASE_STR_H
 
 #include <limits.h>
 #include <stddef.h>

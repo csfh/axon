@@ -1,10 +1,10 @@
 /*
  * ir/rc.h - `may_be_rc` analysis, intra-block borrow elision, and explicit
- * `IR_RETAIN` / `IR_RELEASE` / `IR_RELEASE_SLOT` insertion on xo IR.
+ * `IR_RETAIN` / `IR_RELEASE` / `IR_RELEASE_SLOT` insertion on Axon IR.
  */
 
-#ifndef XO_IR_RC_H
-#define XO_IR_RC_H
+#ifndef AXON_IR_RC_H
+#define AXON_IR_RC_H
 
 #include "base/arena.h"
 #include "ir/ir.h"

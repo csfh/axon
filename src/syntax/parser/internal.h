@@ -3,8 +3,8 @@
  * parser entry points.
  */
 
-#ifndef XO_SYNTAX_PARSER_INTERNAL_H
-#define XO_SYNTAX_PARSER_INTERNAL_H
+#ifndef AXON_SYNTAX_PARSER_INTERNAL_H
+#define AXON_SYNTAX_PARSER_INTERNAL_H
 
 #include "syntax/parser.h"
 #include "syntax/spec.h"
@@ -23,9 +23,9 @@ constexpr uint64_t FUSED_LEADERS = K(PIPE_PIPE) | K(AMP_AMP) | K(BANG_EQ) | K(BA
 constexpr uint64_t ARM_LEADERS = K(DOLLAR) | K(BANG) | K(PERCENT) | K(COLON) | K(PIPE);
 constexpr uint64_t ARM_FUSED_LEADERS = K(PIPE_PIPE) | K(BANG_EQ) | K(BANG_EQ_EQ);
 constexpr uint64_t STMT_LEADERS = 0
-#define XO_STMT_LEADER_BIT(kind) | K(kind)
-    XO_STMT_LEADERS(XO_STMT_LEADER_BIT)
-#undef XO_STMT_LEADER_BIT
+#define AXON_STMT_LEADER_BIT(kind) | K(kind)
+    AXON_STMT_LEADERS(AXON_STMT_LEADER_BIT)
+#undef AXON_STMT_LEADER_BIT
     ;
 static_assert((LEADER_ONLY & ~STMT_LEADERS) == 0 && (ARM_LEADERS & ~STMT_LEADERS) == 0,
               "STMT_LEADERS must include LEADER_ONLY and ARM_LEADERS");

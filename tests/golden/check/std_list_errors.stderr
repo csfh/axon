@@ -1,39 +1,39 @@
-tests/golden/check/std_list_errors.xo:8:5: error: mismatched operand types for '+': str and i64 (no implicit conversion)
-tests/golden/check/std_list_errors.xo:53:37: note: in inc(str), called here
-tests/golden/check/std_list_errors.xo:11:5: error: operator '<' needs numeric operands, found (i64, i64)
-tests/golden/check/std_list_errors.xo:50:44: note: in less((i64, i64), (i64, i64)), called here
-tests/golden/check/std_list_errors.xo:22:24: error: operator '==' needs integer, float, bool, or str operands, found fn(i64) -> i64
-tests/golden/check/std_list_errors.xo:23:24: error: operator '==' is not supported on (i64, fn(i64) -> i64) (contains non-comparable variant)
-tests/golden/check/std_list_errors.xo:25:24: error: cannot compare task handles
-tests/golden/check/std_list_errors.xo:27:29: error: argument 2 to 'list.contains' has type str, expected i64
-tests/golden/check/std_list_errors.xo:28:29: error: argument 2 to 'list.contains' has type i32, expected i64
-tests/golden/check/std_list_errors.xo:31:20: error: list.sort cannot order elements of type fn(i64) -> i64: functions and tasks have no order
-tests/golden/check/std_list_errors.xo:32:20: error: list.sort cannot order elements of type (i64, fn(i64) -> i64): functions and tasks have no order
-tests/golden/check/std_list_errors.xo:33:20: error: list.sort cannot order elements of type [fn(i64) -> i64]: functions and tasks have no order
-tests/golden/check/std_list_errors.xo:34:20: error: list.sort cannot order elements of type { f: fn(i64) -> i64 }: functions and tasks have no order
-tests/golden/check/std_list_errors.xo:36:20: error: list.sort cannot order elements of type task(i64, never): functions and tasks have no order
-tests/golden/check/std_list_errors.xo:40:24: error: argument 2 to 'list.get' has type i32, expected i64
-tests/golden/check/std_list_errors.xo:41:24: error: argument 2 to 'list.get' has type ui64, expected i64
-tests/golden/check/std_list_errors.xo:42:24: error: argument 2 to 'list.get' has type f64, expected i64
-tests/golden/check/std_list_errors.xo:45:39: error: argument 1 to 'collection.sort_by' must be a function, found i64
-tests/golden/check/std_list_errors.xo:46:39: error: argument 1 to 'collection.sort_by' takes 1 argument, expected 2
-tests/golden/check/std_list_errors.xo:47:39: error: argument 1 to 'collection.sort_by' returns i64, expected bool
-tests/golden/check/std_list_errors.xo:51:35: error: argument 1 to 'collection.map' takes 2 arguments, expected 1
-tests/golden/check/std_list_errors.xo:52:35: error: cannot store a value of type unit in a list
-tests/golden/check/std_list_errors.xo:54:38: error: argument 1 to 'collection.filter' returns i64, expected bool
-tests/golden/check/std_list_errors.xo:55:38: error: argument 1 to 'collection.filter' takes 2 arguments, expected 1
-tests/golden/check/std_list_errors.xo:56:43: error: argument 2 to 'collection.reduce' returns i64, expected f64
-tests/golden/check/std_list_errors.xo:59:41: error: argument 2 to 'collection.reduce' takes 1 argument, expected 2
-tests/golden/check/std_list_errors.xo:65:37: error: argument 1 to 'collection.map' has type fn(i64) -> i64, expected fn(str) -> i64
-tests/golden/check/std_list_errors.xo:66:38: error: argument 1 to 'collection.filter' has type fn(i64) -> i64, expected fn(i64) -> bool
-tests/golden/check/std_list_errors.xo:69:19: error: list.len needs a list, found str
-tests/golden/check/std_list_errors.xo:70:26: error: collection.from needs a list, found i64
-tests/golden/check/std_list_errors.xo:71:20: error: cannot infer element type of empty list
-tests/golden/check/std_list_errors.xo:72:10: error: 'list.len' takes 1 argument, but 0 were given
-tests/golden/check/std_list_errors.xo:76:18: error: list.sort cannot order elements of type fn(i64) -> i64: functions and tasks have no order
-tests/golden/check/std_list_errors.xo:77:22: error: list.sort cannot order elements of type fn(i64) -> i64: functions and tasks have no order
-tests/golden/check/std_list_errors.xo:79:15: error: list.sort cannot order elements of type fn(i64) -> i64: functions and tasks have no order
-tests/golden/check/std_list_errors.xo:81:10: note: in in_order([fn(i64) -> i64]), called here
-tests/golden/check/std_list_errors.xo:82:39: error: list.sort cannot order elements of type fn(i64) -> i64: functions and tasks have no order
-tests/golden/check/std_list_errors.xo:87:48: error: argument 1 to 'collection.filter' returns i64, expected bool
-tests/golden/check/std_list_errors.xo:91:10: note: in count(i64), called here
+tests/golden/check/std_list_errors.axon:8:5: error: mismatched operand types for '+': str and i64 (no implicit conversion)
+tests/golden/check/std_list_errors.axon:53:37: note: in inc(str), called here
+tests/golden/check/std_list_errors.axon:11:5: error: operator '<' needs numeric operands, found (i64, i64)
+tests/golden/check/std_list_errors.axon:50:44: note: in less((i64, i64), (i64, i64)), called here
+tests/golden/check/std_list_errors.axon:22:24: error: operator '==' needs integer, float, bool, or str operands, found fn(i64) -> i64
+tests/golden/check/std_list_errors.axon:23:24: error: operator '==' is not supported on (i64, fn(i64) -> i64) (contains non-comparable variant)
+tests/golden/check/std_list_errors.axon:25:24: error: cannot compare task handles
+tests/golden/check/std_list_errors.axon:27:29: error: argument 2 to 'list.contains' has type str, expected i64
+tests/golden/check/std_list_errors.axon:28:29: error: argument 2 to 'list.contains' has type i32, expected i64
+tests/golden/check/std_list_errors.axon:31:20: error: list.sort cannot order elements of type fn(i64) -> i64: functions and tasks have no order
+tests/golden/check/std_list_errors.axon:32:20: error: list.sort cannot order elements of type (i64, fn(i64) -> i64): functions and tasks have no order
+tests/golden/check/std_list_errors.axon:33:20: error: list.sort cannot order elements of type [fn(i64) -> i64]: functions and tasks have no order
+tests/golden/check/std_list_errors.axon:34:20: error: list.sort cannot order elements of type { f: fn(i64) -> i64 }: functions and tasks have no order
+tests/golden/check/std_list_errors.axon:36:20: error: list.sort cannot order elements of type task(i64, never): functions and tasks have no order
+tests/golden/check/std_list_errors.axon:40:24: error: argument 2 to 'list.get' has type i32, expected i64
+tests/golden/check/std_list_errors.axon:41:24: error: argument 2 to 'list.get' has type ui64, expected i64
+tests/golden/check/std_list_errors.axon:42:24: error: argument 2 to 'list.get' has type f64, expected i64
+tests/golden/check/std_list_errors.axon:45:39: error: argument 1 to 'collection.sort_by' must be a function, found i64
+tests/golden/check/std_list_errors.axon:46:39: error: argument 1 to 'collection.sort_by' takes 1 argument, expected 2
+tests/golden/check/std_list_errors.axon:47:39: error: argument 1 to 'collection.sort_by' returns i64, expected bool
+tests/golden/check/std_list_errors.axon:51:35: error: argument 1 to 'collection.map' takes 2 arguments, expected 1
+tests/golden/check/std_list_errors.axon:52:35: error: cannot store a value of type unit in a list
+tests/golden/check/std_list_errors.axon:54:38: error: argument 1 to 'collection.filter' returns i64, expected bool
+tests/golden/check/std_list_errors.axon:55:38: error: argument 1 to 'collection.filter' takes 2 arguments, expected 1
+tests/golden/check/std_list_errors.axon:56:43: error: argument 2 to 'collection.reduce' returns i64, expected f64
+tests/golden/check/std_list_errors.axon:59:41: error: argument 2 to 'collection.reduce' takes 1 argument, expected 2
+tests/golden/check/std_list_errors.axon:65:37: error: argument 1 to 'collection.map' has type fn(i64) -> i64, expected fn(str) -> i64
+tests/golden/check/std_list_errors.axon:66:38: error: argument 1 to 'collection.filter' has type fn(i64) -> i64, expected fn(i64) -> bool
+tests/golden/check/std_list_errors.axon:69:19: error: list.len needs a list, found str
+tests/golden/check/std_list_errors.axon:70:26: error: collection.from needs a list, found i64
+tests/golden/check/std_list_errors.axon:71:20: error: cannot infer element type of empty list
+tests/golden/check/std_list_errors.axon:72:10: error: 'list.len' takes 1 argument, but 0 were given
+tests/golden/check/std_list_errors.axon:76:18: error: list.sort cannot order elements of type fn(i64) -> i64: functions and tasks have no order
+tests/golden/check/std_list_errors.axon:77:22: error: list.sort cannot order elements of type fn(i64) -> i64: functions and tasks have no order
+tests/golden/check/std_list_errors.axon:79:15: error: list.sort cannot order elements of type fn(i64) -> i64: functions and tasks have no order
+tests/golden/check/std_list_errors.axon:81:10: note: in in_order([fn(i64) -> i64]), called here
+tests/golden/check/std_list_errors.axon:82:39: error: list.sort cannot order elements of type fn(i64) -> i64: functions and tasks have no order
+tests/golden/check/std_list_errors.axon:87:48: error: argument 1 to 'collection.filter' returns i64, expected bool
+tests/golden/check/std_list_errors.axon:91:10: note: in count(i64), called here

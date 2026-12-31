@@ -2,8 +2,8 @@
  * ir/borrow.h - Which parameters a function only borrows.
  */
 
-#ifndef XO_IR_BORROW_H
-#define XO_IR_BORROW_H
+#ifndef AXON_IR_BORROW_H
+#define AXON_IR_BORROW_H
 
 #include "base/arena.h"
 #include "ir/ir.h"

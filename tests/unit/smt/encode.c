@@ -30,7 +30,7 @@ static void test_one_obligation_per_return(void) {
     for (size_t i = 0; i < s->obligations.len; i++) {
         const smt_obligation_t *ob = &s->obligations.items[i];
         CHECK(strstr(ob->broken, "postcondition of 'clamp' failed: ^") != nullptr);
-        CHECK(ob->note != nullptr && strncmp(ob->note, "at t.xo:", 8) == 0);
+        CHECK(ob->note != nullptr && strncmp(ob->note, "at t.axon:", 10) == 0);
         CHECK(ob->unsupported == nullptr && ob->doubt == nullptr);
         CHECK(ob->watch.len >= 3);
     }

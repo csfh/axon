@@ -2,8 +2,8 @@
  * cheader/internal.h - What the files of cheader/ share.
  */
 
-#ifndef XO_CHEADER_INTERNAL_H
-#define XO_CHEADER_INTERNAL_H
+#ifndef AXON_CHEADER_INTERNAL_H
+#define AXON_CHEADER_INTERNAL_H
 
 #include "cheader/cheader.h"
 

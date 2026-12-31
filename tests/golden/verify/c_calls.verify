@@ -1,15 +1,15 @@
 unknown returned(i64)
-  c_calls.xo:5: postcondition of 'returned': ^ . == a, at c_calls.xo:7: cannot be proven; it depends on a C function
+  c_calls.axon:5: postcondition of 'returned': ^ . == a, at c_calls.axon:7: cannot be proven; it depends on a C function
 unknown written()
-  c_calls.xo:11: postcondition of 'written': ^ . == 4, at c_calls.xo:15: cannot be proven; it depends on a C function
+  c_calls.axon:11: postcondition of 'written': ^ . == 4, at c_calls.axon:15: cannot be proven; it depends on a C function
 ok      looked_at(i64): 2 obligations
 unknown kept()
-  c_calls.xo:30: postcondition of 'kept': ^ . == 6, at c_calls.xo:36: cannot be proven; it depends on what a C function wrote to a list
+  c_calls.axon:30: postcondition of 'kept': ^ . == 6, at c_calls.axon:36: cannot be proven; it depends on what a C function wrote to a list
 unknown filled()
-  c_calls.xo:40: postcondition of 'filled': ^ . == 0, at c_calls.xo:44: cannot be proven; it depends on what a C function wrote to a list
+  c_calls.axon:40: postcondition of 'filled': ^ . == 0, at c_calls.axon:44: cannot be proven; it depends on what a C function wrote to a list
 ok      length(): 1 obligation
 ok      found(): 3 obligations
 unknown given()
-  c_calls.xo:79: postcondition of 'given': ^ . == 1, at c_calls.xo:86: cannot be proven; it depends on a C function
+  c_calls.axon:79: postcondition of 'given': ^ . == 1, at c_calls.axon:86: cannot be proven; it depends on a C function
 ok      fits(str): 2 obligations
 4 ok, 0 failed, 5 unknown

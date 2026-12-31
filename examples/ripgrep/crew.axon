@@ -1,0 +1,340 @@
+; crew.axon - Searches many files, or parts of a large one, in tasks, and writes
+; what they give in order.
+
+/ std/io
+/ std/str
+/ ./input
+/ ./json
+/ ./search
+/ ./util
+
+# PART = 4194304 ; bytes in a part of a file
+# TASKS = 1024 ; at a time, most of which wait for a thread
+
+; Files in numbers.
+% tally {
+  ~ matched = _ ; whether that counts as a match for the exit status
+  ~ shown = _ ; whether lines of a file were written
+  ~ files = 0
+  ~ with_match = 0
+  ~ lines = 0
+  ~ matches = 0
+  ~ searched = 0 ; bytes
+  ~ printed = 0 ; bytes
+  ~ spent = 0 ; nanoseconds
+}
+
+@ tally {
+  $ plus = (other) {
+    ^ tally{
+      matched: .matched || other.matched,
+      shown: .shown || other.shown,
+      files: .files + other.files,
+      with_match: .with_match + other.with_match,
+      lines: .lines + other.lines,
+      matches: .matches + other.matches,
+      searched: .searched + other.searched,
+      printed: .printed + other.printed,
+      spent: .spent + other.spent
+    }
+  }
+
+  $ print = (total) {
+    io.write("\n{.matches} matches\n{.lines} matched lines\n{.with_match} files contained matches\n")
+    io.write("{.files} files searched\n{.printed} bytes printed\n{.searched} bytes searched\n")
+    io.write("{json.seconds(.spent)} seconds spent searching\n{json.seconds(total)} seconds total\n")
+  }
+}
+
+; Writes what a file gave, set off from lines of files before it if `follows`,
+; and returns it in numbers.
+$ show = (job, p, f, follows) {
+  ~ sum = tally{ files: 1, with_match: util.min(f.count, 1), searched: f.searched, spent: f.spent }
+  ? job.measured {
+    ~ sum.matches = search.total(job, f)
+    * i: 0..f.count - 1 {
+      ~ sum.lines = sum.lines + 1 + str.count_byte(f.text, job.end_byte, f.hits[i * 2], f.hits[i * 2 + 1])
+    }
+  }
+  $ mode = job.mode
+  $ counts = mode == 'count' || mode == 'count-matches'
+  $ names = mode == 'with' || mode == 'without' || mode == 'files'
+  ? counts && f.is_part {
+    ~ sum.lines = f.count
+    ^ sum
+  }
+  ? f.quit && (counts || mode == 'without') {
+    ^ sum ; it might have matched further on
+  }
+  ~ sum.matched = mode == 'files' || (f.count > 0) != (mode == 'without')
+  ? job.quiet {
+    ^ sum
+  }
+  ? names && sum.matched {
+    p.name(f.path, util.pick(mode == 'files', "\n", p.line_end))
+  }
+  : counts && (sum.matched || job.zero) {
+    ? mode == 'count' || job.invert {
+      p.count(f.path, f.count)
+    }
+    : {
+      p.count(f.path, search.total(job, f))
+    }
+  }
+  : !names && !counts && (sum.matched || p.passthru && !p.json && !f.quit) {
+    ~ sum.shown = |
+    ? follows {
+      io.write(p.between)
+      ~ sum.printed = p.between.len
+    }
+    ~ sum.printed = sum.printed + p.file(f, job.measured)
+    ? p.json {
+      io.write(json.end(p.shown(f.path), f.nul, sum))
+    }
+  }
+  ^ sum
+}
+
+; What a task gives: texts to write one after the other, so that a large one is
+; not copied from task to task.
+% outcome {
+  ~ texts
+  ~ sum
+  ~ errors
+}
+
+@ outcome {
+  $ add = (other) {
+    * text: other.texts {
+      ~ .texts[] = text
+    }
+    * e: other.errors {
+      ~ .errors[] = e
+    }
+    ~ .sum = .sum.plus(other.sum)
+  }
+}
+
+$ nothing = () {
+  ^ outcome{ texts: util.strs(), sum: tally{}, errors: util.strs() }
+}
+
+; Whether to search a file in parts: if it is large, and that cannot change what
+; is shown.
+$ in_parts = (job, p, f) {
+  ^ f.text.len > PART && job.in_parts && job.max_count < 0 && p.between == ''
+}
+
+; Searches a file, or a part of one.
+$ search_one = (job, p, f) {
+  io.hold()
+  $ sum = show(job, p, search.in_text(job, f), _)
+  ^ outcome{ texts: io.held(), sum: sum, errors: util.strs() }
+}
+
+; Whether a large text has a NUL.
+$ has_nul = (text) {
+  $ count = (from) {
+    ^ str.count_byte(text, 0, from, from + PART)
+  }
+  + first = count(0)
+  ~ tasks = [first]
+  * i: 1..(text.len - 1) / PART {
+    + next = count(i * PART)
+    ~ tasks[] = next
+  }
+  ~ found = 0
+  * task: tasks {
+    - n = task
+    ~ found = found + n
+  }
+  ^ found > 0
+}
+
+$ search_large = (job, p, f) {
+  ^ make(job, p, |).search(f).wait(0).out
+}
+
+; Searches files from number `first` on, each with whether the user named it.
+$ search_files = (job, p, files, first) {
+  ~ out = nothing()
+  io.hold()
+  * i: first..files.len - 1 {
+    $ path = files[i].0
+    $ f = search.open(job, path, files[i].1)
+    ? f.err != '' {
+      ~ out.errors[] = "{path}: {f.err}"
+      >
+    }
+    ? in_parts(job, p, f) {
+      ~ out.texts = io.held()
+      + large = search_large(job, p, f)
+      $ rest = search_files(job, p, files, i + 1)
+      - found = large
+      ^ out.add(found).add(rest)
+    }
+    ~ out.sum = out.sum.plus(show(job, p, search.in_text(job, f), out.sum.shown))
+  }
+  ~ out.texts = io.held()
+  ^ out
+}
+
+; Its methods return the crew to go on with.
+% crew {
+  $ job
+  $ printer
+  $ gathers ; what tasks give, instead of writing it
+  ~ running
+  ~ joined = 0 ; how many of them are done
+  ~ out
+  ~ failed = _
+}
+
+@ crew {
+  ; Whether what was found is all it takes.
+  $ is_done = () {
+    ^ .job.enough && .out.sum.matched
+  }
+
+  ; Says what went wrong; notes do not count as failures.
+  $ complain = (errors, notes) {
+    ~ .failed = .failed || errors.len > 0
+    * list: [notes, errors] {
+      * text: list {
+        ? .job.loud {
+          io.eprint("rg: {text}")
+        }
+      }
+    }
+  }
+
+  ; Counts what a task gave and writes it.
+  $ take = (r) {
+    ? .gathers {
+      ~ .out = .out.add(r)
+      ^ .
+    }
+    ? .out.sum.shown && r.sum.shown {
+      io.write(.printer.between)
+      ~ .out.sum.printed = .out.sum.printed + .printer.between.len
+    }
+    * text: r.texts {
+      io.write(text)
+    }
+    ~ .out.sum = .out.sum.plus(r.sum)
+    ^ .complain(r.errors, util.strs())
+  }
+
+  $ run = (task) {
+    ~ .running[] = task
+    ^ .wait(TASKS - 1)
+  }
+
+  ; Waits for the oldest tasks until at most `left` are running.
+  $ wait = (left) {
+    ~ c = .
+    * c.running.len - c.joined > left && !c.is_done() {
+      $ h = c.running[c.joined]
+      ~ c.joined = c.joined + 1
+      - r = h
+      ~ c = c.take(r)
+    }
+    ^ c
+  }
+
+  ; Searches files, each with whether the user named it.
+  $ add = (files) {
+    ? .job.alone {
+      $ f = search.open(.job, files[0].0, files[0].1)
+      ? f.err == '' && in_parts(.job, .printer, f) {
+        ^ .search(f)
+      }
+      ? f.err == '' {
+        ~ .out.sum = show(.job, .printer, search.in_text(.job, f), _)
+        ^ .
+      }
+    }
+    + h = search_files(.job, .printer, files, 0)
+    ^ .run(h)
+  }
+
+  ; Searches a large file.
+  $ search = (f) {
+    $ size = f.text.len
+    ? !.job.as_text && has_nul(f.text) {
+      ^ .take(search_one(.job, .printer, f))
+    }
+    ~ c = .
+    ~ from = 0
+    ~ line = 0
+    * from < size {
+      $ end = util.min(util.index_of(f.text, .job.end_byte, from + PART, size) + 1, size)
+      ~ part = search.part(f.path, f.text, from, end, line)
+      ~ part.is_part = |
+      + h = search_one(.job, .printer, part)
+      ~ c = c.run(h)
+      ? .printer.numbers {
+        ~ line = line + str.count_byte(f.text, .job.end_byte, from, end)
+      }
+      ~ from = end
+    }
+    ? .job.mode == 'count' {
+      ~ c = c.wait(0)
+      ~ all = search.part(f.path, '', 0, 0, 0)
+      ~ all.count = c.out.sum.lines
+      ~ c.out.sum = show(.job, .printer, all, _)
+    }
+    ^ c
+  }
+}
+
+; Searches stdin as lines come in: result(tally, str).
+$ follow = (given, p) {
+  & sum = {
+    ~ job = given
+    ~ sum = tally{}
+    ~ line = 0
+    ~ offset = 0
+    * job.max_count != 0 {
+      ~ text = io.read_lines()
+      ? text == '' {
+        <
+      }
+      ? util.index_of(text, 0, 0, text.len) < text.len {
+        ; Whether it is text shows only from all of it.
+        ~ more = 'more'
+        * more != '' {
+          ~ more = io.read_lines()
+          ~ text = text + more
+        }
+      }
+      $ decoded = input.decode(text, job.source.encoding)
+      ~ part = search.part('-', decoded, 0, decoded.len, line)
+      ~ part.offset = offset
+      $ f = search.in_text(job, part)
+      ~ sum = sum.plus(show(job, p, f, _))
+      ? job.max_count > 0 {
+        ~ job.max_count = job.max_count - f.count
+      }
+      ~ line = line + str.count_byte(text, 10, 0, text.len)
+      ~ offset = offset + text.len
+    }
+    ^ sum
+  }
+  ^ sum
+}
+
+; A list for tasks. It starts none, as a small search needs no other threads.
+$ no_tasks = () {
+  ? _ {
+    + none = nothing()
+    ^ [none]
+  }
+  ^ []
+}
+
+$ make = (job, p, gathers) {
+  ^ crew{ job: job, printer: p, gathers: gathers, running: no_tasks(), out: nothing() }
+}
+
+\ make, follow

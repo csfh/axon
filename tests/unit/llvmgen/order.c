@@ -22,7 +22,7 @@ static void ir_of(const char *list, char *buf, size_t size) {
     char src[256];
     int n = snprintf(src, sizeof src, "/ std/list\n$ _ = list.sort(%s)\n", list);
     REQUIRE(n > 0 && (size_t)n < sizeof src);
-    module_graph_t mods = loader_load(arena, "test.xo", str_from_cstr(src), "check");
+    module_graph_t mods = loader_load(arena, "test.axon", str_from_cstr(src), "check");
     REQUIRE(mods.ok);
     diag_array_t diags = {0};
     check_t chk = check_modules(arena, &mods, &diags);
@@ -53,15 +53,15 @@ static void test_what_compares(void) {
         {"[<ui8> 2, <ui8> 1]", "icmp ult i8", false},
         {"[|, _]", "icmp ult i1", false},
         {"[2.0, 1.0]", "fcmp ult double", false},
-        {"['b', 'a']", "@xo_str_cmp(", false},
-        {"[(2, 'b'), (1, 'a')]", "@xo_str_cmp(", true},
+        {"['b', 'a']", "@axon_str_cmp(", false},
+        {"[(2, 'b'), (1, 'a')]", "@axon_str_cmp(", true},
         {"[{ a: 1.5 }]", "fcmp ult double", true},
-        {"[[2], [1]]", "@xo_list_cmp(", true},
+        {"[[2], [1]]", "@axon_list_cmp(", true},
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         ir_of(cases[i].list, buf, sizeof buf);
         CHECK(strstr(buf, cases[i].has) != nullptr);
-        CHECK((strstr(buf, "@xo.cmp.") != nullptr) == cases[i].calls);
+        CHECK((strstr(buf, "@axon.cmp.") != nullptr) == cases[i].calls);
     }
 }
 

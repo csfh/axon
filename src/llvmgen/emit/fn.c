@@ -19,7 +19,7 @@
 #include "base/blake3.h"
 #include "llvmgen/inline_list.h"
 #include "llvmgen/inline_rc.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 
 /* Lets the slots of large parameters and captures be the memory they come in, if
  * the function does not write to them. */
@@ -61,7 +61,7 @@ static bool use_given_places(gen_t *g, const ir_fn_t *fn) {
 static void free_rows(gen_t *g, const ir_fn_t *fn) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
     LLVMTypeRef fn_ty = nullptr;
-    LLVMValueRef free_fn = lg_get_rt_helper(g->mod, g->ctx, "xo_rows_free", &ptr_ty, 1, &fn_ty);
+    LLVMValueRef free_fn = lg_get_rt_helper(g->mod, g->ctx, "axon_rows_free", &ptr_ty, 1, &fn_ty);
     for (size_t i = 0; i < fn->insts.len; i++) {
         const ir_inst_t *in = &fn->insts.items[i];
         if (in->op == IR_ROWS_FIND) {
@@ -299,7 +299,8 @@ void lg_emit_fn(gen_t *g, const ir_fn_t *fn) {
     for (size_t i = 0; i < fn->insts.len; i++) {
         const ir_inst_t *in = &fn->insts.items[i];
         if (in->op == IR_REGION_ENTER && lg_find_region_alloca(g, in->scope_id) == nullptr) {
-            LLVMTypeRef reg_ty = LLVMArrayType2(LLVMInt8TypeInContext(g->ctx), XO_REGION_ABI_SIZE);
+            LLVMTypeRef reg_ty = LLVMArrayType2(LLVMInt8TypeInContext(g->ctx),
+                                                AXON_REGION_ABI_SIZE);
             char rname[32];
             snprintf(rname, sizeof rname, "region.%" PRIu32, in->scope_id);
             LLVMValueRef ra = LLVMBuildAlloca(g->builder, reg_ty, rname);
@@ -312,7 +313,7 @@ void lg_emit_fn(gen_t *g, const ir_fn_t *fn) {
         } else if (in->op == IR_JOIN_FRAME_ENTER &&
                    lg_find_join_frame_alloca(g, in->scope_id) == nullptr) {
             LLVMTypeRef jf_ty =
-                LLVMArrayType2(LLVMInt8TypeInContext(g->ctx), XO_JOIN_FRAME_ABI_SIZE);
+                LLVMArrayType2(LLVMInt8TypeInContext(g->ctx), AXON_JOIN_FRAME_ABI_SIZE);
             char jname[32];
             snprintf(jname, sizeof jname, "jframe.%" PRIu32, in->scope_id);
             LLVMValueRef ja = LLVMBuildAlloca(g->builder, jf_ty, jname);
@@ -425,7 +426,7 @@ void lg_emit_fn(gen_t *g, const ir_fn_t *fn) {
         case IR_TERM_RET:
             if (blk->term.err_exit) {
                 LLVMTypeRef set_ty = nullptr;
-                LLVMValueRef set_fn = lg_get_rt_helper(g->mod, g->ctx, "xo_set_err_exit",
+                LLVMValueRef set_fn = lg_get_rt_helper(g->mod, g->ctx, "axon_set_err_exit",
                                                        nullptr, 0, &set_ty);
                 LLVMBuildCall2(g->builder, set_ty, set_fn, nullptr, 0, "");
                 if (fn->return_type == TYPE_UNIT) {
@@ -521,7 +522,7 @@ bool lg_init_shapes(gen_t *g) {
     size_t nshapes = g->ir->shapes != nullptr ? g->ir->shapes->len : 0;
     for (size_t s = 0; s < nshapes && !g->oom && g->error == nullptr; s++) {
         char sname[32];
-        snprintf(sname, sizeof sname, "xo.shape.%zu", s);
+        snprintf(sname, sizeof sname, "axon.shape.%zu", s);
         g->shape_types[s] = LLVMStructCreateNamed(g->ctx, sname);
     }
     if (nshapes > 0) {
@@ -595,7 +596,7 @@ llvmgen_result_t llvmgen_emit(arena_t *arena, const ir_module_t *ir, const char 
         res.oom = true;
         return res;
     }
-    LLVMModuleRef mod = LLVMModuleCreateWithNameInContext(module_name != nullptr ? module_name : "xo",
+    LLVMModuleRef mod = LLVMModuleCreateWithNameInContext(module_name != nullptr ? module_name : "axon",
                                                           ctx);
     LLVMBuilderRef builder = LLVMCreateBuilderInContext(ctx);
     if (mod == nullptr || builder == nullptr) {

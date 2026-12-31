@@ -64,9 +64,9 @@ static bool extract_import_path(module_graph_t *g, const ast_t *ast, node_id_t i
     return true;
 }
 
-static bool has_xo_ext(const char *name) {
+static bool has_axon_ext(const char *name) {
     size_t n = strlen(name);
-    return n > 3 && strcmp(name + n - 3, ".xo") == 0;
+    return n > 5 && strcmp(name + n - 5, ".axon") == 0;
 }
 
 module_id_t mod_find_or_create_module(module_graph_t *g, const char *key,
@@ -79,7 +79,7 @@ module_id_t mod_find_or_create_module(module_graph_t *g, const char *key,
         return (module_id_t)(uintptr_t)existing;
     }
     module_id_t id = (module_id_t)g->modules.len;
-    xo_module_t mod = {
+    axon_module_t mod = {
         .id = id,
         .key = key,
         .display_path = display_path,
@@ -99,7 +99,7 @@ module_id_t mod_find_or_create_module(module_graph_t *g, const char *key,
     return id;
 }
 
-static module_id_t resolve_and_load_import(module_graph_t *g, const xo_module_t *importer,
+static module_id_t resolve_and_load_import(module_graph_t *g, const axon_module_t *importer,
                                            const mod_file_t *imp_file, node_id_t imp_node,
                                            str_t imp_path, str_t bind_name, bool is_rel,
                                            module_id_array_t *topo_buf) {
@@ -184,7 +184,8 @@ static module_id_t resolve_and_load_import(module_graph_t *g, const xo_module_t 
         return MODULE_NONE;
     }
 
-    char *cand_file = mod_fmt_arena(g->arena, "%s/%.*s.xo", importer->dir_path, STR_ARG(imp_path));
+    char *cand_file = mod_fmt_arena(g->arena, "%s/%.*s.axon", importer->dir_path,
+                                    STR_ARG(imp_path));
     char *cand_dir = mod_fmt_arena(g->arena, "%s/%.*s", importer->dir_path, STR_ARG(imp_path));
     if (cand_file == nullptr || cand_dir == nullptr) {
         g->oom = true;
@@ -245,7 +246,7 @@ static module_id_t resolve_and_load_import(module_graph_t *g, const xo_module_t 
             array_t(const char *) names = {0};
             struct dirent *de;
             while ((de = readdir(dp)) != nullptr) {
-                if (de->d_name[0] == '.' || !has_xo_ext(de->d_name)) {
+                if (de->d_name[0] == '.' || !has_axon_ext(de->d_name)) {
                     continue;
                 }
                 char *dup = arena_strndup(g->arena, de->d_name, strlen(de->d_name));
@@ -258,7 +259,7 @@ static module_id_t resolve_and_load_import(module_graph_t *g, const xo_module_t 
             closedir(dp);
             if (names.len == 0) {
                 mod_report_at_node(g, imp_file->path, &imp_file->ast, imp_node,
-                               "module directory '%s' contains no .xo files", cand_dir);
+                               "module directory '%s' contains no .axon files", cand_dir);
                 return MODULE_NONE;
             }
             qsort(names.items, names.len, sizeof names.items[0], mod_cmp_cstr_ptr);
@@ -323,11 +324,11 @@ bool mod_load_module_recursive(module_graph_t *g, module_id_t mod_id,
                 }
                 continue;
             }
-            xo_module_t importer_snap = g->modules.items[mod_id];
+            axon_module_t importer_snap = g->modules.items[mod_id];
             module_id_t tgt = resolve_and_load_import(g, &importer_snap, &mf, stmt_id,
                                                       imp_path, bind_name, is_rel,
                                                       topo_buf);
-            xo_import_t imp = {
+            axon_import_t imp = {
                 .import_node = stmt_id,
                 .bind_name = bind_name,
                 .target_mod = tgt,

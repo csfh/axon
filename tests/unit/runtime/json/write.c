@@ -10,29 +10,29 @@
 #include <string.h>
 
 #include "test.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 
 /* Whether `sb` holds `want`; empties it. */
-static bool wrote(xo_strbuf_t *sb, const char *want) {
+static bool wrote(axon_strbuf_t *sb, const char *want) {
     bool same = sb->len == strlen(want) && memcmp(sb->data, want, sb->len) == 0;
     if (!same) {
         (void)fprintf(stderr, "%.*s, not %s\n", (int)sb->len, sb->data, want);
     }
-    xo_strbuf_destroy(sb);
-    xo_strbuf_init(sb);
+    axon_strbuf_destroy(sb);
+    axon_strbuf_init(sb);
     return same;
 }
 
 static void test_strings(void) {
-    xo_strbuf_t sb;
-    xo_strbuf_init(&sb);
-    xo_strbuf_json_str(&sb, nullptr, 0);
+    axon_strbuf_t sb;
+    axon_strbuf_init(&sb);
+    axon_strbuf_json_str(&sb, nullptr, 0);
     CHECK(wrote(&sb, "\"\""));
-    xo_strbuf_json_str(&sb, "plain, and longer than sixteen", 30);
+    axon_strbuf_json_str(&sb, "plain, and longer than sixteen", 30);
     CHECK(wrote(&sb, "\"plain, and longer than sixteen\""));
-    xo_strbuf_json_str(&sb, "a\"b\\c\n\t\x01\0/\x7f", 11);
+    axon_strbuf_json_str(&sb, "a\"b\\c\n\t\x01\0/\x7f", 11);
     CHECK(wrote(&sb, "\"a\\\"b\\\\c\\n\\t\\u0001\\u0000/\x7f\""));
-    xo_strbuf_json_str(&sb, "\u00e9\xff\xc3", 4);
+    axon_strbuf_json_str(&sb, "\u00e9\xff\xc3", 4);
     CHECK(wrote(&sb, "\"\u00e9\ufffd\ufffd\""));
 }
 
@@ -56,17 +56,17 @@ static void test_numbers(void) {
         {NAN, "null"},
         {-INFINITY, "null"},
     };
-    xo_strbuf_t sb;
-    xo_strbuf_init(&sb);
+    axon_strbuf_t sb;
+    axon_strbuf_init(&sb);
     for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
-        xo_strbuf_json_f64(&sb, cases[i].x);
+        axon_strbuf_json_f64(&sb, cases[i].x);
         CHECK(wrote(&sb, cases[i].want));
     }
-    xo_strbuf_json_f32(&sb, 0.1f);
+    axon_strbuf_json_f32(&sb, 0.1f);
     CHECK(wrote(&sb, "0.1"));
-    xo_strbuf_json_bool(&sb, 1);
+    axon_strbuf_json_bool(&sb, 1);
     CHECK(wrote(&sb, "true"));
-    xo_strbuf_json_duration(&sb, 5000000000);
+    axon_strbuf_json_duration(&sb, 5000000000);
     CHECK(wrote(&sb, "\"5s\""));
 }
 
@@ -74,29 +74,29 @@ static void test_numbers(void) {
 static void test_values(void) {
     const char *text = " { \"a\" : [ 1.50 , \"x\\u0041 y\" , { } ] , \"b\" : 1 , \"b\" : null } ";
     int64_t len = (int64_t)strlen(text);
-    xo_list_t *tape = nullptr;
-    xo_str_t error = {0};
-    REQUIRE(xo_json_parse(text, len, xo_list_drop_plain, &tape, &error));
-    xo_strbuf_t sb;
-    xo_strbuf_init(&sb);
-    xo_strbuf_json_value(&sb, text, len, tape, 0, 0);
+    axon_list_t *tape = nullptr;
+    axon_str_t error = {0};
+    REQUIRE(axon_json_parse(text, len, axon_list_drop_plain, &tape, &error));
+    axon_strbuf_t sb;
+    axon_strbuf_init(&sb);
+    axon_strbuf_json_value(&sb, text, len, tape, 0, 0);
     CHECK(wrote(&sb, "{\"a\":[1.50,\"x\\u0041 y\",{}],\"b\":null}"));
-    int64_t list = xo_json_find(text, len, tape, 0, "a", 1);
-    xo_strbuf_json_value(&sb, text, len, tape, xo_json_element(tape, list, 1), 0);
+    int64_t list = axon_json_find(text, len, tape, 0, "a", 1);
+    axon_strbuf_json_value(&sb, text, len, tape, axon_json_element(tape, list, 1), 0);
     CHECK(wrote(&sb, "\"x\\u0041 y\""));
     /* One that is missing has a problem. */
-    xo_strbuf_json_value(&sb, text, len, tape, 0, 12);
+    axon_strbuf_json_value(&sb, text, len, tape, 0, 12);
     CHECK(wrote(&sb, "null"));
-    xo_rc_release(tape->owner);
+    axon_rc_release(tape->owner);
 }
 
 static void test_indent(void) {
     const char *text = "{\"a\":[1,\"[,]\"],\"b\":{},\"c\":[]}";
     const char *want = "{\n  \"a\": [\n    1,\n    \"[,]\"\n  ],\n  \"b\": {},\n  \"c\": []\n}";
-    xo_str_t out = {0};
-    REQUIRE(xo_json_indent(text, (int64_t)strlen(text), &out));
+    axon_str_t out = {0};
+    REQUIRE(axon_json_indent(text, (int64_t)strlen(text), &out));
     CHECK((size_t)out.len == strlen(want) && memcmp(out.ptr, want, strlen(want)) == 0);
-    xo_rc_release(out.owner);
+    axon_rc_release(out.owner);
 }
 
 int main(void) {

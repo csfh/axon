@@ -1,5 +1,5 @@
 /*
- * ir/print.c - Deterministic textual dump for xo IR (`xo ir`).
+ * ir/print.c - Deterministic textual dump for Axon IR (`axon ir`).
  */
 
 #include "ir/ir.h"

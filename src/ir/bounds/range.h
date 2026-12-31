@@ -3,8 +3,8 @@
  * range.c and rows.c share to make both.
  */
 
-#ifndef XO_IR_BOUNDS_RANGE_H
-#define XO_IR_BOUNDS_RANGE_H
+#ifndef AXON_IR_BOUNDS_RANGE_H
+#define AXON_IR_BOUNDS_RANGE_H
 
 #include "ir/bounds/internal.h"
 

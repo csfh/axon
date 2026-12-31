@@ -18,7 +18,7 @@ static constexpr size_t COMPILE_STACK = (size_t)8 << 20;
 /* The functions to compile, which the threads take one by one. */
 typedef struct compile_jobs_t {
     const ir_module_t *ir;
-    const uint8_t (*hashes)[XO_BLAKE3_OUT_LEN];
+    const uint8_t (*hashes)[AXON_BLAKE3_OUT_LEN];
     const uint32_t *fn_slots; /* for a hot swap, or else nullptr */
     const uint32_t *fns; /* function of each job */
     const uint32_t *order; /* the jobs, with the largest first */
@@ -35,7 +35,7 @@ typedef struct compile_thread_t {
     pthread_t thread;
     bool started;
     bool timed;
-    xo_profile_t prof;
+    axon_profile_t prof;
 } compile_thread_t;
 
 static void *compile_thread_main(void *arg) {
@@ -49,7 +49,7 @@ static void *compile_thread_main(void *arg) {
         size_t i = jobs->order[taken];
         const char *err = nullptr;
         llvmgen_obj_t *obj = &jobs->objs[i];
-        xo_profile_t *prof = self->timed ? &self->prof : nullptr;
+        axon_profile_t *prof = self->timed ? &self->prof : nullptr;
         bool ok = jobs->fn_slots == nullptr
                       ? llvmgen_emit_fn_object(self->arena, jobs->ir, jobs->fns[i], jobs->hashes,
                                                &obj->bytes, &obj->size, &err, prof)
@@ -65,7 +65,7 @@ static void *compile_thread_main(void *arg) {
 }
 
 /* Adds the time that passed to `prof`, split the way the threads spent theirs. */
-static void add_thread_times(xo_profile_t *prof, const compile_thread_t *threads,
+static void add_thread_times(axon_profile_t *prof, const compile_thread_t *threads,
                              size_t nthreads, uint64_t passed) {
     uint64_t emit = 0;
     uint64_t opt = 0;
@@ -114,9 +114,9 @@ static uint32_t *order_jobs(arena_t *arena, const ir_module_t *ir, const uint32_
 }
 
 bool llvmgen_emit_fn_objects(arena_t *arena, const ir_module_t *ir,
-                             const uint8_t (*hashes)[XO_BLAKE3_OUT_LEN], const uint32_t *fn_slots,
+                             const uint8_t (*hashes)[AXON_BLAKE3_OUT_LEN], const uint32_t *fn_slots,
                              const uint32_t *fns, size_t njobs, llvmgen_obj_t *objs,
-                             const char **err_out, xo_profile_t *prof) {
+                             const char **err_out, axon_profile_t *prof) {
     if (njobs == 0) {
         return true;
     }
@@ -132,7 +132,7 @@ bool llvmgen_emit_fn_objects(arena_t *arena, const ir_module_t *ir,
     if (threads == nullptr || errs == nullptr || order == nullptr) {
         return false;
     }
-    uint64_t t0 = prof != nullptr ? xo_now_ns() : 0;
+    uint64_t t0 = prof != nullptr ? axon_now_ns() : 0;
     compile_jobs_t jobs = {
         .ir = ir, .hashes = hashes, .fn_slots = fn_slots, .fns = fns, .order = order,
         .njobs = njobs, .objs = objs, .errs = errs,
@@ -167,7 +167,7 @@ bool llvmgen_emit_fn_objects(arena_t *arena, const ir_module_t *ir,
         }
     }
     if (prof != nullptr) {
-        add_thread_times(prof, threads, nthreads, xo_now_ns() - t0);
+        add_thread_times(prof, threads, nthreads, axon_now_ns() - t0);
     }
     for (size_t i = 0; i < njobs && ok; i++) {
         if (errs[i] != nullptr) {

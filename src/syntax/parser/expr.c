@@ -373,9 +373,9 @@ static node_id_t make_op(parser_t *p, ast_kind_t kind, uint32_t op, node_id_t a,
 
 static bool is_known_width(str_t name) {
     static const char *const names[] = {
-#define XO_WIDTH_NAME(text, type) text,
-        XO_WIDTH_TAGS(XO_WIDTH_NAME)
-#undef XO_WIDTH_NAME
+#define AXON_WIDTH_NAME(text, type) text,
+        AXON_WIDTH_TAGS(AXON_WIDTH_NAME)
+#undef AXON_WIDTH_NAME
     };
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
         if (str_eq_cstr(name, names[i])) {

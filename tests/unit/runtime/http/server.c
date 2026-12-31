@@ -20,29 +20,29 @@
 
 #include "http/http.h"
 #include "test.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 
 static const int64_t MS = 1000000;
 static constexpr size_t LONG_BODY = 20 * 1000 * 1000;
 static constexpr size_t MANY = 8;
 
-static xo_str_t server;
+static axon_str_t server;
 static struct sockaddr_in address;
 static pthread_t loops[MANY];
 static size_t nloops;
-static xo_str_t long_body;
+static axon_str_t long_body;
 
 /* --- The program --- */
 
-static http_text_t part(const xo_str_t *asked, int64_t i) {
-    int64_t from = i > 0 ? xo_http_part_end(asked->ptr, asked->len, i - 1) : 0;
-    int64_t end = xo_http_part_end(asked->ptr, asked->len, i);
+static http_text_t part(const axon_str_t *asked, int64_t i) {
+    int64_t from = i > 0 ? axon_http_part_end(asked->ptr, asked->len, i - 1) : 0;
+    int64_t end = axon_http_part_end(asked->ptr, asked->len, i);
     return http_text(asked->ptr + from, end - from);
 }
 
-static void answer(const xo_str_t *asked, int64_t status, const char *headers, xo_str_t body) {
-    xo_http_answer(asked->ptr, asked->len, asked->owner, status, headers,
-                   (int64_t)strlen(headers), nullptr, body.ptr, body.len, body.owner);
+static void answer(const axon_str_t *asked, int64_t status, const char *headers, axon_str_t body) {
+    axon_http_answer(asked->ptr, asked->len, asked->owner, status, headers,
+                     (int64_t)strlen(headers), nullptr, body.ptr, body.len, body.owner);
 }
 
 static bool is(http_text_t a, const char *b) {
@@ -50,7 +50,7 @@ static bool is(http_text_t a, const char *b) {
 }
 
 /* Answers with what was asked: "GET /path ?query [body]". */
-static void handle(xo_str_t asked) {
+static void handle(axon_str_t asked) {
     http_text_t body = part(&asked, 0);
     http_text_t method = part(&asked, 1);
     http_text_t path = part(&asked, 2);
@@ -58,39 +58,39 @@ static void handle(xo_str_t asked) {
     if (is(path, "/leave")) {
         /* No answer at all, as when a task is stopped. */
     } else if (is(path, "/empty")) {
-        answer(&asked, 204, "X-A: b\n", (xo_str_t){0});
+        answer(&asked, 204, "X-A: b\n", (axon_str_t){0});
     } else if (is(path, "/bye")) {
-        answer(&asked, 200, "Connection: close\nContent-Length: 77\n", (xo_str_t){.ptr = "bye", .len = 3});
+        answer(&asked, 200, "Connection: close\nContent-Length: 77\n", (axon_str_t){.ptr = "bye", .len = 3});
     } else if (is(path, "/wrong")) {
-        answer(&asked, 7, "", (xo_str_t){.ptr = "bye", .len = 3});
+        answer(&asked, 7, "", (axon_str_t){.ptr = "bye", .len = 3});
     } else if (is(path, "/long")) {
         answer(&asked, 200, "", long_body);
     } else if (is(path, "/headers")) {
         http_text_t headers = part(&asked, 4);
-        answer(&asked, 200, "", (xo_str_t){.ptr = headers.ptr, .len = (int64_t)headers.len});
+        answer(&asked, 200, "", (axon_str_t){.ptr = headers.ptr, .len = (int64_t)headers.len});
     } else {
-        xo_strbuf_t sb;
-        xo_strbuf_init(&sb);
-        xo_strbuf_bytes(&sb, method.ptr, (int64_t)method.len);
-        xo_strbuf_str(&sb, " ");
-        xo_strbuf_bytes(&sb, path.ptr, (int64_t)path.len);
-        xo_strbuf_str(&sb, " ");
-        xo_strbuf_bytes(&sb, query.ptr, (int64_t)query.len);
-        xo_strbuf_str(&sb, " [");
-        xo_strbuf_bytes(&sb, body.ptr, (int64_t)body.len);
-        xo_strbuf_str(&sb, "]");
-        answer(&asked, 200, "", (xo_str_t){.ptr = sb.data, .len = (int64_t)sb.len});
-        xo_strbuf_destroy(&sb);
+        axon_strbuf_t sb;
+        axon_strbuf_init(&sb);
+        axon_strbuf_bytes(&sb, method.ptr, (int64_t)method.len);
+        axon_strbuf_str(&sb, " ");
+        axon_strbuf_bytes(&sb, path.ptr, (int64_t)path.len);
+        axon_strbuf_str(&sb, " ");
+        axon_strbuf_bytes(&sb, query.ptr, (int64_t)query.len);
+        axon_strbuf_str(&sb, " [");
+        axon_strbuf_bytes(&sb, body.ptr, (int64_t)body.len);
+        axon_strbuf_str(&sb, "]");
+        answer(&asked, 200, "", (axon_str_t){.ptr = sb.data, .len = (int64_t)sb.len});
+        axon_strbuf_destroy(&sb);
     }
-    xo_rc_release(asked.owner);
+    axon_rc_release(asked.owner);
 }
 
 static void *serve(void *arg) {
     (void)arg;
     for (;;) {
-        xo_str_t asked = {0};
-        if (xo_http_next(server.ptr, server.len, &asked) != 1) {
-            xo_rc_release(asked.owner);
+        axon_str_t asked = {0};
+        if (axon_http_next(server.ptr, server.len, &asked) != 1) {
+            axon_rc_release(asked.owner);
             return nullptr;
         }
         handle(asked);
@@ -98,8 +98,8 @@ static void *serve(void *arg) {
 }
 
 static void start(size_t n) {
-    xo_rt_share(true);
-    CHECK(xo_http_listen("127.0.0.1:0", 11, &server) == 1);
+    axon_rt_share(true);
+    CHECK(axon_http_listen("127.0.0.1:0", 11, &server) == 1);
     const char *colon = memrchr(server.ptr, ':', (size_t)server.len);
     char port[8] = "";
     (void)snprintf(port, sizeof port, "%.*s", (int)(server.ptr + server.len - colon - 1), colon + 1);
@@ -187,14 +187,14 @@ static bool is_closed(int fd) {
 }
 
 static void stop(void) {
-    xo_rt_request_stop();
+    axon_rt_request_stop();
     for (size_t i = 0; i < nloops; i++) {
         CHECK(pthread_join(loops[i], nullptr) == 0);
     }
-    xo_rt_clear_stop();
-    xo_rc_release(server.owner);
-    server = (xo_str_t){0};
-    xo_rt_share(false);
+    axon_rt_clear_stop();
+    axon_rc_release(server.owner);
+    server = (axon_str_t){0};
+    axon_rt_share(false);
 }
 
 /* --- Tests --- */
@@ -413,7 +413,7 @@ static void test_times(void) {
     http_times = (http_times_t){
         .idle = 60 * MS, .head = 60 * MS, .step = 60 * MS, .linger = 60 * MS, .look = 10 * MS};
     start(3);
-    int64_t begin = xo_time_ns();
+    int64_t begin = axon_time_ns();
     int idle = dial();
     int head = dial();
     int step = dial();
@@ -440,7 +440,7 @@ static void test_times(void) {
         total += (size_t)n;
     }
     CHECK(total < LONG_BODY);
-    CHECK(xo_time_ns() - begin < 4000 * MS);
+    CHECK(axon_time_ns() - begin < 4000 * MS);
     (void)close(idle);
     (void)close(head);
     (void)close(step);
@@ -527,7 +527,7 @@ static void *ask_late(void *arg) {
     unsigned seed = (unsigned)(uintptr_t)arg;
     uintptr_t wrong = 0;
     uintptr_t answered = 0;
-    for (int64_t end = xo_time_ns() + 700 * MS; xo_time_ns() < end;) {
+    for (int64_t end = axon_time_ns() + 700 * MS; axon_time_ns() < end;) {
         int fd = dial();
         for (;;) {
             char got[256] = "";
@@ -566,11 +566,11 @@ static void test_late(void) {
 }
 
 static bool finds(const char *query, const char *name, const char *want) {
-    xo_str_t out = {0};
-    bool found = xo_http_query(query, (int64_t)strlen(query), name, (int64_t)strlen(name), &out);
+    axon_str_t out = {0};
+    bool found = axon_http_query(query, (int64_t)strlen(query), name, (int64_t)strlen(name), &out);
     bool ok = found == (want != nullptr) &&
               (want == nullptr || is(http_text(out.ptr, out.len), want));
-    xo_rc_release(out.owner);
+    axon_rc_release(out.owner);
     return ok;
 }
 
@@ -591,12 +591,12 @@ static void test_query(void) {
 }
 
 int main(void) {
-    (void)xo_task_share_files();
-    char *text = xo_rc_alloc(LONG_BODY, 1, nullptr);
+    (void)axon_task_share_files();
+    char *text = axon_rc_alloc(LONG_BODY, 1, nullptr);
     for (size_t i = 0; i < LONG_BODY; i++) {
         text[i] = (char)('a' + i * 7 % 26);
     }
-    long_body = (xo_str_t){.ptr = text, .len = (int64_t)LONG_BODY, .owner = text};
+    long_body = (axon_str_t){.ptr = text, .len = (int64_t)LONG_BODY, .owner = text};
     static const size_t LOOPS[] = {1, MANY};
     for (size_t i = 0; i < 2; i++) {
         start(LOOPS[i]);
@@ -612,6 +612,6 @@ int main(void) {
     RUN(test_times);
     RUN(test_late);
     RUN(test_query);
-    xo_rc_release(text);
+    axon_rc_release(text);
     return test_failures != 0;
 }

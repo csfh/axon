@@ -3,19 +3,19 @@
 # files with tests/ripgrep.expected, which is what ripgrep 16 gives but for
 # patterns, which are in the syntax of Perl.
 #
-#   ./tests/ripgrep.sh [xo]            run the tests
-#   ./tests/ripgrep.sh xo program      print what a program (such as rg) gives
+#   ./tests/ripgrep.sh [axon]            run the tests
+#   ./tests/ripgrep.sh axon program      print what a program (such as rg) gives
 
 set -u
 
-BIN="${1:-./build/debug/xo}"
+BIN="${1:-./build/debug/axon}"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 rg="${2:-$work/rg}"
 root=$PWD
 
 if [ "$#" -lt 2 ]; then
-    XO_CACHE_DIR="$work/cache" "$BIN" build examples/ripgrep/main.xo -o "$rg" >"$work/log" 2>&1 || {
+    AXON_CACHE_DIR="$work/cache" "$BIN" build examples/ripgrep/main.axon -o "$rg" >"$work/log" 2>&1 || {
         cat "$work/log" >&2
         printf 'FAIL ripgrep: build\n' >&2
         exit 1

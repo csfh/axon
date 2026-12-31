@@ -11,13 +11,13 @@
  * value, whoever wrote them.
  */
 
-#ifndef XO_RUNTIME_HTTP_HTTP_H
-#define XO_RUNTIME_HTTP_HTTP_H
+#ifndef AXON_RUNTIME_HTTP_HTTP_H
+#define AXON_RUNTIME_HTTP_HTTP_H
 
 #include <stddef.h>
 #include <stdint.h>
 
-#include "xo_internal.h"
+#include "axon_internal.h"
 
 typedef struct {
     const char *ptr;
@@ -51,14 +51,14 @@ void http_free_url(http_url_t *url);
 char *http_follow(const http_url_t *from, http_text_t to);
 
 /* Adds `text`, with "%20" and the like for all but letters, digits, and "-._~". */
-void http_escape(xo_strbuf_t *sb, http_text_t text);
+void http_escape(axon_strbuf_t *sb, http_text_t text);
 
 /* Adds `text` with what "%20" and the like stand for, and with `plus` a blank for each "+".
  * Returns whether every "%" was followed by two digits; one that is not stays as it is. */
-bool http_unescape(xo_strbuf_t *sb, http_text_t text, bool plus);
+bool http_unescape(axon_strbuf_t *sb, http_text_t text, bool plus);
 
 /* Adds `path`, which starts with a slash, without its "." and ".." parts. */
-void http_put_path(xo_strbuf_t *sb, http_text_t path);
+void http_put_path(axon_strbuf_t *sb, http_text_t path);
 
 /* --- Messages --- */
 
@@ -68,7 +68,7 @@ size_t http_head_end(http_text_t text, size_t *seen);
 
 /* Adds the headers of `text`, which ends in a blank line, to `sb` in the form above. Returns
  * null, or what is wrong with them. */
-const char *http_read_headers(http_text_t text, xo_strbuf_t *sb);
+const char *http_read_headers(http_text_t text, axon_strbuf_t *sb);
 
 /* Whether `name` can be one of a header (or a method), and `value` its value. */
 bool http_is_token(http_text_t name);

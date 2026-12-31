@@ -19,7 +19,7 @@
 #include <string.h>
 
 #include "cheader/cheader.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 
 /* The LLVM type for the type `id` of C, as a parameter or a result. */
 static LLVMTypeRef type_of(gen_t *g, c_type_id_t id) {
@@ -70,7 +70,7 @@ typedef struct given_t {
  */
 static given_t give_text(gen_t *g, LLVMValueRef v, uint32_t nth) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
-    LLVMTypeRef room_ty = LLVMArrayType2(LLVMInt8TypeInContext(g->ctx), XO_C_TEXT_ROOM);
+    LLVMTypeRef room_ty = LLVMArrayType2(LLVMInt8TypeInContext(g->ctx), AXON_C_TEXT_ROOM);
     if (nth == g->c_rooms.len &&
         !array_push(g->arena, &g->c_rooms, lg_entry_alloca(g, room_ty, "c.room"))) {
         g->oom = true;
@@ -81,7 +81,7 @@ static given_t give_text(gen_t *g, LLVMValueRef v, uint32_t nth) {
     LLVMValueRef args[3] = {LLVMBuildExtractValue(g->builder, v, 0, "ctp"),
                             LLVMBuildExtractValue(g->builder, v, 1, "ctl"), room};
     LLVMTypeRef fn_ty = nullptr;
-    LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, "xo_c_give", ptr_ty, params, 3, &fn_ty);
+    LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, "axon_c_give", ptr_ty, params, 3, &fn_ty);
     return (given_t){.copy = LLVMBuildCall2(g->builder, fn_ty, fn, args, 3, "c.text"),
                      .room = room};
 }
@@ -95,7 +95,7 @@ static void take_text(gen_t *g, given_t given) {
     LLVMBuildCondBr(g->builder, fits, next_bb, free_bb);
     LLVMPositionBuilderAtEnd(g->builder, free_bb);
     LLVMTypeRef fn_ty = nullptr;
-    LLVMValueRef fn = lg_get_rt_helper(g->mod, g->ctx, "xo_c_take", &ptr_ty, 1, &fn_ty);
+    LLVMValueRef fn = lg_get_rt_helper(g->mod, g->ctx, "axon_c_take", &ptr_ty, 1, &fn_ty);
     LLVMBuildCall2(g->builder, fn_ty, fn, &given.copy, 1, "");
     LLVMBuildBr(g->builder, next_bb);
     LLVMPositionBuilderAtEnd(g->builder, next_bb);
@@ -252,7 +252,7 @@ static void check_null(gen_t *g, LLVMValueRef at, type_id_t type) {
         g, LLVMConstStringInContext2(g->ctx, name, strlen(name), /*DontNullTerminate=*/0),
         "c.type");
     LLVMTypeRef fn_ty = nullptr;
-    LLVMValueRef fn = lg_get_rt_helper(g->mod, g->ctx, "xo_c_null", &ptr_ty, 1, &fn_ty);
+    LLVMValueRef fn = lg_get_rt_helper(g->mod, g->ctx, "axon_c_null", &ptr_ty, 1, &fn_ty);
     LLVMBuildCall2(g->builder, fn_ty, fn, &text, 1, "");
     LLVMBuildUnreachable(g->builder);
     LLVMPositionBuilderAtEnd(g->builder, next_bb);

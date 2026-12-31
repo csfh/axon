@@ -13,24 +13,24 @@
 
 static void test_arguments(void) {
     char *bad_option[] = {"--bogus"};
-    CHECK(xo_cli_cmd_fmt(1, bad_option) == 2);
-    char *no_file[] = {"/nonexistent/a.xo"};
-    CHECK(xo_cli_cmd_fmt(1, no_file) == 1);
+    CHECK(axon_cli_cmd_fmt(1, bad_option) == 2);
+    char *no_file[] = {"/nonexistent/a.axon"};
+    CHECK(axon_cli_cmd_fmt(1, no_file) == 1);
 }
 
 static void test_check_then_write(void) {
-    char path[] = "/tmp/xo_unit_fmt_XXXXXX";
+    char path[] = "/tmp/axon_unit_fmt_XXXXXX";
     int fd = mkstemp(path);
     REQUIRE(fd >= 0);
     REQUIRE(write(fd, "$ _=1\n", 6) == 6);
     close(fd);
 
     char *check[] = {path, "--check"};
-    CHECK(xo_cli_cmd_fmt(2, check) == 1);
+    CHECK(axon_cli_cmd_fmt(2, check) == 1);
     char *change[] = {path};
-    CHECK(xo_cli_cmd_fmt(1, change) == 0);
+    CHECK(axon_cli_cmd_fmt(1, change) == 0);
     char *again[] = {"--check", path};
-    CHECK(xo_cli_cmd_fmt(2, again) == 0);
+    CHECK(axon_cli_cmd_fmt(2, again) == 0);
 
     char text[16] = {};
     FILE *file = fopen(path, "rb");

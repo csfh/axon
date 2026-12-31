@@ -18,11 +18,11 @@ static clang_t clang;
 static pthread_once_t clang_once = PTHREAD_ONCE_INIT;
 
 /*
- * Opens the libclang of the LLVM that xo has, or else any. XO_LIBCLANG names one; then no other
+ * Opens the libclang of the LLVM that Axon has, or else any. AXON_LIBCLANG names one; then no other
  * will do.
  */
 static void *open_library(void) {
-    const char *named = getenv("XO_LIBCLANG");
+    const char *named = getenv("AXON_LIBCLANG");
     if (named != nullptr && named[0] != '\0') {
         return dlopen(named, RTLD_NOW | RTLD_LOCAL);
     }
@@ -45,7 +45,7 @@ static void *open_library(void) {
     return nullptr;
 }
 
-/* clang looks for its own headers next to the program that it is in, which is xo here. */
+/* clang looks for its own headers next to the program that it is in, which is Axon here. */
 static void find_resources(void) {
     static char dir[PATH_MAX + 64];
     char path[PATH_MAX];

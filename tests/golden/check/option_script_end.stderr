@@ -1,1 +1,1 @@
-tests/golden/check/option_script_end.xo:5:1: error: the script returns values but can also reach its end without returning a value
+tests/golden/check/option_script_end.axon:5:1: error: the script returns values but can also reach its end without returning a value

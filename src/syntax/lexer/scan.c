@@ -75,7 +75,7 @@ static bool consume_escape(lexer_t *lx) {
         return false;
     }
     lx->pos++;
-    if (strchr(XO_RICH_SIMPLE_ESCAPES, (int)c) != nullptr) {
+    if (strchr(AXON_RICH_SIMPLE_ESCAPES, (int)c) != nullptr) {
         return true;
     }
     if ((c | 0x20) != 'x') {
@@ -147,9 +147,9 @@ static size_t skip_digits(const lexer_t *lx, size_t p) {
 
 static size_t match_duration_unit(unsigned u0, unsigned u1) {
     static const char units2[][3] = {
-#define XO_DUR2(u) u,
-        XO_DURATION_UNITS_2(XO_DUR2)
-#undef XO_DUR2
+#define AXON_DUR2(u) u,
+        AXON_DURATION_UNITS_2(AXON_DUR2)
+#undef AXON_DUR2
     };
     for (size_t i = 0; i < sizeof units2 / sizeof units2[0]; i++) {
         if (u0 == (unsigned char)units2[i][0] && u1 == (unsigned char)units2[i][1]) {
@@ -158,9 +158,9 @@ static size_t match_duration_unit(unsigned u0, unsigned u1) {
     }
     if (!lx_is_name_char(u1)) {
         static const char units1[][2] = {
-#define XO_DUR1(u) u,
-            XO_DURATION_UNITS_1(XO_DUR1)
-#undef XO_DUR1
+#define AXON_DUR1(u) u,
+            AXON_DURATION_UNITS_1(AXON_DUR1)
+#undef AXON_DUR1
         };
         for (size_t i = 0; i < sizeof units1 / sizeof units1[0]; i++) {
             if (u0 == (unsigned char)units1[i][0]) {
@@ -218,16 +218,16 @@ static const struct {
     char text[4];
     token_kind_t kind;
 } LONG_OPERATORS[] = {
-#define XO_LONG_OP(text, kind) {text, TOK_##kind},
-    XO_LONG_OPERATORS(XO_LONG_OP)
-#undef XO_LONG_OP
+#define AXON_LONG_OP(text, kind) {text, TOK_##kind},
+    AXON_LONG_OPERATORS(AXON_LONG_OP)
+#undef AXON_LONG_OP
 };
 
 /* One-byte operators and the five leader-only characters. TOK_EOF (0) is "none". */
 static const token_kind_t SHORT_OPERATORS[256] = {
-#define XO_SHORT_OP(ch, kind) [(unsigned char)(ch)] = TOK_##kind,
-    XO_SHORT_OPERATORS(XO_SHORT_OP)
-#undef XO_SHORT_OP
+#define AXON_SHORT_OP(ch, kind) [(unsigned char)(ch)] = TOK_##kind,
+    AXON_SHORT_OPERATORS(AXON_SHORT_OP)
+#undef AXON_SHORT_OP
 };
 
 /* Emits the longest operator at the cursor, or TOK_ERROR for a byte that

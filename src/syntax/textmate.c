@@ -1,12 +1,12 @@
 /*
  * syntax/textmate.c - Compiler-driven TextMate grammar (.tmLanguage.json) generator.
  *
- * Emits a self-contained Oniguruma-compatible TextMate grammar (`source.xo`)
+ * Emits a self-contained Oniguruma-compatible TextMate grammar (`source.axon`)
  * built directly from the shared lexical/syntactic tables in `syntax/spec.h`
- * and `syntax/lexer.h`. Every token kind in `XO_TOKEN_KINDS` is classified by
+ * and `syntax/lexer.h`. Every token kind in `AXON_TOKEN_KINDS` is classified by
  * an exhaustive switch (no `default:` label), and every statement leader in
- * `XO_STMT_LEADERS` is verified at compile time so grammar changes in the
- * compiler cannot silently drift out of sync with `xo syntax`.
+ * `AXON_STMT_LEADERS` is verified at compile time so grammar changes in the
+ * compiler cannot silently drift out of sync with `axon syntax`.
  */
 
 #include "syntax/textmate.h"
@@ -41,7 +41,7 @@ typedef enum : uint8_t {
 
 /*
  * Exhaustive classification of every token_kind_t. No `default:` label: adding
- * a token to XO_TOKEN_KINDS fails compilation (-Wswitch -Werror) until it is
+ * a token to AXON_TOKEN_KINDS fails compilation (-Wswitch -Werror) until it is
  * classified here.
  */
 static tm_tok_class_t classify_token(token_kind_t kind) {
@@ -111,29 +111,29 @@ static tm_tok_class_t classify_token(token_kind_t kind) {
 
 static char token_short_char(token_kind_t kind) {
     switch (kind) {
-#define XO_SHORT_CHAR(ch, k) \
+#define AXON_SHORT_CHAR(ch, k) \
     case TOK_##k:            \
         return (ch);
-        XO_SHORT_OPERATORS(XO_SHORT_CHAR)
-#undef XO_SHORT_CHAR
+        AXON_SHORT_OPERATORS(AXON_SHORT_CHAR)
+#undef AXON_SHORT_CHAR
     default:
         return '\0';
     }
 }
 
-/* Compile-time check that every statement leader in XO_STMT_LEADERS is handled. */
+/* Compile-time check that every statement leader in AXON_STMT_LEADERS is handled. */
 #define TM_BIT(k) (1ull << (TOK_##k))
 #define TM_SIMPLE_LEADERS(X)                                                                  \
-    X(DOLLAR, "storage.type.binding.xo")       X(TILDE, "storage.type.mutable.xo")            \
-    X(HASH, "storage.type.constant.xo")        X(QUESTION, "keyword.control.conditional.xo")  \
-    X(COLON, "keyword.control.conditional.xo") X(STAR, "keyword.control.loop.xo")             \
-    X(CARET, "keyword.control.return.xo")      X(BANG, "keyword.control.return.error.xo")     \
-    X(PLUS, "keyword.control.spawn.xo")        X(MINUS, "keyword.control.join.xo")            \
-    X(AMP, "keyword.control.effect.xo")        X(BACKSLASH, "keyword.control.export.xo")
+    X(DOLLAR, "storage.type.binding.axon")       X(TILDE, "storage.type.mutable.axon")            \
+    X(HASH, "storage.type.constant.axon")        X(QUESTION, "keyword.control.conditional.axon")  \
+    X(COLON, "keyword.control.conditional.axon") X(STAR, "keyword.control.loop.axon")             \
+    X(CARET, "keyword.control.return.axon")      X(BANG, "keyword.control.return.error.axon")     \
+    X(PLUS, "keyword.control.spawn.axon")        X(MINUS, "keyword.control.join.axon")            \
+    X(AMP, "keyword.control.effect.axon")        X(BACKSLASH, "keyword.control.export.axon")
 
 static constexpr uint64_t SPEC_STMT_LEADER_BITS = 0
 #define TM_SPEC_LEADER(k) | TM_BIT(k)
-    XO_STMT_LEADERS(TM_SPEC_LEADER)
+    AXON_STMT_LEADERS(TM_SPEC_LEADER)
 #undef TM_SPEC_LEADER
     ;
 
@@ -145,7 +145,7 @@ static constexpr uint64_t HANDLED_STMT_LEADER_BITS =
     ;
 
 static_assert(HANDLED_STMT_LEADER_BITS == SPEC_STMT_LEADER_BITS,
-              "textmate.c must handle every statement leader in XO_STMT_LEADERS");
+              "textmate.c must handle every statement leader in AXON_STMT_LEADERS");
 
 /* ---- Arena-backed regex builder ---- */
 
@@ -206,9 +206,9 @@ static const char *build_op_regex(arena_t *arena, tm_tok_class_t cls, bool want_
             const char *text;
             token_kind_t kind;
         } longs[] = {
-#define XO_L(text, kind) {text, TOK_##kind},
-            XO_LONG_OPERATORS(XO_L)
-#undef XO_L
+#define AXON_L(text, kind) {text, TOK_##kind},
+            AXON_LONG_OPERATORS(AXON_L)
+#undef AXON_L
         };
         for (size_t i = 0; i < sizeof longs / sizeof longs[0]; i++) {
             if (classify_token(longs[i].kind) != cls) {
@@ -227,9 +227,9 @@ static const char *build_op_regex(arena_t *arena, tm_tok_class_t cls, bool want_
             char ch;
             token_kind_t kind;
         } shorts[] = {
-#define XO_S(ch, kind) {(ch), TOK_##kind},
-            XO_SHORT_OPERATORS(XO_S)
-#undef XO_S
+#define AXON_S(ch, kind) {(ch), TOK_##kind},
+            AXON_SHORT_OPERATORS(AXON_S)
+#undef AXON_S
         };
         for (size_t i = 0; i < sizeof shorts / sizeof shorts[0]; i++) {
             if (classify_token(shorts[i].kind) != cls) {
@@ -253,9 +253,9 @@ static const char *build_op_regex(arena_t *arena, tm_tok_class_t cls, bool want_
 
 static const char *build_width_tags_regex(arena_t *arena) {
     static const char *const widths[] = {
-#define XO_W(name, ty) name,
-        XO_WIDTH_TAGS(XO_W)
-#undef XO_W
+#define AXON_W(name, ty) name,
+        AXON_WIDTH_TAGS(AXON_W)
+#undef AXON_W
     };
     tm_buf_t b = {};
     if (!buf_str(arena, &b, "(<)(")) {
@@ -277,14 +277,14 @@ static const char *build_width_tags_regex(arena_t *arena) {
 
 static const char *build_duration_regex(arena_t *arena) {
     static const char *const units2[] = {
-#define XO_U2(u) u,
-        XO_DURATION_UNITS_2(XO_U2)
-#undef XO_U2
+#define AXON_U2(u) u,
+        AXON_DURATION_UNITS_2(AXON_U2)
+#undef AXON_U2
     };
     static const char *const units1[] = {
-#define XO_U1(u) u,
-        XO_DURATION_UNITS_1(XO_U1)
-#undef XO_U1
+#define AXON_U1(u) u,
+        AXON_DURATION_UNITS_1(AXON_U1)
+#undef AXON_U1
     };
     tm_buf_t b = {};
     if (!buf_str(arena, &b,
@@ -317,7 +317,7 @@ static const char *build_duration_regex(arena_t *arena) {
 }
 
 static const char *build_rich_escape_regex(arena_t *arena) {
-    const char *escapes = XO_RICH_SIMPLE_ESCAPES;
+    const char *escapes = AXON_RICH_SIMPLE_ESCAPES;
     tm_buf_t b = {};
     if (!buf_str(arena, &b, "\\\\(?:[")) {
         return nullptr;
@@ -335,9 +335,9 @@ static const char *build_rich_escape_regex(arena_t *arena) {
 
 static const char *build_contracts_regex(arena_t *arena) {
     static const token_kind_t leaders[] = {
-#define XO_C(k) TOK_##k,
-        XO_CONTRACT_LEADERS(XO_C)
-#undef XO_C
+#define AXON_C(k) TOK_##k,
+        AXON_CONTRACT_LEADERS(AXON_C)
+#undef AXON_C
     };
     tm_buf_t b = {};
     if (!buf_str(arena, &b, "(?<=\\[|,)[ \\t]*([")) {
@@ -592,11 +592,11 @@ static void w_repo_patterns_end(tm_writer_t *w) {
 static void emit_comments(tm_writer_t *w) {
     w_repo_patterns_begin(w, "comments");
     w_arr_obj_begin(w);
-    w_kv_str(w, "name", "comment.line.semicolon.xo");
+    w_kv_str(w, "name", "comment.line.semicolon.axon");
     w_kv_str(w, "match", "(;).*$");
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "1", "punctuation.definition.comment.xo");
+    w_cap(w, "1", "punctuation.definition.comment.axon");
     w_obj_end(w);
     w_obj_end(w);
     w_repo_patterns_end(w);
@@ -607,17 +607,17 @@ static void emit_statements(tm_writer_t *w) {
 
     /* `/` import line: `/ std/io`, `/ ./math`, `/ github.com/user/repo`. */
     w_arr_obj_begin(w);
-    w_kv_str(w, "name", "meta.import.xo");
+    w_kv_str(w, "name", "meta.import.axon");
     w_kv_str(w, "begin", "^([ \\t]*)(/)(?=[ \\t])");
     w_key(w, "beginCaptures");
     w_obj_begin(w);
-    w_cap(w, "2", "keyword.control.import.xo");
+    w_cap(w, "2", "keyword.control.import.axon");
     w_obj_end(w);
     w_kv_str(w, "end", "(?=;|$)");
     w_key(w, "patterns");
     w_arr_begin(w);
-    w_match(w, "punctuation.separator.path.xo", "\\.\\.|\\.|/");
-    w_match(w, "entity.name.namespace.xo", IDENT_PAT);
+    w_match(w, "punctuation.separator.path.axon", "\\.\\.|\\.|/");
+    w_match(w, "entity.name.namespace.axon", IDENT_PAT);
     w_arr_end(w);
     w_obj_end(w);
 
@@ -626,19 +626,19 @@ static void emit_statements(tm_writer_t *w) {
     w_kv_str(w, "begin", build_ident_wrapped(w->arena, "^([ \\t]*)(%)([ \\t]+)(", ")(\\()"));
     w_key(w, "beginCaptures");
     w_obj_begin(w);
-    w_cap(w, "2", "storage.type.shape.xo");
-    w_cap(w, "4", "entity.name.type.shape.xo");
-    w_cap(w, "5", "punctuation.section.parens.begin.xo");
+    w_cap(w, "2", "storage.type.shape.axon");
+    w_cap(w, "4", "entity.name.type.shape.axon");
+    w_cap(w, "5", "punctuation.section.parens.begin.axon");
     w_obj_end(w);
     w_kv_str(w, "end", "(\\))|(?=$)");
     w_key(w, "endCaptures");
     w_obj_begin(w);
-    w_cap(w, "1", "punctuation.section.parens.end.xo");
+    w_cap(w, "1", "punctuation.section.parens.end.axon");
     w_obj_end(w);
     w_key(w, "patterns");
     w_arr_begin(w);
-    w_match(w, "variable.parameter.type.xo", IDENT_PAT);
-    w_match(w, "punctuation.separator.comma.xo", ",");
+    w_match(w, "variable.parameter.type.axon", IDENT_PAT);
+    w_match(w, "punctuation.separator.comma.axon", ",");
     w_arr_end(w);
     w_obj_end(w);
 
@@ -647,8 +647,8 @@ static void emit_statements(tm_writer_t *w) {
     w_kv_str(w, "match", build_ident_wrapped(w->arena, "^([ \\t]*)(%)([ \\t]+)(", ")"));
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "2", "storage.type.shape.xo");
-    w_cap(w, "4", "entity.name.type.shape.xo");
+    w_cap(w, "2", "storage.type.shape.axon");
+    w_cap(w, "4", "entity.name.type.shape.axon");
     w_obj_end(w);
     w_obj_end(w);
 
@@ -657,8 +657,8 @@ static void emit_statements(tm_writer_t *w) {
     w_kv_str(w, "match", build_ident_wrapped(w->arena, "^([ \\t]*)(@)([ \\t]+)(", ")"));
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "2", "storage.type.extension.xo");
-    w_cap(w, "4", "entity.name.type.shape.xo");
+    w_cap(w, "2", "storage.type.extension.axon");
+    w_cap(w, "4", "entity.name.type.shape.axon");
     w_obj_end(w);
     w_obj_end(w);
 
@@ -670,9 +670,9 @@ static void emit_statements(tm_writer_t *w) {
                  ")([ \\t]*)(=)(?=[ \\t]*\\([A-Za-z0-9_, \\t]*\\)[ \\t]*(?:\\{|\\[[ \\t]*(?:[?^!]|$)))"));
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "2", "storage.type.binding.xo");
-    w_cap(w, "4", "entity.name.function.xo");
-    w_cap(w, "6", "keyword.operator.assignment.xo");
+    w_cap(w, "2", "storage.type.binding.axon");
+    w_cap(w, "4", "entity.name.function.axon");
+    w_cap(w, "6", "keyword.operator.assignment.axon");
     w_obj_end(w);
     w_obj_end(w);
 
@@ -681,8 +681,8 @@ static void emit_statements(tm_writer_t *w) {
     w_kv_str(w, "match", build_ident_wrapped(w->arena, "^([ \\t]*)(#)([ \\t]+)(", ")"));
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "2", "storage.type.constant.xo");
-    w_cap(w, "4", "variable.other.constant.xo");
+    w_cap(w, "2", "storage.type.constant.axon");
+    w_cap(w, "4", "variable.other.constant.axon");
     w_obj_end(w);
     w_obj_end(w);
 
@@ -691,9 +691,9 @@ static void emit_statements(tm_writer_t *w) {
     w_kv_str(w, "match", build_ident_wrapped(w->arena, "^([ \\t]*)(\\*)([ \\t]+)(", ")([ \\t]*)(:)"));
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "2", "keyword.control.loop.xo");
-    w_cap(w, "4", "variable.other.xo");
-    w_cap(w, "6", "punctuation.separator.colon.xo");
+    w_cap(w, "2", "keyword.control.loop.axon");
+    w_cap(w, "4", "variable.other.axon");
+    w_cap(w, "6", "punctuation.separator.colon.axon");
     w_obj_end(w);
     w_obj_end(w);
 
@@ -702,7 +702,7 @@ static void emit_statements(tm_writer_t *w) {
     w_kv_str(w, "match", "^([ \\t]*)(\\|)(?=[ \\t]+\\{[ \\t]*(?:;|$))");
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "2", "constant.language.boolean.true.xo");
+    w_cap(w, "2", "constant.language.boolean.true.axon");
     w_obj_end(w);
     w_obj_end(w);
 
@@ -710,7 +710,7 @@ static void emit_statements(tm_writer_t *w) {
     w_kv_str(w, "match", "^([ \\t]*)(\\|)(?=[ \\t]*(?:;|$))");
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "2", "constant.language.boolean.true.xo");
+    w_cap(w, "2", "constant.language.boolean.true.axon");
     w_obj_end(w);
     w_obj_end(w);
 
@@ -718,7 +718,7 @@ static void emit_statements(tm_writer_t *w) {
     w_kv_str(w, "match", "^([ \\t]*)(\\|)(?=[ \\t])");
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "2", "keyword.control.match.xo");
+    w_cap(w, "2", "keyword.control.match.axon");
     w_obj_end(w);
     w_obj_end(w);
 
@@ -727,7 +727,7 @@ static void emit_statements(tm_writer_t *w) {
     w_kv_str(w, "match", "^([ \\t]*)(<)(?=[ \\t]*(?:;|$))");
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "2", "keyword.control.flow.break.xo");
+    w_cap(w, "2", "keyword.control.flow.break.axon");
     w_obj_end(w);
     w_obj_end(w);
 
@@ -735,11 +735,11 @@ static void emit_statements(tm_writer_t *w) {
     w_kv_str(w, "match", "^([ \\t]*)(>)(?=[ \\t]*(?:;|$))");
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "2", "keyword.control.flow.continue.xo");
+    w_cap(w, "2", "keyword.control.flow.continue.axon");
     w_obj_end(w);
     w_obj_end(w);
 
-    /* Remaining line-start leaders driven from XO_SHORT_OPERATORS via TM_SIMPLE_LEADERS. */
+    /* Remaining line-start leaders driven from AXON_SHORT_OPERATORS via TM_SIMPLE_LEADERS. */
     static const struct {
         token_kind_t kind;
         const char *scope;
@@ -766,9 +766,9 @@ static void emit_strings(tm_writer_t *w) {
         char prefix;
         const char *scope;
     } prefixes[] = {
-#define XO_P(ch, kind, scope) {(ch), scope},
-        XO_STRING_PREFIXES(XO_P)
-#undef XO_P
+#define AXON_P(ch, kind, scope) {(ch), scope},
+        AXON_STRING_PREFIXES(AXON_P)
+#undef AXON_P
     };
 
     /* Pure single-quoted strings (`b'...'`, `p'...'`, `'...'`): raw, no escapes. */
@@ -776,31 +776,31 @@ static void emit_strings(tm_writer_t *w) {
     for (size_t i = 0; i < sizeof prefixes / sizeof prefixes[0]; i++) {
         w_arr_obj_begin(w);
         w_kv_str(w, "name",
-                 build_scope_name(w->arena, "string.quoted.single.", prefixes[i].scope, ".xo"));
+                 build_scope_name(w->arena, "string.quoted.single.", prefixes[i].scope, ".axon"));
         w_kv_str(w, "begin", build_prefixed_begin_regex(w->arena, prefixes[i].prefix, '\''));
         w_key(w, "beginCaptures");
         w_obj_begin(w);
-        w_cap(w, "1", "storage.type.string.xo");
-        w_cap(w, "2", "punctuation.definition.string.begin.xo");
+        w_cap(w, "1", "storage.type.string.axon");
+        w_cap(w, "2", "punctuation.definition.string.begin.axon");
         w_obj_end(w);
         w_kv_str(w, "end", "(')|(?=$)");
         w_key(w, "endCaptures");
         w_obj_begin(w);
-        w_cap(w, "1", "punctuation.definition.string.end.xo");
+        w_cap(w, "1", "punctuation.definition.string.end.axon");
         w_obj_end(w);
         w_obj_end(w);
     }
     w_arr_obj_begin(w);
-    w_kv_str(w, "name", "string.quoted.single.xo");
+    w_kv_str(w, "name", "string.quoted.single.axon");
     w_kv_str(w, "begin", "'");
     w_key(w, "beginCaptures");
     w_obj_begin(w);
-    w_cap(w, "0", "punctuation.definition.string.begin.xo");
+    w_cap(w, "0", "punctuation.definition.string.begin.axon");
     w_obj_end(w);
     w_kv_str(w, "end", "(')|(?=$)");
     w_key(w, "endCaptures");
     w_obj_begin(w);
-    w_cap(w, "1", "punctuation.definition.string.end.xo");
+    w_cap(w, "1", "punctuation.definition.string.end.axon");
     w_obj_end(w);
     w_obj_end(w);
     w_repo_patterns_end(w);
@@ -810,17 +810,17 @@ static void emit_strings(tm_writer_t *w) {
     for (size_t i = 0; i < sizeof prefixes / sizeof prefixes[0]; i++) {
         w_arr_obj_begin(w);
         w_kv_str(w, "name",
-                 build_scope_name(w->arena, "string.quoted.double.", prefixes[i].scope, ".xo"));
+                 build_scope_name(w->arena, "string.quoted.double.", prefixes[i].scope, ".axon"));
         w_kv_str(w, "begin", build_prefixed_begin_regex(w->arena, prefixes[i].prefix, '"'));
         w_key(w, "beginCaptures");
         w_obj_begin(w);
-        w_cap(w, "1", "storage.type.string.xo");
-        w_cap(w, "2", "punctuation.definition.string.begin.xo");
+        w_cap(w, "1", "storage.type.string.axon");
+        w_cap(w, "2", "punctuation.definition.string.begin.axon");
         w_obj_end(w);
         w_kv_str(w, "end", "(\")|(?=$)");
         w_key(w, "endCaptures");
         w_obj_begin(w);
-        w_cap(w, "1", "punctuation.definition.string.end.xo");
+        w_cap(w, "1", "punctuation.definition.string.end.axon");
         w_obj_end(w);
         w_key(w, "patterns");
         w_arr_begin(w);
@@ -830,16 +830,16 @@ static void emit_strings(tm_writer_t *w) {
         w_obj_end(w);
     }
     w_arr_obj_begin(w);
-    w_kv_str(w, "name", "string.quoted.double.xo");
+    w_kv_str(w, "name", "string.quoted.double.axon");
     w_kv_str(w, "begin", "\"");
     w_key(w, "beginCaptures");
     w_obj_begin(w);
-    w_cap(w, "0", "punctuation.definition.string.begin.xo");
+    w_cap(w, "0", "punctuation.definition.string.begin.axon");
     w_obj_end(w);
     w_kv_str(w, "end", "(\")|(?=$)");
     w_key(w, "endCaptures");
     w_obj_begin(w);
-    w_cap(w, "1", "punctuation.definition.string.end.xo");
+    w_cap(w, "1", "punctuation.definition.string.end.axon");
     w_obj_end(w);
     w_key(w, "patterns");
     w_arr_begin(w);
@@ -849,25 +849,25 @@ static void emit_strings(tm_writer_t *w) {
     w_obj_end(w);
     w_repo_patterns_end(w);
 
-    /* Escapes derived from XO_RICH_SIMPLE_ESCAPES + `\xHH`. */
+    /* Escapes derived from AXON_RICH_SIMPLE_ESCAPES + `\xHH`. */
     w_repo_patterns_begin(w, "string-rich-escapes");
-    w_match(w, "constant.character.escape.xo", build_rich_escape_regex(w->arena));
-    w_match(w, "invalid.illegal.escape.xo", "\\\\.");
+    w_match(w, "constant.character.escape.axon", build_rich_escape_regex(w->arena));
+    w_match(w, "invalid.illegal.escape.axon", "\\\\.");
     w_repo_patterns_end(w);
 
     /* Interpolation `{expr}` inside rich strings, with nested `{ ... }` tracking. */
     w_repo_patterns_begin(w, "string-interpolation");
     w_arr_obj_begin(w);
-    w_kv_str(w, "name", "meta.embedded.line.xo");
+    w_kv_str(w, "name", "meta.embedded.line.axon");
     w_kv_str(w, "begin", "\\{");
     w_key(w, "beginCaptures");
     w_obj_begin(w);
-    w_cap(w, "0", "punctuation.section.interpolation.begin.xo");
+    w_cap(w, "0", "punctuation.section.interpolation.begin.axon");
     w_obj_end(w);
     w_kv_str(w, "end", "(\\})|(?=$)");
     w_key(w, "endCaptures");
     w_obj_begin(w);
-    w_cap(w, "1", "punctuation.section.interpolation.end.xo");
+    w_cap(w, "1", "punctuation.section.interpolation.end.axon");
     w_obj_end(w);
     w_key(w, "patterns");
     w_arr_begin(w);
@@ -882,12 +882,12 @@ static void emit_strings(tm_writer_t *w) {
     w_kv_str(w, "begin", "\\{");
     w_key(w, "beginCaptures");
     w_obj_begin(w);
-    w_cap(w, "0", "punctuation.section.braces.begin.xo");
+    w_cap(w, "0", "punctuation.section.braces.begin.axon");
     w_obj_end(w);
     w_kv_str(w, "end", "(\\})|(?=$)");
     w_key(w, "endCaptures");
     w_obj_begin(w);
-    w_cap(w, "1", "punctuation.section.braces.end.xo");
+    w_cap(w, "1", "punctuation.section.braces.end.axon");
     w_obj_end(w);
     w_key(w, "patterns");
     w_arr_begin(w);
@@ -904,7 +904,7 @@ static void emit_contracts(tm_writer_t *w) {
     w_kv_str(w, "match", build_contracts_regex(w->arena));
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "1", "keyword.control.contract.xo");
+    w_cap(w, "1", "keyword.control.contract.axon");
     w_obj_end(w);
     w_obj_end(w);
     w_repo_patterns_end(w);
@@ -916,9 +916,9 @@ static void emit_width_tags(tm_writer_t *w) {
     w_kv_str(w, "match", build_width_tags_regex(w->arena));
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "1", "punctuation.definition.type.begin.xo");
-    w_cap(w, "2", "storage.type.primitive.xo");
-    w_cap(w, "3", "punctuation.definition.type.end.xo");
+    w_cap(w, "1", "punctuation.definition.type.begin.axon");
+    w_cap(w, "2", "storage.type.primitive.axon");
+    w_cap(w, "3", "punctuation.definition.type.end.axon");
     w_obj_end(w);
     w_obj_end(w);
     w_repo_patterns_end(w);
@@ -931,17 +931,17 @@ static void emit_function_params(tm_writer_t *w) {
              "(?<![A-Za-z0-9_)\\]])(\\()(?=[A-Za-z0-9_, \\t]*\\)[ \\t]*(?:\\{|\\[[ \\t]*(?:[?^!]|$)))");
     w_key(w, "beginCaptures");
     w_obj_begin(w);
-    w_cap(w, "1", "punctuation.section.parens.begin.xo");
+    w_cap(w, "1", "punctuation.section.parens.begin.axon");
     w_obj_end(w);
     w_kv_str(w, "end", "(\\))|(?=$)");
     w_key(w, "endCaptures");
     w_obj_begin(w);
-    w_cap(w, "1", "punctuation.section.parens.end.xo");
+    w_cap(w, "1", "punctuation.section.parens.end.axon");
     w_obj_end(w);
     w_key(w, "patterns");
     w_arr_begin(w);
-    w_match(w, "variable.parameter.xo", IDENT_PAT);
-    w_match(w, "punctuation.separator.comma.xo", ",");
+    w_match(w, "variable.parameter.axon", IDENT_PAT);
+    w_match(w, "punctuation.separator.comma.axon", ",");
     w_arr_end(w);
     w_obj_end(w);
     w_repo_patterns_end(w);
@@ -955,41 +955,41 @@ static void emit_numbers(tm_writer_t *w) {
     w_kv_str(w, "match", "(?<=[A-Za-z0-9_)\\]])(\\.)([0-9]+(?:\\.[0-9]+)?)");
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "1", "punctuation.accessor.xo");
-    w_cap(w, "2", "constant.numeric.tuple-index.xo");
+    w_cap(w, "1", "punctuation.accessor.axon");
+    w_cap(w, "2", "constant.numeric.tuple-index.axon");
     w_obj_end(w);
     w_obj_end(w);
 
-    /* Durations driven from XO_DURATION_UNITS_2 and XO_DURATION_UNITS_1. */
+    /* Durations driven from AXON_DURATION_UNITS_2 and AXON_DURATION_UNITS_1. */
     w_arr_obj_begin(w);
-    w_kv_str(w, "name", "constant.numeric.duration.xo");
+    w_kv_str(w, "name", "constant.numeric.duration.axon");
     w_kv_str(w, "match", build_duration_regex(w->arena));
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "1", "constant.numeric.integer.xo");
-    w_cap(w, "2", "keyword.other.unit.duration.xo");
+    w_cap(w, "1", "constant.numeric.integer.axon");
+    w_cap(w, "2", "keyword.other.unit.duration.axon");
     w_obj_end(w);
     w_obj_end(w);
 
-    w_match(w, "constant.numeric.integer.hexadecimal.xo", "(?<![A-Za-z0-9_])0[xX][0-9A-Fa-f_]*");
-    w_match(w, "constant.numeric.integer.binary.xo", "(?<![A-Za-z0-9_])0[bB][01_]*");
-    w_match(w, "constant.numeric.float.xo",
+    w_match(w, "constant.numeric.integer.hexadecimal.axon", "(?<![A-Za-z0-9_])0[xX][0-9A-Fa-f_]*");
+    w_match(w, "constant.numeric.integer.binary.axon", "(?<![A-Za-z0-9_])0[bB][01_]*");
+    w_match(w, "constant.numeric.float.axon",
             "(?<![A-Za-z0-9_])[0-9][0-9_]*(?:\\.[0-9][0-9_]*(?:[eE][+-]?[0-9][0-9_]*)?|[eE][+-]?[0-9][0-9_]*)");
-    w_match(w, "constant.numeric.integer.decimal.xo", "(?<![A-Za-z0-9_])[0-9][0-9_]*");
+    w_match(w, "constant.numeric.integer.decimal.axon", "(?<![A-Za-z0-9_])[0-9][0-9_]*");
 
     w_repo_patterns_end(w);
 }
 
 static void emit_booleans(tm_writer_t *w) {
     w_repo_patterns_begin(w, "booleans");
-    w_match(w, "constant.language.boolean.false.xo", "(?<![A-Za-z0-9_])_(?![A-Za-z0-9_])");
+    w_match(w, "constant.language.boolean.false.axon", "(?<![A-Za-z0-9_])_(?![A-Za-z0-9_])");
 
     /* Value-position `|` (boolean true), leaving `a | b` as bitwise OR. */
     w_arr_obj_begin(w);
     w_kv_str(w, "match", "(?<=[=,(\\[:?!~^&+*/%<>-])[ \\t]*(\\|)(?!\\|)");
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "1", "constant.language.boolean.true.xo");
+    w_cap(w, "1", "constant.language.boolean.true.axon");
     w_obj_end(w);
     w_obj_end(w);
 
@@ -997,7 +997,7 @@ static void emit_booleans(tm_writer_t *w) {
     w_kv_str(w, "match", "(?<!\\|)(\\|)(?=[ \\t]*[,)\\]}])");
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "1", "constant.language.boolean.true.xo");
+    w_cap(w, "1", "constant.language.boolean.true.axon");
     w_obj_end(w);
     w_obj_end(w);
 
@@ -1012,8 +1012,8 @@ static void emit_identifiers(tm_writer_t *w) {
     w_kv_str(w, "match", build_ident_wrapped(w->arena, "(\\.)(", ")(?=\\{)"));
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "1", "punctuation.accessor.xo");
-    w_cap(w, "2", "entity.name.type.xo");
+    w_cap(w, "1", "punctuation.accessor.axon");
+    w_cap(w, "2", "entity.name.type.axon");
     w_obj_end(w);
     w_obj_end(w);
 
@@ -1022,8 +1022,8 @@ static void emit_identifiers(tm_writer_t *w) {
     w_kv_str(w, "match", build_ident_wrapped(w->arena, "(\\.)(", ")(?=\\()"));
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "1", "punctuation.accessor.xo");
-    w_cap(w, "2", "entity.name.function.call.xo");
+    w_cap(w, "1", "punctuation.accessor.axon");
+    w_cap(w, "2", "entity.name.function.call.axon");
     w_obj_end(w);
     w_obj_end(w);
 
@@ -1032,28 +1032,28 @@ static void emit_identifiers(tm_writer_t *w) {
     w_kv_str(w, "match", build_ident_wrapped(w->arena, "(\\.)(", ")"));
     w_key(w, "captures");
     w_obj_begin(w);
-    w_cap(w, "1", "punctuation.accessor.xo");
-    w_cap(w, "2", "variable.other.property.xo");
+    w_cap(w, "1", "punctuation.accessor.axon");
+    w_cap(w, "2", "variable.other.property.axon");
     w_obj_end(w);
     w_obj_end(w);
 
     /* Bare receiver `.` (excluding `..`, `.field`, and floats). */
-    w_match(w, "variable.language.self.xo", "(?<![A-Za-z0-9_.])\\.(?![A-Za-z0-9_.])");
+    w_match(w, "variable.language.self.axon", "(?<![A-Za-z0-9_.])\\.(?![A-Za-z0-9_.])");
 
     /* Named struct literal `point{ ... }`. */
-    w_match(w, "entity.name.type.xo", build_ident_wrapped(w->arena, "(", ")(?=\\{)"));
+    w_match(w, "entity.name.type.axon", build_ident_wrapped(w->arena, "(", ")(?=\\{)"));
 
     /* Direct function call `foo(...)`. */
-    w_match(w, "entity.name.function.call.xo", build_ident_wrapped(w->arena, "(", ")(?=\\()"));
+    w_match(w, "entity.name.function.call.axon", build_ident_wrapped(w->arena, "(", ")(?=\\()"));
 
     /* Object / struct literal field key `x: val`. */
-    w_match(w, "variable.other.property.xo", build_ident_wrapped(w->arena, "(", ")(?=[ \\t]*:(?!:))"));
+    w_match(w, "variable.other.property.axon", build_ident_wrapped(w->arena, "(", ")(?=[ \\t]*:(?!:))"));
 
     /* Compile-time constants (`SCREAMING_SNAKE_CASE`, 2+ chars). */
-    w_match(w, "variable.other.constant.xo", "(?<![A-Za-z0-9_])[A-Z][A-Z0-9_]+(?![A-Za-z0-9_])");
+    w_match(w, "variable.other.constant.axon", "(?<![A-Za-z0-9_])[A-Z][A-Z0-9_]+(?![A-Za-z0-9_])");
 
     /* General identifiers. */
-    w_match(w, "variable.other.xo", IDENT_PAT);
+    w_match(w, "variable.other.axon", IDENT_PAT);
 
     w_repo_patterns_end(w);
 }
@@ -1063,12 +1063,12 @@ static void emit_operators(tm_writer_t *w) {
         tm_tok_class_t cls;
         const char *scope;
     } groups[] = {
-        {TM_TOK_OP_CMP, "keyword.operator.comparison.xo"},
-        {TM_TOK_OP_LOGIC, "keyword.operator.logical.xo"},
-        {TM_TOK_OP_RANGE, "keyword.operator.range.xo"},
-        {TM_TOK_OP_BITWISE, "keyword.operator.bitwise.xo"},
-        {TM_TOK_OP_ARITH, "keyword.operator.arithmetic.xo"},
-        {TM_TOK_OP_ASSIGN, "keyword.operator.assignment.xo"},
+        {TM_TOK_OP_CMP, "keyword.operator.comparison.axon"},
+        {TM_TOK_OP_LOGIC, "keyword.operator.logical.axon"},
+        {TM_TOK_OP_RANGE, "keyword.operator.range.axon"},
+        {TM_TOK_OP_BITWISE, "keyword.operator.bitwise.axon"},
+        {TM_TOK_OP_ARITH, "keyword.operator.arithmetic.axon"},
+        {TM_TOK_OP_ASSIGN, "keyword.operator.assignment.axon"},
     };
 
     w_repo_patterns_begin(w, "operators");
@@ -1092,15 +1092,15 @@ static void emit_operators(tm_writer_t *w) {
 
 static void emit_punctuation(tm_writer_t *w) {
     w_repo_patterns_begin(w, "punctuation");
-    w_match(w, "punctuation.section.braces.begin.xo", "\\{");
-    w_match(w, "punctuation.section.braces.end.xo", "\\}");
-    w_match(w, "punctuation.section.brackets.begin.xo", "\\[");
-    w_match(w, "punctuation.section.brackets.end.xo", "\\]");
-    w_match(w, "punctuation.section.parens.begin.xo", "\\(");
-    w_match(w, "punctuation.section.parens.end.xo", "\\)");
-    w_match(w, "punctuation.separator.comma.xo", ",");
-    w_match(w, "punctuation.separator.colon.xo", ":");
-    w_match(w, "punctuation.accessor.xo", "\\.");
+    w_match(w, "punctuation.section.braces.begin.axon", "\\{");
+    w_match(w, "punctuation.section.braces.end.axon", "\\}");
+    w_match(w, "punctuation.section.brackets.begin.axon", "\\[");
+    w_match(w, "punctuation.section.brackets.end.axon", "\\]");
+    w_match(w, "punctuation.section.parens.begin.axon", "\\(");
+    w_match(w, "punctuation.section.parens.end.axon", "\\)");
+    w_match(w, "punctuation.separator.comma.axon", ",");
+    w_match(w, "punctuation.separator.colon.axon", ":");
+    w_match(w, "punctuation.accessor.axon", "\\.");
     w_repo_patterns_end(w);
 }
 
@@ -1128,12 +1128,12 @@ bool textmate_emit(arena_t *arena, FILE *out) {
     tm_writer_t w = {.arena = arena, .out = out};
     w_obj_begin(&w);
     w_kv_str(&w, "$schema", TM_SCHEMA_URL);
-    w_kv_str(&w, "name", "xo");
-    w_kv_str(&w, "scopeName", "source.xo");
+    w_kv_str(&w, "name", "axon");
+    w_kv_str(&w, "scopeName", "source.axon");
 
     w_key(&w, "fileTypes");
     w_arr_begin(&w);
-    w_arr_str(&w, "xo");
+    w_arr_str(&w, "axon");
     w_arr_end(&w);
 
     w_key(&w, "patterns");

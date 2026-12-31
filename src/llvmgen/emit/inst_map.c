@@ -47,7 +47,7 @@ static void emit_sip_rounds(LLVMBuilderRef b, LLVMValueRef v[4], int n) {
 }
 
 /*
- * The hash that `xo_map_siphash24` gives for `n` words, or for the low `tail_len` bytes of
+ * The hash that `axon_map_siphash24` gives for `n` words, or for the low `tail_len` bytes of
  * `tail` (6 at most, and zeros above them) when `n` is 0.
  */
 static LLVMValueRef emit_siphash_words(LLVMBuilderRef b, LLVMValueRef k0, LLVMValueRef k1,
@@ -99,12 +99,12 @@ static LLVMValueRef emit_fold_mul(LLVMBuilderRef b, LLVMValueRef x, LLVMValueRef
 static LLVMValueRef emit_mix_words(gen_t *g, LLVMBuilderRef b, uint8_t tag,
                                    const LLVMValueRef *words, uint32_t n) {
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
-    LLVMValueRef step = LLVMConstInt(i64_ty, XO_MIX_STEP, 0);
-    LLVMValueRef h = LLVMConstInt(i64_ty, XO_MIX_START * (tag + 1u), 0);
+    LLVMValueRef step = LLVMConstInt(i64_ty, AXON_MIX_STEP, 0);
+    LLVMValueRef h = LLVMConstInt(i64_ty, AXON_MIX_START * (tag + 1u), 0);
     for (uint32_t i = 0; i < n; i++) {
         h = emit_fold_mul(b, LLVMBuildXor(b, h, words[i], "mix"), step);
     }
-    return emit_fold_mul(b, h, LLVMConstInt(i64_ty, XO_MIX_END, 0));
+    return emit_fold_mul(b, h, LLVMConstInt(i64_ty, AXON_MIX_END, 0));
 }
 
 static bool is_word_key(type_id_t ty) {
@@ -135,13 +135,13 @@ static LLVMValueRef call_hash_fn(gen_t *g, LLVMBuilderRef b, type_id_t key_ty,
 }
 
 /*
- * Emits (once) `internal i64 @xo.map.sip.<key_ty>(Key %k, i64 %k0, i64 %k1)`, or
- * `@xo.map.mix.<key_ty>(Key %k)` for the fast hash: a structural, kind-tagged digest that
+ * Emits (once) `internal i64 @axon.map.sip.<key_ty>(Key %k, i64 %k0, i64 %k1)`, or
+ * `@axon.map.mix.<key_ty>(Key %k)` for the fast hash: a structural, kind-tagged digest that
  * does not read struct/union padding or raw string pointers.
  */
 static LLVMValueRef get_hash_fn(gen_t *g, type_id_t key_ty, bool seeded) {
     char hname[64];
-    snprintf(hname, sizeof hname, "xo.map.%s.%" PRIu32, seeded ? "sip" : "mix", key_ty);
+    snprintf(hname, sizeof hname, "axon.map.%s.%" PRIu32, seeded ? "sip" : "mix", key_ty);
     LLVMValueRef existing = LLVMGetNamedFunction(g->mod, hname);
     if (existing != nullptr) {
         return existing;
@@ -183,7 +183,7 @@ static LLVMValueRef get_hash_fn(gen_t *g, type_id_t key_ty, bool seeded) {
         /* Without the numbers of a seed, the arguments start at the tag. */
         unsigned skip = seeded ? 0 : 2;
         LLVMTypeRef rt_ty = nullptr;
-        LLVMValueRef rt_fn = lg_get_rt_fn(g->mod, g->ctx, seeded ? "xo_map_siphash24" : "xo_map_mix",
+        LLVMValueRef rt_fn = lg_get_rt_fn(g->mod, g->ctx, seeded ? "axon_map_siphash24" : "axon_map_mix",
                                           i64_ty, rt_params + skip, 5 - skip, &rt_ty);
         LLVMBuildRet(b, LLVMBuildCall2(b, rt_ty, rt_fn, args + skip, 5 - skip, "hash"));
         LLVMDisposeBuilder(b);
@@ -266,12 +266,12 @@ static LLVMValueRef get_hash_fn(gen_t *g, type_id_t key_ty, bool seeded) {
 }
 
 /*
- * Emits (once) `internal i64 @xo.map.hash.<key_ty>(ptr %map, Key %k)`: the hash of a key in
+ * Emits (once) `internal i64 @axon.map.hash.<key_ty>(ptr %map, Key %k)`: the hash of a key in
  * a map, which is a fast one until `m.seed` is called, and SipHash-2-4 from then on.
  */
 LLVMValueRef lg_get_map_key_hash_fn(gen_t *g, type_id_t key_ty) {
     char name[64];
-    snprintf(name, sizeof name, "xo.map.hash.%" PRIu32, key_ty);
+    snprintf(name, sizeof name, "axon.map.hash.%" PRIu32, key_ty);
     LLVMValueRef fn = LLVMGetNamedFunction(g->mod, name);
     LLVMTypeRef klt = lg_llvm_type_of(g, key_ty);
     if (fn != nullptr || klt == nullptr) {
@@ -317,12 +317,12 @@ LLVMValueRef lg_get_map_key_hash_fn(gen_t *g, type_id_t key_ty) {
 }
 
 /*
- * Emits (once) `internal i1 @xo.map.eq.<key_ty>(ptr %a, ptr %b)` delegating
+ * Emits (once) `internal i1 @axon.map.eq.<key_ty>(ptr %a, ptr %b)` delegating
  * directly to structural `lg_emit_eq`.
  */
 LLVMValueRef lg_get_map_key_eq_fn(gen_t *g, type_id_t key_ty) {
     char name[64];
-    snprintf(name, sizeof name, "xo.map.eq.%" PRIu32, key_ty);
+    snprintf(name, sizeof name, "axon.map.eq.%" PRIu32, key_ty);
     LLVMValueRef existing = LLVMGetNamedFunction(g->mod, name);
     if (existing != nullptr) {
         return existing;
@@ -403,7 +403,7 @@ bool lg_emit_map_inst(gen_t *g, const ir_inst_t *in, LLVMValueRef *out_val) {
             LLVMTypeRef params[3] = {ptr_ty, i64_ty, i64_ty};
             LLVMTypeRef fn_ty = nullptr;
             LLVMValueRef rfn =
-                lg_get_rt_fn(g->mod, g->ctx, "xo_map_new_region", ptr_ty, params, 3, &fn_ty);
+                lg_get_rt_fn(g->mod, g->ctx, "axon_map_new_region", ptr_ty, params, 3, &fn_ty);
             LLVMValueRef args[3] = {reg, sz_val, al_val};
             out = LLVMBuildCall2(g->builder, fn_ty, rfn, args, 3, "map");
         } else {
@@ -414,7 +414,7 @@ bool lg_emit_map_inst(gen_t *g, const ir_inst_t *in, LLVMValueRef *out_val) {
             LLVMTypeRef params[3] = {i64_ty, i64_ty, ptr_ty};
             LLVMTypeRef fn_ty = nullptr;
             LLVMValueRef rfn =
-                lg_get_rt_fn(g->mod, g->ctx, "xo_map_new_rc", ptr_ty, params, 3, &fn_ty);
+                lg_get_rt_fn(g->mod, g->ctx, "axon_map_new_rc", ptr_ty, params, 3, &fn_ty);
             LLVMValueRef args[3] = {sz_val, al_val, drop_fn};
             out = LLVMBuildCall2(g->builder, fn_ty, rfn, args, 3, "rcmap");
         }
@@ -427,7 +427,7 @@ bool lg_emit_map_inst(gen_t *g, const ir_inst_t *in, LLVMValueRef *out_val) {
         }
         LLVMTypeRef params[1] = {ptr_ty};
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "xo_map_len", i64_ty, params, 1, &fn_ty);
+        LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "axon_map_len", i64_ty, params, 1, &fn_ty);
         out = LLVMBuildCall2(g->builder, fn_ty, rfn, &mval, 1, "mlen");
         break;
     }
@@ -444,7 +444,7 @@ bool lg_emit_map_inst(gen_t *g, const ir_inst_t *in, LLVMValueRef *out_val) {
 
         LLVMTypeRef params[3] = {ptr_ty, i64_ty, i64_ty};
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "xo_map_seed", i8_ty, params, 3, &fn_ty);
+        LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "axon_map_seed", i8_ty, params, 3, &fn_ty);
         LLVMValueRef args[3] = {mval, k0, k1};
         LLVMValueRef ok_i8 = LLVMBuildCall2(g->builder, fn_ty, rfn, args, 3, "mseed.ok");
         LLVMValueRef is_ok =
@@ -466,11 +466,11 @@ bool lg_emit_map_inst(gen_t *g, const ir_inst_t *in, LLVMValueRef *out_val) {
         LLVMPositionBuilderAtEnd(g->builder, err_bb);
         static const char err_msg[] = "cannot reseed non-empty map";
         constexpr size_t err_len = sizeof(err_msg) - 1;
-        LLVMValueRef gv = LLVMGetNamedGlobal(g->mod, ".xo.map.seed.err");
+        LLVMValueRef gv = LLVMGetNamedGlobal(g->mod, ".axon.map.seed.err");
         if (gv == nullptr) {
             LLVMValueRef init =
                 LLVMConstStringInContext(g->ctx, err_msg, (unsigned)err_len, /*DontNullTerminate=*/1);
-            gv = LLVMAddGlobal(g->mod, LLVMArrayType2(i8_ty, err_len), ".xo.map.seed.err");
+            gv = LLVMAddGlobal(g->mod, LLVMArrayType2(i8_ty, err_len), ".axon.map.seed.err");
             LLVMSetInitializer(gv, init);
             LLVMSetGlobalConstant(gv, 1);
             LLVMSetLinkage(gv, LLVMPrivateLinkage);
@@ -499,7 +499,7 @@ bool lg_emit_map_inst(gen_t *g, const ir_inst_t *in, LLVMValueRef *out_val) {
         LLVMTypeRef params[2] = {ptr_ty, i64_ty};
         LLVMTypeRef fn_ty = nullptr;
         LLVMValueRef rfn =
-            lg_get_rt_fn(g->mod, g->ctx, "xo_map_bucket_index", i64_ty, params, 2, &fn_ty);
+            lg_get_rt_fn(g->mod, g->ctx, "axon_map_bucket_index", i64_ty, params, 2, &fn_ty);
         LLVMValueRef args[2] = {mval, hval};
         out = LLVMBuildCall2(g->builder, fn_ty, rfn, args, 2, "mbucket");
         break;
@@ -568,7 +568,7 @@ bool lg_emit_map_inst(gen_t *g, const ir_inst_t *in, LLVMValueRef *out_val) {
         LLVMValueRef drop_fn = lg_get_list_drop_fn(g, in->type);
         LLVMTypeRef params[7] = {ptr_ty, i64_ty, i64_ty, i64_ty, i64_ty, ptr_ty, ptr_ty};
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "xo_map_keys", ptr_ty, params, 7, &fn_ty);
+        LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "axon_map_keys", ptr_ty, params, 7, &fn_ty);
         LLVMValueRef args[7] = {g->vals[in->map_op.map],
                                 LLVMConstInt(i64_ty, ml.entry_sz, 0),
                                 LLVMConstInt(i64_ty, ml.key_off, 0),
@@ -586,7 +586,8 @@ bool lg_emit_map_inst(gen_t *g, const ir_inst_t *in, LLVMValueRef *out_val) {
         LLVMValueRef drop_fn = lg_get_list_drop_fn(g, in->type);
         LLVMTypeRef params[7] = {ptr_ty, i64_ty, i64_ty, i64_ty, i64_ty, ptr_ty, ptr_ty};
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "xo_map_values", ptr_ty, params, 7, &fn_ty);
+        LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "axon_map_values", ptr_ty, params, 7,
+                                        &fn_ty);
         LLVMValueRef args[7] = {g->vals[in->map_op.map],
                                 LLVMConstInt(i64_ty, ml.entry_sz, 0),
                                 LLVMConstInt(i64_ty, ml.val_off, 0),
@@ -613,7 +614,7 @@ bool lg_emit_map_inst(gen_t *g, const ir_inst_t *in, LLVMValueRef *out_val) {
                                   i64_ty, i64_ty, i64_ty, ptr_ty, ptr_ty, ptr_ty};
         LLVMTypeRef fn_ty = nullptr;
         LLVMValueRef rfn =
-            lg_get_rt_fn(g->mod, g->ctx, "xo_map_entries", ptr_ty, params, 12, &fn_ty);
+            lg_get_rt_fn(g->mod, g->ctx, "axon_map_entries", ptr_ty, params, 12, &fn_ty);
         LLVMValueRef args[12] = {g->vals[in->map_op.map],
                                  LLVMConstInt(i64_ty, ml.entry_sz, 0),
                                  LLVMConstInt(i64_ty, ml.key_off, 0),

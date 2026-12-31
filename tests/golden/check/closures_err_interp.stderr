@@ -1,1 +1,1 @@
-tests/golden/check/closures_err_interp.xo:9:9: error: cannot interpolate a function value
+tests/golden/check/closures_err_interp.axon:9:9: error: cannot interpolate a function value

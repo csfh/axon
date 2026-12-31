@@ -2,8 +2,8 @@
  * ir/joins.h - Where a function waits for a task that it started.
  */
 
-#ifndef XO_IR_JOINS_H
-#define XO_IR_JOINS_H
+#ifndef AXON_IR_JOINS_H
+#define AXON_IR_JOINS_H
 
 #include "ir/ir.h"
 

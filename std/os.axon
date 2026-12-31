@@ -1,0 +1,34 @@
+; std/os - Program arguments, environment variables, and other programs.
+/ runtime
+
+; The arguments after the program's own name (after `--` under `axon run`).
+$ args = () {
+  ^ runtime.os_args()
+}
+
+; The value of an environment variable, or none when it is not set.
+$ env = (name) {
+  | runtime.os_env(name) {
+    $ value {
+      ^ value
+    }
+    ! _ {
+      ^
+    }
+  }
+}
+
+; Runs a program with its arguments, [name, argument, ..], and the file `input`
+; ('' for none) as its stdin. The result is what it wrote to stdout, or if it
+; failed to stderr.
+$ run = (command, input) {
+  ^ runtime.os_run(runtime.str_join(command, "\x00"), input)
+}
+
+; Runs tasks on at most `n` threads, and http.serve on as many of its own. This has to come
+; before the first task.
+$ limit_threads = (n) {
+  runtime.os_limit_threads(n)
+}
+
+\ args, env, run, limit_threads

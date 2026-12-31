@@ -1,5 +1,5 @@
 /*
- * tests/unit/cheader/read.c - Reads tests/c/things.h as an xo program would.
+ * tests/unit/cheader/read.c - Reads tests/c/things.h as an Axon program would.
  *
  * PKG_CONFIG_PATH has to have the directory of things.pc, which `make test` sees to.
  */
@@ -180,8 +180,8 @@ static void test_reasons(void) {
     CHECK(says(h, "long_double", "long double"));
     CHECK(says(h, "inline", "only in the header"));
     CHECK(says(h, "TWICE", "macro with arguments"));
-    CHECK(says(h, "NOTHING", "value xo cannot tell"));
-    CHECK(says(h, "ODD", "value xo cannot tell"));
+    CHECK(says(h, "NOTHING", "value Axon cannot tell"));
+    CHECK(says(h, "ODD", "value Axon cannot tell"));
     CHECK(says(h, "counter", "a variable in C"));
     CHECK(says(h, "text", "can be"));
     CHECK(says(h, "done_fn", "a type in C"));

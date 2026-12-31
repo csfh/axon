@@ -3,7 +3,7 @@
  *
  * Every specialized `ir_fn_t` receives a deterministic 32-byte BLAKE3 digest
  * that depends only on:
- *   - the compiler/target salt (schema, object format version, xo version,
+ *   - the compiler/target salt (schema, object format version, axon version,
  *     LLVM version, target triple, CPU, features, optimization pipeline,
  *     pointer width, and endianness — intentionally NO JIT/AOT mode);
  *   - the function's own normalized IR (signature without name, structural
@@ -21,8 +21,8 @@
  * hashed.
  */
 
-#ifndef XO_IR_HASH_H
-#define XO_IR_HASH_H
+#ifndef AXON_IR_HASH_H
+#define AXON_IR_HASH_H
 
 #include <stdint.h>
 
@@ -31,10 +31,10 @@
 #include "ir/ir.h"
 
 /* Bumped when cache directory layout or hash input format changes. */
-static constexpr uint32_t XO_IR_CACHE_SCHEMA = 24;
+static constexpr uint32_t AXON_IR_CACHE_SCHEMA = 24;
 
 /* Version of the per-function PIC object emission ABI/convention. */
-static constexpr uint32_t XO_FN_OBJ_VERSION = 22;
+static constexpr uint32_t AXON_FN_OBJ_VERSION = 22;
 
 /*
  * Environment salt mixed into every per-function hash.
@@ -42,7 +42,7 @@ static constexpr uint32_t XO_FN_OBJ_VERSION = 22;
  * share the exact same `.o` files.
  */
 typedef struct ir_hash_salt_t {
-    const char *xo_version;
+    const char *axon_version;
     const char *llvm_version;
     const char *target_triple;
     const char *cpu;
@@ -64,7 +64,7 @@ typedef struct ir_hash_salt_t {
  */
 [[nodiscard]] bool ir_hash_functions(arena_t *arena, const ir_module_t *mod,
                                      const ir_hash_salt_t *salt,
-                                     uint8_t (*out)[XO_BLAKE3_OUT_LEN]);
+                                     uint8_t (*out)[AXON_BLAKE3_OUT_LEN]);
 
 /*
  * Computes hot-swap per-function BLAKE3 digests for indirect-dispatch `.o`
@@ -78,6 +78,6 @@ typedef struct ir_hash_salt_t {
 [[nodiscard]] bool ir_hash_functions_hotswap(arena_t *arena, const ir_module_t *mod,
                                              const ir_hash_salt_t *salt,
                                              const uint32_t *fn_slots,
-                                             uint8_t (*out)[XO_BLAKE3_OUT_LEN]);
+                                             uint8_t (*out)[AXON_BLAKE3_OUT_LEN]);
 
 #endif

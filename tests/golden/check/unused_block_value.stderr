@@ -1,13 +1,13 @@
-tests/golden/check/unused_block_value.xo:6:5: error: nothing uses the value of this block: name it with '& x = { ... }', or end the block with a '^' alone
-tests/golden/check/unused_block_value.xo:9:5: error: nothing uses the value of this block: name it with '& x = { ... }', or end the block with a '^' alone
-tests/golden/check/unused_block_value.xo:16:11: error: nothing uses the value of this block: name it with '& x = { ... }', or end the block with a '^' alone
-tests/golden/check/unused_block_value.xo:22:1: note: in find([i64], i64), called here
-tests/golden/check/unused_block_value.xo:26:7: error: nothing uses the value of this block: name it with '& x = { ... }', or end the block with a '^' alone
-tests/golden/check/unused_block_value.xo:29:1: note: in calls(fn#70), called here
-tests/golden/check/unused_block_value.xo:36:9: error: nothing uses the value of this block: name it with '& x = { ... }', or end the block with a '^' alone
-tests/golden/check/unused_block_value.xo:42:10: note: in outer(), called here
-tests/golden/check/unused_block_value.xo:46:7: error: nothing uses the value of this block: name it with '& x = { ... }', or end the block with a '^' alone
-tests/golden/check/unused_block_value.xo:44:1: note: in <fn#97>(), called here
-tests/golden/check/unused_block_value.xo:52:5: error: nothing uses the value of this block: name it with '- x = { ... }', or end the block with a '^' alone
-tests/golden/check/unused_block_value.xo:59:7: error: nothing uses the value of this block: name it with '- x = { ... }', or end the block with a '^' alone
-tests/golden/check/unused_block_value.xo:62:1: note: in joins(fn#133), called here
+tests/golden/check/unused_block_value.axon:6:5: error: nothing uses the value of this block: name it with '& x = { ... }', or end the block with a '^' alone
+tests/golden/check/unused_block_value.axon:9:5: error: nothing uses the value of this block: name it with '& x = { ... }', or end the block with a '^' alone
+tests/golden/check/unused_block_value.axon:16:11: error: nothing uses the value of this block: name it with '& x = { ... }', or end the block with a '^' alone
+tests/golden/check/unused_block_value.axon:22:1: note: in find([i64], i64), called here
+tests/golden/check/unused_block_value.axon:26:7: error: nothing uses the value of this block: name it with '& x = { ... }', or end the block with a '^' alone
+tests/golden/check/unused_block_value.axon:29:1: note: in calls(fn#70), called here
+tests/golden/check/unused_block_value.axon:36:9: error: nothing uses the value of this block: name it with '& x = { ... }', or end the block with a '^' alone
+tests/golden/check/unused_block_value.axon:42:10: note: in outer(), called here
+tests/golden/check/unused_block_value.axon:46:7: error: nothing uses the value of this block: name it with '& x = { ... }', or end the block with a '^' alone
+tests/golden/check/unused_block_value.axon:44:1: note: in <fn#97>(), called here
+tests/golden/check/unused_block_value.axon:52:5: error: nothing uses the value of this block: name it with '- x = { ... }', or end the block with a '^' alone
+tests/golden/check/unused_block_value.axon:59:7: error: nothing uses the value of this block: name it with '- x = { ... }', or end the block with a '^' alone
+tests/golden/check/unused_block_value.axon:62:1: note: in joins(fn#133), called here

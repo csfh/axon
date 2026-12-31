@@ -13,7 +13,8 @@
 #include "modules/loader.h"
 
 /* What the C name at `at` stands for in the header of `mod`, or NULL, which is reported. */
-static const c_name_t *find_name(resolver_t *r, const xo_module_t *mod, node_id_t at, str_t name) {
+static const c_name_t *find_name(resolver_t *r, const axon_module_t *mod, node_id_t at,
+                                 str_t name) {
     const c_table_t *table = r->mods->c;
     if (mod->c_header == UINT32_MAX || table->headers.items[mod->c_header].error != nullptr) {
         /* The import was reported, or something in the files that kept headers from being read. */
@@ -33,7 +34,7 @@ static const c_name_t *find_name(resolver_t *r, const xo_module_t *mod, node_id_
     return is;
 }
 
-void sc_resolve_c_value(resolver_t *r, node_id_t id, const xo_module_t *mod) {
+void sc_resolve_c_value(resolver_t *r, node_id_t id, const axon_module_t *mod) {
     const ast_node_t *node = ast_get(r->ast, id);
     str_t base = sc_ident_name(r->ast, node->a);
     str_t name = sc_ident_name(r->ast, node->b);
@@ -102,7 +103,7 @@ static void resolve_ref(resolver_t *r, node_id_t id, bool reads) {
     }
 }
 
-void sc_resolve_c_call(resolver_t *r, node_id_t id, const xo_module_t *mod) {
+void sc_resolve_c_call(resolver_t *r, node_id_t id, const axon_module_t *mod) {
     const ast_node_t *callee = ast_get(r->ast, ast_get(r->ast, id)->a);
     str_t base = sc_ident_name(r->ast, callee->a);
     str_t name = sc_ident_name(r->ast, callee->b);
@@ -185,7 +186,7 @@ void sc_add_c_shapes(resolver_t *r) {
     }
 }
 
-shape_id_t sc_find_c_shape(resolver_t *r, node_id_t at, const xo_module_t *mod, str_t name) {
+shape_id_t sc_find_c_shape(resolver_t *r, node_id_t at, const axon_module_t *mod, str_t name) {
     const c_name_t *is = find_name(r, mod, at, name);
     if (is == nullptr) {
         return SHAPE_NONE;

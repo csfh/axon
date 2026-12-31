@@ -76,8 +76,8 @@
  * rules, as the function the file's top level is.
  */
 
-#ifndef XO_TYPES_SCOPE_H
-#define XO_TYPES_SCOPE_H
+#ifndef AXON_TYPES_SCOPE_H
+#define AXON_TYPES_SCOPE_H
 
 #include <stdint.h>
 

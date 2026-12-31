@@ -28,7 +28,7 @@ static void test_contracts_at_calls(void) {
     REQUIRE(s->obligations.len == 2);
     const char *note = s->obligations.items[0].note;
     REQUIRE(note != nullptr);
-    CHECK(strcmp(note, "called at t.xo:10") == 0);
+    CHECK(strcmp(note, "called at t.axon:10") == 0);
     /* The body of `inc` is not looked into. */
     CHECK(strstr(fixture_text(&f, s), "(+ arg.n 1)") == nullptr);
     arena_destroy(f.arena);

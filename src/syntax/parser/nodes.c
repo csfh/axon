@@ -112,7 +112,7 @@ void ps_synchronize(parser_t *p) {
 
 /* ---- nodes ---- */
 
-#ifdef XO_TEST
+#ifdef AXON_TEST
 /* Test-only, like lex_test_fail_growth_after(): lets `count` growths of the
  * scratch buffers succeed, fails the next one, then turns itself off. */
 static int growth_fail_countdown = -1;

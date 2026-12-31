@@ -1,13 +1,13 @@
-tests/golden/check/sync_types.xo:8:16: error: argument 1 to 'sync.change' returns str, expected i64
-tests/golden/check/sync_types.xo:11:7: error: argument 1 to 'sync.use' must be a function, found i64
-tests/golden/check/sync_types.xo:12:7: error: argument 1 to 'sync.use' takes 0 arguments, expected 1
-tests/golden/check/sync_types.xo:15:16: error: argument 1 to 'sync.change' returns unit, expected i64
-tests/golden/check/sync_types.xo:18:12: error: cannot print a sync value: print what its 'get' returns
-tests/golden/check/sync_types.xo:21:3: error: operator '==' is not supported on sync(i64) (contains non-comparable variant)
-tests/golden/check/sync_types.xo:25:7: error: cannot use value of type sync(i64) as a map key
-tests/golden/check/sync_types.xo:27:5: error: a contract cannot call 'sync.get', which uses a sync value (contracts must be pure)
-tests/golden/check/sync_types.xo:31:10: note: in read(sync(i64)), called here
-std/io.xo:6:23: error: cannot print a value of type [sync(i64)]
-tests/golden/check/sync_types.xo:19:1: note: in print([sync(i64)]), called here
-std/json.xo:57:23: error: cannot write this as JSON, because it holds a sync value: write what its 'get' returns
-tests/golden/check/sync_types.xo:20:10: note: in write(sync(i64)), called here
+tests/golden/check/sync_types.axon:8:16: error: argument 1 to 'sync.change' returns str, expected i64
+tests/golden/check/sync_types.axon:11:7: error: argument 1 to 'sync.use' must be a function, found i64
+tests/golden/check/sync_types.axon:12:7: error: argument 1 to 'sync.use' takes 0 arguments, expected 1
+tests/golden/check/sync_types.axon:15:16: error: argument 1 to 'sync.change' returns unit, expected i64
+tests/golden/check/sync_types.axon:18:12: error: cannot print a sync value: print what its 'get' returns
+tests/golden/check/sync_types.axon:21:3: error: operator '==' is not supported on sync(i64) (contains non-comparable variant)
+tests/golden/check/sync_types.axon:25:7: error: cannot use value of type sync(i64) as a map key
+tests/golden/check/sync_types.axon:27:5: error: a contract cannot call 'sync.get', which uses a sync value (contracts must be pure)
+tests/golden/check/sync_types.axon:31:10: note: in read(sync(i64)), called here
+std/io.axon:6:23: error: cannot print a value of type [sync(i64)]
+tests/golden/check/sync_types.axon:19:1: note: in print([sync(i64)]), called here
+std/json.axon:57:23: error: cannot write this as JSON, because it holds a sync value: write what its 'get' returns
+tests/golden/check/sync_types.axon:20:10: note: in write(sync(i64)), called here

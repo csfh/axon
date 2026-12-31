@@ -35,10 +35,10 @@ static void run_case(void) {
     CHECK(ir_verify(&ir, &diags));
     CHECK(lg_type_bits(TYPE_I8) == 8);
     CHECK(lg_type_bits(TYPE_I64) == 64);
-    uint8_t digest[XO_BLAKE3_OUT_LEN] = {0xAB};
-    char sym[70];
+    uint8_t digest[AXON_BLAKE3_OUT_LEN] = {0xAB};
+    char sym[72];
     llvmgen_fn_symbol(digest, sym);
-    CHECK(strncmp(sym, "xo.h.ab", 7) == 0);
+    CHECK(strncmp(sym, "axon.h.ab", 9) == 0);
 
     arena_destroy(arena);
 }

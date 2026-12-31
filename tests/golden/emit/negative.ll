@@ -1,8 +1,8 @@
-; ModuleID = 'tests/golden/emit/negative.xo'
-source_filename = "tests/golden/emit/negative.xo"
+; ModuleID = 'tests/golden/emit/negative.axon'
+source_filename = "tests/golden/emit/negative.axon"
 
 ; Function Attrs: nounwind
-define i64 @xo.0() #0 {
+define i64 @axon.0() #0 {
 entry:
   %main.result = alloca i64, align 8
   store i64 -9223372036854775808, ptr %main.result, align 4

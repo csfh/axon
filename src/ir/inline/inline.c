@@ -1,12 +1,12 @@
 /*
- * ir/inline/inline.c - Small straight-line leaf-function inliner on xo IR.
+ * ir/inline/inline.c - Small straight-line leaf-function inliner on Axon IR.
  *
  * Eligibility criteria for a callee (strictly conservative for soundness):
  *   - Not recursive (`callee->id != caller->id`)
  *   - Single basic block (`blocks.len == 1`) ending in `IR_TERM_RET`
  *   - Small (`inst_count <= INLINE_MAX_INSTS`)
  *   - At most one balanced outer lexical scope (`scope.enter S` ... `scope.exit S`)
- *   - No calls of xo functions, region markers, prints, or RC retain/release ops
+ *   - No calls of Axon functions, region markers, prints, or RC retain/release ops
  *   - No `IR_LIST_NEW` / `IR_STRUCT_INIT` / `IR_STR_BUILD`
  *   - Calls of the runtime, reads of texts and maps, and `IR_STR_SLICE` are fine
  *

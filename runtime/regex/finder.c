@@ -23,7 +23,7 @@ typedef struct info_t {
 } info_t;
 
 /* The empty sequence alone: when exact, nothing is read, else nothing known. */
-static rx_seqs_t blank(xo_region_t *mem, bool exact) {
+static rx_seqs_t blank(axon_region_t *mem, bool exact) {
     rx_seq_t *seq = RX_NEW(mem, rx_seq_t, 1);
     *seq = (rx_seq_t){0};
     return (rx_seqs_t){.items = seq, .len = 1, .exact = exact};
@@ -92,7 +92,7 @@ static void offer(rx_seqs_t *best, rx_seqs_t s) {
     }
 }
 
-static rx_seqs_t join(xo_region_t *mem, const rx_seqs_t *a, const rx_seqs_t *b) {
+static rx_seqs_t join(axon_region_t *mem, const rx_seqs_t *a, const rx_seqs_t *b) {
     rx_seqs_t out = {.items = RX_NEW(mem, rx_seq_t, a->len + b->len),
                      .len = a->len + b->len,
                      .exact = a->exact && b->exact};
@@ -103,7 +103,7 @@ static rx_seqs_t join(xo_region_t *mem, const rx_seqs_t *a, const rx_seqs_t *b) 
 
 /* Extends `a` to every sequence of `a` followed by every one of `b`; false when
  * that is not possible, or too many. */
-static bool append(xo_region_t *mem, rx_seqs_t *a, const rx_seqs_t *b) {
+static bool append(axon_region_t *mem, rx_seqs_t *a, const rx_seqs_t *b) {
     if (!a->exact || a->len * b->len > RX_MAX_SEQS) {
         return false;
     }
@@ -136,7 +136,7 @@ static void add_range(rx_bytes_t *set, rx_range_t r) {
 }
 
 /* A sequence for each length and leading bytes that a set's characters have. */
-static rx_seqs_t of_set(xo_region_t *mem, const rx_node_t *n) {
+static rx_seqs_t of_set(axon_region_t *mem, const rx_node_t *n) {
     static constexpr uint32_t MAX_KINDS = 8;
     if (n->set.len == 0) {
         return blank(mem, false);
@@ -169,9 +169,9 @@ static rx_seqs_t of_set(xo_region_t *mem, const rx_node_t *n) {
     return out;
 }
 
-static info_t examine(xo_region_t *mem, const rx_node_t *n);
+static info_t examine(axon_region_t *mem, const rx_node_t *n);
 
-static info_t examine_cat(xo_region_t *mem, const rx_node_t *n) {
+static info_t examine_cat(axon_region_t *mem, const rx_node_t *n) {
     info_t out = {0};
     /* Goes on from node to node until one is not known in full. */
     rx_seqs_t run = blank(mem, true);
@@ -203,7 +203,7 @@ static info_t examine_cat(xo_region_t *mem, const rx_node_t *n) {
     return out;
 }
 
-static info_t examine(xo_region_t *mem, const rx_node_t *n) {
+static info_t examine(axon_region_t *mem, const rx_node_t *n) {
     info_t out = {.prefix = blank(mem, false), .suffix = blank(mem, true)};
     switch (n->kind) {
     case RX_SET:
@@ -264,7 +264,7 @@ static info_t examine(xo_region_t *mem, const rx_node_t *n) {
     return out;
 }
 
-void rx_examine(xo_region_t *mem, const rx_ast_t *ast, rx_seqs_t *prefix, rx_seqs_t *inner) {
+void rx_examine(axon_region_t *mem, const rx_ast_t *ast, rx_seqs_t *prefix, rx_seqs_t *inner) {
     info_t info = examine(mem, ast->root);
     *prefix = info.prefix;
     *inner = info.inner;

@@ -1,1 +1,1 @@
-xo runtime: contract_leak.xo:2: postcondition of 'mk' failed: ^ .len < 0
+axon runtime: contract_leak.axon:2: postcondition of 'mk' failed: ^ .len < 0

@@ -1,5 +1,5 @@
 /*
- * cli/run.c - `xo run`, `xo llvm`, and `xo bench` subcommands with cache
+ * cli/run.c - `axon run`, `axon llvm`, and `axon bench` subcommands with cache
  * fallback recovery.
  */
 
@@ -29,13 +29,13 @@
 #include "syntax/lexer.h"
 #include "syntax/parser.h"
 #include "types/check.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 
-bool xo_cli_run_jit_with_fallback(arena_t *arena, const ir_module_t *ir,
-                                  fn_obj_bundle_t *bundle, bool with_bench,
-                                  bool use_cache, llvmgen_run_opts_t *opts,
-                                  llvmgen_bench_t *bench_out, xo_profile_t *prof,
-                                  const char **err_out) {
+bool axon_cli_run_jit_with_fallback(arena_t *arena, const ir_module_t *ir,
+                                    fn_obj_bundle_t *bundle, bool with_bench,
+                                    bool use_cache, llvmgen_run_opts_t *opts,
+                                    llvmgen_bench_t *bench_out, axon_profile_t *prof,
+                                    const char **err_out) {
     const uint8_t *glue_bytes = nullptr;
     size_t glue_size = 0;
     bool uses_wrapper = false;
@@ -49,7 +49,7 @@ bool xo_cli_run_jit_with_fallback(arena_t *arena, const ir_module_t *ir,
             .bytes = glue_bytes,
             .size = glue_size,
             .path = nullptr,
-            .name = "xo.glue",
+            .name = "axon.glue",
         };
         bundle->was_hit[total_objs] = false;
         total_objs++;
@@ -57,7 +57,7 @@ bool xo_cli_run_jit_with_fallback(arena_t *arena, const ir_module_t *ir,
 
     opts->ir = ir;
     size_t max_retries = bundle->n_objs + 1;
-    bool cache_enabled = use_cache && xo_cache_dir(arena) != nullptr;
+    bool cache_enabled = use_cache && axon_cache_dir(arena) != nullptr;
     for (size_t attempt = 0; attempt < max_retries; attempt++) {
         size_t failed_idx = SIZE_MAX;
         if (llvmgen_jit_run_objects(arena, bundle->objs, total_objs, bundle->all_hashes[0],
@@ -80,7 +80,7 @@ bool xo_cli_run_jit_with_fallback(arena_t *arena, const ir_module_t *ir,
             .bytes = fresh_bytes,
             .size = fresh_size,
             .path = nullptr,
-            .name = "xo.recompiled",
+            .name = "axon.recompiled",
         };
         bundle->was_hit[failed_idx] = false;
         if (prof != nullptr && prof->cache_used && prof->cache_hits > 0) {
@@ -89,14 +89,14 @@ bool xo_cli_run_jit_with_fallback(arena_t *arena, const ir_module_t *ir,
             prof->cache_hit = false;
         }
         if (cache_enabled) {
-            (void)xo_cache_put_fn(arena, bundle->all_hashes[fi], fresh_bytes, fresh_size);
+            (void)axon_cache_put_fn(arena, bundle->all_hashes[fi], fresh_bytes, fresh_size);
         }
     }
     return false;
 }
 
 
-int xo_cli_cmd_llvm(const char *command, bool run, int argc, char **argv) {
+int axon_cli_cmd_llvm(const char *command, bool run, int argc, char **argv) {
     const char *src_path = nullptr;
     const char *mem_limit_spec = nullptr;
     bool profile = false;
@@ -106,7 +106,7 @@ int xo_cli_cmd_llvm(const char *command, bool run, int argc, char **argv) {
     if (run) {
         for (int i = 0; i < argc; i++) {
             if (strcmp(argv[i], "--") == 0) {
-                xo_rt_set_args(argc - i - 1, argv + i + 1);
+                axon_rt_set_args(argc - i - 1, argv + i + 1);
                 break;
             }
             if (strcmp(argv[i], "-p") == 0 || strcmp(argv[i], "--profile") == 0) {
@@ -119,55 +119,55 @@ int xo_cli_cmd_llvm(const char *command, bool run, int argc, char **argv) {
                 watch = true;
             } else if (strcmp(argv[i], "--mem-limit") == 0) {
                 if (i + 1 >= argc) {
-                    fprintf(stderr, "xo run: '--mem-limit' requires a memory limit value\n\n");
-                    xo_cli_print_usage(stderr);
+                    fprintf(stderr, "axon run: '--mem-limit' requires a memory limit value\n\n");
+                    axon_cli_print_usage(stderr);
                     return 2;
                 }
                 mem_limit_spec = argv[++i];
             } else if (strncmp(argv[i], "--mem-limit=", 12) == 0) {
                 mem_limit_spec = argv[i] + 12;
             } else if (argv[i][0] == '-' && argv[i][1] != '\0') {
-                fprintf(stderr, "xo run: unknown option '%s'\n\n", argv[i]);
-                xo_cli_print_usage(stderr);
+                fprintf(stderr, "axon run: unknown option '%s'\n\n", argv[i]);
+                axon_cli_print_usage(stderr);
                 return 2;
             } else if (src_path == nullptr) {
                 src_path = argv[i];
             } else {
-                fprintf(stderr, "xo run: expected exactly one <file>\n\n");
-                xo_cli_print_usage(stderr);
+                fprintf(stderr, "axon run: expected exactly one <file>\n\n");
+                axon_cli_print_usage(stderr);
                 return 2;
             }
         }
         if (src_path == nullptr) {
-            fprintf(stderr, "xo run: expected exactly one <file>\n\n");
-            xo_cli_print_usage(stderr);
+            fprintf(stderr, "axon run: expected exactly one <file>\n\n");
+            axon_cli_print_usage(stderr);
             return 2;
         }
         if (json && !profile) {
-            fprintf(stderr, "xo run: '--json' requires '-p' or '--profile'\n\n");
-            xo_cli_print_usage(stderr);
+            fprintf(stderr, "axon run: '--json' requires '-p' or '--profile'\n\n");
+            axon_cli_print_usage(stderr);
             return 2;
         }
         if (watch && (profile || json)) {
-            fprintf(stderr, "xo run: '--watch' cannot be combined with '-p' or '--json'\n\n");
-            xo_cli_print_usage(stderr);
+            fprintf(stderr, "axon run: '--watch' cannot be combined with '-p' or '--json'\n\n");
+            axon_cli_print_usage(stderr);
             return 2;
         }
         size_t mem_limit = 0;
-        if (!xo_cli_resolve_mem_limit("run", mem_limit_spec, &mem_limit)) {
+        if (!axon_cli_resolve_mem_limit("run", mem_limit_spec, &mem_limit)) {
             return 2;
         }
-        xo_rt_install_stack_guard();
-        xo_rt_keep_freed_memory();
-        xo_rt_mem_reset();
-        xo_rt_mem_set_limit(mem_limit);
+        axon_rt_install_stack_guard();
+        axon_rt_keep_freed_memory();
+        axon_rt_mem_reset();
+        axon_rt_mem_set_limit(mem_limit);
         if (watch) {
-            return xo_cli_cmd_run_watch(src_path, use_cache);
+            return axon_cli_cmd_run_watch(src_path, use_cache);
         }
     } else {
         if (argc != 1) {
-            fprintf(stderr, "xo %s: expected exactly one <file>\n\n", command);
-            xo_cli_print_usage(stderr);
+            fprintf(stderr, "axon %s: expected exactly one <file>\n\n", command);
+            axon_cli_print_usage(stderr);
             return 2;
         }
         src_path = argv[0];
@@ -175,19 +175,19 @@ int xo_cli_cmd_llvm(const char *command, bool run, int argc, char **argv) {
 
     arena_t *arena = arena_create(64 * 1024);
     if (arena == NULL) {
-        fprintf(stderr, "xo %s: out of memory\n", command);
+        fprintf(stderr, "axon %s: out of memory\n", command);
         return 1;
     }
 
-    xo_profile_t prof = {0};
+    axon_profile_t prof = {0};
     int status = 0;
     if (run) {
         ir_module_t ir = {0};
-        if (xo_cli_compile_to_ir(arena, command, src_path, &ir, profile ? &prof : nullptr) != 0) {
+        if (axon_cli_compile_to_ir(arena, command, src_path, &ir, profile ? &prof : nullptr) != 0) {
             arena_destroy(arena);
             return 1;
         }
-        xo_rt_stats_t rt_stats = {0};
+        axon_rt_stats_t rt_stats = {0};
         int exit_code = 0;
         llvmgen_run_opts_t opts = {
             .profile = profile,
@@ -197,14 +197,14 @@ int xo_cli_cmd_llvm(const char *command, bool run, int argc, char **argv) {
         };
         const char *err = nullptr;
         fn_obj_bundle_t bundle = {0};
-        if (xo_cli_compile_reachable_objects(arena, command, &ir, use_cache, &bundle,
+        if (axon_cli_compile_reachable_objects(arena, command, &ir, use_cache, &bundle,
                                       profile ? &prof : nullptr) != 0) {
             arena_destroy(arena);
             return 1;
         }
-        if (!xo_cli_run_jit_with_fallback(arena, &ir, &bundle, false, use_cache, &opts, nullptr,
+        if (!axon_cli_run_jit_with_fallback(arena, &ir, &bundle, false, use_cache, &opts, nullptr,
                                    profile ? &prof : nullptr, &err)) {
-            fprintf(stderr, "xo %s: %s\n", command, err != nullptr ? err : "LLVM JIT error");
+            fprintf(stderr, "axon %s: %s\n", command, err != nullptr ? err : "LLVM JIT error");
             status = 1;
         } else {
             if (profile) {
@@ -214,12 +214,12 @@ int xo_cli_cmd_llvm(const char *command, bool run, int argc, char **argv) {
         }
     } else {
         llvmgen_result_t gen = {0};
-        if (xo_cli_compile_to_llvm(arena, command, src_path, &gen, nullptr) != 0) {
+        if (axon_cli_compile_to_llvm(arena, command, src_path, &gen, nullptr) != 0) {
             arena_destroy(arena);
             return 1;
         }
         if (!llvmgen_print_ir(&gen, stdout)) {
-            fprintf(stderr, "xo %s: failed to write output\n", command);
+            fprintf(stderr, "axon %s: failed to write output\n", command);
             status = 1;
         }
         llvmgen_dispose(&gen);
@@ -232,11 +232,11 @@ int xo_cli_cmd_llvm(const char *command, bool run, int argc, char **argv) {
 /*
  * Benchmarks one source file via ORC LLJIT:
  *
- *   xo bench [-n <N>|--iters <N>] [--warmup <W>] [--json] [--no-cache] <file>
+ *   axon bench [-n <N>|--iters <N>] [--warmup <W>] [--json] [--no-cache] <file>
  *
  * Exit codes: 0 clean, 1 on read/OOM/check/LLVM error, 2 on bad args.
  */
-int xo_cli_cmd_bench(int argc, char **argv) {
+int axon_cli_cmd_bench(int argc, char **argv) {
     const char *src_path = nullptr;
     const char *mem_limit_spec = nullptr;
     uint64_t iters = 0;
@@ -252,79 +252,79 @@ int xo_cli_cmd_bench(int argc, char **argv) {
             use_cache = false;
         } else if (strcmp(arg, "--mem-limit") == 0) {
             if (i + 1 >= argc) {
-                fprintf(stderr, "xo bench: '--mem-limit' requires a memory limit value\n\n");
-                xo_cli_print_usage(stderr);
+                fprintf(stderr, "axon bench: '--mem-limit' requires a memory limit value\n\n");
+                axon_cli_print_usage(stderr);
                 return 2;
             }
             mem_limit_spec = argv[++i];
         } else if (strncmp(arg, "--mem-limit=", 12) == 0) {
             mem_limit_spec = arg + 12;
         } else if (strcmp(arg, "-n") == 0 || strcmp(arg, "--iters") == 0) {
-            if (i + 1 >= argc || !xo_cli_parse_u64_arg(argv[++i], false, &iters)) {
-                fprintf(stderr, "xo bench: '%s' requires a positive integer count\n\n", arg);
-                xo_cli_print_usage(stderr);
+            if (i + 1 >= argc || !axon_cli_parse_u64_arg(argv[++i], false, &iters)) {
+                fprintf(stderr, "axon bench: '%s' requires a positive integer count\n\n", arg);
+                axon_cli_print_usage(stderr);
                 return 2;
             }
         } else if (strncmp(arg, "--iters=", 8) == 0) {
-            if (!xo_cli_parse_u64_arg(arg + 8, false, &iters)) {
-                fprintf(stderr, "xo bench: invalid iteration count '%s'\n\n", arg + 8);
-                xo_cli_print_usage(stderr);
+            if (!axon_cli_parse_u64_arg(arg + 8, false, &iters)) {
+                fprintf(stderr, "axon bench: invalid iteration count '%s'\n\n", arg + 8);
+                axon_cli_print_usage(stderr);
                 return 2;
             }
         } else if (arg[0] == '-' && arg[1] == 'n' && arg[2] != '\0') {
-            if (!xo_cli_parse_u64_arg(arg + 2, false, &iters)) {
-                fprintf(stderr, "xo bench: invalid iteration count '%s'\n\n", arg + 2);
-                xo_cli_print_usage(stderr);
+            if (!axon_cli_parse_u64_arg(arg + 2, false, &iters)) {
+                fprintf(stderr, "axon bench: invalid iteration count '%s'\n\n", arg + 2);
+                axon_cli_print_usage(stderr);
                 return 2;
             }
         } else if (strcmp(arg, "--warmup") == 0) {
-            if (i + 1 >= argc || !xo_cli_parse_u64_arg(argv[++i], true, &warmup)) {
-                fprintf(stderr, "xo bench: '--warmup' requires a non-negative integer count\n\n");
-                xo_cli_print_usage(stderr);
+            if (i + 1 >= argc || !axon_cli_parse_u64_arg(argv[++i], true, &warmup)) {
+                fprintf(stderr, "axon bench: '--warmup' requires a non-negative integer count\n\n");
+                axon_cli_print_usage(stderr);
                 return 2;
             }
         } else if (strncmp(arg, "--warmup=", 9) == 0) {
-            if (!xo_cli_parse_u64_arg(arg + 9, true, &warmup)) {
-                fprintf(stderr, "xo bench: invalid warmup count '%s'\n\n", arg + 9);
-                xo_cli_print_usage(stderr);
+            if (!axon_cli_parse_u64_arg(arg + 9, true, &warmup)) {
+                fprintf(stderr, "axon bench: invalid warmup count '%s'\n\n", arg + 9);
+                axon_cli_print_usage(stderr);
                 return 2;
             }
         } else if (arg[0] == '-' && arg[1] != '\0') {
-            fprintf(stderr, "xo bench: unknown option '%s'\n\n", arg);
-            xo_cli_print_usage(stderr);
+            fprintf(stderr, "axon bench: unknown option '%s'\n\n", arg);
+            axon_cli_print_usage(stderr);
             return 2;
         } else if (src_path == nullptr) {
             src_path = arg;
         } else {
-            fprintf(stderr, "xo bench: expected exactly one <file>\n\n");
-            xo_cli_print_usage(stderr);
+            fprintf(stderr, "axon bench: expected exactly one <file>\n\n");
+            axon_cli_print_usage(stderr);
             return 2;
         }
     }
     if (src_path == nullptr) {
-        fprintf(stderr, "xo bench: expected exactly one <file>\n\n");
-        xo_cli_print_usage(stderr);
+        fprintf(stderr, "axon bench: expected exactly one <file>\n\n");
+        axon_cli_print_usage(stderr);
         return 2;
     }
 
     size_t mem_limit = 0;
-    if (!xo_cli_resolve_mem_limit("bench", mem_limit_spec, &mem_limit)) {
+    if (!axon_cli_resolve_mem_limit("bench", mem_limit_spec, &mem_limit)) {
         return 2;
     }
-    xo_rt_install_stack_guard();
-    xo_rt_keep_freed_memory();
-    xo_rt_mem_reset();
-    xo_rt_mem_set_limit(mem_limit);
+    axon_rt_install_stack_guard();
+    axon_rt_keep_freed_memory();
+    axon_rt_mem_reset();
+    axon_rt_mem_set_limit(mem_limit);
 
     arena_t *arena = arena_create(64 * 1024);
     if (arena == NULL) {
-        fprintf(stderr, "xo bench: out of memory\n");
+        fprintf(stderr, "axon bench: out of memory\n");
         return 1;
     }
 
-    xo_profile_t prof = {0};
+    axon_profile_t prof = {0};
     ir_module_t ir = {0};
-    if (xo_cli_compile_to_ir(arena, "bench", src_path, &ir, &prof) != 0) {
+    if (axon_cli_compile_to_ir(arena, "bench", src_path, &ir, &prof) != 0) {
         arena_destroy(arena);
         return 1;
     }
@@ -340,12 +340,12 @@ int xo_cli_cmd_bench(int argc, char **argv) {
     const char *err = nullptr;
     int status = 0;
     fn_obj_bundle_t bundle = {0};
-    if (xo_cli_compile_reachable_objects(arena, "bench", &ir, use_cache, &bundle, &prof) != 0) {
+    if (axon_cli_compile_reachable_objects(arena, "bench", &ir, use_cache, &bundle, &prof) != 0) {
         arena_destroy(arena);
         return 1;
     }
-    if (!xo_cli_run_jit_with_fallback(arena, &ir, &bundle, true, use_cache, &opts, &bench, &prof, &err)) {
-        fprintf(stderr, "xo bench: %s\n", err != nullptr ? err : "LLVM JIT error");
+    if (!axon_cli_run_jit_with_fallback(arena, &ir, &bundle, true, use_cache, &opts, &bench, &prof, &err)) {
+        fprintf(stderr, "axon bench: %s\n", err != nullptr ? err : "LLVM JIT error");
         status = 1;
     } else {
         print_bench_report(json ? stdout : stderr, src_path, &bench, &prof, json);
@@ -356,9 +356,9 @@ int xo_cli_cmd_bench(int argc, char **argv) {
 }
 
 /*
- * Compiles one source file to a native executable linked against `xo_rt.o`.
+ * Compiles one source file to a native executable linked against `axon_rt.o`.
  *
- *   xo build [-o <out>] [-p|--profile] [--json] [--no-cache] <file>
+ *   axon build [-o <out>] [-p|--profile] [--json] [--no-cache] <file>
  *
  * Default output path is the stem of `<file>` in the current directory.
  * Exit codes: 0 clean, 1 on read/OOM/check/LLVM/link error, 2 on bad args.

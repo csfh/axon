@@ -20,14 +20,14 @@
 #include "cheader/cheader.h"
 #include "llvmgen/inline_list.h"
 #include "llvmgen/inline_rc.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 
-/* Region ABI size is defined in `llvmgen/internal.h` (XO_REGION_ABI_SIZE). */
+/* Region ABI size is defined in `llvmgen/internal.h` (AXON_REGION_ABI_SIZE). */
 
-static_assert(XO_REGION_ABI_SIZE >= sizeof(xo_region_t),
-              "opaque LLVM region byte array must cover xo_region_t");
-static_assert(XO_JOIN_FRAME_ABI_SIZE >= sizeof(xo_join_frame_t),
-              "opaque LLVM join frame byte array must cover xo_join_frame_t");
+static_assert(AXON_REGION_ABI_SIZE >= sizeof(axon_region_t),
+              "opaque LLVM region byte array must cover axon_region_t");
+static_assert(AXON_JOIN_FRAME_ABI_SIZE >= sizeof(axon_join_frame_t),
+              "opaque LLVM join frame byte array must cover axon_join_frame_t");
 
 /* Per-module lowering state. */
 #include "llvmgen/internal.h"
@@ -124,7 +124,7 @@ LLVMTypeRef lg_llvm_str_type(LLVMContextRef ctx) {
     return LLVMStructTypeInContext(ctx, fields, 3, /*Packed=*/0);
 }
 
-/* `{ ptr data, i64 len, i64 cap, ptr owner, ptr region }` matching `xo_list_t`. */
+/* `{ ptr data, i64 len, i64 cap, ptr owner, ptr region }` matching `axon_list_t`. */
 LLVMTypeRef lg_llvm_list_header_type(LLVMContextRef ctx) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(ctx);
@@ -132,7 +132,7 @@ LLVMTypeRef lg_llvm_list_header_type(LLVMContextRef ctx) {
     return LLVMStructTypeInContext(ctx, fields, 5, /*Packed=*/0);
 }
 
-/* `{ ptr entries, ptr buckets, i64 len, i64 used, i64 entry_cap, i64 bucket_cap, i64 k0, i64 k1, ptr owner, ptr region, i8 seeded }` matching `xo_map_t`. */
+/* `{ ptr entries, ptr buckets, i64 len, i64 used, i64 entry_cap, i64 bucket_cap, i64 k0, i64 k1, ptr owner, ptr region, i8 seeded }` matching `axon_map_t`. */
 LLVMTypeRef lg_llvm_map_header_type(LLVMContextRef ctx) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(ctx);
@@ -148,11 +148,11 @@ LLVMTypeRef lg_llvm_closure_type(LLVMContextRef ctx) {
     return LLVMStructTypeInContext(ctx, fields, 2, /*Packed=*/0);
 }
 
-/* `{ ptr data, i64 len, i64 cap, room }` matching `xo_strbuf_room_t`. */
+/* `{ ptr data, i64 len, i64 cap, room }` matching `axon_strbuf_room_t`. */
 LLVMTypeRef lg_llvm_strbuf_type(LLVMContextRef ctx) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(ctx);
-    LLVMTypeRef room = LLVMArrayType2(LLVMInt8TypeInContext(ctx), XO_STRBUF_ROOM);
+    LLVMTypeRef room = LLVMArrayType2(LLVMInt8TypeInContext(ctx), AXON_STRBUF_ROOM);
     LLVMTypeRef fields[4] = {ptr_ty, i64_ty, i64_ty, room};
     return LLVMStructTypeInContext(ctx, fields, 4, /*Packed=*/0);
 }
@@ -229,7 +229,7 @@ static LLVMTypeRef resolve_sum_variant_llvm_type(LLVMContextRef ctx, const type_
         uint32_t limit = shapes != nullptr ? (uint32_t)shapes->len : nshapes;
         if (sid < limit) {
             char sname[32];
-            snprintf(sname, sizeof sname, "xo.shape.%" PRIu32, sid);
+            snprintf(sname, sizeof sname, "axon.shape.%" PRIu32, sid);
             return LLVMGetTypeByName2(ctx, sname);
         }
         return nullptr;
@@ -401,7 +401,7 @@ LLVMTypeRef lg_llvm_type_of_raw(LLVMContextRef ctx, const type_table_t *types,
         if (t != nullptr && t->kind == TYPE_KIND_SHAPE && shapes != nullptr &&
             t->shape_id < shapes->len) {
             char sname[32];
-            snprintf(sname, sizeof sname, "xo.shape.%" PRIu32, t->shape_id);
+            snprintf(sname, sizeof sname, "axon.shape.%" PRIu32, t->shape_id);
             return LLVMGetTypeByName2(ctx, sname);
         }
         return nullptr;
@@ -455,8 +455,8 @@ static void add_attr(LLVMContextRef ctx, LLVMValueRef fn, LLVMAttributeIndex at,
 
 /* The size of what a list or map points to, its header, or 0 for any other type. */
 static uint64_t header_size(const type_table_t *types, type_id_t type) {
-    if (type_is_list(types, type)) return sizeof(xo_list_t);
-    if (type_is_map(types, type)) return sizeof(xo_map_t);
+    if (type_is_list(types, type)) return sizeof(axon_list_t);
+    if (type_is_map(types, type)) return sizeof(axon_map_t);
     return 0;
 }
 
@@ -503,31 +503,31 @@ void lg_add_fn_attr(gen_t *g, LLVMValueRef fn, const char *name) {
 /* What LLVM cannot see about a function of the runtime. */
 static void add_rt_attrs(LLVMContextRef ctx, LLVMValueRef fn, const char *name) {
     add_attr(ctx, fn, LLVMAttributeFunctionIndex, "nounwind", 0);
-    if (strcmp(name, "xo_rt_contract_fail") == 0 || strcmp(name, "xo_rc_bad_retain") == 0) {
+    if (strcmp(name, "axon_rt_contract_fail") == 0 || strcmp(name, "axon_rc_bad_retain") == 0) {
         add_attr(ctx, fn, LLVMAttributeFunctionIndex, "noreturn", 0);
         add_attr(ctx, fn, LLVMAttributeFunctionIndex, "cold", 0);
     }
-    if (strcmp(name, "xo_list_new_rc") == 0 || strcmp(name, "xo_list_new_region") == 0) {
+    if (strcmp(name, "axon_list_new_rc") == 0 || strcmp(name, "axon_list_new_region") == 0) {
         add_attr(ctx, fn, LLVMAttributeReturnIndex, "nonnull", 0);
         add_attr(ctx, fn, LLVMAttributeReturnIndex, "noundef", 0);
-        add_attr(ctx, fn, LLVMAttributeReturnIndex, "align", alignof(xo_list_t));
-        add_attr(ctx, fn, LLVMAttributeReturnIndex, "dereferenceable", sizeof(xo_list_t));
+        add_attr(ctx, fn, LLVMAttributeReturnIndex, "align", alignof(axon_list_t));
+        add_attr(ctx, fn, LLVMAttributeReturnIndex, "dereferenceable", sizeof(axon_list_t));
     }
     /*
      * Not so for a counted list: its release goes through the `owner` in the header,
      * and reads the header by way of that.
      */
-    if (strcmp(name, "xo_list_new_region") == 0) {
+    if (strcmp(name, "axon_list_new_region") == 0) {
         add_attr(ctx, fn, LLVMAttributeReturnIndex, "noalias", 0);
     }
-    if (strcmp(name, "xo_list_reserve") == 0) {
+    if (strcmp(name, "axon_list_reserve") == 0) {
         add_attr(ctx, fn, 1, "captures", 0); /* 0: none of it */
     }
     /*
      * They free nothing but tables, which LLVM knows nothing about. Without this, it would
      * no longer load the header of a parameter in front of a loop, since it may be gone.
      */
-    if (strcmp(name, "xo_rows_find") == 0 || strcmp(name, "xo_rows_free") == 0) {
+    if (strcmp(name, "axon_rows_find") == 0 || strcmp(name, "axon_rows_free") == 0) {
         add_attr(ctx, fn, LLVMAttributeFunctionIndex, "nofree", 0);
         add_attr(ctx, fn, LLVMAttributeFunctionIndex, "nosync", 0);
     }
@@ -630,12 +630,12 @@ bool lg_type_is_rc_cap_raw(const type_table_t *types, const shape_info_array_t *
     return false;
 }
 
-/* Emits internal `xo.union.{retain,release}.<tid>` switching on active tag. */
+/* Emits internal `axon.union.{retain,release}.<tid>` switching on active tag. */
 static LLVMValueRef get_sum_rc_fn(LLVMContextRef ctx, LLVMModuleRef mod,
                                   const type_table_t *types, const shape_info_array_t *shapes,
                                   type_id_t *const *sft, type_id_t sum_ty, bool is_retain) {
     char fname[64];
-    snprintf(fname, sizeof fname, "xo.union.%s.%" PRIu32,
+    snprintf(fname, sizeof fname, "axon.union.%s.%" PRIu32,
              is_retain ? "retain" : "release", sum_ty);
     LLVMValueRef existing = LLVMGetNamedFunction(mod, fname);
     if (existing != nullptr) {
@@ -693,7 +693,7 @@ static void emit_rc_op(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef bui
                        const type_table_t *types, const shape_info_array_t *shapes,
                        type_id_t *const *sft, type_id_t ty, LLVMValueRef val, bool is_retain,
                        bool by_call) {
-    const char *fn_name = is_retain ? "xo_rc_retain" : "xo_rc_release";
+    const char *fn_name = is_retain ? "axon_rc_retain" : "axon_rc_release";
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
     if (type_is_str_like(ty)) {
         LLVMValueRef owner = LLVMBuildExtractValue(builder, val, 2, "owner");
@@ -805,17 +805,17 @@ void lg_emit_rc_op(gen_t *g, type_id_t ty, LLVMValueRef val, bool is_retain) {
                ty, val, is_retain, g->rc_by_call);
 }
 
-/* Emits (once) `internal void @xo.list.drop.<list_ty>(ptr %payload)` for RC lists. */
+/* Emits (once) `internal void @axon.list.drop.<list_ty>(ptr %payload)` for RC lists. */
 LLVMValueRef lg_get_list_drop_fn(gen_t *g, type_id_t list_ty) {
     type_id_t elem_ty = type_list_elem(g->ir->types, list_ty);
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
     if (!lg_type_is_rc_cap_raw(g->ir->types, g->ir->shapes, g->ir->shape_field_types, elem_ty, 0)) {
         LLVMTypeRef fn_ty = nullptr;
-        return lg_get_rt_helper(g->mod, g->ctx, "xo_list_drop_plain", &ptr_ty, 1, &fn_ty);
+        return lg_get_rt_helper(g->mod, g->ctx, "axon_list_drop_plain", &ptr_ty, 1, &fn_ty);
     }
 
     char dname[48];
-    snprintf(dname, sizeof dname, "xo.list.drop.%" PRIu32, list_ty);
+    snprintf(dname, sizeof dname, "axon.list.drop.%" PRIu32, list_ty);
     LLVMValueRef existing = LLVMGetNamedFunction(g->mod, dname);
     if (existing != nullptr) {
         return existing;
@@ -860,7 +860,7 @@ LLVMValueRef lg_get_list_drop_fn(gen_t *g, type_id_t list_ty) {
 
     LLVMPositionBuilderAtEnd(b, done);
     LLVMTypeRef free_ty = nullptr;
-    LLVMValueRef free_fn = lg_get_rt_helper(g->mod, g->ctx, "xo_list_free_data", &ptr_ty, 1, &free_ty);
+    LLVMValueRef free_fn = lg_get_rt_helper(g->mod, g->ctx, "axon_list_free_data", &ptr_ty, 1, &free_ty);
     LLVMValueRef fargs[1] = {data};
     LLVMBuildCall2(b, free_ty, free_fn, fargs, 1, "");
     LLVMBuildRetVoid(b);
@@ -897,7 +897,7 @@ LLVMValueRef lg_env_field(gen_t *g, LLVMBuilderRef b, LLVMTypeRef env_ty, LLVMVa
 }
 
 /*
- * Returns `internal void @xo.env.drop.<target_id>(ptr %env)` when any captured
+ * Returns `internal void @axon.env.drop.<target_id>(ptr %env)` when any captured
  * slot of `target` is RC-capable, or `ptr null` otherwise.
  */
 LLVMValueRef lg_get_env_drop_fn(gen_t *g, uint32_t target_id) {
@@ -916,7 +916,7 @@ LLVMValueRef lg_get_env_drop_fn(gen_t *g, uint32_t target_id) {
     }
 
     char dname[48];
-    snprintf(dname, sizeof dname, "xo.env.drop.%" PRIu32, target_id);
+    snprintf(dname, sizeof dname, "axon.env.drop.%" PRIu32, target_id);
     LLVMValueRef existing = LLVMGetNamedFunction(g->mod, dname);
     if (existing != nullptr) {
         return existing;
@@ -954,8 +954,8 @@ LLVMValueRef lg_get_env_drop_fn(gen_t *g, uint32_t target_id) {
  * Emits (once) an internal erased-callable thunk
  * `R (ptr %env, P1..Pn)` forwarding to `target_id`.
  *
- * - Direct mode calls `xo.h.<target_hex>` (or `xo.<id>` in whole-module mode).
- * - Hot-swap mode atomically loads `@xo.slot.<target_slot>` with `acquire`
+ * - Direct mode calls `axon.h.<target_hex>` (or `axon.<id>` in whole-module mode).
+ * - Hot-swap mode atomically loads `@axon.slot.<target_slot>` with `acquire`
  *   ordering so closures created before a live reload dispatch to swapped code.
  * - For RC-capable parameters where `!target->param_borrowed[p]`, the thunk
  *   retains the caller's borrowed argument once so the callee owns it.
@@ -965,11 +965,11 @@ LLVMValueRef lg_get_closure_thunk(gen_t *g, uint32_t target_id, type_id_t closur
     const ir_fn_t *target = &g->ir->fns.items[target_id];
     char tname[96];
     if (g->per_fn_mode) {
-        char sym[70];
+        char sym[72];
         llvmgen_fn_symbol(g->fn_hashes[target_id], sym);
-        snprintf(tname, sizeof tname, "xo.thunk.%s", sym);
+        snprintf(tname, sizeof tname, "axon.thunk.%s", sym);
     } else {
-        snprintf(tname, sizeof tname, "xo.thunk.%" PRIu32, target_id);
+        snprintf(tname, sizeof tname, "axon.thunk.%" PRIu32, target_id);
     }
     LLVMValueRef existing = LLVMGetNamedFunction(g->mod, tname);
     if (existing != nullptr) {
@@ -1044,7 +1044,7 @@ LLVMValueRef lg_get_closure_thunk(gen_t *g, uint32_t target_id, type_id_t closur
     if (g->hotswap_mode) {
         uint32_t slot_id = g->fn_slots[target_id];
         char slot_name[32];
-        snprintf(slot_name, sizeof slot_name, "xo.slot.%" PRIu32, slot_id);
+        snprintf(slot_name, sizeof slot_name, "axon.slot.%" PRIu32, slot_id);
         LLVMValueRef slot_gv = LLVMGetNamedGlobal(g->mod, slot_name);
         if (slot_gv == nullptr) {
             slot_gv = LLVMAddGlobal(g->mod, ptr_ty, slot_name);
@@ -1072,50 +1072,50 @@ LLVMValueRef lg_get_closure_thunk(gen_t *g, uint32_t target_id, type_id_t closur
 
 /* ---- Task helpers: type hashing, value drop fns, runners, leaf decoding ---- */
 
-static void hash_type_struct_rec(xo_blake3_t *h, const ir_module_t *mod, type_id_t tid,
+static void hash_type_struct_rec(axon_blake3_t *h, const ir_module_t *mod, type_id_t tid,
                                  uint32_t depth) {
     if (depth > 64) {
-        xo_blake3_u8(h, 0xFE);
+        axon_blake3_u8(h, 0xFE);
         return;
     }
     if (type_is_list(mod->types, tid)) {
-        xo_blake3_u8(h, 'L');
+        axon_blake3_u8(h, 'L');
         hash_type_struct_rec(h, mod, type_list_elem(mod->types, tid), depth + 1);
         return;
     }
     if (type_is_shape(mod->types, tid)) {
         shape_id_t sid = type_shape_id(mod->types, tid);
-        xo_blake3_u8(h, 'S');
+        axon_blake3_u8(h, 'S');
         if (mod->shapes != nullptr && sid < mod->shapes->len) {
             const shape_info_t *sh = &mod->shapes->items[sid];
-            xo_blake3_bytes(h, sh->name.ptr, sh->name.len);
-            xo_blake3_u32(h, sh->nfields);
+            axon_blake3_bytes(h, sh->name.ptr, sh->name.len);
+            axon_blake3_u32(h, sh->nfields);
             for (uint32_t f = 0; f < sh->nfields; f++) {
                 const shape_member_t *mem = &sh->members.items[f];
-                xo_blake3_bytes(h, mem->name.ptr, mem->name.len);
+                axon_blake3_bytes(h, mem->name.ptr, mem->name.len);
                 hash_type_struct_rec(h, mod, ir_field_type(mod, sid, f), depth + 1);
             }
         } else {
-            xo_blake3_u32(h, sid);
+            axon_blake3_u32(h, sid);
         }
         return;
     }
     const type_t *t = type_get(mod->types, tid);
     if (t != nullptr && t->kind == TYPE_KIND_SYNC) {
-        xo_blake3_u8(h, 'Y');
+        axon_blake3_u8(h, 'Y');
         hash_type_struct_rec(h, mod, t->elem_type, depth + 1);
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_OPTION) {
-        xo_blake3_u8(h, 'O');
+        axon_blake3_u8(h, 'O');
         hash_type_struct_rec(h, mod, t->elem_type, depth + 1);
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_TUPLE) {
         const tuple_sig_t *ts = type_tuple_sig(mod->types, tid);
-        xo_blake3_u8(h, 'X');
+        axon_blake3_u8(h, 'X');
         if (ts != nullptr) {
-            xo_blake3_u32(h, ts->nelems);
+            axon_blake3_u32(h, ts->nelems);
             for (uint32_t i = 0; i < ts->nelems; i++) {
                 hash_type_struct_rec(h, mod, ts->elems[i], depth + 1);
             }
@@ -1124,7 +1124,7 @@ static void hash_type_struct_rec(xo_blake3_t *h, const ir_module_t *mod, type_id
     }
     if (t != nullptr && t->kind == TYPE_KIND_MAP) {
         const map_sig_t *ms = type_map_sig(mod->types, tid);
-        xo_blake3_u8(h, 'M');
+        axon_blake3_u8(h, 'M');
         if (ms != nullptr) {
             hash_type_struct_rec(h, mod, ms->key, depth + 1);
             hash_type_struct_rec(h, mod, ms->val, depth + 1);
@@ -1133,7 +1133,7 @@ static void hash_type_struct_rec(xo_blake3_t *h, const ir_module_t *mod, type_id
     }
     if (t != nullptr && t->kind == TYPE_KIND_RESULT) {
         const result_sig_t *rs = type_result_sig(mod->types, tid);
-        xo_blake3_u8(h, 'R');
+        axon_blake3_u8(h, 'R');
         if (rs != nullptr) {
             hash_type_struct_rec(h, mod, rs->ok, depth + 1);
             hash_type_struct_rec(h, mod, rs->err, depth + 1);
@@ -1142,9 +1142,9 @@ static void hash_type_struct_rec(xo_blake3_t *h, const ir_module_t *mod, type_id
     }
     if (t != nullptr && t->kind == TYPE_KIND_UNION) {
         const union_sig_t *us = type_union_sig(mod->types, tid);
-        xo_blake3_u8(h, 'U');
+        axon_blake3_u8(h, 'U');
         if (us != nullptr) {
-            xo_blake3_u32(h, us->nvariants);
+            axon_blake3_u32(h, us->nvariants);
             for (uint32_t v = 0; v < us->nvariants; v++) {
                 hash_type_struct_rec(h, mod, us->variants[v], depth + 1);
             }
@@ -1153,7 +1153,7 @@ static void hash_type_struct_rec(xo_blake3_t *h, const ir_module_t *mod, type_id
     }
     if (t != nullptr && t->kind == TYPE_KIND_TASK) {
         const task_sig_t *ts = type_task_sig(mod->types, tid);
-        xo_blake3_u8(h, 'T');
+        axon_blake3_u8(h, 'T');
         if (ts != nullptr) {
             hash_type_struct_rec(h, mod, ts->ok, depth + 1);
             hash_type_struct_rec(h, mod, ts->err, depth + 1);
@@ -1162,9 +1162,9 @@ static void hash_type_struct_rec(xo_blake3_t *h, const ir_module_t *mod, type_id
     }
     if (t != nullptr && t->kind == TYPE_KIND_CLOSURE) {
         const closure_sig_t *cs = type_closure_sig(mod->types, tid);
-        xo_blake3_u8(h, 'C');
+        axon_blake3_u8(h, 'C');
         if (cs != nullptr) {
-            xo_blake3_u32(h, cs->nparams);
+            axon_blake3_u32(h, cs->nparams);
             for (uint32_t p = 0; p < cs->nparams; p++) {
                 hash_type_struct_rec(h, mod, cs->params[p], depth + 1);
             }
@@ -1173,51 +1173,51 @@ static void hash_type_struct_rec(xo_blake3_t *h, const ir_module_t *mod, type_id
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_FN) {
-        xo_blake3_u8(h, 'F');
+        axon_blake3_u8(h, 'F');
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_NEVER) {
-        xo_blake3_u8(h, 'V');
+        axon_blake3_u8(h, 'V');
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_C_PTR) {
-        xo_blake3_u8(h, 'A');
+        axon_blake3_u8(h, 'A');
         return;
     }
     if (t != nullptr && t->kind == TYPE_KIND_C_BYTES) {
         uint32_t size = 0;
         uint32_t align = 0;
         c_layout_of(mod->types->c, t->c_type, &size, &align);
-        xo_blake3_u8(h, 'B');
-        xo_blake3_u32(h, size);
-        xo_blake3_u32(h, align);
+        axon_blake3_u8(h, 'B');
+        axon_blake3_u32(h, size);
+        axon_blake3_u32(h, align);
         return;
     }
-    xo_blake3_u8(h, 'P');
-    xo_blake3_u32(h, tid);
+    axon_blake3_u8(h, 'P');
+    axon_blake3_u32(h, tid);
 }
 
 /*
  * Computes a deterministic 64-bit structural hash of `tid` for runtime error
  * variant matching across cached `.o` files and hot-swap generations.
- * `TYPE_STR` always returns `XO_TYPE_HASH_STR` so synthesized
- * `"task failed: ..."` errors from `xo_task_frame_exit_task()` match directly.
+ * `TYPE_STR` always returns `AXON_TYPE_HASH_STR` so synthesized
+ * `"task failed: ..."` errors from `axon_task_frame_exit_task()` match directly.
  */
 uint64_t lg_type_hash(const gen_t *g, type_id_t tid) {
     if (tid == TYPE_STR) {
-        return XO_TYPE_HASH_STR;
+        return AXON_TYPE_HASH_STR;
     }
-    xo_blake3_t h;
-    xo_blake3_init(&h);
-    xo_blake3_bytes(&h, "XO_TH_V1", 8);
+    axon_blake3_t h;
+    axon_blake3_init(&h);
+    axon_blake3_bytes(&h, "AXON_TH_V1", 8);
     hash_type_struct_rec(&h, g->ir, tid, 0);
-    uint8_t out[XO_BLAKE3_OUT_LEN];
-    xo_blake3_final(&h, out);
+    uint8_t out[AXON_BLAKE3_OUT_LEN];
+    axon_blake3_final(&h, out);
     uint64_t val = 0;
     for (int i = 0; i < 8; i++) {
         val |= ((uint64_t)out[i]) << (i * 8);
     }
-    if (val == 0 || val == XO_TYPE_HASH_STR) {
+    if (val == 0 || val == AXON_TYPE_HASH_STR) {
         val ^= UINT64_C(0x9e3779b97f4a7c15);
     }
     return val;
@@ -1256,8 +1256,8 @@ uint64_t lg_type_max_leaf_size(gen_t *g, type_id_t ty) {
 }
 
 /*
- * Returns `internal void @xo.val.drop.<ty>(ptr %p)` releasing an RC-capable
- * value stored in memory (e.g. inside `xo_task_t`), or `ptr null` for POD types.
+ * Returns `internal void @axon.val.drop.<ty>(ptr %p)` releasing an RC-capable
+ * value stored in memory (e.g. inside `axon_task_t`), or `ptr null` for POD types.
  */
 LLVMValueRef lg_get_val_drop_fn(gen_t *g, type_id_t ty) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
@@ -1266,7 +1266,7 @@ LLVMValueRef lg_get_val_drop_fn(gen_t *g, type_id_t ty) {
         return LLVMConstNull(ptr_ty);
     }
     char dname[48];
-    snprintf(dname, sizeof dname, "xo.val.drop.%" PRIu32, ty);
+    snprintf(dname, sizeof dname, "axon.val.drop.%" PRIu32, ty);
     LLVMValueRef existing = LLVMGetNamedFunction(g->mod, dname);
     if (existing != nullptr) {
         return existing;
@@ -1292,7 +1292,7 @@ LLVMValueRef lg_get_val_drop_fn(gen_t *g, type_id_t ty) {
 }
 
 /*
- * Returns `internal void @xo.val.retain.<ty>(ptr %p)` retaining an RC-capable
+ * Returns `internal void @axon.val.retain.<ty>(ptr %p)` retaining an RC-capable
  * value stored in memory (e.g. when snapshotting map keys/values/entries),
  * or `ptr null` for POD types.
  */
@@ -1303,7 +1303,7 @@ LLVMValueRef lg_get_val_retain_fn(gen_t *g, type_id_t ty) {
         return LLVMConstNull(ptr_ty);
     }
     char rname[48];
-    snprintf(rname, sizeof rname, "xo.val.retain.%" PRIu32, ty);
+    snprintf(rname, sizeof rname, "axon.val.retain.%" PRIu32, ty);
     LLVMValueRef existing = LLVMGetNamedFunction(g->mod, rname);
     if (existing != nullptr) {
         return existing;
@@ -1328,7 +1328,7 @@ LLVMValueRef lg_get_val_retain_fn(gen_t *g, type_id_t ty) {
     return rfn;
 }
 
-/* Emits (once) `internal void @xo.map.drop.<map_ty>(ptr %payload)` for RC maps. */
+/* Emits (once) `internal void @axon.map.drop.<map_ty>(ptr %payload)` for RC maps. */
 LLVMValueRef lg_get_map_drop_fn(gen_t *g, type_id_t map_ty) {
     const map_sig_t *ms = type_map_sig(g->ir->types, map_ty);
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
@@ -1340,11 +1340,11 @@ LLVMValueRef lg_get_map_drop_fn(gen_t *g, type_id_t map_ty) {
                                         ms->val, 0);
     if (!key_rc && !val_rc) {
         LLVMTypeRef fn_ty = nullptr;
-        return lg_get_rt_helper(g->mod, g->ctx, "xo_map_drop_plain", &ptr_ty, 1, &fn_ty);
+        return lg_get_rt_helper(g->mod, g->ctx, "axon_map_drop_plain", &ptr_ty, 1, &fn_ty);
     }
 
     char dname[48];
-    snprintf(dname, sizeof dname, "xo.map.drop.%" PRIu32, map_ty);
+    snprintf(dname, sizeof dname, "axon.map.drop.%" PRIu32, map_ty);
     LLVMValueRef existing = LLVMGetNamedFunction(g->mod, dname);
     if (existing != nullptr) {
         return existing;
@@ -1416,7 +1416,7 @@ LLVMValueRef lg_get_map_drop_fn(gen_t *g, type_id_t map_ty) {
     LLVMPositionBuilderAtEnd(b, done);
     LLVMTypeRef free_ty = nullptr;
     LLVMValueRef free_fn =
-        lg_get_rt_helper(g->mod, g->ctx, "xo_map_free_buffers", &ptr_ty, 1, &free_ty);
+        lg_get_rt_helper(g->mod, g->ctx, "axon_map_free_buffers", &ptr_ty, 1, &free_ty);
     LLVMBuildCall2(b, free_ty, free_fn, &map_ptr, 1, "");
     LLVMBuildRetVoid(b);
     LLVMDisposeBuilder(b);
@@ -1431,7 +1431,8 @@ static void emit_runner_complete_err_leaf(gen_t *g, LLVMBuilderRef b, LLVMValueR
     LLVMTypeRef i8_ty = LLVMInt8TypeInContext(g->ctx);
 
     LLVMTypeRef init_ty = nullptr;
-    LLVMValueRef init_fn = lg_get_rt_helper(g->mod, g->ctx, "xo_strbuf_init", &ptr_ty, 1, &init_ty);
+    LLVMValueRef init_fn = lg_get_rt_helper(g->mod, g->ctx, "axon_strbuf_init", &ptr_ty, 1,
+                                            &init_ty);
     LLVMBuildCall2(b, init_ty, init_fn, &sb_ptr, 1, "");
 
     lg_emit_fmt_value(g->arena, g->ctx, g->mod, b, sb_ptr, g->ir->types, g->shape_descs,
@@ -1449,7 +1450,7 @@ static void emit_runner_complete_err_leaf(gen_t *g, LLVMBuilderRef b, LLVMValueR
     LLVMValueRef drop_fn = lg_get_val_drop_fn(g, leaf_ty);
     LLVMTypeRef cparams[7] = {ptr_ty, ptr_ty, i64_ty, i64_ty, ptr_ty, ptr_ty, i8_ty};
     LLVMTypeRef cfn_ty = nullptr;
-    LLVMValueRef cfn = lg_get_rt_helper(g->mod, g->ctx, "xo_task_complete_err",
+    LLVMValueRef cfn = lg_get_rt_helper(g->mod, g->ctx, "axon_task_complete_err",
                                         cparams, 7, &cfn_ty);
     LLVMValueRef cargs[7] = {
         task_ptr,
@@ -1522,7 +1523,7 @@ static void emit_runner_complete_ok(gen_t *g, LLVMValueRef runner, LLVMBuilderRe
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
     LLVMTypeRef cparams[4] = {ptr_ty, ptr_ty, i64_ty, ptr_ty};
     LLVMTypeRef cfn_ty = nullptr;
-    LLVMValueRef cfn = lg_get_rt_helper(g->mod, g->ctx, "xo_task_complete_ok",
+    LLVMValueRef cfn = lg_get_rt_helper(g->mod, g->ctx, "axon_task_complete_ok",
                                         cparams, 4, &cfn_ty);
     if (ok_ty == TYPE_UNIT || ok_ty == TYPE_NEVER) {
         LLVMValueRef args[4] = {task_ptr, LLVMConstNull(ptr_ty),
@@ -1559,9 +1560,9 @@ static void emit_runner_complete_ok(gen_t *g, LLVMValueRef runner, LLVMBuilderRe
 }
 
 /*
- * Emits (once) `internal void @xo.task.run.<sym>(ptr %task, ptr %env)` which:
+ * Emits (once) `internal void @axon.task.run.<sym>(ptr %task, ptr %env)` which:
  *   1. enters the task's own child-ownership join frame,
- *   2. invokes `target_id` (directly or via `@xo.slot.<id>` in hot-swap mode),
+ *   2. invokes `target_id` (directly or via `@axon.slot.<id>` in hot-swap mode),
  *   3. copies what others have of the result, if the target `owns_result`,
  *   4. waits for unjoined child tasks (converting child failure into
  *      `"task failed: ..."` when the body itself succeeded), and
@@ -1571,11 +1572,11 @@ LLVMValueRef lg_get_task_runner(gen_t *g, uint32_t target_id) {
     const ir_fn_t *target = &g->ir->fns.items[target_id];
     char rname[96];
     if (g->per_fn_mode) {
-        char sym[70];
+        char sym[72];
         llvmgen_fn_symbol(g->fn_hashes[target_id], sym);
-        snprintf(rname, sizeof rname, "xo.task.run.%s", sym);
+        snprintf(rname, sizeof rname, "axon.task.run.%s", sym);
     } else {
-        snprintf(rname, sizeof rname, "xo.task.run.%" PRIu32, target_id);
+        snprintf(rname, sizeof rname, "axon.task.run.%" PRIu32, target_id);
     }
     LLVMValueRef existing = LLVMGetNamedFunction(g->mod, rname);
     if (existing != nullptr) {
@@ -1596,13 +1597,13 @@ LLVMValueRef lg_get_task_runner(gen_t *g, uint32_t target_id) {
     LLVMValueRef task_ptr = LLVMGetParam(runner, 0);
     LLVMValueRef env_ptr = LLVMGetParam(runner, 1);
 
-    LLVMTypeRef frame_ty = LLVMArrayType2(i8_ty, XO_JOIN_FRAME_ABI_SIZE);
+    LLVMTypeRef frame_ty = LLVMArrayType2(i8_ty, AXON_JOIN_FRAME_ABI_SIZE);
     LLVMValueRef frame_alloca = LLVMBuildAlloca(b, frame_ty, "tframe");
     LLVMSetAlignment(frame_alloca, (unsigned)alignof(max_align_t));
     LLVMValueRef sb_alloca = LLVMBuildAlloca(b, lg_llvm_strbuf_type(g->ctx), "tsb");
 
     LLVMTypeRef fenter_ty = nullptr;
-    LLVMValueRef fenter_fn = lg_get_rt_helper(g->mod, g->ctx, "xo_task_frame_enter",
+    LLVMValueRef fenter_fn = lg_get_rt_helper(g->mod, g->ctx, "axon_task_frame_enter",
                                               &ptr_ty, 1, &fenter_ty);
     LLVMBuildCall2(b, fenter_ty, fenter_fn, &frame_alloca, 1, "");
 
@@ -1620,7 +1621,7 @@ LLVMValueRef lg_get_task_runner(gen_t *g, uint32_t target_id) {
     if (g->hotswap_mode) {
         uint32_t slot_id = g->fn_slots[target_id];
         char slot_name[32];
-        snprintf(slot_name, sizeof slot_name, "xo.slot.%" PRIu32, slot_id);
+        snprintf(slot_name, sizeof slot_name, "axon.slot.%" PRIu32, slot_id);
         LLVMValueRef slot_gv = LLVMGetNamedGlobal(g->mod, slot_name);
         if (slot_gv == nullptr) {
             slot_gv = LLVMAddGlobal(g->mod, ptr_ty, slot_name);
@@ -1646,11 +1647,11 @@ LLVMValueRef lg_get_task_runner(gen_t *g, uint32_t target_id) {
     type_id_t err_ty = target->task_err_type;
 
     LLVMTypeRef fdisc_ty = nullptr;
-    LLVMValueRef fdisc_fn = lg_get_rt_helper(g->mod, g->ctx, "xo_task_frame_exit_discard",
+    LLVMValueRef fdisc_fn = lg_get_rt_helper(g->mod, g->ctx, "axon_task_frame_exit_discard",
                                              &ptr_ty, 1, &fdisc_ty);
     LLVMTypeRef ftask_params[2] = {ptr_ty, ptr_ty};
     LLVMTypeRef ftask_ty = nullptr;
-    LLVMValueRef ftask_fn = lg_get_rt_fn(g->mod, g->ctx, "xo_task_frame_exit_task", i8_ty,
+    LLVMValueRef ftask_fn = lg_get_rt_fn(g->mod, g->ctx, "axon_task_frame_exit_task", i8_ty,
                                          ftask_params, 2, &ftask_ty);
 
     if (err_ty == TYPE_NEVER) {

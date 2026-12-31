@@ -6,8 +6,8 @@
  * MATH_IS_NAN gives a bool.
  */
 
-#ifndef XO_TYPES_MATHFN_H
-#define XO_TYPES_MATHFN_H
+#ifndef AXON_TYPES_MATHFN_H
+#define AXON_TYPES_MATHFN_H
 
 #include <stdint.h>
 

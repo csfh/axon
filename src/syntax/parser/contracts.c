@@ -21,9 +21,9 @@ static constexpr uint32_t CLAUSE_SCAN_MAX = 4096;
 
 static bool is_clause_leader(token_kind_t kind) {
     switch (kind) {
-#define XO_CLAUSE_CASE(k) case TOK_##k:
-        XO_CONTRACT_LEADERS(XO_CLAUSE_CASE)
-#undef XO_CLAUSE_CASE
+#define AXON_CLAUSE_CASE(k) case TOK_##k:
+        AXON_CONTRACT_LEADERS(AXON_CLAUSE_CASE)
+#undef AXON_CLAUSE_CASE
         return true;
     default:
         return false;

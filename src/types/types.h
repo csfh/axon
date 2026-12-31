@@ -33,8 +33,8 @@
  * Declarations live in `src/types/types/{core,literal}.h`.
  */
 
-#ifndef XO_TYPES_TYPES_H
-#define XO_TYPES_TYPES_H
+#ifndef AXON_TYPES_TYPES_H
+#define AXON_TYPES_TYPES_H
 
 #include "types/types/core.h"
 #include "types/types/literal.h"

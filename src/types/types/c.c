@@ -1,5 +1,5 @@
 /*
- * types/types/c.c - The types of xo that stand for C types (see cheader/cheader.h).
+ * types/types/c.c - The types of Axon that stand for C types (see cheader/cheader.h).
  */
 
 #include <string.h>

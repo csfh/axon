@@ -1,1 +1,1 @@
-xo runtime: contract_shape.xo:5: invariant of shape 'Span' failed: ? .lo <= .hi
+axon runtime: contract_shape.axon:5: invariant of shape 'Span' failed: ? .lo <= .hi

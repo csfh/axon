@@ -1,13 +1,13 @@
 #!/bin/sh
-# Golden tests for `xo ir`.
+# Golden tests for `axon ir`.
 #
-# Each tests/golden/ir/<name>.xo is lowered, verified, and dumped with the debug
+# Each tests/golden/ir/<name>.axon is lowered, verified, and dumped with the debug
 # binary. Stdout must match tests/golden/ir/<name>.ir, stderr must be empty, and the
 # exit status must be 0. The last cases check CLI error handling.
 
 set -u
 
-BIN="${1:-./build/debug/xo}"
+BIN="${1:-./build/debug/axon}"
 failures=0
 passed=0
 found=0
@@ -26,10 +26,10 @@ fail() {
     failures=$((failures + 1))
 }
 
-for src in tests/golden/ir/*.xo; do
+for src in tests/golden/ir/*.axon; do
     [ -f "$src" ] || continue
     found=$((found + 1))
-    name=$(basename "$src" .xo)
+    name=$(basename "$src" .axon)
     expected="tests/golden/ir/${name}.ir"
     ok=1
 
@@ -79,7 +79,7 @@ else
     fail "ir_two_files: expected exit 2, got $rc"
 fi
 
-"$BIN" ir tests/golden/ir/no-such-file.xo >"$tmp_out" 2>"$tmp_err"
+"$BIN" ir tests/golden/ir/no-such-file.axon >"$tmp_out" 2>"$tmp_err"
 rc=$?
 if [ "$rc" -eq 1 ] && grep -q "cannot open" "$tmp_err"; then
     pass ir_missing

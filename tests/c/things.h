@@ -1,5 +1,5 @@
 /*
- * tests/c/things.h - A small C library that has one of everything that xo can use, and of what it
+ * tests/c/things.h - A small C library that has one of everything that Axon can use, and of what it
  * cannot. `c/things` in the tests is this; the Makefile builds it.
  */
 
@@ -211,7 +211,7 @@ void things_free_canvas(things_canvas *canvas);
 /* What is in it and in `next`, a line for each. */
 const char *things_canvas_text(const things_canvas *canvas, int pixels);
 
-/* ---- What xo cannot call ---- */
+/* ---- What Axon cannot call ---- */
 
 int things_print(const char *format, ...);
 things_point things_origin(void);

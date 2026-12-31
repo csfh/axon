@@ -1,11 +1,6 @@
 import { useState } from "react";
 
-type Props = {
-  code: string;
-  label?: string;
-};
-
-export function InstallSnippet({ code, label = "Shell" }: Props) {
+export function InstallSnippet({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -19,26 +14,18 @@ export function InstallSnippet({ code, label = "Shell" }: Props) {
   }
 
   return (
-    <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
-      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2">
-        <span className="font-mono text-xs font-semibold tracking-wide text-slate-500">
-          {label}
-        </span>
-        <button
-          type="button"
-          onClick={() => void copy()}
-          className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
-        >
-          {copied ? "Copied" : "Copy"}
-        </button>
-      </div>
-      <pre
-        className="install-snippet-pre overflow-x-auto whitespace-pre px-5 py-4 font-mono text-sm leading-7 text-slate-800"
-        tabIndex={0}
+    <div className="relative rounded-2xl bg-ink text-white">
+      <button
+        className="absolute right-3 top-3 min-h-9 rounded-full bg-white/15 px-4 text-sm font-semibold transition-colors hover:bg-white/30"
+        onClick={() => void copy()}
+        type="button"
       >
-        {code}
+        {copied ? "Copied" : "Copy"}
+      </button>
+      <pre className="overflow-x-auto px-5 pb-5 pt-16 text-[0.875rem] leading-[1.8] sm:pr-28 sm:pt-5" tabIndex={0}>
+        <code>{code}</code>
       </pre>
-      <span className="sr-only" aria-live="polite">
+      <span aria-live="polite" className="sr-only">
         {copied ? "Copied to clipboard" : ""}
       </span>
     </div>

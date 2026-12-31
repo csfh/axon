@@ -21,8 +21,8 @@
  * literal. The driver prints `file:line:col: error: message`.
  */
 
-#ifndef XO_SYNTAX_PARSER_H
-#define XO_SYNTAX_PARSER_H
+#ifndef AXON_SYNTAX_PARSER_H
+#define AXON_SYNTAX_PARSER_H
 
 #include "base/arena.h"
 #include "syntax/ast.h"

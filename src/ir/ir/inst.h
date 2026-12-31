@@ -3,8 +3,8 @@
  * and string-interpolation parts.
  */
 
-#ifndef XO_IR_IR_INST_H
-#define XO_IR_IR_INST_H
+#ifndef AXON_IR_IR_INST_H
+#define AXON_IR_IR_INST_H
 
 #include <stdbool.h>
 #include <stdint.h>

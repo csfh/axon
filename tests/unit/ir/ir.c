@@ -1,5 +1,5 @@
 /*
- * tests/unit/ir/ir.c - Unit tests for xo IR lowering and ir_verify().
+ * tests/unit/ir/ir.c - Unit tests for Axon IR lowering and ir_verify().
  *
  * Covers:
  *   - positive lowering + verification across arithmetic, control flow,

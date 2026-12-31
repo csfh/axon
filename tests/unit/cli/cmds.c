@@ -9,15 +9,15 @@
 #include "test.h"
 
 static void test_cmd_cache_stats_isolated(void) {
-    char tmpl[] = "/tmp/xo_unit_cmd_XXXXXX";
+    char tmpl[] = "/tmp/axon_unit_cmd_XXXXXX";
     char *dir = mkdtemp(tmpl);
     REQUIRE(dir != nullptr);
-    REQUIRE(setenv("XO_CACHE_DIR", dir, 1) == 0);
+    REQUIRE(setenv("AXON_CACHE_DIR", dir, 1) == 0);
     char *argv[] = {"stats"};
-    CHECK(xo_cli_cmd_cache(1, argv) == 0);
+    CHECK(axon_cli_cmd_cache(1, argv) == 0);
     char *bad[] = {"bogus"};
-    CHECK(xo_cli_cmd_cache(1, bad) != 0);
-    unsetenv("XO_CACHE_DIR");
+    CHECK(axon_cli_cmd_cache(1, bad) != 0);
+    unsetenv("AXON_CACHE_DIR");
     (void)rmdir(dir);
 }
 

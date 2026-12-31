@@ -11,61 +11,61 @@
 #include <unistd.h>
 
 #include "test.h"
-#include "xo_internal.h"
-#include "xo_rt.h"
+#include "axon_internal.h"
+#include "axon_rt.h"
 
 static const int64_t MS = 1000000;
 
-static bool holds(const xo_str_t *s, const char *want) {
+static bool holds(const axon_str_t *s, const char *want) {
     return (size_t)s->len == strlen(want) &&
            (s->len == 0 || memcmp(s->ptr, want, strlen(want)) == 0);
 }
 
-static bool contains(const xo_str_t *s, const char *want) {
+static bool contains(const axon_str_t *s, const char *want) {
     return s->len > 0 && memmem(s->ptr, (size_t)s->len, want, strlen(want)) != nullptr;
 }
 
-static void drop(xo_str_t *s) {
-    xo_rc_release(s->owner);
-    *s = (xo_str_t){0};
+static void drop(axon_str_t *s) {
+    axon_rc_release(s->owner);
+    *s = (axon_str_t){0};
 }
 
-static xo_str_t listen_here(void) {
-    xo_str_t server = {0};
-    CHECK(xo_net_listen("127.0.0.1:0", 11, &server) == 1);
+static axon_str_t listen_here(void) {
+    axon_str_t server = {0};
+    CHECK(axon_net_listen("127.0.0.1:0", 11, &server) == 1);
     return server;
 }
 
 /* Two ends of one connection. */
-static void connect_to(const xo_str_t *server, xo_str_t *here, xo_str_t *there) {
-    xo_str_t address = {0};
-    CHECK(xo_net_address(server->ptr, server->len, &address) == 1);
-    CHECK(xo_net_connect(address.ptr, address.len, 5000 * MS, here) == 1);
-    CHECK(xo_net_accept(server->ptr, server->len, there) == 1);
+static void connect_to(const axon_str_t *server, axon_str_t *here, axon_str_t *there) {
+    axon_str_t address = {0};
+    CHECK(axon_net_address(server->ptr, server->len, &address) == 1);
+    CHECK(axon_net_connect(address.ptr, address.len, 5000 * MS, here) == 1);
+    CHECK(axon_net_accept(server->ptr, server->len, there) == 1);
     drop(&address);
 }
 
-static bool writes(const xo_str_t *to, const char *text) {
-    xo_str_t out = {0};
-    bool ok = xo_net_write(to->ptr, to->len, text, (int64_t)strlen(text), &out) == 1;
+static bool writes(const axon_str_t *to, const char *text) {
+    axon_str_t out = {0};
+    bool ok = axon_net_write(to->ptr, to->len, text, (int64_t)strlen(text), &out) == 1;
     drop(&out);
     return ok;
 }
 
-static bool reads_line(const xo_str_t *from, const char *want) {
-    xo_str_t out = {0};
-    bool ok = xo_net_read_line(from->ptr, from->len, &out) == 1 && holds(&out, want);
+static bool reads_line(const axon_str_t *from, const char *want) {
+    axon_str_t out = {0};
+    bool ok = axon_net_read_line(from->ptr, from->len, &out) == 1 && holds(&out, want);
     drop(&out);
     return ok;
 }
 
 static bool refuses(const char *address, size_t len, const char *want) {
-    xo_str_t out = {0};
-    bool failed = xo_net_connect(address, (int64_t)len, 1000 * MS, &out) == 0 &&
+    axon_str_t out = {0};
+    bool failed = axon_net_connect(address, (int64_t)len, 1000 * MS, &out) == 0 &&
                   contains(&out, want);
     drop(&out);
-    xo_str_t server = {0};
-    failed = failed && xo_net_listen(address, (int64_t)len, &server) == 0 &&
+    axon_str_t server = {0};
+    failed = failed && axon_net_listen(address, (int64_t)len, &server) == 0 &&
              contains(&server, want);
     drop(&server);
     return failed;
@@ -95,9 +95,9 @@ static void test_addresses(void) {
 }
 
 static void test_lines(void) {
-    xo_str_t server = listen_here();
-    xo_str_t a = {0};
-    xo_str_t b = {0};
+    axon_str_t server = listen_here();
+    axon_str_t a = {0};
+    axon_str_t b = {0};
     connect_to(&server, &a, &b);
     CHECK(contains(&a, " -> 127.0.0.1:"));
     CHECK(writes(&a, "one\r\ntwo\n\n\r\nx\ry"));
@@ -115,7 +115,7 @@ static void test_lines(void) {
 
 /* A line may be longer than the buffer, but not than 1 MB. */
 static void *write_long(void *arg) {
-    const xo_str_t *to = arg;
+    const axon_str_t *to = arg;
     size_t len = 700000;
     char *text = malloc(len + 1);
     if (text == nullptr) {
@@ -133,18 +133,18 @@ static void *write_long(void *arg) {
 }
 
 static void test_long_lines(void) {
-    xo_str_t server = listen_here();
-    xo_str_t a = {0};
-    xo_str_t b = {0};
+    axon_str_t server = listen_here();
+    axon_str_t a = {0};
+    axon_str_t b = {0};
     connect_to(&server, &a, &b);
     pthread_t writer;
     REQUIRE(pthread_create(&writer, nullptr, write_long, &a) == 0);
     CHECK(reads_line(&b, "short\n"));
-    xo_str_t out = {0};
-    CHECK(xo_net_read_line(b.ptr, b.len, &out) == 1 && out.len == 700001);
+    axon_str_t out = {0};
+    CHECK(axon_net_read_line(b.ptr, b.len, &out) == 1 && out.len == 700001);
     drop(&out);
     CHECK(reads_line(&b, "next\n"));
-    CHECK(xo_net_read_line(b.ptr, b.len, &out) == 0 && contains(&out, "more than 1 MB"));
+    CHECK(axon_net_read_line(b.ptr, b.len, &out) == 0 && contains(&out, "more than 1 MB"));
     drop(&out);
     drop(&b);
     CHECK(pthread_join(writer, nullptr) == 0);
@@ -153,20 +153,20 @@ static void test_long_lines(void) {
 }
 
 static void test_timeouts(void) {
-    xo_str_t server = listen_here();
-    xo_str_t a = {0};
-    xo_str_t b = {0};
+    axon_str_t server = listen_here();
+    axon_str_t a = {0};
+    axon_str_t b = {0};
     connect_to(&server, &a, &b);
-    xo_net_timeout(a.ptr, a.len, a.owner, 30 * MS);
-    xo_str_t out = {0};
-    int64_t start = xo_time_ns();
-    CHECK(xo_net_read(a.ptr, a.len, &out) == 0 && contains(&out, "timed out after 30ms"));
+    axon_net_timeout(a.ptr, a.len, a.owner, 30 * MS);
+    axon_str_t out = {0};
+    int64_t start = axon_time_ns();
+    CHECK(axon_net_read(a.ptr, a.len, &out) == 0 && contains(&out, "timed out after 30ms"));
     drop(&out);
-    int64_t took = xo_time_ns() - start;
+    int64_t took = axon_time_ns() - start;
     CHECK(took >= 30 * MS && took < 3000 * MS);
     /* What came of a line stays for the next try. */
     CHECK(writes(&b, "ab"));
-    CHECK(xo_net_read_line(a.ptr, a.len, &out) == 0);
+    CHECK(axon_net_read_line(a.ptr, a.len, &out) == 0);
     drop(&out);
     CHECK(writes(&b, "cd\n"));
     CHECK(reads_line(&a, "abcd\n"));
@@ -176,14 +176,14 @@ static void test_timeouts(void) {
 }
 
 typedef struct {
-    const xo_str_t *socket;
-    uint8_t (*call)(const char *, int64_t, xo_str_t *);
+    const axon_str_t *socket;
+    uint8_t (*call)(const char *, int64_t, axon_str_t *);
     const char *want;
 } waiter_t;
 
 static void *wait_for_failure(void *arg) {
     const waiter_t *w = arg;
-    xo_str_t out = {0};
+    axon_str_t out = {0};
     CHECK(w->call(w->socket->ptr, w->socket->len, &out) == 0 && contains(&out, w->want));
     drop(&out);
     return nullptr;
@@ -192,14 +192,14 @@ static void *wait_for_failure(void *arg) {
 /* Closing wakes those who wait, and so does a program that has to stop. */
 static void test_wakes(void) {
     for (int stop = 0; stop < 2; stop++) {
-        xo_str_t server = listen_here();
-        xo_str_t a = {0};
-        xo_str_t b = {0};
+        axon_str_t server = listen_here();
+        axon_str_t a = {0};
+        axon_str_t b = {0};
         connect_to(&server, &a, &b);
         const char *want = stop != 0 ? "canceled" : "this was closed";
         waiter_t waiters[] = {
-            {&server, xo_net_accept, want}, {&server, xo_net_accept, want},
-            {&a, xo_net_read, want},        {&a, xo_net_read_line, want},
+            {&server, axon_net_accept, want}, {&server, axon_net_accept, want},
+            {&a, axon_net_read, want},        {&a, axon_net_read_line, want},
         };
         pthread_t threads[4];
         for (size_t i = 0; i < 4; i++) {
@@ -207,16 +207,16 @@ static void test_wakes(void) {
         }
         (void)usleep(20000);
         if (stop != 0) {
-            xo_rt_request_stop();
+            axon_rt_request_stop();
         } else {
-            xo_net_close(server.ptr, server.len, server.owner);
-            xo_net_close(a.ptr, a.len, a.owner);
-            xo_net_close(a.ptr, a.len, a.owner);
+            axon_net_close(server.ptr, server.len, server.owner);
+            axon_net_close(a.ptr, a.len, a.owner);
+            axon_net_close(a.ptr, a.len, a.owner);
         }
         for (size_t i = 0; i < 4; i++) {
             CHECK(pthread_join(threads[i], nullptr) == 0);
         }
-        xo_rt_clear_stop();
+        axon_rt_clear_stop();
         drop(&a);
         drop(&b);
         drop(&server);
@@ -239,17 +239,17 @@ static void *write_lines(void *arg) {
 
 /* What one of several threads writes stays in one piece. */
 static void test_writers(void) {
-    xo_str_t server = listen_here();
-    xo_str_t a = {0};
-    xo_str_t b = {0};
+    axon_str_t server = listen_here();
+    axon_str_t a = {0};
+    axon_str_t b = {0};
     connect_to(&server, &a, &b);
     pthread_t threads[WRITERS];
     for (size_t i = 0; i < WRITERS; i++) {
         REQUIRE(pthread_create(&threads[i], nullptr, write_lines, &a) == 0);
     }
     for (int i = 0; i < WRITERS * LINES; i++) {
-        xo_str_t out = {0};
-        CHECK(xo_net_read_line(b.ptr, b.len, &out) == 1 && out.len == 2049);
+        axon_str_t out = {0};
+        CHECK(axon_net_read_line(b.ptr, b.len, &out) == 1 && out.len == 2049);
         CHECK(out.len == 2049 && memcmp(out.ptr, out.ptr + 1, 2047) == 0);
         drop(&out);
     }
@@ -263,12 +263,12 @@ static void test_writers(void) {
 
 /* Nothing answers at a full server, so connecting has to give up by itself. */
 static void test_connect_timeout(void) {
-    xo_str_t out = {0};
-    int64_t start = xo_time_ns();
+    axon_str_t out = {0};
+    int64_t start = axon_time_ns();
     /* An address for documentation (RFC 5737): no network has it, or none leads there. */
-    CHECK(xo_net_connect("192.0.2.1:80", 12, 50 * MS, &out) == 0);
+    CHECK(axon_net_connect("192.0.2.1:80", 12, 50 * MS, &out) == 0);
     CHECK(contains(&out, "192.0.2.1:80: "));
-    CHECK(xo_time_ns() - start < 3000 * MS);
+    CHECK(axon_time_ns() - start < 3000 * MS);
     drop(&out);
 }
 

@@ -1,7 +1,7 @@
 /*
  * runtime/regex/regex.c - The regexes of `std/regex`.
  *
- * To an xo program a compiled regex is a `str` whose bytes are a regex_t, so
+ * To an Axon program a compiled regex is a `str` whose bytes are a regex_t, so
  * it is counted and freed like any other. It can be used by many tasks at a
  * time: what a search changes is in a searcher_t, and each search takes one
  * that no other is using, most often the one its thread used before.
@@ -26,7 +26,7 @@ typedef struct searcher_t {
 
 typedef struct regex_t {
     const struct regex_t *self; /* tells a regex from other strings */
-    xo_region_t mem;
+    axon_region_t mem;
     rx_ast_t ast;
     uint32_t flags;
     uint8_t term;
@@ -61,34 +61,34 @@ static void drop_regex(void *payload) {
         free_searcher(re->idle[i].searcher);
     }
     pthread_mutex_destroy(&re->lock);
-    xo_region_destroy(&re->mem);
+    axon_region_destroy(&re->mem);
 }
 
-static void set_str(xo_str_t *out, const char *ptr, size_t len) {
-    char *copy = xo_rc_alloc(len, 1, nullptr);
+static void set_str(axon_str_t *out, const char *ptr, size_t len) {
+    char *copy = axon_rc_alloc(len, 1, nullptr);
     memcpy(copy, ptr, len);
-    *out = (xo_str_t){.ptr = copy, .len = (int64_t)len, .owner = copy};
+    *out = (axon_str_t){.ptr = copy, .len = (int64_t)len, .owner = copy};
 }
 
-uint8_t xo_regex_compile(const char *pattern, int64_t len, const char *flags, int64_t nflags,
-                         xo_str_t *out) {
+uint8_t axon_regex_compile(const char *pattern, int64_t len, const char *flags, int64_t nflags,
+                           axon_str_t *out) {
     static const char letters[] = "imsUxRl0u";
     rx_error_t err = {0};
     if (len > INT32_MAX) {
-        xo_rt_fatal("the regex is too long");
+        axon_rt_fatal("the regex is too long");
     }
-    regex_t *re = xo_rc_alloc(sizeof *re, alignof(regex_t), drop_regex);
+    regex_t *re = axon_rc_alloc(sizeof *re, alignof(regex_t), drop_regex);
     memset(re, 0, sizeof *re);
     re->self = re;
-    xo_region_init(&re->mem);
+    axon_region_init(&re->mem);
     pthread_mutex_init(&re->lock, nullptr);
     /* The names of groups stay where they are in the pattern. */
-    char *own = xo_region_alloc(&re->mem, (size_t)len + 1, 1);
+    char *own = axon_region_alloc(&re->mem, (size_t)len + 1, 1);
     memcpy(own, pattern, (size_t)len);
     for (int64_t i = 0; i < nflags; i++) {
         const char *letter = memchr(letters, flags[i], sizeof letters - 1);
         if (letter == nullptr) {
-            xo_rt_fatal("no such regex flag");
+            axon_rt_fatal("no such regex flag");
         } else {
             re->flags |= 1u << (letter - letters);
         }
@@ -104,7 +104,7 @@ uint8_t xo_regex_compile(const char *pattern, int64_t len, const char *flags, in
         int n = snprintf(text, sizeof text, "error compiling pattern at offset %u: %s", err.at,
                          err.msg);
         set_str(out, text, (size_t)n);
-        xo_rc_release(re);
+        axon_rc_release(re);
         return 0;
     }
     rx_seqs_t prefix;
@@ -116,7 +116,7 @@ uint8_t xo_regex_compile(const char *pattern, int64_t len, const char *flags, in
     re->has_inner = rx_finder_init(&re->inner, inner) &&
                     (!re->has_prefix || re->inner.cost < re->prefix.cost / 8);
     re->exact = re->has_prefix && prefix.exact && !re->ast.backtracks && !re->forward.looks;
-    *out = (xo_str_t){.ptr = (const char *)re, .len = sizeof *re, .owner = re};
+    *out = (axon_str_t){.ptr = (const char *)re, .len = sizeof *re, .owner = re};
     return 1;
 }
 
@@ -124,18 +124,18 @@ uint8_t xo_regex_compile(const char *pattern, int64_t len, const char *flags, in
 static regex_t *checked(const char *ptr, int64_t len) {
     regex_t *re = (regex_t *)(uintptr_t)ptr;
     if (len != sizeof *re || re->self != re) {
-        xo_rt_fatal("not a compiled regex");
+        axon_rt_fatal("not a compiled regex");
     }
     return re;
 }
 
-xo_list_t *xo_regex_names(const char *re_ptr, int64_t re_len, void (*drop_fn)(void *payload)) {
+axon_list_t *axon_regex_names(const char *re_ptr, int64_t re_len, void (*drop_fn)(void *payload)) {
     const regex_t *re = checked(re_ptr, re_len);
     int64_t n = re->ast.ngroups;
-    xo_list_t *list = xo_list_new_rc(n, sizeof(xo_str_t), alignof(xo_str_t), drop_fn);
-    xo_str_t *items = list->data;
+    axon_list_t *list = axon_list_new_rc(n, sizeof(axon_str_t), alignof(axon_str_t), drop_fn);
+    axon_str_t *items = list->data;
     for (int64_t i = 0; i < n; i++) {
-        items[i] = (xo_str_t){0};
+        items[i] = (axon_str_t){0};
         if (re->ast.names[i].ptr != nullptr) {
             set_str(&items[i], re->ast.names[i].ptr, re->ast.names[i].len);
         }
@@ -161,7 +161,7 @@ static searcher_t *take_searcher(regex_t *re) {
     if (s == nullptr) {
         s = calloc(1, sizeof *s);
         if (s == nullptr) {
-            xo_rt_fatal("out of memory");
+            axon_rt_fatal("out of memory");
         }
         if (!re->ast.backtracks && !re->exact) {
             s->find_end = rx_dfa_new(&re->forward, re->has_prefix ? &re->prefix : nullptr);
@@ -259,15 +259,15 @@ static bool has(regex_t *re, searcher_t *s, const rx_input_t *in) {
                                   : find(re, s, in, slots, 2);
 }
 
-static void add_i64(xo_list_t *list, size_t n) {
+static void add_i64(axon_list_t *list, size_t n) {
     if (list->len == list->cap) {
-        xo_list_reserve(list, list->len + 1, sizeof(int64_t), alignof(int64_t));
+        axon_list_reserve(list, list->len + 1, sizeof(int64_t), alignof(int64_t));
     }
     ((int64_t *)list->data)[list->len++] = n == RX_NONE ? -1 : (int64_t)n;
 }
 
-static xo_list_t *new_i64s(void (*drop_fn)(void *payload)) {
-    return xo_list_new_rc(0, sizeof(int64_t), alignof(int64_t), drop_fn);
+static axon_list_t *new_i64s(void (*drop_fn)(void *payload)) {
+    return axon_list_new_rc(0, sizeof(int64_t), alignof(int64_t), drop_fn);
 }
 
 /* Clamps from..end to the text. */
@@ -286,8 +286,8 @@ static rx_input_t rest_of(const rx_input_t *in) {
     return (rx_input_t){.text = in->text + in->from, .len = len, .end = len};
 }
 
-int64_t xo_regex_has(const char *re_ptr, int64_t re_len, const char *text, int64_t len,
-                     int64_t from) {
+int64_t axon_regex_has(const char *re_ptr, int64_t re_len, const char *text, int64_t len,
+                       int64_t from) {
     regex_t *re = checked(re_ptr, re_len);
     rx_input_t in = input_of(text, len, from, len);
     if ((re->flags & RX_LINES) != 0) {
@@ -305,14 +305,14 @@ int64_t xo_regex_has(const char *re_ptr, int64_t re_len, const char *text, int64
  * or -1 for a group that took no part. In lines an empty match has to be in
  * one: none starts after the last.
  */
-xo_list_t *xo_regex_matches(const char *re_ptr, int64_t re_len, const char *text, int64_t len,
-                            int64_t from, int64_t end, int64_t nslots, int64_t max,
-                            void (*drop_fn)(void *payload)) {
+axon_list_t *axon_regex_matches(const char *re_ptr, int64_t re_len, const char *text, int64_t len,
+                                int64_t from, int64_t end, int64_t nslots, int64_t max,
+                                void (*drop_fn)(void *payload)) {
     regex_t *re = checked(re_ptr, re_len);
-    xo_list_t *list = new_i64s(drop_fn);
+    axon_list_t *list = new_i64s(drop_fn);
     rx_input_t in = input_of(text, len, from, end);
     if (nslots < 2 || nslots > re->ast.ngroups * 2) {
-        xo_rt_fatal("no such regex group");
+        axon_rt_fatal("no such regex group");
     }
     size_t base = 0;
     size_t stop = RX_NONE;
@@ -323,7 +323,7 @@ xo_list_t *xo_regex_matches(const char *re_ptr, int64_t re_len, const char *text
     }
     size_t *slots = malloc((size_t)nslots * sizeof *slots);
     if (slots == nullptr) {
-        xo_rt_fatal("out of memory");
+        axon_rt_fatal("out of memory");
     }
     searcher_t *s = take_searcher(re);
     bool by_char = (re->flags & RX_UNICODE) != 0; /* not between the bytes of one */
@@ -414,10 +414,11 @@ static bool next_block(regex_t *re, searcher_t *s, rx_input_t *in, size_t *start
  * unless that is negative, as the start and end of each. Lines that share a
  * match are given as one.
  */
-xo_list_t *xo_regex_lines(const char *re_ptr, int64_t re_len, const char *text, int64_t len,
-                          int64_t from, int64_t end, int64_t max, void (*drop_fn)(void *payload)) {
+axon_list_t *axon_regex_lines(const char *re_ptr, int64_t re_len, const char *text, int64_t len,
+                              int64_t from, int64_t end, int64_t max,
+                              void (*drop_fn)(void *payload)) {
     regex_t *re = checked(re_ptr, re_len);
-    xo_list_t *list = new_i64s(drop_fn);
+    axon_list_t *list = new_i64s(drop_fn);
     rx_input_t in = input_of(text, len, from, end);
     in.len = in.end;
     bool by_line = (re->flags & RX_LINES) != 0;

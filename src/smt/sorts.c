@@ -342,7 +342,7 @@ const char *smt_int_literal(smt_enc_t *e, type_id_t type, uint64_t bits) {
 }
 
 /*
- * An xo string is bytes, so each byte is one character of the SMT string,
+ * An Axon string is bytes, so each byte is one character of the SMT string,
  * whatever it spells in UTF-8: equality and concatenation then agree with
  * the program's, and so would a length. Scalar values would not.
  */

@@ -1,5 +1,5 @@
 /*
- * llvmgen/print/fmt.c - Value stdout printing and `xo_strbuf_t`
+ * llvmgen/print/fmt.c - Value stdout printing and `axon_strbuf_t`
  * interpolation formatting dispatch.
  */
 
@@ -9,7 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 
-/* ---- Formatting helpers for stdout (`print`/result) and `xo_strbuf_t` (interpolation) ---- */
+/* ---- Formatting helpers for stdout (`print`/result) and `axon_strbuf_t` (interpolation) ---- */
 
 static LLVMTypeRef type_of(LLVMContextRef ctx, const type_table_t *types,
                                              uint32_t nshapes, type_id_t id) {
@@ -17,7 +17,7 @@ static LLVMTypeRef type_of(LLVMContextRef ctx, const type_table_t *types,
         shape_id_t sid = type_shape_id(types, id);
         if (sid < nshapes) {
             char sname[32];
-            snprintf(sname, sizeof sname, "xo.shape.%" PRIu32, sid);
+            snprintf(sname, sizeof sname, "axon.shape.%" PRIu32, sid);
             return LLVMGetTypeByName2(ctx, sname);
         }
         return nullptr;
@@ -51,7 +51,7 @@ static void emit_str(LLVMModuleRef mod, LLVMContextRef ctx, LLVMBuilderRef build
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(ctx);
     LLVMTypeRef params[3] = {ptr_ty, ptr_ty, i64_ty};
     LLVMTypeRef fn_ty = nullptr;
-    LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_strbuf_bytes", params, 3, &fn_ty);
+    LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "axon_strbuf_bytes", params, 3, &fn_ty);
     LLVMValueRef str_val = LLVMBuildGlobalStringPtr(builder, s, "str");
     LLVMValueRef args[3] = {sb, str_val, LLVMConstInt(i64_ty, strlen(s), 0)};
     LLVMBuildCall2(builder, fn_ty, fn, args, 3, "");
@@ -75,7 +75,7 @@ static void emit_json_value(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRe
     };
     LLVMTypeRef params[6] = {ptr_ty, ptr_ty, i64_ty, ptr_ty, i64_ty, i64_ty};
     LLVMTypeRef fn_ty = nullptr;
-    LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_strbuf_json_value", params, 6, &fn_ty);
+    LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "axon_strbuf_json_value", params, 6, &fn_ty);
     LLVMBuildCall2(builder, fn_ty, fn, args, 6, "");
 }
 
@@ -94,7 +94,7 @@ static void emit_kind(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRef buil
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
     LLVMTypeRef params[2] = {ptr_ty, ptr_ty};
     LLVMTypeRef fn_ty = nullptr;
-    LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_strbuf_str", params, 2, &fn_ty);
+    LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "axon_strbuf_str", params, 2, &fn_ty);
     LLVMValueRef args[2] = {
         sb,
         LLVMBuildSelect(builder, LLVMBuildIsNull(builder, val, "isnull"),
@@ -150,14 +150,14 @@ static LLVMValueRef shape_fmt(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef 
                                 const char **err_out, bool *oom_out) {
     bool is_json = json != TYPE_NONE;
     char fname[48];
-    snprintf(fname, sizeof fname, "xo.%s.shape.%" PRIu32, is_json ? "json" : "fmt", sid);
+    snprintf(fname, sizeof fname, "axon.%s.shape.%" PRIu32, is_json ? "json" : "fmt", sid);
     LLVMValueRef existing = LLVMGetNamedFunction(mod, fname);
     if (existing != nullptr) {
         return existing;
     }
     const llvmgen_shape_t *shape = &shapes[sid];
     char sname[32];
-    snprintf(sname, sizeof sname, "xo.shape.%" PRIu32, sid);
+    snprintf(sname, sizeof sname, "axon.shape.%" PRIu32, sid);
     LLVMTypeRef st_ty = LLVMGetTypeByName2(ctx, sname);
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
     LLVMTypeRef params[2] = {ptr_ty, st_ty};
@@ -195,7 +195,7 @@ static LLVMValueRef list_fmt(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef m
                                 const char **err_out, bool *oom_out) {
     bool is_json = json != TYPE_NONE;
     char fname[48];
-    snprintf(fname, sizeof fname, "xo.%s.list.%" PRIu32, is_json ? "json" : "fmt", list_ty);
+    snprintf(fname, sizeof fname, "axon.%s.list.%" PRIu32, is_json ? "json" : "fmt", list_ty);
     LLVMValueRef existing = LLVMGetNamedFunction(mod, fname);
     if (existing != nullptr) {
         return existing;
@@ -263,7 +263,7 @@ static LLVMValueRef tuple_fmt(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef 
                                 const char **err_out, bool *oom_out) {
     bool is_json = json != TYPE_NONE;
     char fname[48];
-    snprintf(fname, sizeof fname, "xo.%s.tuple.%" PRIu32, is_json ? "json" : "fmt", tuple_ty);
+    snprintf(fname, sizeof fname, "axon.%s.tuple.%" PRIu32, is_json ? "json" : "fmt", tuple_ty);
     LLVMValueRef existing = LLVMGetNamedFunction(mod, fname);
     if (existing != nullptr) {
         return existing;
@@ -308,7 +308,7 @@ static LLVMValueRef map_fmt(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mo
                                 const char **err_out, bool *oom_out) {
     bool is_json = json != TYPE_NONE;
     char fname[48];
-    snprintf(fname, sizeof fname, "xo.%s.map.%" PRIu32, is_json ? "json" : "fmt", map_ty);
+    snprintf(fname, sizeof fname, "axon.%s.map.%" PRIu32, is_json ? "json" : "fmt", map_ty);
     LLVMValueRef existing = LLVMGetNamedFunction(mod, fname);
     if (existing != nullptr) {
         return existing;
@@ -421,7 +421,7 @@ static LLVMValueRef sum_fmt(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mo
                                 const char **err_out, bool *oom_out) {
     bool is_json = json != TYPE_NONE;
     char fname[48];
-    snprintf(fname, sizeof fname, "xo.%s.sum.%" PRIu32, is_json ? "json" : "fmt", sum_ty);
+    snprintf(fname, sizeof fname, "axon.%s.sum.%" PRIu32, is_json ? "json" : "fmt", sum_ty);
     LLVMValueRef existing = LLVMGetNamedFunction(mod, fname);
     if (existing != nullptr) {
         return existing;
@@ -511,7 +511,7 @@ void lg_emit_fmt_value(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
         }
         LLVMTypeRef params[2] = {ptr_ty, i64_ty};
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_strbuf_i64", params, 2, &fn_ty);
+        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "axon_strbuf_i64", params, 2, &fn_ty);
         LLVMValueRef args[2] = {sb, val};
         LLVMBuildCall2(builder, fn_ty, fn, args, 2, "");
     } else if (type_is_unsigned_int(ty)) {
@@ -520,7 +520,7 @@ void lg_emit_fmt_value(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
         }
         LLVMTypeRef params[2] = {ptr_ty, i64_ty};
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_strbuf_ui64", params, 2, &fn_ty);
+        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "axon_strbuf_ui64", params, 2, &fn_ty);
         LLVMValueRef args[2] = {sb, val};
         LLVMBuildCall2(builder, fn_ty, fn, args, 2, "");
     } else if (ty == TYPE_BOOL) {
@@ -529,7 +529,7 @@ void lg_emit_fmt_value(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
         LLVMTypeRef params[2] = {ptr_ty, i8_ty};
         LLVMTypeRef fn_ty = nullptr;
         LLVMValueRef fn = lg_get_rt_helper(
-            mod, ctx, is_json ? "xo_strbuf_json_bool" : "xo_strbuf_bool", params, 2, &fn_ty);
+            mod, ctx, is_json ? "axon_strbuf_json_bool" : "axon_strbuf_bool", params, 2, &fn_ty);
         LLVMValueRef args[2] = {sb, val};
         LLVMBuildCall2(builder, fn_ty, fn, args, 2, "");
     } else if (ty == TYPE_F32) {
@@ -537,7 +537,7 @@ void lg_emit_fmt_value(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
         LLVMTypeRef params[2] = {ptr_ty, f32_ty};
         LLVMTypeRef fn_ty = nullptr;
         LLVMValueRef fn = lg_get_rt_helper(
-            mod, ctx, is_json ? "xo_strbuf_json_f32" : "xo_strbuf_f32", params, 2, &fn_ty);
+            mod, ctx, is_json ? "axon_strbuf_json_f32" : "axon_strbuf_f32", params, 2, &fn_ty);
         LLVMValueRef args[2] = {sb, val};
         LLVMBuildCall2(builder, fn_ty, fn, args, 2, "");
     } else if (ty == TYPE_F64) {
@@ -545,18 +545,19 @@ void lg_emit_fmt_value(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
         LLVMTypeRef params[2] = {ptr_ty, f64_ty};
         LLVMTypeRef fn_ty = nullptr;
         LLVMValueRef fn = lg_get_rt_helper(
-            mod, ctx, is_json ? "xo_strbuf_json_f64" : "xo_strbuf_f64", params, 2, &fn_ty);
+            mod, ctx, is_json ? "axon_strbuf_json_f64" : "axon_strbuf_f64", params, 2, &fn_ty);
         LLVMValueRef args[2] = {sb, val};
         LLVMBuildCall2(builder, fn_ty, fn, args, 2, "");
     } else if (type_is_str_like(ty)) {
         LLVMTypeRef params[3] = {ptr_ty, ptr_ty, i64_ty};
         LLVMTypeRef fn_ty = nullptr;
-        const char *hname = is_json ? "xo_strbuf_json_str"
+        const char *hname = is_json ? "axon_strbuf_json_str"
                             : ty == TYPE_BYTES
-                                ? "xo_strbuf_bytes_lit"
+                                ? "axon_strbuf_bytes_lit"
                                 : (ty == TYPE_LOCATOR
-                                       ? "xo_strbuf_locator_lit"
-                                       : (quote_str ? "xo_strbuf_str_quoted" : "xo_strbuf_bytes"));
+                                       ? "axon_strbuf_locator_lit"
+                                       : (quote_str ? "axon_strbuf_str_quoted"
+                                                    : "axon_strbuf_bytes"));
         LLVMValueRef fn = lg_get_rt_helper(mod, ctx, hname, params, 3, &fn_ty);
         LLVMValueRef args[3] = {
             sb,
@@ -568,7 +569,7 @@ void lg_emit_fmt_value(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
         LLVMTypeRef params[2] = {ptr_ty, i64_ty};
         LLVMTypeRef fn_ty = nullptr;
         LLVMValueRef fn = lg_get_rt_helper(
-            mod, ctx, is_json ? "xo_strbuf_json_duration" : "xo_strbuf_duration", params, 2, &fn_ty);
+            mod, ctx, is_json ? "axon_strbuf_json_duration" : "axon_strbuf_duration", params, 2, &fn_ty);
         LLVMValueRef args[2] = {sb, val};
         LLVMBuildCall2(builder, fn_ty, fn, args, 2, "");
     } else if (is_json && ty == json) {
@@ -635,13 +636,13 @@ static void print_text_of(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
 
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
     LLVMTypeRef init_ty = nullptr;
-    LLVMValueRef init = lg_get_rt_helper(mod, ctx, "xo_strbuf_init", &ptr_ty, 1, &init_ty);
+    LLVMValueRef init = lg_get_rt_helper(mod, ctx, "axon_strbuf_init", &ptr_ty, 1, &init_ty);
     LLVMBuildCall2(builder, init_ty, init, &sb, 1, "");
     lg_emit_fmt_value(arena, ctx, mod, builder, sb, types, shapes, nshapes, ty, val, false,
                       TYPE_NONE, err_out, oom_out);
     LLVMTypeRef print_ty = nullptr;
     LLVMValueRef print =
-        lg_get_rt_helper(mod, ctx, "xo_strbuf_print_destroy", &ptr_ty, 1, &print_ty);
+        lg_get_rt_helper(mod, ctx, "axon_strbuf_print_destroy", &ptr_ty, 1, &print_ty);
     LLVMBuildCall2(builder, print_ty, print, &sb, 1, "");
 }
 
@@ -656,7 +657,7 @@ void lg_emit_print_value(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
             val = LLVMBuildSExt(builder, val, i64_ty, "sext");
         }
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_print_i64", &i64_ty, 1, &fn_ty);
+        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "axon_print_i64", &i64_ty, 1, &fn_ty);
         LLVMBuildCall2(builder, fn_ty, fn, &val, 1, "");
     } else if (type_is_unsigned_int(ty)) {
         LLVMTypeRef i64_ty = LLVMInt64TypeInContext(ctx);
@@ -664,23 +665,23 @@ void lg_emit_print_value(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
             val = LLVMBuildZExt(builder, val, i64_ty, "zext");
         }
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_print_ui64", &i64_ty, 1, &fn_ty);
+        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "axon_print_ui64", &i64_ty, 1, &fn_ty);
         LLVMBuildCall2(builder, fn_ty, fn, &val, 1, "");
     } else if (ty == TYPE_BOOL) {
         LLVMTypeRef i8_ty = LLVMInt8TypeInContext(ctx);
         val = LLVMBuildZExt(builder, val, i8_ty, "zext");
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_print_bool", &i8_ty, 1, &fn_ty);
+        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "axon_print_bool", &i8_ty, 1, &fn_ty);
         LLVMBuildCall2(builder, fn_ty, fn, &val, 1, "");
     } else if (ty == TYPE_F32) {
         LLVMTypeRef f32_ty = LLVMFloatTypeInContext(ctx);
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_print_f32", &f32_ty, 1, &fn_ty);
+        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "axon_print_f32", &f32_ty, 1, &fn_ty);
         LLVMBuildCall2(builder, fn_ty, fn, &val, 1, "");
     } else if (ty == TYPE_F64) {
         LLVMTypeRef f64_ty = LLVMDoubleTypeInContext(ctx);
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_print_f64", &f64_ty, 1, &fn_ty);
+        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "axon_print_f64", &f64_ty, 1, &fn_ty);
         LLVMBuildCall2(builder, fn_ty, fn, &val, 1, "");
     } else if (type_is_str_like(ty)) {
         LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(ctx, 0);
@@ -688,8 +689,9 @@ void lg_emit_print_value(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
         LLVMTypeRef params[2] = {ptr_ty, i64_ty};
         LLVMTypeRef fn_ty = nullptr;
         const char *pname = ty == TYPE_BYTES
-                                ? "xo_print_bytes_lit"
-                                : (ty == TYPE_LOCATOR ? "xo_print_locator_lit" : "xo_print_bytes");
+                                ? "axon_print_bytes_lit"
+                                : (ty == TYPE_LOCATOR ? "axon_print_locator_lit"
+                                                      : "axon_print_bytes");
         LLVMValueRef fn = lg_get_rt_helper(mod, ctx, pname, params, 2, &fn_ty);
         LLVMValueRef args[2] = {
             LLVMBuildExtractValue(builder, val, 0, "sptr"),
@@ -699,7 +701,7 @@ void lg_emit_print_value(arena_t *arena, LLVMContextRef ctx, LLVMModuleRef mod,
     } else if (ty == TYPE_DURATION) {
         LLVMTypeRef i64_ty = LLVMInt64TypeInContext(ctx);
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_print_duration", &i64_ty, 1, &fn_ty);
+        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "axon_print_duration", &i64_ty, 1, &fn_ty);
         LLVMBuildCall2(builder, fn_ty, fn, &val, 1, "");
     } else {
         print_text_of(arena, ctx, mod, builder, types, shapes, nshapes, ty, val, err_out, oom_out);

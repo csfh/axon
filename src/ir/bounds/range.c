@@ -1,6 +1,6 @@
 /*
  * ir/bounds/range.c - Pass 2: Range `for-in` loop versioning with support for
- * monotonic secondary cursors (e.g. `i` in `quicksort.xo`'s `partition`).
+ * monotonic secondary cursors (e.g. `i` in `quicksort.axon`'s `partition`).
  *
  * Matches the preheader (`cur <= end`), `for.body` (optionally multi-block),
  * `for.latch` (`cur < end`), and `for.inc` (`cur = cur + 1`), and copies the loop. In

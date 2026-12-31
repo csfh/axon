@@ -132,7 +132,7 @@ static void test_bad_clauses(void) {
     CHECK(parse("$ f = (x) [? ] {\n  ^ x\n}\n").diags > 0);
     /* Missing comma between clauses. */
     CHECK(parse("$ f = (x) [? x > 0 ? x < 10] {\n  ^ x\n}\n").diags > 0);
-    /* Trailing comma is disallowed like all xo comma lists. */
+    /* Trailing comma is disallowed like all Axon comma lists. */
     CHECK(parse("$ f = (x) [? x > 0,] {\n  ^ x\n}\n").diags > 0);
     /* Missing leader on shape invariant. */
     CHECK(parse("% P [.x > 0] {\n  ~ x\n}\n").diags > 0);

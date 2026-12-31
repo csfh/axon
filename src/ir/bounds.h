@@ -1,5 +1,5 @@
 /*
- * ir/bounds.h - Sound bounds-check elimination and loop versioning on xo IR.
+ * ir/bounds.h - Sound bounds-check elimination and loop versioning on Axon IR.
  *
  * Runs inside `ir_infer_regions()` after `ir_insert_rc()` and
  * `ir_presize_lists()`, and before `ir_verify()`. The first three passes here mark
@@ -9,7 +9,7 @@
  *
  *   1. `for-in` list reads (`* x: xs { ... }`):
  *      `for.cond` proves `0 <= idx < xs.len` before entering `for.body`, and
- *      xo lists never shrink. The first matching `list.get` in `for.body`
+ *      Axon lists never shrink. The first matching `list.get` in `for.body`
  *      before any call or slot modification is marked `IR_F_UNCHECKED`.
  *
  *   2. Range `for-in` loop versioning (`* i: lo..hi { ... xs[i] ... }`):
@@ -38,8 +38,8 @@
  *      if the lists appended to, and the one the loop goes over, are different ones.
  */
 
-#ifndef XO_IR_BOUNDS_H
-#define XO_IR_BOUNDS_H
+#ifndef AXON_IR_BOUNDS_H
+#define AXON_IR_BOUNDS_H
 
 #include "ir/ir.h"
 

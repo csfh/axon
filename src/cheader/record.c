@@ -96,21 +96,22 @@ const char *c_find_field(arena_t *arena, const c_table_t *table, uint32_t record
     }
     const c_field_t *field = out->field;
     if (field->why_not != nullptr) {
-        return say(arena, "xo cannot use the field '%.*s' of the C %s '%.*s': %s", STR_ARG(name),
+        return say(arena, "Axon cannot use the field '%.*s' of the C %s '%.*s': %s", STR_ARG(name),
                    word, STR_ARG(in->name), field->why_not);
     }
     const c_type_t *type = &table->types.items[field->use.type];
     const c_record_t *part = type->kind == C_RECORD ? &table->records.items[type->of] : nullptr;
     if (part != nullptr && part->why_not != nullptr) {
-        return say(arena, "xo cannot use the field '%.*s' of the C %s '%.*s': '%.*s' cannot be a "
+        return say(arena, "Axon cannot use the field '%.*s' of the C %s '%.*s': '%.*s' cannot be a "
                           "value, because %s",
                    STR_ARG(name), word, STR_ARG(in->name), STR_ARG(part->name), part->why_not);
     }
     if (sets && out->in_union) {
-        return say(arena, "xo cannot write to a C union yet, and '%.*s' is in one", STR_ARG(name));
+        return say(arena, "Axon cannot write to a C union yet, and '%.*s' is in one",
+                   STR_ARG(name));
     }
     if (sets && out->len > 1) {
-        return say(arena, "xo cannot write to '%.*s' yet: it is in a part of the C struct '%.*s' "
+        return say(arena, "Axon cannot write to '%.*s' yet: it is in a part of the C struct '%.*s' "
                           "that has no name",
                    STR_ARG(name), STR_ARG(in->name));
     }

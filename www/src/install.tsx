@@ -1,74 +1,93 @@
+import { Text } from "./components/code";
 import { CtaLink } from "./components/cta-link";
 import { InstallSnippet } from "./components/install-snippet";
+import { REPOSITORY } from "./docs/site";
+
+export const buildCommands = `git clone ${REPOSITORY}.git
+cd axon
+make
+build/axon run examples/fib.axon`;
+
+const NEEDS = [
+  { term: "Linux", text: "and GNU Make" },
+  { term: "A C23 compiler", text: "GCC or Clang" },
+  { term: "LLVM", text: "with `llvm-config` on your `PATH`. It is made with LLVM 23." },
+];
+
+const EXTRAS = [
+  { term: "axon verify", text: "needs the solver `z3` on your `PATH`." },
+  { term: "C libraries", text: "need libclang and `pkg-config`." },
+  { term: "https", text: "needs OpenSSL 3 or 4." },
+];
+
+const HEADING = "text-2xl font-semibold tracking-[-0.035em] sm:text-3xl";
+
+function Needs({ items }: { items: { term: string; text: string }[] }) {
+  return (
+    <dl className="mt-5 grid gap-x-8 sm:grid-cols-3">
+      {items.map((item) => (
+        <div className="border-t-2 border-ink py-4" key={item.term}>
+          <dt className="text-lg font-semibold">{item.term}</dt>
+          <dd className="mt-1 text-base leading-7 text-dim">
+            <Text>{item.text}</Text>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export function InstallPage() {
   return (
-    <main className="min-h-screen bg-white px-6 pb-24 pt-32 text-slate-950 sm:pt-36">
-      <div className="mx-auto w-full max-w-3xl">
-        <h1 className="text-3xl font-semibold tracking-normal text-slate-950 sm:text-4xl">
-          Install xo
-        </h1>
-        <p className="mt-4 text-pretty text-lg leading-8 text-slate-600">
-          Build the C23 compiler from source. You need a C23-capable compiler,{" "}
-          <span className="font-mono font-semibold text-slate-800">make</span>, and{" "}
-          <span className="font-mono font-semibold text-slate-800">LLVM 23</span> development
-          headers.
-        </p>
-
-        <section className="mt-14">
-          <h2 className="text-xl font-semibold tracking-normal text-slate-950 sm:text-2xl">
-            Build from source
-          </h2>
-          <p className="mt-4 text-pretty text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">
-            Clone the repository, compile the release and sanitized debug binaries, and run the
-            test suite.
+    <main>
+      <div className="bg-mist px-5 pb-14 pt-32 sm:px-8 lg:pt-40">
+        <div className="mx-auto max-w-4xl">
+          <h1 className="text-[clamp(2.5rem,6vw,4rem)] font-semibold leading-none tracking-[-0.035em]">
+            Install Axon
+          </h1>
+          <p className="mt-5 max-w-[36rem] text-pretty text-xl leading-8">
+            There are no packages yet. You build the compiler from its source.
           </p>
-          <div className="mt-6">
-            <InstallSnippet
-              code={`git clone https://github.com/csfh/xo.git
-cd xo
-make
-make debug
-make test`}
-            />
-          </div>
-        </section>
-
-        <section className="mt-14">
-          <h2 className="text-xl font-semibold tracking-normal text-slate-950 sm:text-2xl">
-            Run the examples
-          </h2>
-          <p className="mt-4 text-pretty text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">
-            Use <span className="font-mono font-semibold text-slate-800">build/xo</span> for
-            JIT runs, benchmarks, native builds, and live hot-swap watch sessions.
-          </p>
-          <div className="mt-6">
-            <InstallSnippet
-              code={`./build/xo run examples/shapes.xo
-./build/xo run examples/closures.xo
-./build/xo run --watch examples/live_counter.xo
-./build/xo build -o fib examples/fib.xo`}
-            />
-          </div>
-        </section>
-
-        <section className="mt-14">
-          <h2 className="text-xl font-semibold tracking-normal text-slate-950 sm:text-2xl">
-            Next steps
-          </h2>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <CtaLink to="/docs">Read docs</CtaLink>
-            <CtaLink to="/docs/idiomatic" variant="secondary">
-              Idiomatic xo
-            </CtaLink>
-            <CtaLink to="/docs/toolchain" variant="ghost">
-              Toolchain & hot swap
+        </div>
+      </div>
+      <div className="px-5 py-16 sm:px-8 lg:py-20">
+        <div className="mx-auto max-w-4xl space-y-16">
+          <section>
+            <h2 className={HEADING}>What you need</h2>
+            <Needs items={NEEDS} />
+          </section>
+          <section>
+            <h2 className={HEADING}>Build it</h2>
+            <div className="mt-6">
+              <InstallSnippet code={buildCommands} />
+            </div>
+            <p className="mt-5 text-lg leading-8 text-dim">
+              <Text>If `llvm-config` is somewhere else, use `make LLVM_CONFIG=/path/to/llvm-config`.</Text>
+            </p>
+          </section>
+          <section>
+            <h2 className={HEADING}>Try the examples</h2>
+            <div className="mt-6">
+              <InstallSnippet
+                code={`build/axon run examples/shapes.axon
+build/axon run examples/tasks.axon
+build/axon run --watch examples/live_counter.axon
+build/axon build examples/fib.axon && ./fib`}
+              />
+            </div>
+          </section>
+          <section>
+            <h2 className={HEADING}>Only for some programs</h2>
+            <Needs items={EXTRAS} />
+          </section>
+          <div className="flex flex-wrap gap-3">
+            <CtaLink to="/docs">Read the docs</CtaLink>
+            <CtaLink to="/docs/leaders" variant="secondary">
+              Learn the signs
             </CtaLink>
           </div>
-        </section>
+        </div>
       </div>
     </main>
   );
 }
-
-export default InstallPage;

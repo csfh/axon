@@ -14,8 +14,8 @@
  * in between.
  */
 
-#ifndef XO_TYPES_SYNCOP_H
-#define XO_TYPES_SYNCOP_H
+#ifndef AXON_TYPES_SYNCOP_H
+#define AXON_TYPES_SYNCOP_H
 
 #include <stdint.h>
 

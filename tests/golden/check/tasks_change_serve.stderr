@@ -1,5 +1,5 @@
-tests/golden/check/tasks_change_serve.xo:8:3: error: a task cannot change 'hits', because others may use it at the same time; keep it in sync.from(..)
-tests/golden/check/tasks_change_serve.xo:12:21: note: in count, called here
-std/http.xo:233:9: note: in <fn#51>, called here
-std/http.xo:218:9: note: in a task, started here
-tests/golden/check/tasks_change_serve.xo:11:12: note: in serve, called here
+tests/golden/check/tasks_change_serve.axon:8:3: error: a task cannot change 'hits', because others may use it at the same time; keep it in sync.from(..)
+tests/golden/check/tasks_change_serve.axon:12:21: note: in count, called here
+std/http.axon:233:9: note: in <fn#51>, called here
+std/http.axon:218:9: note: in a task, started here
+tests/golden/check/tasks_change_serve.axon:11:12: note: in serve, called here

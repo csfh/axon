@@ -2,8 +2,8 @@
  * types/types/core.h - Core type ids, type table, predicates, and formatting.
  */
 
-#ifndef XO_TYPES_TYPES_CORE_H
-#define XO_TYPES_TYPES_CORE_H
+#ifndef AXON_TYPES_TYPES_CORE_H
+#define AXON_TYPES_TYPES_CORE_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -15,7 +15,7 @@
 #include "base/str.h"
 #include "syntax/ast.h"
 
-#define XO_TYPES_TYPES_H
+#define AXON_TYPES_TYPES_H
 
 #include <stdint.h>
 #include <stdio.h>
@@ -438,7 +438,7 @@ type_id_t type_sum_variant_type(const type_table_t *table, type_id_t id, uint32_
 bool type_is_c_ptr(const type_table_t *table, type_id_t id);
 
 /*
- * The type of xo for the type `c_type` of `table->c`: unit for `void`, or TYPE_NONE when there is
+ * The type of Axon for the type `c_type` of `table->c`: unit for `void`, or TYPE_NONE when there is
  * none or an allocation fails.
  */
 [[nodiscard]] type_id_t type_of_c(type_table_t *table, uint32_t c_type);

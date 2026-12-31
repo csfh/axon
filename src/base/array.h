@@ -36,8 +36,8 @@
  *     expression without side effects.
  */
 
-#ifndef XO_BASE_ARRAY_H
-#define XO_BASE_ARRAY_H
+#ifndef AXON_BASE_ARRAY_H
+#define AXON_BASE_ARRAY_H
 
 #include <stddef.h>
 #include <stdint.h>

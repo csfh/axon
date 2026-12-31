@@ -1,6 +1,6 @@
 /*
  * cli/io.c - Argument parsing, source reading, token/diagnostic formatting,
- * and AOT executable linking for the `xo` CLI.
+ * and AOT executable linking for the `axon` CLI.
  */
 
 #include "cli/internal.h"
@@ -29,11 +29,11 @@
 #include "syntax/lexer.h"
 #include "syntax/parser.h"
 #include "types/check.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 
 /* Prints the command summary to `out`. */
-void xo_cli_print_usage(FILE *out) {
-    fputs("usage: xo <command> [args]\n"
+void axon_cli_print_usage(FILE *out) {
+    fputs("usage: axon <command> [args]\n"
           "\n"
           "commands:\n"
           "  run [-p|--profile] [--json] [--no-cache] [--watch] [--mem-limit <limit>] <file> [-- <args>]\n"
@@ -46,18 +46,18 @@ void xo_cli_print_usage(FILE *out) {
           "  cache <stats|clear>                                                    inspect or clear the BLAKE3 compile cache\n"
           "  verify [--emit-smt] [--no-cache] [--timeout <ms>] <file>\n"
           "                                                                         prove contracts and runtime safety\n"
-          "  ir <file>                                                              print verified typed xo IR for a program\n"
+          "  ir <file>                                                              print verified typed Axon IR for a program\n"
           "  lex <file>                                                             print tokens for a source file\n"
           "  parse <file>                                                           print the syntax tree of a source file\n"
           "  check <file>                                                           infer types and print each function instance\n"
           "  fmt [--check] [<file or folder>...]                                    format source files, or list those that are not\n"
           "  syntax [-o <file>]                                                     emit a TextMate grammar (.tmLanguage.json)\n"
-          "  version                                                                print the xo and LLVM versions\n"
+          "  version                                                                print the Axon and LLVM versions\n"
           "  help                                                                   show this help message\n",
           out);
 }
 
-bool xo_cli_parse_u64_arg(const char *s, bool allow_zero, uint64_t *out) {
+bool axon_cli_parse_u64_arg(const char *s, bool allow_zero, uint64_t *out) {
     if (s == nullptr || s[0] == '\0' || s[0] == '-' || s[0] == '+') {
         return false;
     }
@@ -77,41 +77,41 @@ bool xo_cli_parse_u64_arg(const char *s, bool allow_zero, uint64_t *out) {
     return true;
 }
 
-bool xo_cli_resolve_mem_limit(const char *command, const char *flag_spec, size_t *out_bytes) {
+bool axon_cli_resolve_mem_limit(const char *command, const char *flag_spec, size_t *out_bytes) {
     char err[128] = {0};
     if (flag_spec != nullptr) {
-        if (!xo_rt_parse_mem_limit(flag_spec, xo_rt_detect_avail_mem(), out_bytes, err,
-                                   sizeof err)) {
-            fprintf(stderr, "xo %s: invalid '--mem-limit' value '%s': %s\n\n", command, flag_spec,
+        if (!axon_rt_parse_mem_limit(flag_spec, axon_rt_detect_avail_mem(), out_bytes, err,
+                                     sizeof err)) {
+            fprintf(stderr, "axon %s: invalid '--mem-limit' value '%s': %s\n\n", command, flag_spec,
                     err);
-            xo_cli_print_usage(stderr);
+            axon_cli_print_usage(stderr);
             return false;
         }
         return true;
     }
-    const char *env = getenv("XO_MEM_LIMIT");
+    const char *env = getenv("AXON_MEM_LIMIT");
     if (env != nullptr && env[0] != '\0') {
-        if (!xo_rt_parse_mem_limit(env, xo_rt_detect_avail_mem(), out_bytes, err, sizeof err)) {
-            fprintf(stderr, "xo %s: invalid XO_MEM_LIMIT '%s': %s\n", command, env, err);
+        if (!axon_rt_parse_mem_limit(env, axon_rt_detect_avail_mem(), out_bytes, err, sizeof err)) {
+            fprintf(stderr, "axon %s: invalid AXON_MEM_LIMIT '%s': %s\n", command, env, err);
             return false;
         }
         return true;
     }
-    *out_bytes = xo_rt_default_run_mem_limit();
+    *out_bytes = axon_rt_default_run_mem_limit();
     return true;
 }
 
 
 /*
  * Derives the default AOT output path in the current directory from the stem
- * of `src_path` (e.g. `examples/fib.xo` -> `fib`). Allocated from `arena`.
+ * of `src_path` (e.g. `examples/fib.axon` -> `fib`). Allocated from `arena`.
  */
-const char *xo_cli_default_output_name(arena_t *arena, const char *src_path) {
+const char *axon_cli_default_output_name(arena_t *arena, const char *src_path) {
     const char *base = strrchr(src_path, '/');
     base = base != nullptr ? base + 1 : src_path;
     size_t len = strlen(base);
-    if (len > 3 && strcmp(base + len - 3, ".xo") == 0) {
-        len -= 3;
+    if (len > 5 && strcmp(base + len - 5, ".axon") == 0) {
+        len -= 5;
     }
     if (len == 0 || (len == 1 && base[0] == '.') ||
         (len == 2 && base[0] == '.' && base[1] == '.')) {
@@ -125,9 +125,9 @@ const char *xo_cli_default_output_name(arena_t *arena, const char *src_path) {
  * Uses fork()/execvp() rather than system() so paths with spaces or shell
  * metacharacters are passed verbatim.
  */
-int xo_cli_link_executable(arena_t *arena, const char *const *obj_paths, size_t n_objs,
-                           const char *rt_obj, const llvmgen_libs_t *libs,
-                           const char *out_path) {
+int axon_cli_link_executable(arena_t *arena, const char *const *obj_paths, size_t n_objs,
+                             const char *rt_obj, const llvmgen_libs_t *libs,
+                             const char *out_path) {
     const char *cc = getenv("CC");
     if (cc == nullptr || cc[0] == '\0') {
         cc = "cc";
@@ -142,7 +142,7 @@ int xo_cli_link_executable(arena_t *arena, const char *const *obj_paths, size_t 
     size_t nargs = 3 + n_objs + 2 * libs->len + (in_libc ? 3 : 5);
     char **args = arena_alloc(arena, nargs * sizeof(char *));
     if (args == nullptr) {
-        fprintf(stderr, "xo build: out of memory\n");
+        fprintf(stderr, "axon build: out of memory\n");
         return 1;
     }
     size_t ai = 0;
@@ -156,12 +156,12 @@ int xo_cli_link_executable(arena_t *arena, const char *const *obj_paths, size_t 
     for (size_t i = 0; i < libs->len; i++) {
         args[ai++] = (char *)libs->items[i];
         if (strncmp(libs->items[i], "-L", 2) == 0) {
-            /* The program then finds the library where `xo run` does. */
+            /* The program then finds the library where `axon run` does. */
             static const char start[] = "-Wl,-rpath,";
             size_t size = sizeof start + strlen(libs->items[i] + 2);
             char *option = arena_alloc(arena, size);
             if (option == nullptr) {
-                fprintf(stderr, "xo build: out of memory\n");
+                fprintf(stderr, "axon build: out of memory\n");
                 return 1;
             }
             snprintf(option, size, "%s%s", start, libs->items[i] + 2);
@@ -177,23 +177,23 @@ int xo_cli_link_executable(arena_t *arena, const char *const *obj_paths, size_t 
 
     pid_t pid = fork();
     if (pid < 0) {
-        fprintf(stderr, "xo build: failed to spawn linker '%s': %s\n", cc, strerror(errno));
+        fprintf(stderr, "axon build: failed to spawn linker '%s': %s\n", cc, strerror(errno));
         return 1;
     }
     if (pid == 0) {
         execvp(cc, args);
-        fprintf(stderr, "xo build: failed to execute '%s': %s\n", cc, strerror(errno));
+        fprintf(stderr, "axon build: failed to execute '%s': %s\n", cc, strerror(errno));
         _exit(127);
     }
     int wstatus = 0;
     while (waitpid(pid, &wstatus, 0) < 0) {
         if (errno != EINTR) {
-            fprintf(stderr, "xo build: waitpid failed: %s\n", strerror(errno));
+            fprintf(stderr, "axon build: waitpid failed: %s\n", strerror(errno));
             return 1;
         }
     }
     if (!WIFEXITED(wstatus) || WEXITSTATUS(wstatus) != 0) {
-        fprintf(stderr, "xo build: linking '%s' failed\n", out_path);
+        fprintf(stderr, "axon build: linking '%s' failed\n", out_path);
         return 1;
     }
     return 0;
@@ -208,7 +208,7 @@ int xo_cli_link_executable(arena_t *arena, const char *const *obj_paths, size_t 
  * newline token does not break the one-token-per-line listing. Every other
  * non-printable byte is `\xHH`. `text` may be NULL only when `len` is 0.
  */
-void xo_cli_print_quoted(const char *text, size_t len) {
+void axon_cli_print_quoted(const char *text, size_t len) {
     fputc('"', stdout);
     if (text == NULL) {
         fputc('"', stdout);
@@ -235,10 +235,10 @@ void xo_cli_print_quoted(const char *text, size_t len) {
 }
 
 /* Prints one token as `<kind> "<text>" <line>:<col>`. */
-void xo_cli_print_token(str_t src, const token_t *tok) {
+void axon_cli_print_token(str_t src, const token_t *tok) {
     str_t text = token_text(src, tok);
     printf("%s ", token_kind_name(tok->kind));
-    xo_cli_print_quoted(text.ptr, text.len);
+    axon_cli_print_quoted(text.ptr, text.len);
     printf(" %" PRIu32 ":%" PRIu32 "\n", tok->line, (uint32_t)tok->col);
 }
 
@@ -250,14 +250,14 @@ void xo_cli_print_token(str_t src, const token_t *tok) {
  * "cannot read"), stopping immediately if the input exceeds LEX_SOURCE_MAX
  * bytes, then copies the bytes once into `arena` at their exact size.
  * The slice aliases arena memory and is valid until the arena is reset or
- * destroyed. `command` is the xo subcommand name used in error text.
+ * destroyed. `command` is the Axon subcommand name used in error text.
  *
  * Returns 0 on success. On failure prints a message to stderr and returns 1.
  */
-int xo_cli_read_source(arena_t *arena, const char *command, const char *path, str_t *out) {
+int axon_cli_read_source(arena_t *arena, const char *command, const char *path, str_t *out) {
     FILE *file = fopen(path, "rb");
     if (file == NULL) {
-        fprintf(stderr, "xo %s: cannot open '%s': %s\n", command, path, strerror(errno));
+        fprintf(stderr, "axon %s: cannot open '%s': %s\n", command, path, strerror(errno));
         return 1;
     }
 
@@ -265,14 +265,14 @@ int xo_cli_read_source(arena_t *arena, const char *command, const char *path, st
     size_t len = 0;
     char *buf = malloc(cap);
     if (buf == NULL) {
-        fprintf(stderr, "xo %s: out of memory\n", command);
+        fprintf(stderr, "axon %s: out of memory\n", command);
         fclose(file);
         return 1;
     }
     for (;;) {
         if (len == cap) {
             if (len > LEX_SOURCE_MAX) {
-                fprintf(stderr, "xo %s: '%s' is too large\n", command, path);
+                fprintf(stderr, "axon %s: '%s' is too large\n", command, path);
                 free(buf);
                 fclose(file);
                 return 1;
@@ -280,7 +280,7 @@ int xo_cli_read_source(arena_t *arena, const char *command, const char *path, st
             size_t next_cap = cap > LEX_SOURCE_MAX / 2 + 1 ? LEX_SOURCE_MAX + 1 : cap * 2;
             char *grown = realloc(buf, next_cap);
             if (grown == NULL) {
-                fprintf(stderr, "xo %s: out of memory\n", command);
+                fprintf(stderr, "axon %s: out of memory\n", command);
                 free(buf);
                 fclose(file);
                 return 1;
@@ -293,16 +293,16 @@ int xo_cli_read_source(arena_t *arena, const char *command, const char *path, st
         len += nread;
         if (ferror(file)) {
             if (errno != 0) {
-                fprintf(stderr, "xo %s: cannot read '%s': %s\n", command, path, strerror(errno));
+                fprintf(stderr, "axon %s: cannot read '%s': %s\n", command, path, strerror(errno));
             } else {
-                fprintf(stderr, "xo %s: cannot read '%s'\n", command, path);
+                fprintf(stderr, "axon %s: cannot read '%s'\n", command, path);
             }
             free(buf);
             fclose(file);
             return 1;
         }
         if (len > LEX_SOURCE_MAX) {
-            fprintf(stderr, "xo %s: '%s' is too large\n", command, path);
+            fprintf(stderr, "axon %s: '%s' is too large\n", command, path);
             free(buf);
             fclose(file);
             return 1;
@@ -319,7 +319,7 @@ int xo_cli_read_source(arena_t *arena, const char *command, const char *path, st
     }
     char *copy = arena_alloc(arena, len);
     if (copy == NULL) {
-        fprintf(stderr, "xo %s: out of memory\n", command);
+        fprintf(stderr, "axon %s: out of memory\n", command);
         free(buf);
         return 1;
     }
@@ -337,7 +337,7 @@ static void print_diag(const char *path, const char *kind, const diag_t *diag) {
 
 /*
  * Prints diagnostic `index` of the list, then the notes under it:
- * `first[index]` up to `first[index + 1]` in `notes` (see xo_cli_print_diags()).
+ * `first[index]` up to `first[index + 1]` in `notes` (see axon_cli_print_diags()).
  * Without `notes` or `first`, the diagnostic alone.
  */
 static void print_with_notes(const char *path, const diag_t *diag, size_t index,
@@ -382,7 +382,7 @@ static int compare_by_position(const void *left, const void *right) {
  * The diagnostics are then printed in list order, without the notes, and
  * the caller reports the allocation failure.
  */
-void xo_cli_print_loader_diags(const module_graph_t *mods, const char *fallback) {
+void axon_cli_print_loader_diags(const module_graph_t *mods, const char *fallback) {
     for (size_t i = 0; i < mods->diags.len; i++) {
         const char *p = (mods->diag_paths != nullptr && mods->diag_paths[i] != nullptr)
                             ? mods->diag_paths[i]
@@ -391,8 +391,8 @@ void xo_cli_print_loader_diags(const module_graph_t *mods, const char *fallback)
     }
 }
 
-bool xo_cli_print_diags_mods(arena_t *arena, const char *path, const module_graph_t *mods,
-                             const diag_array_t *diags, const check_note_array_t *notes) {
+bool axon_cli_print_diags_mods(arena_t *arena, const char *path, const module_graph_t *mods,
+                               const diag_array_t *diags, const check_note_array_t *notes) {
     indexed_diag_t *sorted = nullptr;
     if (diags->len > 0 && diags->len <= SIZE_MAX / sizeof *sorted) {
         sorted = arena_alloc(arena, diags->len * sizeof *sorted);
@@ -440,9 +440,9 @@ bool xo_cli_print_diags_mods(arena_t *arena, const char *path, const module_grap
     return true;
 }
 
-bool xo_cli_print_diags(arena_t *arena, const char *path, const diag_array_t *diags,
-                        const check_note_array_t *notes) {
-    return xo_cli_print_diags_mods(arena, path, nullptr, diags, notes);
+bool axon_cli_print_diags(arena_t *arena, const char *path, const diag_array_t *diags,
+                          const check_note_array_t *notes) {
+    return axon_cli_print_diags_mods(arena, path, nullptr, diags, notes);
 }
 
 /*

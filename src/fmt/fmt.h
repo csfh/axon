@@ -1,5 +1,5 @@
 /*
- * fmt/fmt.h - The one way xo code is laid out, for `xo fmt`.
+ * fmt/fmt.h - The one way Axon code is laid out, for `axon fmt`.
  *
  * Rules
  * -----
@@ -17,8 +17,8 @@
  *   string, and what a comment says, is left alone.
  */
 
-#ifndef XO_FMT_FMT_H
-#define XO_FMT_FMT_H
+#ifndef AXON_FMT_FMT_H
+#define AXON_FMT_FMT_H
 
 #include <stdint.h>
 

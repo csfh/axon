@@ -1,7 +1,7 @@
 /*
  * runtime/http/server.c - Answering requests: the C side of `http.serve`.
  *
- * Several threads run the same loop: each asks xo_http_next() for a request, answers it, and
+ * Several threads run the same loop: each asks axon_http_next() for a request, answers it, and
  * asks for the next one. All of them wait for events of one epoll, so whoever is free gets
  * what comes next, and no request goes from one thread to another. They only ever get a
  * request that has arrived as a whole. So no thread waits for a client, and any number of
@@ -80,26 +80,26 @@ typedef struct conn_t {
     bool silent; /* the reply has no body, whatever its headers say: HEAD */
 
     /* The request that is arriving. */
-    xo_strbuf_t in;   /* its bytes, as they came, unless all of it came at once */
+    axon_strbuf_t in;   /* its bytes, as they came, unless all of it came at once */
     size_t seen;      /* see http_head_end() */
     size_t head_end;  /* 0 until all headers are there */
     size_t body_end;  /* of what was read of the body, without the lines between chunks */
     uint64_t length;
     http_framing_t framing;
     http_chunks_t chunks;
-    xo_strbuf_t head; /* the string of the request but for its body */
+    axon_strbuf_t head; /* the string of the request but for its body */
     size_t method_end;
     size_t path_end;
     size_t query_end;
 
     /* The rest of the answer. */
-    xo_strbuf_t out;
+    axon_strbuf_t out;
     size_t out_from;
     void *body_owner; /* of `body`, or null if that is in `out` as well */
     http_text_t body;
 } conn_t;
 
-/* Ends of the parts of a request, for std/http.xo. */
+/* Ends of the parts of a request, for std/http.axon. */
 enum { PART_BODY, PART_METHOD, PART_PATH, PART_QUERY, PART_HEADERS, PARTS };
 
 typedef struct asked_t {
@@ -140,7 +140,7 @@ static void arm(conn_t *c, state_t state, int64_t time) {
     int epoll_fd = c->server->epoll_fd;
     int fd = c->fd;
     /* In this order, look_for_late() never sees the new state with an old deadline. */
-    atomic_store_explicit(&c->deadline, xo_time_ns() + time, memory_order_relaxed);
+    atomic_store_explicit(&c->deadline, axon_time_ns() + time, memory_order_relaxed);
     atomic_store_explicit(&c->state, state, memory_order_release);
     (void)epoll_ctl(epoll_fd, EPOLL_CTL_MOD, fd, &e);
 }
@@ -166,9 +166,9 @@ static void start_timer(server_t *s) {
 }
 
 static void drop_answer(conn_t *c) {
-    xo_rc_release(c->body_owner);
-    xo_strbuf_destroy(&c->out);
-    xo_strbuf_init(&c->out);
+    axon_rc_release(c->body_owner);
+    axon_strbuf_destroy(&c->out);
+    axon_strbuf_init(&c->out);
     c->out_from = 0;
     c->body_owner = nullptr;
     c->body = (http_text_t){0};
@@ -193,9 +193,9 @@ static void close_conn(conn_t *c) {
     (void)close(c->fd);
     count_held(s, c->in.cap, 0);
     drop_answer(c);
-    xo_strbuf_destroy(&c->in);
-    xo_strbuf_destroy(&c->head);
-    xo_strbuf_destroy(&c->out);
+    axon_strbuf_destroy(&c->in);
+    axon_strbuf_destroy(&c->head);
+    axon_strbuf_destroy(&c->out);
     free(c);
     if (resume) {
         watch_listener(s, EPOLL_CTL_MOD);
@@ -212,10 +212,10 @@ static void add_conn(server_t *s, int fd) {
     c->server = s;
     c->fd = fd;
     atomic_init(&c->state, QUIET);
-    atomic_init(&c->deadline, xo_time_ns() + http_times.idle);
-    xo_strbuf_init(&c->in);
-    xo_strbuf_init(&c->head);
-    xo_strbuf_init(&c->out);
+    atomic_init(&c->deadline, axon_time_ns() + http_times.idle);
+    axon_strbuf_init(&c->in);
+    axon_strbuf_init(&c->head);
+    axon_strbuf_init(&c->out);
     (void)pthread_mutex_lock(&s->mu);
     c->next = s->conns;
     if (s->conns != nullptr) {
@@ -273,7 +273,7 @@ static void accept_all(server_t *s) {
 /* Ends connections that are out of time. One that a thread gets an event for just now may be
  * among them, which is as if that had come a moment later. */
 static void look_for_late(server_t *s) {
-    int64_t now = xo_time_ns();
+    int64_t now = axon_time_ns();
     (void)pthread_mutex_lock(&s->mu);
     for (conn_t *c = s->conns; c != nullptr; c = c->next) {
         if (atomic_load_explicit(&c->state, memory_order_acquire) != BUSY &&
@@ -387,7 +387,7 @@ static const char *reason_of(int64_t status) {
 }
 
 /* Adds the header Date, whose text is the same for a whole second. */
-static void put_date(xo_strbuf_t *sb) {
+static void put_date(axon_strbuf_t *sb) {
     static _Thread_local time_t second = 0;
     static _Thread_local char text[48];
     struct timespec now;
@@ -403,7 +403,7 @@ static void put_date(xo_strbuf_t *sb) {
                        (unsigned)t.tm_min % 100, (unsigned)t.tm_sec % 100);
         second = now.tv_sec;
     }
-    xo_strbuf_str(sb, text);
+    axon_strbuf_str(sb, text);
 }
 
 static bool has_header(http_text_t headers, const char *name) {
@@ -415,13 +415,13 @@ static bool has_header(http_text_t headers, const char *name) {
 /* Writes the lines before the body to `out`. */
 static void put_head(conn_t *c, int64_t status, http_text_t headers, size_t body_len) {
     static const char *const OURS[] = {"Content-Length", "Transfer-Encoding", "Connection"};
-    xo_strbuf_t *sb = &c->out;
+    axon_strbuf_t *sb = &c->out;
     bool may_have_body = status != 204 && status != 304;
-    xo_strbuf_str(sb, "HTTP/1.1 ");
-    xo_strbuf_i64(sb, status);
-    xo_strbuf_str(sb, " ");
-    xo_strbuf_str(sb, reason_of(status));
-    xo_strbuf_str(sb, "\r\n");
+    axon_strbuf_str(sb, "HTTP/1.1 ");
+    axon_strbuf_i64(sb, status);
+    axon_strbuf_str(sb, " ");
+    axon_strbuf_str(sb, reason_of(status));
+    axon_strbuf_str(sb, "\r\n");
     for (size_t at = 0; at < headers.len;) {
         const char *line = headers.ptr + at;
         const char *nl = memchr(line, '\n', headers.len - at);
@@ -433,26 +433,26 @@ static void put_head(conn_t *c, int64_t status, http_text_t headers, size_t body
         }
         c->last = c->last || http_has_word(one, "Connection", "close");
         if (!ours) {
-            xo_strbuf_bytes(sb, line, (int64_t)len);
-            xo_strbuf_str(sb, "\r\n");
+            axon_strbuf_bytes(sb, line, (int64_t)len);
+            axon_strbuf_str(sb, "\r\n");
         }
         at += len + 1;
     }
     if (body_len > 0 && may_have_body && !has_header(headers, "Content-Type")) {
-        xo_strbuf_str(sb, "Content-Type: text/plain; charset=utf-8\r\n");
+        axon_strbuf_str(sb, "Content-Type: text/plain; charset=utf-8\r\n");
     }
     if (may_have_body) {
-        xo_strbuf_str(sb, "Content-Length: ");
-        xo_strbuf_ui64(sb, body_len);
-        xo_strbuf_str(sb, "\r\n");
+        axon_strbuf_str(sb, "Content-Length: ");
+        axon_strbuf_ui64(sb, body_len);
+        axon_strbuf_str(sb, "\r\n");
     }
     if (!has_header(headers, "Date")) {
         put_date(sb);
     }
     if (c->last || c->old) {
-        xo_strbuf_str(sb, c->last ? "Connection: close\r\n" : "Connection: keep-alive\r\n");
+        axon_strbuf_str(sb, c->last ? "Connection: close\r\n" : "Connection: keep-alive\r\n");
     }
-    xo_strbuf_str(sb, "\r\n");
+    axon_strbuf_str(sb, "\r\n");
 }
 
 /* Answers a request that no program gets to see, and closes. */
@@ -461,7 +461,7 @@ static void refuse(conn_t *c, int64_t status, const char *why) {
     int n = snprintf(text, sizeof text, "%s\n", why);
     c->last = true;
     put_head(c, status, (http_text_t){0}, (size_t)n);
-    xo_strbuf_bytes(&c->out, text, n);
+    axon_strbuf_bytes(&c->out, text, n);
     /* It may still be sending. Without reading that, the system would tell it that the
      * connection broke, and it would not look at the answer. */
     c->lingers = true;
@@ -520,34 +520,34 @@ static int read_first_line(conn_t *c, http_text_t line) {
         return 400;
     }
 
-    xo_strbuf_t *sb = &c->head;
-    xo_strbuf_bytes(sb, line.ptr, (int64_t)method);
+    axon_strbuf_t *sb = &c->head;
+    axon_strbuf_bytes(sb, line.ptr, (int64_t)method);
     c->method_end = sb->len;
     c->silent = method == 4 && memcmp(line.ptr, "HEAD", 4) == 0;
     if (star || path == 0) {
-        xo_strbuf_str(sb, star ? "*" : "/");
+        axon_strbuf_str(sb, star ? "*" : "/");
     } else if (memchr(target.ptr, '%', path) == nullptr &&
                memmem(target.ptr, path, "/.", 2) == nullptr) {
-        xo_strbuf_bytes(sb, target.ptr, (int64_t)path);
+        axon_strbuf_bytes(sb, target.ptr, (int64_t)path);
     } else {
         /* A program that makes the name of a file of it must not leave its directory. */
-        xo_strbuf_t plain;
-        xo_strbuf_init(&plain);
+        axon_strbuf_t plain;
+        axon_strbuf_init(&plain);
         bool ok = http_unescape(&plain, (http_text_t){target.ptr, path}, false) &&
                   memchr(plain.data, '\0', plain.len) == nullptr;
         if (ok) {
             http_put_path(sb, (http_text_t){plain.data, plain.len});
         }
-        xo_strbuf_destroy(&plain);
+        axon_strbuf_destroy(&plain);
         if (!ok) {
             return 400;
         }
     }
     c->path_end = sb->len;
     if (question != nullptr) {
-        xo_strbuf_bytes(sb, question, (int64_t)(target.len - path));
+        axon_strbuf_bytes(sb, question, (int64_t)(target.len - path));
     } else {
-        xo_strbuf_str(sb, "?");
+        axon_strbuf_str(sb, "?");
     }
     c->query_end = sb->len;
     return 0;
@@ -654,7 +654,7 @@ static void drop_asked(void *payload) {
 static asked_t *new_asked(conn_t *c, const char *buf) {
     size_t body = c->body_end - c->head_end;
     size_t len = body + c->head.len;
-    asked_t *a = xo_rc_alloc(sizeof *a + len, alignof(asked_t), drop_asked);
+    asked_t *a = axon_rc_alloc(sizeof *a + len, alignof(asked_t), drop_asked);
     a->conn = c;
     a->ends[PART_BODY] = body;
     a->ends[PART_METHOD] = body + c->method_end;
@@ -673,14 +673,14 @@ static void keep(conn_t *c, char *buf, size_t from, size_t len) {
     size_t before = c->in.cap;
     if (from == len) {
         /* Most connections are quiet most of the time, and then have no memory for this. */
-        xo_strbuf_destroy(&c->in);
-        xo_strbuf_init(&c->in);
+        axon_strbuf_destroy(&c->in);
+        axon_strbuf_init(&c->in);
     } else if (buf == c->in.data) {
         memmove(buf, buf + from, len - from);
         c->in.len = len - from;
     } else {
         c->in.len = 0;
-        xo_strbuf_bytes(&c->in, buf + from, (int64_t)(len - from));
+        axon_strbuf_bytes(&c->in, buf + from, (int64_t)(len - from));
     }
     count_held(c->server, before, c->in.cap);
 }
@@ -696,7 +696,7 @@ static size_t blank_start(const char *buf, size_t len) {
 
 /* Waits for the rest of a request, or its start, until the deadline that there is. */
 static void wait_for_more(conn_t *c) {
-    int64_t left = atomic_load_explicit(&c->deadline, memory_order_relaxed) - xo_time_ns();
+    int64_t left = atomic_load_explicit(&c->deadline, memory_order_relaxed) - axon_time_ns();
     arm(c, c->in.len == 0 ? QUIET : READING, left > 0 ? left : 0);
 }
 
@@ -715,7 +715,7 @@ static bool take_in(conn_t *c, char *buf, size_t len, asked_t **out) {
         if (len == 0) {
             return true;
         }
-        atomic_store_explicit(&c->deadline, xo_time_ns() + http_times.head, memory_order_relaxed);
+        atomic_store_explicit(&c->deadline, axon_time_ns() + http_times.head, memory_order_relaxed);
     }
     size_t end = 0;
     progress_t progress = read_on(c, buf, &len, &end);
@@ -726,7 +726,7 @@ static bool take_in(conn_t *c, char *buf, size_t len, asked_t **out) {
             keep(c, buf, 0, len);
         }
         if (c->head_end > 0) {
-            atomic_store_explicit(&c->deadline, xo_time_ns() + http_times.step,
+            atomic_store_explicit(&c->deadline, axon_time_ns() + http_times.step,
                                   memory_order_relaxed);
         }
         return true;
@@ -749,7 +749,7 @@ static asked_t *read_conn(conn_t *c, char *scratch) {
         bool first = c->in.len == 0;
         size_t before = c->in.cap;
         size_t more = c->in.len > READ_SIZE ? c->in.len : READ_SIZE;
-        char *to = first ? scratch : xo_strbuf_room(&c->in, more);
+        char *to = first ? scratch : axon_strbuf_room(&c->in, more);
         count_held(s, before, c->in.cap);
         size_t cap = first ? READ_SIZE : c->in.cap - c->in.len;
         ssize_t n = recv(c->fd, to, cap, 0);
@@ -791,7 +791,7 @@ static void read_linger(conn_t *c, char *scratch) {
     for (int i = 0; i < READS_AT_ONCE && n > 0; i++) {
         n = recv(c->fd, scratch, READ_SIZE, 0);
     }
-    int64_t left = atomic_load_explicit(&c->deadline, memory_order_relaxed) - xo_time_ns();
+    int64_t left = atomic_load_explicit(&c->deadline, memory_order_relaxed) - axon_time_ns();
     if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR) || left <= 0) {
         close_conn(c);
         return;
@@ -827,15 +827,15 @@ static asked_t *handle_event(server_t *s, void *what, char *scratch) {
     return nullptr;
 }
 
-int64_t xo_http_threads(void) {
-    return xo_task_own_threads();
+int64_t axon_http_threads(void) {
+    return axon_task_own_threads();
 }
 
-uint8_t xo_http_next(const char *server, int64_t len, xo_str_t *out) {
+uint8_t axon_http_next(const char *server, int64_t len, axon_str_t *out) {
     (void)len;
     server_t *s = server_of(server);
     char scratch[READ_SIZE];
-    while (!xo_rt_stop_requested()) {
+    while (!axon_rt_stop_requested()) {
         /* Only one event, as those behind it would have to wait for its answer. */
         struct epoll_event e;
         if (epoll_wait(s->epoll_fd, &e, 1, -1) != 1) {
@@ -843,8 +843,8 @@ uint8_t xo_http_next(const char *server, int64_t len, xo_str_t *out) {
         }
         asked_t *a = handle_event(s, e.data.ptr, scratch);
         if (a != nullptr) {
-            *out = (xo_str_t){.ptr = a->text, .len = (int64_t)a->ends[PARTS - 1], .owner = a};
-            xo_task_run_next();
+            *out = (axon_str_t){.ptr = a->text, .len = (int64_t)a->ends[PARTS - 1], .owner = a};
+            axon_task_run_next();
             return 1;
         }
     }
@@ -872,7 +872,7 @@ static void watch(server_t *s, int fd, void *what, uint32_t how) {
 }
 
 /* Gives a string that is the server, whose text is where it listens. */
-uint8_t xo_http_listen(const char *address, int64_t len, xo_str_t *out) {
+uint8_t axon_http_listen(const char *address, int64_t len, axon_str_t *out) {
     int fd = net_listen_at(address, (size_t)len, out);
     if (fd < 0) {
         return 0;
@@ -883,43 +883,43 @@ uint8_t xo_http_listen(const char *address, int64_t len, xo_str_t *out) {
         files.rlim_cur = files.rlim_max;
         (void)setrlimit(RLIMIT_NOFILE, &files);
     }
-    xo_strbuf_t sb;
-    xo_strbuf_init(&sb);
+    axon_strbuf_t sb;
+    axon_strbuf_init(&sb);
     net_put_address(&sb, fd);
-    server_t *s = xo_rc_alloc(sizeof *s + sb.len, alignof(server_t), drop_server);
+    server_t *s = axon_rc_alloc(sizeof *s + sb.len, alignof(server_t), drop_server);
     memset(s, 0, sizeof *s);
     memcpy(s->text, sb.data, sb.len);
     s->listen_fd = fd;
     s->epoll_fd = epoll_create1(EPOLL_CLOEXEC);
     s->timer_fd = timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC | TFD_NONBLOCK);
     if (s->epoll_fd < 0 || s->timer_fd < 0 || pthread_mutex_init(&s->mu, nullptr) != 0) {
-        xo_rt_fatal("cannot start a server");
+        axon_rt_fatal("cannot start a server");
     }
     watch_listener(s, EPOLL_CTL_ADD);
     watch(s, s->timer_fd, &s->timer_fd, EPOLLET); /* nobody reads it, so once for each time */
-    watch(s, xo_rt_stop_fd(), nullptr, 0);
-    *out = (xo_str_t){.ptr = s->text, .len = (int64_t)sb.len, .owner = s};
-    xo_strbuf_destroy(&sb);
+    watch(s, axon_rt_stop_fd(), nullptr, 0);
+    *out = (axon_str_t){.ptr = s->text, .len = (int64_t)sb.len, .owner = s};
+    axon_strbuf_destroy(&sb);
     return 1;
 }
 
 /* --- What a task does with a request --- */
 
 /* Where part `i` of a request ends. */
-int64_t xo_http_part_end(const char *asked, int64_t len, int64_t i) {
+int64_t axon_http_part_end(const char *asked, int64_t len, int64_t i) {
     (void)len;
     return i < 0 || i >= PARTS ? 0 : (int64_t)asked_of(asked)->ends[i];
 }
 
 /* The value of `name` in "?name=value&other=value", or an error when it is not there. */
-uint8_t xo_http_query(const char *query, int64_t len, const char *name, int64_t name_len,
-                      xo_str_t *out) {
+uint8_t axon_http_query(const char *query, int64_t len, const char *name, int64_t name_len,
+                        axon_str_t *out) {
     http_text_t want = http_text(name, name_len);
     http_text_t left = http_text(query, len);
-    xo_strbuf_t sb;
-    xo_strbuf_init(&sb);
+    axon_strbuf_t sb;
+    axon_strbuf_init(&sb);
     uint8_t found = 0;
-    *out = (xo_str_t){0};
+    *out = (axon_str_t){0};
     while (left.len > 1 && found == 0) {
         left = (http_text_t){left.ptr + 1, left.len - 1};
         const char *and = memchr(left.ptr, '&', left.len);
@@ -935,17 +935,17 @@ uint8_t xo_http_query(const char *query, int64_t len, const char *name, int64_t 
             if (is != nullptr) {
                 (void)http_unescape(&sb, (http_text_t){is + 1, pair.len - n - 1}, true);
             }
-            *out = xo_rc_str(sb.data, sb.len);
+            *out = axon_rc_str(sb.data, sb.len);
             found = 1;
         }
     }
-    xo_strbuf_destroy(&sb);
+    axon_strbuf_destroy(&sb);
     return found;
 }
 
-void xo_http_answer(const char *asked, int64_t len, void *owner, int64_t status,
-                    const char *headers, int64_t headers_len, void *headers_owner,
-                    const char *body, int64_t body_len, void *body_owner) {
+void axon_http_answer(const char *asked, int64_t len, void *owner, int64_t status,
+                      const char *headers, int64_t headers_len, void *headers_owner,
+                      const char *body, int64_t body_len, void *body_owner) {
     (void)len;
     (void)owner;
     (void)headers_owner;
@@ -970,9 +970,9 @@ void xo_http_answer(const char *asked, int64_t len, void *owner, int64_t status,
     put_head(c, status, lines, text.len);
     if (!c->silent && status != 204 && status != 304) {
         if (body_owner == nullptr || text.len <= COPIED_BODY) {
-            xo_strbuf_bytes(&c->out, text.ptr, (int64_t)text.len);
+            axon_strbuf_bytes(&c->out, text.ptr, (int64_t)text.len);
         } else {
-            xo_rc_retain(body_owner);
+            axon_rc_retain(body_owner);
             c->body_owner = body_owner;
             c->body = text;
         }

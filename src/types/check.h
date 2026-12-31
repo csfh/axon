@@ -112,8 +112,8 @@
  * Declarations live in `src/types/check/{instance,result}.h`.
  */
 
-#ifndef XO_TYPES_CHECK_H
-#define XO_TYPES_CHECK_H
+#ifndef AXON_TYPES_CHECK_H
+#define AXON_TYPES_CHECK_H
 
 #include "types/check/instance.h"
 #include "types/check/result.h"

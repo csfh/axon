@@ -2,8 +2,8 @@
  * types/scope/shape.h - Binding kinds, shapes, symbols, and local slots.
  */
 
-#ifndef XO_TYPES_SCOPE_SHAPE_H
-#define XO_TYPES_SCOPE_SHAPE_H
+#ifndef AXON_TYPES_SCOPE_SHAPE_H
+#define AXON_TYPES_SCOPE_SHAPE_H
 
 #include "base/map.h"
 #include "syntax/ast.h"

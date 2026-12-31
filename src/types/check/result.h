@@ -3,8 +3,8 @@
  * checker entry points.
  */
 
-#ifndef XO_TYPES_CHECK_RESULT_H
-#define XO_TYPES_CHECK_RESULT_H
+#ifndef AXON_TYPES_CHECK_RESULT_H
+#define AXON_TYPES_CHECK_RESULT_H
 
 #include "types/check/instance.h"
 

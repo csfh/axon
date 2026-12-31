@@ -209,7 +209,7 @@ static bool type_may_hold_float(const gen_t *g, type_id_t ty, uint32_t depth) {
     return false;
 }
 
-/* Emits (once) `internal i1 @xo.eq.<list_ty>(ptr %a, ptr %b)` for deep list equality. */
+/* Emits (once) `internal i1 @axon.eq.<list_ty>(ptr %a, ptr %b)` for deep list equality. */
 LLVMValueRef lg_emit_same_bytes(LLVMModuleRef mod, LLVMBuilderRef b, LLVMValueRef x,
                                 LLVMValueRef y, LLVMValueRef n) {
     /* LLVM knows what this does, and has no call if `n` is known. */
@@ -229,7 +229,7 @@ LLVMValueRef lg_emit_same_bytes(LLVMModuleRef mod, LLVMBuilderRef b, LLVMValueRe
 /* Whether two texts are equal. Most that are not have another length or first byte, so only
  * the rest is left to the runtime, and this much is inlined. */
 static LLVMValueRef get_text_eq_fn(gen_t *g) {
-    static const char NAME[] = "xo.text_eq";
+    static const char NAME[] = "axon.text_eq";
     LLVMValueRef fn = LLVMGetNamedFunction(g->mod, NAME);
     if (fn != nullptr) {
         return fn;
@@ -273,7 +273,7 @@ static LLVMValueRef get_text_eq_fn(gen_t *g) {
 
 static LLVMValueRef get_list_eq_fn(gen_t *g, type_id_t list_ty) {
     char ename[48];
-    snprintf(ename, sizeof ename, "xo.eq.%" PRIu32, list_ty);
+    snprintf(ename, sizeof ename, "axon.eq.%" PRIu32, list_ty);
     LLVMValueRef existing = LLVMGetNamedFunction(g->mod, ename);
     if (existing != nullptr) {
         return existing;
@@ -352,10 +352,11 @@ static LLVMValueRef get_list_eq_fn(gen_t *g, type_id_t list_ty) {
     return fn;
 }
 
-/* Emits (once) `internal i1 @xo.eq.sum.<ty>(sum_ty %a, sum_ty %b)` for structural sum equality. */
+/* Emits (once) `internal i1 @axon.eq.sum.<ty>(sum_ty %a, sum_ty %b)` for structural sum equality.
+ */
 static LLVMValueRef get_sum_eq_fn(gen_t *g, type_id_t sum_ty) {
     char ename[48];
-    snprintf(ename, sizeof ename, "xo.eq.sum.%" PRIu32, sum_ty);
+    snprintf(ename, sizeof ename, "axon.eq.sum.%" PRIu32, sum_ty);
     LLVMValueRef existing = LLVMGetNamedFunction(g->mod, ename);
     if (existing != nullptr) {
         return existing;
@@ -419,10 +420,10 @@ static LLVMValueRef get_sum_eq_fn(gen_t *g, type_id_t sum_ty) {
     return fn;
 }
 
-/* Emits (once) `internal i1 @xo.eq.map.<map_ty>(ptr %a, ptr %b)` for order-independent map equality. */
+/* Emits (once) `internal i1 @axon.eq.map.<map_ty>(ptr %a, ptr %b)` for order-independent map equality. */
 static LLVMValueRef get_map_val_eq_fn(gen_t *g, type_id_t map_ty) {
     char ename[48];
-    snprintf(ename, sizeof ename, "xo.eq.map.%" PRIu32, map_ty);
+    snprintf(ename, sizeof ename, "axon.eq.map.%" PRIu32, map_ty);
     LLVMValueRef existing = LLVMGetNamedFunction(g->mod, ename);
     if (existing != nullptr) {
         return existing;
@@ -703,7 +704,8 @@ LLVMValueRef lg_emit_binary_op(gen_t *g, token_kind_t op, LLVMValueRef lhs, LLVM
             LLVMTypeRef i32_ty = LLVMInt32TypeInContext(g->ctx);
             LLVMTypeRef params[4] = {ptr_ty, i64_ty, ptr_ty, i64_ty};
             LLVMTypeRef fn_ty = nullptr;
-            LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, "xo_str_cmp", i32_ty, params, 4, &fn_ty);
+            LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, "axon_str_cmp", i32_ty, params, 4,
+                                           &fn_ty);
             LLVMValueRef args[4] = {
                 LLVMBuildExtractValue(g->builder, lhs, 0, "aptr"),
                 LLVMBuildExtractValue(g->builder, lhs, 1, "alen"),

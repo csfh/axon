@@ -1,16 +1,16 @@
 /*
- * tests/unit/runtime/heap.c - Unit tests for runtime/xo_heap.c.
+ * tests/unit/runtime/heap.c - Unit tests for runtime/axon_heap.c.
  *
  * The runtime these tests link to uses plain malloc() for the sanitizers, so the
  * real allocator is compiled in here under other names.
  */
 
-#define XO_HEAP_TEST
-#define xo_heap_alloc test_alloc
-#define xo_heap_free test_free
-#define xo_heap_resize test_resize
-#define xo_heap_leave test_leave
-#include "../../../runtime/xo_heap.c"
+#define AXON_HEAP_TEST
+#define axon_heap_alloc test_alloc
+#define axon_heap_free test_free
+#define axon_heap_resize test_resize
+#define axon_heap_leave test_leave
+#include "../../../runtime/axon_heap.c"
 
 #include "test.h"
 
@@ -57,7 +57,7 @@ static void test_reuse_and_resize(void) {
 }
 
 static bool on_line(const uint8_t *block) {
-    return ((uintptr_t)block + XO_LIST_HEADER) % LINE == 0;
+    return ((uintptr_t)block + AXON_LIST_HEADER) % LINE == 0;
 }
 
 static void test_lines(void) {

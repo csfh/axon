@@ -16,7 +16,7 @@
 #include "ir/lower.h"
 #include "ir/region.h"
 #include "types/check.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 
 char *hs_dup_cstr(const char *s) {
     if (s == nullptr) {
@@ -31,7 +31,7 @@ char *hs_dup_cstr(const char *s) {
     return p;
 }
 
-void hs_set_err(xo_hotswap_t *hs, const char *msg) {
+void hs_set_err(axon_hotswap_t *hs, const char *msg) {
     free(hs->last_error);
     hs->last_error = hs_dup_cstr(msg != nullptr ? msg : "hot-swap error");
 }
@@ -368,16 +368,16 @@ bool hs_number_same_keys(char **sig_keys, const bool *reachable, size_t nfns) {
     return true;
 }
 
-bool hs_hash_is_loaded(const xo_hotswap_t *hs, const uint8_t hash[XO_BLAKE3_OUT_LEN]) {
+bool hs_hash_is_loaded(const axon_hotswap_t *hs, const uint8_t hash[AXON_BLAKE3_OUT_LEN]) {
     for (size_t i = 0; i < hs->loaded_len; i++) {
-        if (memcmp(hs->loaded[i].hash, hash, XO_BLAKE3_OUT_LEN) == 0) {
+        if (memcmp(hs->loaded[i].hash, hash, AXON_BLAKE3_OUT_LEN) == 0) {
             return true;
         }
     }
     return false;
 }
 
-bool hs_record_loaded_hash(xo_hotswap_t *hs, const uint8_t hash[XO_BLAKE3_OUT_LEN]) {
+bool hs_record_loaded_hash(axon_hotswap_t *hs, const uint8_t hash[AXON_BLAKE3_OUT_LEN]) {
     if (hs_hash_is_loaded(hs, hash)) {
         return true;
     }
@@ -390,11 +390,11 @@ bool hs_record_loaded_hash(xo_hotswap_t *hs, const uint8_t hash[XO_BLAKE3_OUT_LE
         hs->loaded = grown;
         hs->loaded_cap = next;
     }
-    memcpy(hs->loaded[hs->loaded_len++].hash, hash, XO_BLAKE3_OUT_LEN);
+    memcpy(hs->loaded[hs->loaded_len++].hash, hash, AXON_BLAKE3_OUT_LEN);
     return true;
 }
 
-hs_slot_entry_t *hs_find_entry(xo_hotswap_t *hs, const char *sig_key) {
+hs_slot_entry_t *hs_find_entry(axon_hotswap_t *hs, const char *sig_key) {
     for (size_t i = 0; i < hs->entries_len; i++) {
         if (strcmp(hs->entries[i].sig_key, sig_key) == 0) {
             return &hs->entries[i];
@@ -403,14 +403,14 @@ hs_slot_entry_t *hs_find_entry(xo_hotswap_t *hs, const char *sig_key) {
     return nullptr;
 }
 
-bool hs_register_slot_symbol(xo_hotswap_t *hs, uint32_t slot_id, char *err_buf, size_t err_cap) {
-    _Atomic(void *) *addr = xo_fn_slot_addr(slot_id);
+bool hs_register_slot_symbol(axon_hotswap_t *hs, uint32_t slot_id, char *err_buf, size_t err_cap) {
+    _Atomic(void *) *addr = axon_fn_slot_addr(slot_id);
     if (addr == nullptr) {
         hs_set_err_buf(err_buf, err_cap, "invalid dispatch slot address");
         return false;
     }
     char sym_name[32];
-    snprintf(sym_name, sizeof sym_name, "xo.slot.%" PRIu32, slot_id);
+    snprintf(sym_name, sizeof sym_name, "axon.slot.%" PRIu32, slot_id);
     LLVMOrcCSymbolMapPair pair = {
         .Name = LLVMOrcLLJITMangleAndIntern(hs->jit, sym_name),
         .Sym = {
@@ -433,12 +433,12 @@ bool hs_register_slot_symbol(xo_hotswap_t *hs, uint32_t slot_id, char *err_buf, 
     return true;
 }
 
-void hs_collect_watch_paths(xo_hotswap_t *hs, const module_graph_t *mods) {
+void hs_collect_watch_paths(axon_hotswap_t *hs, const module_graph_t *mods) {
     char **paths = nullptr;
     size_t len = 0;
     size_t cap = 0;
     for (size_t mi = 0; mi < mods->modules.len; mi++) {
-        const xo_module_t *m = &mods->modules.items[mi];
+        const axon_module_t *m = &mods->modules.items[mi];
         if (m->is_std || !module_has_source(m)) {
             continue;
         }

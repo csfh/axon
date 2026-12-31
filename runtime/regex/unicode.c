@@ -10,7 +10,7 @@
 
 #include "tables.h"
 
-void rx_set_add(xo_region_t *mem, rx_set_t *set, uint32_t lo, uint32_t hi) {
+void rx_set_add(axon_region_t *mem, rx_set_t *set, uint32_t lo, uint32_t hi) {
     if (set->len == set->cap) {
         uint32_t cap = set->cap == 0 ? 4 : set->cap * 2;
         rx_range_t *items = RX_NEW(mem, rx_range_t, cap);
@@ -23,7 +23,7 @@ void rx_set_add(xo_region_t *mem, rx_set_t *set, uint32_t lo, uint32_t hi) {
     set->items[set->len++] = (rx_range_t){lo, hi};
 }
 
-void rx_set_join(xo_region_t *mem, rx_set_t *set, const rx_set_t *other) {
+void rx_set_join(axon_region_t *mem, rx_set_t *set, const rx_set_t *other) {
     for (uint32_t i = 0; i < other->len; i++) {
         rx_set_add(mem, set, other->items[i].lo, other->items[i].hi);
     }
@@ -53,7 +53,7 @@ void rx_set_normalize(rx_set_t *set) {
     set->len = n;
 }
 
-void rx_set_negate(xo_region_t *mem, rx_set_t *set, uint32_t max) {
+void rx_set_negate(axon_region_t *mem, rx_set_t *set, uint32_t max) {
     rx_set_normalize(set);
     rx_set_t out = {0};
     uint32_t from = 0;
@@ -69,7 +69,7 @@ void rx_set_negate(xo_region_t *mem, rx_set_t *set, uint32_t max) {
     *set = out;
 }
 
-void rx_set_fold(xo_region_t *mem, rx_set_t *set, bool unicode) {
+void rx_set_fold(axon_region_t *mem, rx_set_t *set, bool unicode) {
     uint32_t n = set->len;
     for (uint32_t i = 0; i < n; i++) {
         rx_range_t r = set->items[i];
@@ -142,7 +142,7 @@ static const uint8_t *find_set(const char *name) {
 }
 
 /* Adds what a stored set holds up to `max`. */
-static void read_set(xo_region_t *mem, rx_set_t *set, const uint8_t *at, uint32_t max) {
+static void read_set(axon_region_t *mem, rx_set_t *set, const uint8_t *at, uint32_t max) {
     uint32_t cp = 0;
     for (uint32_t left = read_varint(&at); left > 0; left--) {
         uint32_t lo = cp + read_varint(&at);
@@ -155,7 +155,7 @@ static void read_set(xo_region_t *mem, rx_set_t *set, const uint8_t *at, uint32_
     }
 }
 
-bool rx_set_property(xo_region_t *mem, rx_set_t *set, const char *name, size_t len) {
+bool rx_set_property(axon_region_t *mem, rx_set_t *set, const char *name, size_t len) {
     /* Case, blanks, `_`, `-`, and a leading "is" do not count. */
     static const struct {
         const char *name;
@@ -204,7 +204,7 @@ bool rx_set_property(xo_region_t *mem, rx_set_t *set, const char *name, size_t l
     return true;
 }
 
-bool rx_set_class(xo_region_t *mem, rx_set_t *set, const char *name, size_t len, bool unicode) {
+bool rx_set_class(axon_region_t *mem, rx_set_t *set, const char *name, size_t len, bool unicode) {
     char key[16];
     (void)snprintf(key, sizeof key, "=%.*s", len < 12 ? (int)len : 0, name);
     const uint8_t *at = find_set(key);

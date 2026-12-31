@@ -1,10 +1,10 @@
 /*
- * ir/ir/types.h - Core xo IR identifiers, allocation placement kinds,
+ * ir/ir/types.h - Core Axon IR identifiers, allocation placement kinds,
  * instruction opcodes, terminator kinds, and instruction flags.
  */
 
-#ifndef XO_IR_IR_TYPES_H
-#define XO_IR_IR_TYPES_H
+#ifndef AXON_IR_IR_TYPES_H
+#define AXON_IR_IR_TYPES_H
 
 #include <stdint.h>
 
@@ -206,7 +206,7 @@ typedef enum : uint8_t {
      * change what is there in any call.
      */
     IR_C_LOAD,
-    /* Writes `c_mem.val` there. No list or variable of xo is at such an address. */
+    /* Writes `c_mem.val` there. No list or variable of Axon is at such an address. */
     IR_C_STORE,
     /* A member of the C union `unop.operand`: its first bytes, as a value of the type `type`. */
     IR_C_MEMBER,

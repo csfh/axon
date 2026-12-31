@@ -3,8 +3,8 @@
  * content hashing.
  */
 
-#ifndef XO_IR_HASH_INTERNAL_H
-#define XO_IR_HASH_INTERNAL_H
+#ifndef AXON_IR_HASH_INTERNAL_H
+#define AXON_IR_HASH_INTERNAL_H
 
 #include "ir/hash.h"
 
@@ -29,7 +29,7 @@ typedef struct call_enc_ctx_t {
     const uint32_t *fn_scc;
     const uint32_t *fn_local_or_rank;
     const uint32_t *fn_slots;
-    uint8_t (*fn_hashes)[XO_BLAKE3_OUT_LEN];
+    uint8_t (*fn_hashes)[AXON_BLAKE3_OUT_LEN];
     size_t nfns;
 } call_enc_ctx_t;
 
@@ -41,7 +41,7 @@ typedef struct scc_group_t {
 typedef struct scc_sort_item_t {
     uint32_t fn_idx;
     uint32_t prev_rank;
-    uint8_t digest[XO_BLAKE3_OUT_LEN];
+    uint8_t digest[AXON_BLAKE3_OUT_LEN];
 } scc_sort_item_t;
 
 typedef struct hash_tarjan_t {
@@ -60,8 +60,8 @@ typedef struct hash_tarjan_t {
 } hash_tarjan_t;
 
 /* The digest of `salt`, which is long and goes into the hash of every function. */
-void hash_salt(const ir_hash_salt_t *salt, uint8_t out[XO_BLAKE3_OUT_LEN]);
-void hash_fn_stream(arena_t *arena, xo_blake3_t *h, const ir_module_t *mod,
+void hash_salt(const ir_hash_salt_t *salt, uint8_t out[AXON_BLAKE3_OUT_LEN]);
+void hash_fn_stream(arena_t *arena, axon_blake3_t *h, const ir_module_t *mod,
                     const ir_fn_t *fn, const call_enc_ctx_t *cc, bool *ok);
 void hash_tarjan_visit(hash_tarjan_t *t, uint32_t f);
 bool hash_compute_sccs(arena_t *arena, const ir_module_t *mod,

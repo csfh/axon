@@ -33,11 +33,11 @@ static void run_case(void) {
     REQUIRE(ir.ok);
     CHECK(ir_infer_regions(&ir));
     CHECK(ir_verify(&ir, &diags));
-    ir_hash_salt_t salt = { .xo_version = "0.1", .llvm_version = "23", .target_triple = "x86_64", .cpu = "generic", .features = "", .opt_pipeline = "default<O2>", .ptr_bits = 64, .endianness = 0 };
-    uint8_t h1[2][XO_BLAKE3_OUT_LEN], h2[2][XO_BLAKE3_OUT_LEN];
+    ir_hash_salt_t salt = { .axon_version = "0.1", .llvm_version = "23", .target_triple = "x86_64", .cpu = "generic", .features = "", .opt_pipeline = "default<O2>", .ptr_bits = 64, .endianness = 0 };
+    uint8_t h1[2][AXON_BLAKE3_OUT_LEN], h2[2][AXON_BLAKE3_OUT_LEN];
     CHECK(ir_hash_functions(arena, &ir, &salt, h1));
     CHECK(ir_hash_functions(arena, &ir, &salt, h2));
-    CHECK(memcmp(h1[0], h2[0], XO_BLAKE3_OUT_LEN) == 0);
+    CHECK(memcmp(h1[0], h2[0], AXON_BLAKE3_OUT_LEN) == 0);
 
     arena_destroy(arena);
 }

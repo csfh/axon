@@ -1,9 +1,9 @@
 /*
- * ir/verify/internal.h - Shared helpers for xo IR verification.
+ * ir/verify/internal.h - Shared helpers for Axon IR verification.
  */
 
-#ifndef XO_IR_VERIFY_INTERNAL_H
-#define XO_IR_VERIFY_INTERNAL_H
+#ifndef AXON_IR_VERIFY_INTERNAL_H
+#define AXON_IR_VERIFY_INTERNAL_H
 
 #include "ir/ir.h"
 

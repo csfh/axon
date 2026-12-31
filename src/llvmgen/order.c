@@ -52,7 +52,7 @@ static LLVMValueRef str_cmp(gen_t *g, LLVMValueRef a, LLVMValueRef b) {
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
     LLVMTypeRef params[4] = {ptr_ty, i64_ty, ptr_ty, i64_ty};
     LLVMTypeRef fn_ty = nullptr;
-    LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, "xo_str_cmp", LLVMInt32TypeInContext(g->ctx),
+    LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, "axon_str_cmp", LLVMInt32TypeInContext(g->ctx),
                                    params, 4, &fn_ty);
     LLVMValueRef args[4] = {
         LLVMBuildExtractValue(g->builder, a, 0, "aptr"),
@@ -76,12 +76,12 @@ static LLVMValueRef call_cmp(gen_t *g, type_id_t ty, LLVMValueRef pa, LLVMValueR
 }
 
 /*
- * Emits (once) `internal i64 @xo.map.hashp.<key>(ptr %map, ptr %key)`:
+ * Emits (once) `internal i64 @axon.map.hashp.<key>(ptr %map, ptr %key)`:
  * the runtime cannot pass a key by value the way LLVM does.
  */
 static LLVMValueRef get_key_hash_fn(gen_t *g, type_id_t key_ty) {
     char name[48];
-    snprintf(name, sizeof name, "xo.map.hashp.%" PRIu32, key_ty);
+    snprintf(name, sizeof name, "axon.map.hashp.%" PRIu32, key_ty);
     LLVMValueRef fn = LLVMGetNamedFunction(g->mod, name);
     LLVMValueRef hash_fn = lg_get_map_key_hash_fn(g, key_ty);
     if (fn != nullptr || hash_fn == nullptr) {
@@ -116,7 +116,7 @@ static LLVMValueRef list_cmp(gen_t *g, LLVMValueRef a, LLVMValueRef b, type_id_t
     LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
     LLVMTypeRef params[4] = {ptr_ty, ptr_ty, i64_ty, ptr_ty};
     LLVMTypeRef fn_ty = nullptr;
-    LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, "xo_list_cmp", LLVMInt32TypeInContext(g->ctx),
+    LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, "axon_list_cmp", LLVMInt32TypeInContext(g->ctx),
                                    params, 4, &fn_ty);
     LLVMValueRef args[4] = {a, b, LLVMConstInt(i64_ty, size, 0), elem_cmp};
     return LLVMBuildCall2(g->builder, fn_ty, fn, args, 4, "listcmp");
@@ -136,7 +136,7 @@ static LLVMValueRef map_cmp(gen_t *g, LLVMValueRef a, LLVMValueRef b, type_id_t 
     LLVMTypeRef i64 = LLVMInt64TypeInContext(g->ctx);
     LLVMTypeRef params[9] = {ptr, ptr, i64, i64, i64, ptr, ptr, ptr, ptr};
     LLVMTypeRef fn_ty = nullptr;
-    LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, "xo_map_cmp", LLVMInt32TypeInContext(g->ctx),
+    LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, "axon_map_cmp", LLVMInt32TypeInContext(g->ctx),
                                    params, 9, &fn_ty);
     LLVMValueRef args[9] = {a,
                             b,
@@ -266,13 +266,13 @@ static bool emit_cmp_body(gen_t *g, LLVMValueRef fn, type_id_t ty) {
 }
 
 /*
- * Emits (once) `internal i32 @xo.cmp.<ty>(ptr %a, ptr %b)`: below, equal to, or
+ * Emits (once) `internal i32 @axon.cmp.<ty>(ptr %a, ptr %b)`: below, equal to, or
  * above 0 when the value at `a` comes before, with, or after the one at `b`. It
  * takes pointers so that the runtime can call it for elements and entries.
  */
 static LLVMValueRef get_cmp_fn(gen_t *g, type_id_t ty) {
     char name[48];
-    snprintf(name, sizeof name, "xo.cmp.%" PRIu32, ty);
+    snprintf(name, sizeof name, "axon.cmp.%" PRIu32, ty);
     LLVMValueRef fn = LLVMGetNamedFunction(g->mod, name);
     if (fn != nullptr) {
         return fn;

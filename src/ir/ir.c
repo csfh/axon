@@ -1,5 +1,5 @@
 /*
- * ir/ir.c - Core xo IR predicates and metadata accessors.
+ * ir/ir.c - Core Axon IR predicates and metadata accessors.
  */
 
 #include "ir/ir.h"

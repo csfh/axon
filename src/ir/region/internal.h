@@ -2,8 +2,8 @@
  * ir/region/internal.h - Shared types and helpers for region inference.
  */
 
-#ifndef XO_IR_REGION_INTERNAL_H
-#define XO_IR_REGION_INTERNAL_H
+#ifndef AXON_IR_REGION_INTERNAL_H
+#define AXON_IR_REGION_INTERNAL_H
 
 #include "ir/bitset.h"
 #include "ir/region.h"

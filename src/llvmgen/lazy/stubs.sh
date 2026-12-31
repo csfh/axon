@@ -24,7 +24,7 @@ END {
     for (i = 1; i <= 7; i++) printf "\tmovq %%%s, %d(%%rsp)\n", regs[i], 120 + i * 8
     for (i = 0; i < 8; i++) printf "\tmovaps %%xmm%d, %d(%%rsp)\n", i, i * 16
     print "\tleaq library(%rip), %rdi\n\tleaq names(%rip), %rsi\n\tleaq at(%rip), %rdx"
-    print "\tcall xo_llvm_load"
+    print "\tcall axon_llvm_load"
     for (i = 0; i < 8; i++) printf "\tmovaps %d(%%rsp), %%xmm%d\n", i * 16, i
     for (i = 1; i <= 7; i++) printf "\tmovq %d(%%rsp), %%%s\n", 120 + i * 8, regs[i]
     print "\tleave\n\tpopq %r11\n\tleaq at(%rip), %r10\n\tjmp *(%r10,%r11,8)"

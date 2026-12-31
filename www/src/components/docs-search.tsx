@@ -12,13 +12,7 @@ type SearchDoc = {
   body: string;
 };
 
-type Props = {
-  iconOnly?: boolean;
-  fullWidth?: boolean;
-  onNavigate?: () => void;
-};
-
-export function DocsSearch({ iconOnly = false, fullWidth = false, onNavigate }: Props) {
+export function DocsSearch() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -96,7 +90,7 @@ export function DocsSearch({ iconOnly = false, fullWidth = false, onNavigate }: 
 
   useEffect(() => {
     if (open) {
-      window.setTimeout(() => inputRef.current?.focus(), 0);
+      inputRef.current?.focus();
     } else {
       setQuery("");
     }
@@ -104,83 +98,72 @@ export function DocsSearch({ iconOnly = false, fullWidth = false, onNavigate }: 
 
   function go(path: string) {
     setOpen(false);
-    onNavigate?.();
     void navigate({ to: path as "/" });
   }
 
   return (
     <>
       <button
-        type="button"
+        aria-label="Search the docs"
+        className="grid size-11 place-items-center rounded-full transition-colors hover:bg-mist"
         onClick={() => setOpen(true)}
-        aria-label="Search documentation"
-        className={
-          iconOnly
-            ? "inline-flex size-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-violet-300 hover:text-violet-700"
-            : fullWidth
-              ? "flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-500 transition hover:border-violet-300"
-              : "inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-500 transition hover:border-violet-300 hover:text-slate-800"
-        }
+        type="button"
       >
-        <RiSearchLine size={16} />
-        {!iconOnly ? (
-          <>
-            <span className="flex-1 text-left">Search docs…</span>
-            <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-400">
-              ⌘K
-            </kbd>
-          </>
-        ) : null}
+        <RiSearchLine size={22} />
       </button>
 
       {open ? (
         <div
-          className="fixed inset-0 z-[80] flex items-start justify-center bg-slate-950/30 px-4 pt-20 backdrop-blur-xs"
+          className="fixed inset-0 z-[80] flex items-start justify-center bg-ink/60 px-4 pt-20"
           onClick={() => setOpen(false)}
           role="dialog"
           aria-modal="true"
-          aria-label="Search documentation"
+          aria-label="Search the docs"
         >
           <div
-            className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
+            className="w-full max-w-xl overflow-hidden rounded-3xl bg-white"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
-              <RiSearchLine className="text-slate-400" size={18} />
+            <div className="flex items-center gap-3 border-b border-line px-5 py-3">
+              <RiSearchLine className="shrink-0 text-dim" size={20} />
               <input
                 ref={inputRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search xo docs…"
-                className="w-full bg-transparent text-sm text-slate-950 outline-none placeholder:text-slate-400"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && results.length > 0) go(results[0].path);
+                }}
+                aria-label="Search the docs"
+                placeholder="Search the docs"
+                className="min-h-11 w-full bg-transparent text-lg outline-none placeholder:text-dim"
               />
               <button
                 type="button"
                 aria-label="Close search"
                 onClick={() => setOpen(false)}
-                className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-mist"
               >
-                <RiCloseLine size={18} />
+                <RiCloseLine size={22} />
               </button>
             </div>
             <ul className="max-h-96 overflow-y-auto p-2">
               {results.length === 0 ? (
-                <li className="px-3 py-6 text-center text-sm text-slate-500">No matching pages.</li>
+                <li className="px-3 py-6 text-center text-base text-dim">No page about that.</li>
               ) : (
                 results.map((item) => (
                   <li key={item.path}>
                     <button
                       type="button"
                       onClick={() => go(item.path)}
-                      className="flex w-full flex-col rounded-lg px-3 py-2.5 text-left transition hover:bg-violet-50"
+                      className="flex w-full flex-col rounded-2xl px-4 py-3 text-left hover:bg-mist"
                     >
-                      <span className="flex items-center gap-2 text-sm font-semibold text-slate-950">
+                      <span className="flex items-baseline gap-3 text-base font-semibold">
                         {item.title}
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                        <span className="text-sm font-normal text-dim">
                           {item.category}
                         </span>
                       </span>
-                      <span className="mt-0.5 line-clamp-1 text-xs text-slate-500">
+                      <span className="mt-0.5 line-clamp-1 text-sm text-dim">
                         {item.summary}
                       </span>
                     </button>

@@ -19,24 +19,24 @@
 #include "syntax/lexer.h"
 #include "syntax/parser.h"
 #include "types/check.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 #include "test.h"
 
 /* ---- Runtime arena tests ---- */
 
 static void test_runtime_region_basic_and_align(void) {
-    xo_region_t r;
-    xo_region_init(&r);
+    axon_region_t r;
+    axon_region_init(&r);
     /* Destroying a never-allocated region must be safe. */
-    xo_region_destroy(&r);
+    axon_region_destroy(&r);
 
-    xo_region_init(&r);
-    CHECK(xo_region_alloc(&r, 0, 8) == nullptr);
+    axon_region_init(&r);
+    CHECK(axon_region_alloc(&r, 0, 8) == nullptr);
 
     static const uint64_t aligns[] = {1, 8, 16, 32};
     uint8_t *ptrs[4];
     for (size_t i = 0; i < 4; i++) {
-        ptrs[i] = xo_region_alloc(&r, 17 + i, aligns[i]);
+        ptrs[i] = axon_region_alloc(&r, 17 + i, aligns[i]);
         REQUIRE(ptrs[i] != nullptr);
         CHECK(((uintptr_t)ptrs[i] % aligns[i]) == 0);
         memset(ptrs[i], (int)(0xA0 + i), 17 + i);
@@ -46,31 +46,31 @@ static void test_runtime_region_basic_and_align(void) {
             CHECK(ptrs[i][j] == (uint8_t)(0xA0 + i));
         }
     }
-    xo_region_destroy(&r);
+    axon_region_destroy(&r);
 }
 
 static void test_runtime_region_growth_and_oversized(void) {
-    xo_region_t r;
-    xo_region_init(&r);
+    axon_region_t r;
+    axon_region_init(&r);
 
     /* Keep many allocations spanning multiple geometric chunks. */
     enum { N = 40 };
     uint8_t *ptrs[N];
     for (size_t i = 0; i < N; i++) {
-        ptrs[i] = xo_region_alloc(&r, 1024, 16);
+        ptrs[i] = axon_region_alloc(&r, 1024, 16);
         REQUIRE(ptrs[i] != nullptr);
         CHECK(((uintptr_t)ptrs[i] % 16) == 0);
         memset(ptrs[i], (int)(i + 1), 1024);
     }
 
     /* Dedicated oversized chunk (> initial/default chunk size). */
-    uint8_t *big = xo_region_alloc(&r, 2 * 1024 * 1024, 32);
+    uint8_t *big = axon_region_alloc(&r, 2 * 1024 * 1024, 32);
     REQUIRE(big != nullptr);
     CHECK(((uintptr_t)big % 32) == 0);
     memset(big, 0x55, 2 * 1024 * 1024);
 
     /* Subsequent small allocation still works cleanly. */
-    uint8_t *after = xo_region_alloc(&r, 64, 8);
+    uint8_t *after = axon_region_alloc(&r, 64, 8);
     REQUIRE(after != nullptr);
     memset(after, 0x77, 64);
 
@@ -80,35 +80,35 @@ static void test_runtime_region_growth_and_oversized(void) {
     }
     CHECK(big[0] == 0x55 && big[2 * 1024 * 1024 - 1] == 0x55);
     CHECK(after[0] == 0x77 && after[63] == 0x77);
-    xo_region_destroy(&r);
+    axon_region_destroy(&r);
 
     /* Dedicated oversized chunk as the VERY first allocation in a region. */
-    xo_region_init(&r);
-    uint8_t *first_big = xo_region_alloc(&r, 16 * 1024, 32);
+    axon_region_init(&r);
+    uint8_t *first_big = axon_region_alloc(&r, 16 * 1024, 32);
     REQUIRE(first_big != nullptr);
     CHECK(((uintptr_t)first_big % 32) == 0);
-    uint8_t *small = xo_region_alloc(&r, 32, 8);
+    uint8_t *small = axon_region_alloc(&r, 32, 8);
     REQUIRE(small != nullptr);
     memset(first_big, 0x11, 16 * 1024);
     memset(small, 0x22, 32);
     CHECK(first_big[0] == 0x11 && small[0] == 0x22);
-    xo_region_destroy(&r);
+    axon_region_destroy(&r);
 }
 
 static void test_runtime_region_nested_independent(void) {
-    xo_region_t outer;
-    xo_region_t inner;
-    xo_region_init(&outer);
-    xo_region_init(&inner);
+    axon_region_t outer;
+    axon_region_t inner;
+    axon_region_init(&outer);
+    axon_region_init(&inner);
 
-    int64_t *a = xo_region_alloc(&outer, sizeof *a, alignof(int64_t));
-    int64_t *b = xo_region_alloc(&inner, sizeof *b, alignof(int64_t));
+    int64_t *a = axon_region_alloc(&outer, sizeof *a, alignof(int64_t));
+    int64_t *b = axon_region_alloc(&inner, sizeof *b, alignof(int64_t));
     REQUIRE(a != nullptr && b != nullptr);
     *a = 123456;
     *b = 987654;
-    xo_region_destroy(&inner);
+    axon_region_destroy(&inner);
     CHECK(*a == 123456);
-    xo_region_destroy(&outer);
+    axon_region_destroy(&outer);
 }
 
 /* ---- Runtime refcount heap tests ---- */
@@ -124,32 +124,32 @@ static void drop_node(void *payload) {
         (*n->drop_counter)++;
     }
     if (n->child != nullptr) {
-        xo_rc_release(n->child);
+        axon_rc_release(n->child);
     }
 }
 
 static void test_runtime_rc_lifecycle_and_nested_drop(void) {
-    xo_rc_retain(nullptr);
-    xo_rc_release(nullptr);
+    axon_rc_retain(nullptr);
+    axon_rc_release(nullptr);
 
     int drops = 0;
-    rc_node_t *child = xo_rc_alloc(sizeof *child, 32, drop_node);
+    rc_node_t *child = axon_rc_alloc(sizeof *child, 32, drop_node);
     REQUIRE(child != nullptr);
     CHECK(((uintptr_t)child % 32) == 0);
     child->drop_counter = &drops;
     child->child = nullptr;
 
-    rc_node_t *parent = xo_rc_alloc(sizeof *parent, 16, drop_node);
+    rc_node_t *parent = axon_rc_alloc(sizeof *parent, 16, drop_node);
     REQUIRE(parent != nullptr);
     CHECK(((uintptr_t)parent % 16) == 0);
     parent->drop_counter = &drops;
     parent->child = child;
 
-    xo_rc_retain(parent);
-    xo_rc_release(parent);
+    axon_rc_retain(parent);
+    axon_rc_release(parent);
     CHECK(drops == 0);
 
-    xo_rc_release(parent);
+    axon_rc_release(parent);
     CHECK(drops == 2);
 }
 
@@ -768,7 +768,7 @@ static void test_e2e_jit_and_aot_regions(void) {
         diag_array_t diags = {0};
         REQUIRE(ir_verify(&mod, &diags));
 
-        llvmgen_result_t gen = llvmgen_emit(arena, &mod, "region_e2e.xo");
+        llvmgen_result_t gen = llvmgen_emit(arena, &mod, "region_e2e.axon");
         REQUIRE(gen.ok);
         FILE *tmp = tmpfile();
         REQUIRE(tmp != nullptr);
@@ -794,14 +794,14 @@ static void test_e2e_jit_and_aot_regions(void) {
         diag_array_t diags = {0};
         REQUIRE(ir_verify(&mod, &diags));
 
-        llvmgen_result_t gen = llvmgen_emit(arena, &mod, "region_e2e.xo");
+        llvmgen_result_t gen = llvmgen_emit(arena, &mod, "region_e2e.axon");
         REQUIRE(gen.ok);
 
-        char obj_path[] = "/tmp/xo_region_e2e_XXXXXX.o";
+        char obj_path[] = "/tmp/axon_region_e2e_XXXXXX.o";
         int ofd = mkstemps(obj_path, 2);
         REQUIRE(ofd >= 0);
         close(ofd);
-        char bin_path[] = "/tmp/xo_region_e2e_XXXXXX";
+        char bin_path[] = "/tmp/axon_region_e2e_XXXXXX";
         int bfd = mkstemp(bin_path);
         REQUIRE(bfd >= 0);
         close(bfd);
@@ -812,7 +812,7 @@ static void test_e2e_jit_and_aot_regions(void) {
         pid_t pid = fork();
         REQUIRE(pid >= 0);
         if (pid == 0) {
-            char *args[] = {"cc", "-o", bin_path, obj_path, (char *)XO_RUNTIME_OBJ, nullptr};
+            char *args[] = {"cc", "-o", bin_path, obj_path, (char *)AXON_RUNTIME_OBJ, nullptr};
             execvp("cc", args);
             _exit(127);
         }
@@ -836,12 +836,12 @@ static void test_e2e_jit_and_aot_regions(void) {
 }
 
 static void drop_rc_ptr_list(void *payload) {
-    xo_list_t *list = payload;
+    axon_list_t *list = payload;
     void **elems = list->data;
     for (int64_t i = 0; i < list->len; i++) {
-        xo_rc_release(elems[i]);
+        axon_rc_release(elems[i]);
     }
-    xo_list_free_data(list->data);
+    axon_list_free_data(list->data);
 }
 
 static void drop_count_only(void *payload) {
@@ -851,14 +851,14 @@ static void drop_count_only(void *payload) {
 
 static void test_runtime_list_growth_and_drop(void) {
     /* Region list growth across multiple doublings (0 -> 4 -> 8 -> ... -> 256). */
-    xo_region_t r;
-    xo_region_init(&r);
-    xo_list_t *rl = xo_list_new_region(&r, 0, sizeof(int64_t), alignof(int64_t));
+    axon_region_t r;
+    axon_region_init(&r);
+    axon_list_t *rl = axon_list_new_region(&r, 0, sizeof(int64_t), alignof(int64_t));
     REQUIRE(rl != nullptr);
     CHECK(rl->owner == nullptr);
     CHECK(rl->region == &r);
     for (int64_t i = 0; i < 200; i++) {
-        xo_list_reserve(rl, rl->len + 1, sizeof(int64_t), alignof(int64_t));
+        axon_list_reserve(rl, rl->len + 1, sizeof(int64_t), alignof(int64_t));
         ((int64_t *)rl->data)[rl->len++] = i * 7 - 3;
     }
     CHECK(rl->len == 200);
@@ -866,107 +866,107 @@ static void test_runtime_list_growth_and_drop(void) {
     for (int64_t i = 0; i < 200; i++) {
         CHECK(((int64_t *)rl->data)[i] == i * 7 - 3);
     }
-    xo_region_destroy(&r);
+    axon_region_destroy(&r);
 
     /* RC list holding RC elements releases every element once when dropped. */
     int drops = 0;
-    xo_list_t *rcl = xo_list_new_rc(0, sizeof(void *), alignof(void *), drop_rc_ptr_list);
+    axon_list_t *rcl = axon_list_new_rc(0, sizeof(void *), alignof(void *), drop_rc_ptr_list);
     REQUIRE(rcl != nullptr);
     CHECK(rcl->owner == rcl);
     CHECK(rcl->region == nullptr);
     for (int i = 0; i < 12; i++) {
-        int **elem = xo_rc_alloc(sizeof *elem, alignof(int *), drop_count_only);
+        int **elem = axon_rc_alloc(sizeof *elem, alignof(int *), drop_count_only);
         REQUIRE(elem != nullptr);
         *elem = &drops;
-        xo_list_reserve(rcl, rcl->len + 1, sizeof(void *), alignof(void *));
+        axon_list_reserve(rcl, rcl->len + 1, sizeof(void *), alignof(void *));
         ((void **)rcl->data)[rcl->len++] = elem;
     }
-    xo_rc_retain(rcl->owner);
-    xo_rc_release(rcl->owner);
+    axon_rc_retain(rcl->owner);
+    axon_rc_release(rcl->owner);
     CHECK(drops == 0);
-    xo_rc_release(rcl->owner);
+    axon_rc_release(rcl->owner);
     CHECK(drops == 12);
 
-    /* Plain RC list frees its buffer with xo_list_drop_plain. */
-    xo_list_t *pl = xo_list_new_rc(1, sizeof(int64_t), alignof(int64_t), xo_list_drop_plain);
+    /* Plain RC list frees its buffer with axon_list_drop_plain. */
+    axon_list_t *pl = axon_list_new_rc(1, sizeof(int64_t), alignof(int64_t), axon_list_drop_plain);
     REQUIRE(pl != nullptr);
     for (int64_t i = 0; i < 50; i++) {
-        xo_list_reserve(pl, pl->len + 1, sizeof(int64_t), alignof(int64_t));
+        axon_list_reserve(pl, pl->len + 1, sizeof(int64_t), alignof(int64_t));
         ((int64_t *)pl->data)[pl->len++] = i;
     }
-    xo_rc_release(pl->owner);
+    axon_rc_release(pl->owner);
 }
 
 static void test_runtime_strbuf_region_and_rc(void) {
-    xo_region_t r;
-    xo_region_init(&r);
-    xo_strbuf_t sb;
+    axon_region_t r;
+    axon_region_init(&r);
+    axon_strbuf_t sb;
 
     /* Empty string in region and RC. */
     int64_t len = -1;
-    xo_strbuf_init(&sb);
-    char *empty_r = xo_strbuf_finish_region(&sb, &r, &len);
+    axon_strbuf_init(&sb);
+    char *empty_r = axon_strbuf_finish_region(&sb, &r, &len);
     CHECK(empty_r == nullptr && len == 0);
 
-    xo_strbuf_init(&sb);
-    char *empty_rc = xo_strbuf_finish_rc(&sb, &len);
+    axon_strbuf_init(&sb);
+    char *empty_rc = axon_strbuf_finish_rc(&sb, &len);
     CHECK(empty_rc == nullptr && len == 0);
-    xo_rc_release(empty_rc); /* no-op on NULL */
+    axon_rc_release(empty_rc); /* no-op on NULL */
 
     /* Formatted region string. */
-    xo_strbuf_init(&sb);
-    xo_strbuf_str(&sb, "n=");
-    xo_strbuf_i64(&sb, -42);
-    xo_strbuf_str(&sb, " u=");
-    xo_strbuf_ui64(&sb, 7);
-    xo_strbuf_str(&sb, " b=");
-    xo_strbuf_bool(&sb, 1);
-    xo_strbuf_str(&sb, " q=");
-    xo_strbuf_str_quoted(&sb, "a\"b\\c", 5);
-    char *sr = xo_strbuf_finish_region(&sb, &r, &len);
+    axon_strbuf_init(&sb);
+    axon_strbuf_str(&sb, "n=");
+    axon_strbuf_i64(&sb, -42);
+    axon_strbuf_str(&sb, " u=");
+    axon_strbuf_ui64(&sb, 7);
+    axon_strbuf_str(&sb, " b=");
+    axon_strbuf_bool(&sb, 1);
+    axon_strbuf_str(&sb, " q=");
+    axon_strbuf_str_quoted(&sb, "a\"b\\c", 5);
+    char *sr = axon_strbuf_finish_region(&sb, &r, &len);
     REQUIRE(sr != nullptr);
     CHECK(len == 25);
     CHECK(memcmp(sr, "n=-42 u=7 b=| q=\"a\\\"b\\\\c\"", 25) == 0);
 
     /* RC string carries its own owner pointer (ptr == owner). */
-    xo_strbuf_init(&sb);
-    xo_strbuf_bytes(&sb, "hi\0!", 4);
-    char *src = xo_strbuf_finish_rc(&sb, &len);
+    axon_strbuf_init(&sb);
+    axon_strbuf_bytes(&sb, "hi\0!", 4);
+    char *src = axon_strbuf_finish_rc(&sb, &len);
     REQUIRE(src != nullptr);
     CHECK(len == 4);
     CHECK(memcmp(src, "hi\0!", 4) == 0);
-    xo_rc_retain(src);
-    xo_rc_release(src);
-    xo_rc_release(src);
+    axon_rc_retain(src);
+    axon_rc_release(src);
+    axon_rc_release(src);
 
-    xo_region_destroy(&r);
+    axon_region_destroy(&r);
 }
 
 static void test_runtime_region_inline_buffer(void) {
-    xo_region_t r;
-    xo_rt_stats_reset(true);
-    xo_region_init(&r);
+    axon_region_t r;
+    axon_rt_stats_reset(true);
+    axon_region_init(&r);
     /* Small allocations fit inside the 256 B inline buffer with zero heap chunks. */
-    uint8_t *a = xo_region_alloc(&r, 64, 16);
-    uint8_t *b = xo_region_alloc(&r, 64, 8);
+    uint8_t *a = axon_region_alloc(&r, 64, 16);
+    uint8_t *b = axon_region_alloc(&r, 64, 8);
     REQUIRE(a != nullptr && b != nullptr);
     memset(a, 0x3A, 64);
     memset(b, 0xC5, 64);
-    xo_rt_stats_t st = xo_rt_stats_get();
+    axon_rt_stats_t st = axon_rt_stats_get();
     CHECK(st.region_inits == 1);
     CHECK(st.region_chunks == 0);
     CHECK(st.region_allocs == 2);
     CHECK(st.region_bytes == 128);
 
     /* Overflowing the inline buffer seamlessly allocates a heap chunk. */
-    uint8_t *c = xo_region_alloc(&r, 256, 16);
+    uint8_t *c = axon_region_alloc(&r, 256, 16);
     REQUIRE(c != nullptr);
     memset(c, 0x55, 256);
-    st = xo_rt_stats_get();
+    st = axon_rt_stats_get();
     CHECK(st.region_chunks == 1);
     CHECK(a[0] == 0x3A && b[63] == 0xC5 && c[255] == 0x55);
-    xo_region_destroy(&r);
-    xo_rt_stats_reset(false);
+    axon_region_destroy(&r);
+    axon_rt_stats_reset(false);
 }
 
 int main(void) {

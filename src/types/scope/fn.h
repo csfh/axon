@@ -3,8 +3,8 @@
  * result, and public resolver entry points.
  */
 
-#ifndef XO_TYPES_SCOPE_FN_H
-#define XO_TYPES_SCOPE_FN_H
+#ifndef AXON_TYPES_SCOPE_FN_H
+#define AXON_TYPES_SCOPE_FN_H
 
 #include "types/scope/shape.h"
 

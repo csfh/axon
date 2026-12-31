@@ -28,12 +28,12 @@ static void check_vector(size_t len, const char *expected_hex) {
         }
     }
 
-    uint8_t digest[XO_BLAKE3_OUT_LEN];
-    char hex[XO_BLAKE3_OUT_LEN * 2 + 1];
+    uint8_t digest[AXON_BLAKE3_OUT_LEN];
+    char hex[AXON_BLAKE3_OUT_LEN * 2 + 1];
 
     /* One-shot hash. */
-    xo_blake3_hash(buf, len, digest);
-    xo_blake3_hex(digest, hex);
+    axon_blake3_hash(buf, len, digest);
+    axon_blake3_hex(digest, hex);
     if (strcmp(hex, expected_hex) != 0) {
         fprintf(stderr, "FAIL len=%zu one-shot:\n  expected %s\n  got      %s\n",
                 len, expected_hex, hex);
@@ -41,15 +41,15 @@ static void check_vector(size_t len, const char *expected_hex) {
     }
 
     /* Streaming in 37-byte chunks to cross block and 1024-byte chunk edges. */
-    xo_blake3_t h;
-    xo_blake3_init(&h);
+    axon_blake3_t h;
+    axon_blake3_init(&h);
     for (size_t off = 0; off < len; ) {
         size_t step = len - off < 37 ? len - off : 37;
-        xo_blake3_update(&h, buf + off, step);
+        axon_blake3_update(&h, buf + off, step);
         off += step;
     }
-    xo_blake3_final(&h, digest);
-    xo_blake3_hex(digest, hex);
+    axon_blake3_final(&h, digest);
+    axon_blake3_hex(digest, hex);
     if (strcmp(hex, expected_hex) != 0) {
         fprintf(stderr, "FAIL len=%zu stream-37:\n  expected %s\n  got      %s\n",
                 len, expected_hex, hex);
@@ -58,12 +58,12 @@ static void check_vector(size_t len, const char *expected_hex) {
 
     /* Byte-by-byte streaming for lengths up to 4096. */
     if (len <= 4096) {
-        xo_blake3_init(&h);
+        axon_blake3_init(&h);
         for (size_t i = 0; i < len; i++) {
-            xo_blake3_update(&h, buf + i, 1);
+            axon_blake3_update(&h, buf + i, 1);
         }
-        xo_blake3_final(&h, digest);
-        xo_blake3_hex(digest, hex);
+        axon_blake3_final(&h, digest);
+        axon_blake3_hex(digest, hex);
         if (strcmp(hex, expected_hex) != 0) {
             fprintf(stderr, "FAIL len=%zu stream-1:\n  expected %s\n  got      %s\n",
                     len, expected_hex, hex);
@@ -76,42 +76,42 @@ static void check_vector(size_t len, const char *expected_hex) {
 }
 
 static void check_typed_helpers(void) {
-    xo_blake3_t a, b;
-    uint8_t da[XO_BLAKE3_OUT_LEN], db[XO_BLAKE3_OUT_LEN];
+    axon_blake3_t a, b;
+    uint8_t da[AXON_BLAKE3_OUT_LEN], db[AXON_BLAKE3_OUT_LEN];
 
-    xo_blake3_init(&a);
-    xo_blake3_u8(&a, 0x42);
-    xo_blake3_u32(&a, 0x12345678u);
-    xo_blake3_u64(&a, 0x0102030405060708ull);
-    xo_blake3_bytes(&a, "xo", 2);
-    xo_blake3_final(&a, da);
+    axon_blake3_init(&a);
+    axon_blake3_u8(&a, 0x42);
+    axon_blake3_u32(&a, 0x12345678u);
+    axon_blake3_u64(&a, 0x0102030405060708ull);
+    axon_blake3_bytes(&a, "axon", 4);
+    axon_blake3_final(&a, da);
 
     /* Same sequence with a different byte string must differ. */
-    xo_blake3_init(&b);
-    xo_blake3_u8(&b, 0x42);
-    xo_blake3_u32(&b, 0x12345678u);
-    xo_blake3_u64(&b, 0x0102030405060708ull);
-    xo_blake3_bytes(&b, "xy", 2);
-    xo_blake3_final(&b, db);
+    axon_blake3_init(&b);
+    axon_blake3_u8(&b, 0x42);
+    axon_blake3_u32(&b, 0x12345678u);
+    axon_blake3_u64(&b, 0x0102030405060708ull);
+    axon_blake3_bytes(&b, "xy", 2);
+    axon_blake3_final(&b, db);
 
-    if (memcmp(da, db, XO_BLAKE3_OUT_LEN) == 0) {
+    if (memcmp(da, db, AXON_BLAKE3_OUT_LEN) == 0) {
         fprintf(stderr, "FAIL typed_helpers: distinct inputs collided\n");
         failures++;
         return;
     }
 
     /* Length-prefixing must separate ("a", "bc") from ("ab", "c"). */
-    xo_blake3_init(&a);
-    xo_blake3_bytes(&a, "a", 1);
-    xo_blake3_bytes(&a, "bc", 2);
-    xo_blake3_final(&a, da);
+    axon_blake3_init(&a);
+    axon_blake3_bytes(&a, "a", 1);
+    axon_blake3_bytes(&a, "bc", 2);
+    axon_blake3_final(&a, da);
 
-    xo_blake3_init(&b);
-    xo_blake3_bytes(&b, "ab", 2);
-    xo_blake3_bytes(&b, "c", 1);
-    xo_blake3_final(&b, db);
+    axon_blake3_init(&b);
+    axon_blake3_bytes(&b, "ab", 2);
+    axon_blake3_bytes(&b, "c", 1);
+    axon_blake3_final(&b, db);
 
-    if (memcmp(da, db, XO_BLAKE3_OUT_LEN) == 0) {
+    if (memcmp(da, db, AXON_BLAKE3_OUT_LEN) == 0) {
         fprintf(stderr, "FAIL typed_helpers: bytes framing collided\n");
         failures++;
         return;

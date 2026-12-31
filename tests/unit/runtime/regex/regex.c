@@ -11,35 +11,35 @@
 #include <string.h>
 
 #include "test.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 
-static uint8_t compile(const char *pattern, const char *flags, xo_str_t *re) {
-    return xo_regex_compile(pattern, (int64_t)strlen(pattern), flags, (int64_t)strlen(flags), re);
+static uint8_t compile(const char *pattern, const char *flags, axon_str_t *re) {
+    return axon_regex_compile(pattern, (int64_t)strlen(pattern), flags, (int64_t)strlen(flags), re);
 }
 
 static void drop_names(void *payload) {
-    xo_list_t *names = payload;
-    const xo_str_t *items = names->data;
+    axon_list_t *names = payload;
+    const axon_str_t *items = names->data;
     for (int64_t i = 0; i < names->len; i++) {
-        xo_rc_release(items[i].owner);
+        axon_rc_release(items[i].owner);
     }
-    xo_list_drop_plain(names);
+    axon_list_drop_plain(names);
 }
 
 /* Writes "0-3 5-7" for the matches in `text`, with "[1-2,-]" for groups. */
 static void matches(const char *pattern, const char *flags, const char *text, char *out) {
     *out = '\0';
-    xo_str_t re = {0};
+    axon_str_t re = {0};
     if (!compile(pattern, flags, &re)) {
         (void)snprintf(out, 256, "error");
-        xo_rc_release(re.owner);
+        axon_rc_release(re.owner);
         return;
     }
-    xo_list_t *names = xo_regex_names(re.ptr, re.len, drop_names);
+    axon_list_t *names = axon_regex_names(re.ptr, re.len, drop_names);
     int64_t slots = names->len * 2;
-    xo_rc_release(names->owner);
+    axon_rc_release(names->owner);
     int64_t len = (int64_t)strlen(text);
-    xo_list_t *found = xo_regex_matches(re.ptr, re.len, text, len, 0, len, slots, -1, nullptr);
+    axon_list_t *found = axon_regex_matches(re.ptr, re.len, text, len, 0, len, slots, -1, nullptr);
     const int64_t *at = found->data;
     size_t used = 0;
     for (int64_t i = 0; i < found->len && used < 200; i += 2) {
@@ -58,9 +58,9 @@ static void matches(const char *pattern, const char *flags, const char *text, ch
                                      (long long)at[i + 1]);
         }
     }
-    CHECK(xo_regex_has(re.ptr, re.len, text, len, 0) == (found->len > 0));
-    xo_rc_release(found->owner);
-    xo_rc_release(re.owner);
+    CHECK(axon_regex_has(re.ptr, re.len, text, len, 0) == (found->len > 0));
+    axon_rc_release(found->owner);
+    axon_rc_release(re.owner);
 }
 
 typedef struct {
@@ -134,45 +134,45 @@ static void test_backtracking(void) {
 }
 
 static void test_lines(void) {
-    xo_str_t re = {0};
+    axon_str_t re = {0};
     REQUIRE(compile("foo$", "ml", &re));
     const char *text = "a foo\nfoo b\n\nfoo";
-    xo_list_t *hits = xo_regex_lines(re.ptr, re.len, text, 16, 0, 16, -1, nullptr);
+    axon_list_t *hits = axon_regex_lines(re.ptr, re.len, text, 16, 0, 16, -1, nullptr);
     const int64_t *at = hits->data;
     REQUIRE(hits->len == 4);
     CHECK(at[0] == 0 && at[1] == 5 && at[2] == 13 && at[3] == 16);
-    xo_rc_release(hits->owner);
-    hits = xo_regex_lines(re.ptr, re.len, text, 16, 0, 16, 1, nullptr);
+    axon_rc_release(hits->owner);
+    hits = axon_regex_lines(re.ptr, re.len, text, 16, 0, 16, 1, nullptr);
     CHECK(hits->len == 2);
-    xo_rc_release(hits->owner);
-    xo_rc_release(re.owner);
+    axon_rc_release(hits->owner);
+    axon_rc_release(re.owner);
 
     /* Without `l` a match may span lines, and gives all it touches as one. */
     REQUIRE(compile("foo\\nfoo", "m", &re));
-    hits = xo_regex_lines(re.ptr, re.len, text, 16, 0, 16, -1, nullptr);
+    hits = axon_regex_lines(re.ptr, re.len, text, 16, 0, 16, -1, nullptr);
     at = hits->data;
     REQUIRE(hits->len == 2);
     CHECK(at[0] == 0 && at[1] == 11);
-    xo_rc_release(hits->owner);
-    xo_rc_release(re.owner);
+    axon_rc_release(hits->owner);
+    axon_rc_release(re.owner);
 }
 
 /* The names outlive the pattern they were written in. */
 static void test_names(void) {
     char pattern[] = "(?P<first>a)(b)(?<last>c)";
-    xo_str_t re = {0};
+    axon_str_t re = {0};
     REQUIRE(compile(pattern, "", &re));
     memset(pattern, 'x', sizeof pattern - 1);
-    xo_list_t *names = xo_regex_names(re.ptr, re.len, drop_names);
+    axon_list_t *names = axon_regex_names(re.ptr, re.len, drop_names);
     static const char *const want[] = {"", "first", "", "last"};
     REQUIRE(names->len == 4);
-    const xo_str_t *items = names->data;
+    const axon_str_t *items = names->data;
     for (size_t i = 0; i < 4; i++) {
         CHECK(items[i].len == (int64_t)strlen(want[i]) &&
               (items[i].len == 0 || memcmp(items[i].ptr, want[i], strlen(want[i])) == 0));
     }
-    xo_rc_release(names->owner);
-    xo_rc_release(re.owner);
+    axon_rc_release(names->owner);
+    axon_rc_release(re.owner);
 }
 
 static void test_errors(void) {
@@ -187,7 +187,7 @@ static void test_errors(void) {
         {"(a)\\2", "offset 5: reference to non-existent subpattern"},
     };
     for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
-        xo_str_t err = {0};
+        axon_str_t err = {0};
         CHECK(!compile(cases[i][0], "", &err));
         char text[512];
         REQUIRE(err.len < (int64_t)sizeof text);
@@ -197,7 +197,7 @@ static void test_errors(void) {
             (void)fprintf(stderr, "/%s/: %s\n", cases[i][0], text);
         }
         CHECK(strstr(text, cases[i][1]) != nullptr);
-        xo_rc_release(err.owner);
+        axon_rc_release(err.owner);
     }
 }
 
@@ -205,24 +205,24 @@ static void test_errors(void) {
 static void test_long_text(void) {
     enum { SIZE = 400 };
     char text[SIZE];
-    xo_str_t literal = {0};
-    xo_str_t fold = {0};
+    axon_str_t literal = {0};
+    axon_str_t fold = {0};
     REQUIRE(compile("needle", "", &literal));
     REQUIRE(compile("NEED[a-l]+e", "i", &fold));
     for (int64_t at = 0; at + 6 <= SIZE; at++) {
         memset(text, 'n', SIZE);
         memcpy(text + at, "needle", 6);
-        const xo_str_t regexes[] = {literal, fold};
+        const axon_str_t regexes[] = {literal, fold};
         for (size_t i = 0; i < 2; i++) {
-            xo_list_t *found = xo_regex_matches(regexes[i].ptr, regexes[i].len, text, SIZE, 0,
-                                                SIZE, 2, -1, nullptr);
+            axon_list_t *found = axon_regex_matches(regexes[i].ptr, regexes[i].len, text, SIZE, 0,
+                                                    SIZE, 2, -1, nullptr);
             const int64_t *slots = found->data;
             CHECK(found->len == 2 && slots[0] == at && slots[1] == at + 6);
-            xo_rc_release(found->owner);
+            axon_rc_release(found->owner);
         }
     }
-    xo_rc_release(literal.owner);
-    xo_rc_release(fold.owner);
+    axon_rc_release(literal.owner);
+    axon_rc_release(fold.owner);
 }
 
 int main(void) {

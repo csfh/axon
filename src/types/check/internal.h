@@ -2,8 +2,8 @@
  * types/check/internal.h - Private state and helpers shared by checker modules.
  */
 
-#ifndef XO_TYPES_CHECK_INTERNAL_H
-#define XO_TYPES_CHECK_INTERNAL_H
+#ifndef AXON_TYPES_CHECK_INTERNAL_H
+#define AXON_TYPES_CHECK_INTERNAL_H
 
 #include <inttypes.h>
 #include <stdio.h>

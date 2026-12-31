@@ -1,1 +1,1 @@
-tests/golden/parse/unclosed_block.xo:3:1: error: expected '}'
+tests/golden/parse/unclosed_block.axon:3:1: error: expected '}'

@@ -33,14 +33,14 @@ static void run_case(void) {
     REQUIRE(ir.ok);
     CHECK(ir_infer_regions(&ir));
     CHECK(ir_verify(&ir, &diags));
-    xo_hotswap_stats_t st = {0};
+    axon_hotswap_stats_t st = {0};
     char err[256] = {0};
-    xo_hotswap_t *hs = xo_hotswap_create("mem.xo", STR("$ f = () {\n  ^ 1\n}\n^ f()\n"), false, &st, err, sizeof err);
+    axon_hotswap_t *hs = axon_hotswap_create("mem.axon", STR("$ f = () {\n  ^ 1\n}\n^ f()\n"), false, &st, err, sizeof err);
     REQUIRE(hs != nullptr);
-    CHECK(xo_hotswap_reload(hs, STR("$ f = () {\n  ^ 2\n}\n^ f()\n"), &st));
+    CHECK(axon_hotswap_reload(hs, STR("$ f = () {\n  ^ 2\n}\n^ f()\n"), &st));
     CHECK(st.gen == 1 && st.swapped == 1);
-    xo_hotswap_destroy(hs);
-    xo_fn_table_reset();
+    axon_hotswap_destroy(hs);
+    axon_fn_table_reset();
 
     arena_destroy(arena);
 }
@@ -90,14 +90,15 @@ static void test_effects_reload(void) {
         "  }\n"
         "}\n"
         "^ run(2) + run(0)\n";
-    xo_hotswap_stats_t st = {0};
+    axon_hotswap_stats_t st = {0};
     char err[256] = {0};
-    xo_hotswap_t *hs = xo_hotswap_create("eff.xo", str_from_cstr(v1), false, &st, err, sizeof err);
+    axon_hotswap_t *hs = axon_hotswap_create("eff.axon", str_from_cstr(v1), false, &st, err,
+                                             sizeof err);
     REQUIRE(hs != nullptr);
-    CHECK(xo_hotswap_reload(hs, str_from_cstr(v2), &st));
+    CHECK(axon_hotswap_reload(hs, str_from_cstr(v2), &st));
     CHECK(st.gen == 1 && st.swapped == 1);
-    xo_hotswap_destroy(hs);
-    xo_fn_table_reset();
+    axon_hotswap_destroy(hs);
+    axon_fn_table_reset();
 }
 
 int main(void) {

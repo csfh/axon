@@ -3,8 +3,8 @@
  * interpolation instance tables.
  */
 
-#ifndef XO_TYPES_CHECK_INSTANCE_H
-#define XO_TYPES_CHECK_INSTANCE_H
+#ifndef AXON_TYPES_CHECK_INSTANCE_H
+#define AXON_TYPES_CHECK_INSTANCE_H
 
 #include "base/arena.h"
 #include "base/array.h"

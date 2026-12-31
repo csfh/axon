@@ -26,19 +26,19 @@ static constexpr size_t MAX_TRIES = 16;
 /* --- Waiting --- */
 
 int64_t net_deadline(int64_t timeout) {
-    int64_t now = xo_time_ns();
+    int64_t now = axon_time_ns();
     return timeout <= 0 || timeout > NET_NEVER - now ? NET_NEVER : now + timeout;
 }
 
 int net_wait(struct pollfd *fds, size_t n, int64_t deadline) {
-    fds[n] = (struct pollfd){.fd = xo_rt_stop_fd(), .events = POLLIN};
+    fds[n] = (struct pollfd){.fd = axon_rt_stop_fd(), .events = POLLIN};
     for (;;) {
-        if (xo_rt_stop_requested()) {
+        if (axon_rt_stop_requested()) {
             return ECANCELED;
         }
         struct timespec left = {0};
         if (deadline != NET_NEVER) {
-            int64_t ns = deadline - xo_time_ns();
+            int64_t ns = deadline - axon_time_ns();
             if (ns > 0) {
                 left = (struct timespec){.tv_sec = ns / NET_SECOND, .tv_nsec = ns % NET_SECOND};
             }
@@ -63,28 +63,28 @@ int net_wait_one(int fd, short events, int64_t deadline) {
 
 /* --- Errors --- */
 
-uint8_t net_fail(const char *about, size_t len, const char *why, xo_str_t *out) {
+uint8_t net_fail(const char *about, size_t len, const char *why, axon_str_t *out) {
     size_t n = strlen(why);
-    char *text = xo_rc_alloc(len + 2 + n, 1, nullptr);
+    char *text = axon_rc_alloc(len + 2 + n, 1, nullptr);
     if (len > 0) {
         memcpy(text, about, len);
     }
     memcpy(text + len, ": ", 2);
     memcpy(text + len + 2, why, n);
-    *out = (xo_str_t){.ptr = text, .len = (int64_t)(len + 2 + n), .owner = text};
+    *out = (axon_str_t){.ptr = text, .len = (int64_t)(len + 2 + n), .owner = text};
     return 0;
 }
 
-uint8_t net_fail_errno(const char *about, size_t len, int err, int64_t timeout, xo_str_t *out) {
-    xo_rt_check_stop();
+uint8_t net_fail_errno(const char *about, size_t len, int err, int64_t timeout, axon_str_t *out) {
+    axon_rt_check_stop();
     if (err == ETIMEDOUT && timeout > 0) {
-        xo_strbuf_t sb;
-        xo_strbuf_init(&sb);
-        xo_strbuf_bytes(&sb, "timed out after ", 16);
-        xo_strbuf_duration(&sb, timeout);
-        xo_strbuf_bytes(&sb, "\0", 1);
+        axon_strbuf_t sb;
+        axon_strbuf_init(&sb);
+        axon_strbuf_bytes(&sb, "timed out after ", 16);
+        axon_strbuf_duration(&sb, timeout);
+        axon_strbuf_bytes(&sb, "\0", 1);
         uint8_t failed = net_fail(about, len, sb.data, out);
-        xo_strbuf_destroy(&sb);
+        axon_strbuf_destroy(&sb);
         return failed;
     }
     char buf[128];
@@ -98,7 +98,7 @@ uint8_t net_fail_errno(const char *about, size_t len, int err, int64_t timeout, 
 const char NET_LATE[] = "start the program again: it was not using std/net when it began";
 
 const char *net_split_address(const char *ptr, size_t len, net_address_t *out) {
-    out->text = xo_c_string(ptr, (int64_t)len);
+    out->text = axon_c_string(ptr, (int64_t)len);
     if (out->text == nullptr || strchr(out->text, '/') != nullptr) {
         return "this is no address: write it as example.com:80";
     }
@@ -130,7 +130,7 @@ const char *net_split_address(const char *ptr, size_t len, net_address_t *out) {
 }
 
 
-void net_write_address(xo_strbuf_t *sb, const struct sockaddr_storage *at) {
+void net_write_address(axon_strbuf_t *sb, const struct sockaddr_storage *at) {
     struct sockaddr_storage addr = *at;
     socklen_t len = sizeof(struct sockaddr_in6);
     if (addr.ss_family == AF_INET6) {
@@ -150,17 +150,17 @@ void net_write_address(xo_strbuf_t *sb, const struct sockaddr_storage *at) {
     char port[NI_MAXSERV];
     if (getnameinfo((const struct sockaddr *)&addr, len, host, sizeof host, port, sizeof port,
                     NI_NUMERICHOST | NI_NUMERICSERV) != 0) {
-        xo_strbuf_str(sb, "unknown");
+        axon_strbuf_str(sb, "unknown");
         return;
     }
     bool six = addr.ss_family == AF_INET6;
-    xo_strbuf_str(sb, six ? "[" : "");
-    xo_strbuf_str(sb, host);
-    xo_strbuf_str(sb, six ? "]:" : ":");
-    xo_strbuf_str(sb, port);
+    axon_strbuf_str(sb, six ? "[" : "");
+    axon_strbuf_str(sb, host);
+    axon_strbuf_str(sb, six ? "]:" : ":");
+    axon_strbuf_str(sb, port);
 }
 
-void net_put_address(xo_strbuf_t *sb, int fd) {
+void net_put_address(axon_strbuf_t *sb, int fd) {
     struct sockaddr_storage at = {0};
     socklen_t len = sizeof at;
     (void)getsockname(fd, (struct sockaddr *)&at, &len);
@@ -269,7 +269,7 @@ int net_connect_any(const struct addrinfo *list, int64_t deadline, int *out_fd) 
     int64_t start_next = 0;
     *out_fd = -1;
     while (*out_fd < 0) {
-        if (list != nullptr && n < MAX_TRIES && (open == 0 || xo_time_ns() >= start_next)) {
+        if (list != nullptr && n < MAX_TRIES && (open == 0 || axon_time_ns() >= start_next)) {
             int fd = socket(list->ai_family, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
             err = fd < 0 || connect(fd, list->ai_addr, list->ai_addrlen) != 0 ? errno : 0;
             if (err == 0) {
@@ -277,7 +277,7 @@ int net_connect_any(const struct addrinfo *list, int64_t deadline, int *out_fd) 
             } else if (fd >= 0 && err == EINPROGRESS) {
                 fds[n++] = (struct pollfd){.fd = fd, .events = POLLOUT};
                 open++;
-                start_next = xo_time_ns() + NEXT_TRY;
+                start_next = axon_time_ns() + NEXT_TRY;
             } else {
                 if (fd >= 0) {
                     (void)close(fd);
@@ -354,12 +354,12 @@ static int listen_at(const struct addrinfo *at, int *out_fd) {
     return 0;
 }
 
-int net_listen_at(const char *address, size_t len, xo_str_t *out) {
+int net_listen_at(const char *address, size_t len, axon_str_t *out) {
     net_address_t parts = {0};
     struct addrinfo *list = nullptr;
     int fd = -1;
     int err = 0;
-    const char *why = xo_task_share_files() ? net_split_address(address, len, &parts) : NET_LATE;
+    const char *why = axon_task_share_files() ? net_split_address(address, len, &parts) : NET_LATE;
     if (why == nullptr) {
         err = net_look_up(parts.host, parts.port, NET_NEVER, &list, &why);
     }

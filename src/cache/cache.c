@@ -18,12 +18,12 @@
 
 static constexpr size_t MAX_OBJ_BYTES = 64u << 20; /* 64 MiB sanity cap */
 
-const char *xo_cache_dir(arena_t *arena) {
-    const char *no_cache = getenv("XO_NO_CACHE");
+const char *axon_cache_dir(arena_t *arena) {
+    const char *no_cache = getenv("AXON_NO_CACHE");
     if (no_cache != nullptr && strcmp(no_cache, "1") == 0) {
         return nullptr;
     }
-    const char *env = getenv("XO_CACHE_DIR");
+    const char *env = getenv("AXON_CACHE_DIR");
     if (env != nullptr && env[0] != '\0') {
         return arena_strndup(arena, env, strlen(env));
     }
@@ -32,7 +32,7 @@ const char *xo_cache_dir(arena_t *arena) {
         size_t n = strlen(xdg) + 4;
         char *buf = arena_alloc(arena, n);
         if (buf == nullptr) return nullptr;
-        snprintf(buf, n, "%s/xo", xdg);
+        snprintf(buf, n, "%s/axon", xdg);
         return buf;
     }
     const char *home = getenv("HOME");
@@ -40,7 +40,7 @@ const char *xo_cache_dir(arena_t *arena) {
         size_t n = strlen(home) + 11;
         char *buf = arena_alloc(arena, n);
         if (buf == nullptr) return nullptr;
-        snprintf(buf, n, "%s/.cache/xo", home);
+        snprintf(buf, n, "%s/.cache/axon", home);
         return buf;
     }
     return nullptr;
@@ -69,7 +69,7 @@ static const char *ns_dir_root(arena_t *arena, const char *root, const char *ns)
     size_t n = strlen(root) + strlen(ns) + 32;
     char *buf = arena_alloc(arena, n);
     if (buf == nullptr) return nullptr;
-    snprintf(buf, n, "%s/v%" PRIu32 "/%s", root, XO_IR_CACHE_SCHEMA, ns);
+    snprintf(buf, n, "%s/v%" PRIu32 "/%s", root, AXON_IR_CACHE_SCHEMA, ns);
     return buf;
 }
 
@@ -77,7 +77,7 @@ static const char *schema_dir_root(arena_t *arena, const char *root) {
     size_t n = strlen(root) + 24;
     char *buf = arena_alloc(arena, n);
     if (buf == nullptr) return nullptr;
-    snprintf(buf, n, "%s/v%" PRIu32, root, XO_IR_CACHE_SCHEMA);
+    snprintf(buf, n, "%s/v%" PRIu32, root, AXON_IR_CACHE_SCHEMA);
     return buf;
 }
 
@@ -87,12 +87,12 @@ static const char *ns_ext(const char *ns) {
 }
 
 static const char *ns_entry_paths(arena_t *arena, const char *root, const char *ns,
-                                  const uint8_t key[XO_BLAKE3_OUT_LEN],
+                                  const uint8_t key[AXON_BLAKE3_OUT_LEN],
                                   const char **subdir_out) {
     const char *base = ns_dir_root(arena, root, ns);
     if (base == nullptr) return nullptr;
     char hex[65];
-    xo_blake3_hex(key, hex);
+    axon_blake3_hex(key, hex);
 
     size_t sub_n = strlen(base) + 4; /* "/xx\0" */
     char *sub = arena_alloc(arena, sub_n);
@@ -108,10 +108,10 @@ static const char *ns_entry_paths(arena_t *arena, const char *root, const char *
 }
 
 static bool cache_get_ns(arena_t *arena, const char *ns,
-                         const uint8_t key[XO_BLAKE3_OUT_LEN],
+                         const uint8_t key[AXON_BLAKE3_OUT_LEN],
                          const char **path_out, const uint8_t **bytes_out,
                          size_t *size_out) {
-    const char *root = xo_cache_dir(arena);
+    const char *root = axon_cache_dir(arena);
     if (root == nullptr) {
         return false;
     }
@@ -147,12 +147,12 @@ static bool cache_get_ns(arena_t *arena, const char *ns,
 }
 
 static bool cache_put_ns(arena_t *arena, const char *ns,
-                         const uint8_t key[XO_BLAKE3_OUT_LEN],
+                         const uint8_t key[AXON_BLAKE3_OUT_LEN],
                          const uint8_t *obj_bytes, size_t obj_size) {
     if (obj_bytes == nullptr || obj_size == 0 || obj_size > MAX_OBJ_BYTES) {
         return false;
     }
-    const char *root = xo_cache_dir(arena);
+    const char *root = axon_cache_dir(arena);
     if (root == nullptr) {
         return false;
     }
@@ -182,33 +182,33 @@ static bool cache_put_ns(arena_t *arena, const char *ns,
     return true;
 }
 
-bool xo_cache_get_fn(arena_t *arena, const uint8_t key[XO_BLAKE3_OUT_LEN],
-                     const char **path_out, const uint8_t **bytes_out,
-                     size_t *size_out) {
+bool axon_cache_get_fn(arena_t *arena, const uint8_t key[AXON_BLAKE3_OUT_LEN],
+                       const char **path_out, const uint8_t **bytes_out,
+                       size_t *size_out) {
     return cache_get_ns(arena, "fn", key, path_out, bytes_out, size_out);
 }
 
-bool xo_cache_put_fn(arena_t *arena, const uint8_t key[XO_BLAKE3_OUT_LEN],
-                     const uint8_t *obj_bytes, size_t obj_size) {
+bool axon_cache_put_fn(arena_t *arena, const uint8_t key[AXON_BLAKE3_OUT_LEN],
+                       const uint8_t *obj_bytes, size_t obj_size) {
     return cache_put_ns(arena, "fn", key, obj_bytes, obj_size);
 }
 
-bool xo_cache_get_hs(arena_t *arena, const uint8_t key[XO_BLAKE3_OUT_LEN],
-                     const char **path_out, const uint8_t **bytes_out,
-                     size_t *size_out) {
+bool axon_cache_get_hs(arena_t *arena, const uint8_t key[AXON_BLAKE3_OUT_LEN],
+                       const char **path_out, const uint8_t **bytes_out,
+                       size_t *size_out) {
     return cache_get_ns(arena, "hs", key, path_out, bytes_out, size_out);
 }
 
-bool xo_cache_put_hs(arena_t *arena, const uint8_t key[XO_BLAKE3_OUT_LEN],
-                     const uint8_t *obj_bytes, size_t obj_size) {
+bool axon_cache_put_hs(arena_t *arena, const uint8_t key[AXON_BLAKE3_OUT_LEN],
+                       const uint8_t *obj_bytes, size_t obj_size) {
     return cache_put_ns(arena, "hs", key, obj_bytes, obj_size);
 }
 
-bool xo_cache_has_proof(arena_t *arena, const uint8_t key[XO_BLAKE3_OUT_LEN]) {
+bool axon_cache_has_proof(arena_t *arena, const uint8_t key[AXON_BLAKE3_OUT_LEN]) {
     return cache_get_ns(arena, "verify", key, nullptr, nullptr, nullptr);
 }
 
-bool xo_cache_put_proof(arena_t *arena, const uint8_t key[XO_BLAKE3_OUT_LEN]) {
+bool axon_cache_put_proof(arena_t *arena, const uint8_t key[AXON_BLAKE3_OUT_LEN]) {
     static const uint8_t ok[] = "ok\n";
     return cache_put_ns(arena, "verify", key, ok, sizeof ok - 1);
 }
@@ -305,9 +305,9 @@ static bool is_legacy_schema_dir(const char *name, uint32_t cur_schema) {
     return end != nullptr && *end == '\0' && v != (unsigned long)cur_schema;
 }
 
-xo_cache_stats_t xo_cache_stats(arena_t *arena) {
-    xo_cache_stats_t st = {0};
-    st.dir = xo_cache_dir(arena);
+axon_cache_stats_t axon_cache_stats(arena_t *arena) {
+    axon_cache_stats_t st = {0};
+    st.dir = axon_cache_dir(arena);
     if (st.dir == nullptr) {
         return st;
     }
@@ -328,7 +328,7 @@ xo_cache_stats_t xo_cache_stats(arena_t *arena) {
     if (root != nullptr) {
         struct dirent *de;
         while ((de = readdir(root)) != nullptr) {
-            if (!is_legacy_schema_dir(de->d_name, XO_IR_CACHE_SCHEMA)) {
+            if (!is_legacy_schema_dir(de->d_name, AXON_IR_CACHE_SCHEMA)) {
                 continue;
             }
             size_t dn = strlen(st.dir) + strlen(de->d_name) + 2;
@@ -354,8 +354,8 @@ xo_cache_stats_t xo_cache_stats(arena_t *arena) {
     return st;
 }
 
-uint64_t xo_cache_clear(arena_t *arena) {
-    const char *dir = xo_cache_dir(arena);
+uint64_t axon_cache_clear(arena_t *arena) {
+    const char *dir = axon_cache_dir(arena);
     if (dir == nullptr) {
         return 0;
     }
@@ -380,7 +380,7 @@ uint64_t xo_cache_clear(arena_t *arena) {
     if (root != nullptr) {
         struct dirent *de;
         while ((de = readdir(root)) != nullptr) {
-            if (!is_legacy_schema_dir(de->d_name, XO_IR_CACHE_SCHEMA)) {
+            if (!is_legacy_schema_dir(de->d_name, AXON_IR_CACHE_SCHEMA)) {
                 continue;
             }
             size_t dn = strlen(dir) + strlen(de->d_name) + 2;

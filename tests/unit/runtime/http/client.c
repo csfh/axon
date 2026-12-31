@@ -18,8 +18,8 @@
 #include <unistd.h>
 
 #include "test.h"
-#include "xo_internal.h"
-#include "xo_rt.h"
+#include "axon_internal.h"
+#include "axon_rt.h"
 
 static const int64_t MS = 1000000;
 
@@ -173,31 +173,31 @@ typedef struct {
     int64_t timeout;
 } ask_t;
 
-static xo_str_t ask(const server_t *s, ask_t a, bool *ok) {
+static axon_str_t ask(const server_t *s, ask_t a, bool *ok) {
     char url[128];
     (void)snprintf(url, sizeof url, "http://127.0.0.1:%d%s", s->port, a.path);
     const char *headers = a.headers != nullptr ? a.headers : "";
     const char *body = a.body != nullptr ? a.body : "";
-    xo_str_t out = {0};
-    *ok = xo_http_send(a.method, (int64_t)strlen(a.method), url, (int64_t)strlen(url), headers,
-                       (int64_t)strlen(headers), body, (int64_t)strlen(body),
-                       a.timeout != 0 ? a.timeout : 10000 * MS, &out) == 1;
+    axon_str_t out = {0};
+    *ok = axon_http_send(a.method, (int64_t)strlen(a.method), url, (int64_t)strlen(url), headers,
+                         (int64_t)strlen(headers), body, (int64_t)strlen(body),
+                         a.timeout != 0 ? a.timeout : 10000 * MS, &out) == 1;
     return out;
 }
 
 static bool gives(const server_t *s, ask_t a, const char *want) {
     bool ok = false;
-    xo_str_t out = ask(s, a, &ok);
+    axon_str_t out = ask(s, a, &ok);
     char got[512];
     if (ok) {
-        (void)snprintf(got, sizeof got, "%d %.*s", (int)xo_http_status(out.ptr, out.len),
-                       (int)xo_http_body_end(out.ptr, out.len), out.ptr);
+        (void)snprintf(got, sizeof got, "%d %.*s", (int)axon_http_status(out.ptr, out.len),
+                       (int)axon_http_body_end(out.ptr, out.len), out.ptr);
     } else {
         const char *space = memmem(out.ptr, (size_t)out.len, ": ", 2);
         size_t from = space != nullptr ? (size_t)(space - out.ptr) + 2 : 0;
         (void)snprintf(got, sizeof got, "%.*s", (int)((size_t)out.len - from), out.ptr + from);
     }
-    xo_rc_release(out.owner);
+    axon_rc_release(out.owner);
     if (strcmp(got, want) != 0) {
         fprintf(stderr, "got '%s', want '%s'\n", got, want);
     }
@@ -220,7 +220,7 @@ static void test_request(void) {
         {SAY, "HTTP/1.1 201 Created\r\nContent-Length: 0\r\n\r\n"},
         {END, ""},
         {ASKED, "\r\nX-A: 1\r\nUser-Agent: me\r\nHost: you\r\nContent-Length: 3\r\n\r\n"},
-        {NOT, "User-Agent: xo"},
+        {NOT, "User-Agent: axon"},
         {NOT, "Host: 127"},
         {SAY, "HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 4\r\n\r\ngone"},
         {END, ""},
@@ -239,9 +239,9 @@ static void test_request(void) {
                 "404 gone"));
     stop(&s);
 
-    xo_str_t out = {0};
-    CHECK(xo_http_send("A B", 3, "http://x/", 9, "", 0, "", 0, 0, &out) == 0);
-    xo_rc_release(out.owner);
+    axon_str_t out = {0};
+    CHECK(axon_http_send("A B", 3, "http://x/", 9, "", 0, "", 0, 0, &out) == 0);
+    axon_rc_release(out.owner);
 }
 
 static void test_bodies(void) {
@@ -369,13 +369,13 @@ static void test_timeouts(void) {
         {END, ""},
     };
     start(&s, steps);
-    int64_t begin = xo_time_ns();
+    int64_t begin = axon_time_ns();
     CHECK(gives(&s, (ask_t){.method = "GET", .path = "/", .timeout = 50 * MS},
                 "timed out after 50ms"));
     /* It is for all of it, not for each wait. */
     CHECK(gives(&s, (ask_t){.method = "GET", .path = "/", .timeout = 50 * MS},
                 "timed out after 50ms"));
-    int64_t took = xo_time_ns() - begin;
+    int64_t took = axon_time_ns() - begin;
     CHECK(took >= 100 * MS && took < 3000 * MS);
     stop(&s);
 }
@@ -424,11 +424,11 @@ static void test_redirects(void) {
                 "200 there"));
     CHECK(gives(&s, (ask_t){.method = "POST", .path = "/", .body = ""}, "303 "));
     bool ok = true;
-    xo_str_t out = ask(&s, (ask_t){.method = "GET", .path = "/"}, &ok);
+    axon_str_t out = ask(&s, (ask_t){.method = "GET", .path = "/"}, &ok);
     static const char WANT[] = "mailto:x: a redirect led here: a URL starts with http:// or "
                                "https://";
     CHECK(!ok && out.len == (int64_t)strlen(WANT) && memcmp(out.ptr, WANT, strlen(WANT)) == 0);
-    xo_rc_release(out.owner);
+    axon_rc_release(out.owner);
     CHECK(get(&s, "302 hm"));
     stop(&s);
     stop(&other);
@@ -508,10 +508,10 @@ static void test_long_bodies(void) {
     };
     start(&s, echoes);
     bool ok = false;
-    xo_str_t out = ask(&s, (ask_t){.method = "POST", .path = "/", .body = body}, &ok);
-    CHECK(ok && xo_http_body_end(out.ptr, out.len) == (int64_t)len &&
+    axon_str_t out = ask(&s, (ask_t){.method = "POST", .path = "/", .body = body}, &ok);
+    CHECK(ok && axon_http_body_end(out.ptr, out.len) == (int64_t)len &&
           memcmp(out.ptr, body, len) == 0);
-    xo_rc_release(out.owner);
+    axon_rc_release(out.owner);
     stop(&s);
     free(body);
 }
@@ -581,7 +581,7 @@ static void test_threads(void) {
     pthread_t server;
     CHECK(pthread_create(&server, nullptr, count, &c) == 0);
     pthread_t threads[8];
-    xo_rt_share(true);
+    axon_rt_share(true);
     for (size_t i = 0; i < 8; i++) {
         CHECK(pthread_create(&threads[i], nullptr, ask_many,
                              (void *)(intptr_t)ntohs(at.sin_port)) == 0);
@@ -590,7 +590,7 @@ static void test_threads(void) {
         void *wrong = nullptr;
         CHECK(pthread_join(threads[i], &wrong) == 0 && wrong == nullptr);
     }
-    xo_rt_share(false);
+    axon_rt_share(false);
     /* One for every ten requests, which is when it hangs up. */
     CHECK(atomic_load(&c.connections) >= 80 && atomic_load(&c.connections) < 160);
     (void)shutdown(c.fd, SHUT_RDWR);
@@ -600,12 +600,12 @@ static void test_threads(void) {
 
 /* --- Parts --- */
 
-static bool is(uint8_t ok, xo_str_t *out, const char *want) {
+static bool is(uint8_t ok, axon_str_t *out, const char *want) {
     char got[256];
     (void)snprintf(got, sizeof got, "%s%.*s", ok == 1 ? "" : "!", (int)out->len,
                    out->len > 0 ? out->ptr : "");
-    xo_rc_release(out->owner);
-    *out = (xo_str_t){0};
+    axon_rc_release(out->owner);
+    *out = (axon_str_t){0};
     if (strcmp(got, want) != 0) {
         fprintf(stderr, "got '%s', want '%s'\n", got, want);
     }
@@ -613,23 +613,23 @@ static bool is(uint8_t ok, xo_str_t *out, const char *want) {
 }
 
 static bool header_gives(const char *name, const char *value, const char *want) {
-    xo_str_t out = {0};
-    uint8_t ok = xo_http_add_header("A: b\n", 5, name, (int64_t)strlen(name), value,
-                                    (int64_t)strlen(value), &out);
+    axon_str_t out = {0};
+    uint8_t ok = axon_http_add_header("A: b\n", 5, name, (int64_t)strlen(name), value,
+                                      (int64_t)strlen(value), &out);
     return is(ok, &out, want);
 }
 
 static bool query_gives(const char *url, const char *want) {
-    xo_str_t out = {0};
-    uint8_t ok = xo_http_add_query(url, (int64_t)strlen(url), "a b", 3, "c&d", 3, &out);
+    axon_str_t out = {0};
+    uint8_t ok = axon_http_add_query(url, (int64_t)strlen(url), "a b", 3, "c&d", 3, &out);
     return is(ok, &out, want);
 }
 
 static bool finds(const char *name, const char *want) {
     static const char HEADERS[] = "A: 1\nEmpty: \nB: 2\na: 3\n";
-    xo_str_t out = {0};
-    uint8_t ok = xo_http_header(HEADERS, (int64_t)strlen(HEADERS), name, (int64_t)strlen(name),
-                                &out);
+    axon_str_t out = {0};
+    uint8_t ok = axon_http_header(HEADERS, (int64_t)strlen(HEADERS), name, (int64_t)strlen(name),
+                                  &out);
     return is(ok, &out, want);
 }
 
@@ -653,7 +653,7 @@ static void test_parts(void) {
 }
 
 int main(void) {
-    (void)xo_task_share_files();
+    (void)axon_task_share_files();
     RUN(test_request);
     RUN(test_bodies);
     RUN(test_wrong_replies);

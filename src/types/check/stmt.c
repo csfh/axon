@@ -2166,7 +2166,7 @@ void ck_check_stmts(checker_t *k, node_id_t block) {
         const module_graph_t *mods = k->c->names.mods;
         for (uint32_t ti = 0; ti < mods->ntopo && !k->c->oom; ti++) {
             module_id_t mi = mods->topo_order[ti];
-            const xo_module_t *mod = &mods->modules.items[mi];
+            const axon_module_t *mod = &mods->modules.items[mi];
             if (mod->is_entry || !module_has_source(mod)) {
                 continue;
             }

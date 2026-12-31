@@ -8,8 +8,8 @@
  * caller is running, so there a call may do anything.
  */
 
-#ifndef XO_IR_EFFECTS_H
-#define XO_IR_EFFECTS_H
+#ifndef AXON_IR_EFFECTS_H
+#define AXON_IR_EFFECTS_H
 
 #include "ir/ir.h"
 

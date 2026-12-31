@@ -1,8 +1,8 @@
 /*
  * llvmgen/emit/sync.c - Code for IR_SYNC (types/syncop.h).
  *
- * A sync value is an RC payload of the runtime (runtime/xo_sync.c) with what it has inside at
- * XO_SYNC_VALUE_AT. Each value that goes in or comes out has lists and maps of its own.
+ * A sync value is an RC payload of the runtime (runtime/axon_sync.c) with what it has inside at
+ * AXON_SYNC_VALUE_AT. Each value that goes in or comes out has lists and maps of its own.
  */
 
 #include "llvmgen/internal.h"
@@ -19,18 +19,19 @@ static void count(gen_t *g, LLVMBuilderRef b, type_id_t type, LLVMValueRef val, 
 
 /* Where the value inside of `sync` is. */
 static LLVMValueRef inside_of(gen_t *g, LLVMBuilderRef b, LLVMValueRef sync) {
-    LLVMValueRef at = LLVMConstInt(LLVMInt64TypeInContext(g->ctx), XO_SYNC_VALUE_AT, 0);
+    LLVMValueRef at = LLVMConstInt(LLVMInt64TypeInContext(g->ctx), AXON_SYNC_VALUE_AT, 0);
     return LLVMBuildGEP2(b, LLVMInt8TypeInContext(g->ctx), sync, &at, 1, "inside");
 }
 
-/* Returns `internal void @xo.sync.drop.<type>(ptr %sync)`, or `ptr null` if nothing is counted. */
+/* Returns `internal void @axon.sync.drop.<type>(ptr %sync)`, or `ptr null` if nothing is counted.
+ */
 static LLVMValueRef drop_fn(gen_t *g, type_id_t type) {
     LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
     if (!lg_type_is_rc_cap_raw(g->ir->types, g->ir->shapes, g->ir->shape_field_types, type, 0)) {
         return LLVMConstNull(ptr_ty);
     }
     char name[48];
-    snprintf(name, sizeof name, "xo.sync.drop.%" PRIu32, type);
+    snprintf(name, sizeof name, "axon.sync.drop.%" PRIu32, type);
     LLVMValueRef fn = LLVMGetNamedFunction(g->mod, name);
     if (fn != nullptr) {
         return fn;
@@ -61,7 +62,7 @@ static LLVMValueRef emit_new(gen_t *g, type_id_t type, LLVMValueRef val) {
                             LLVMConstInt(i64_ty, LLVMABIAlignmentOfType(dl, llvm), 0),
                             drop_fn(g, type)};
     LLVMTypeRef new_ty = nullptr;
-    LLVMValueRef new_fn = lg_get_rt_fn(g->mod, g->ctx, "xo_sync_new", ptr_ty, params, 3, &new_ty);
+    LLVMValueRef new_fn = lg_get_rt_fn(g->mod, g->ctx, "axon_sync_new", ptr_ty, params, 3, &new_ty);
     LLVMValueRef own = lg_emit_own(g, g->builder, type, val);
     LLVMValueRef sync = LLVMBuildCall2(g->builder, new_ty, new_fn, args, 3, "sync");
     LLVMBuildStore(g->builder, own, inside_of(g, g->builder, sync));
@@ -84,7 +85,7 @@ LLVMValueRef lg_emit_sync(gen_t *g, const ir_inst_t *in) {
     case SYNC_FROM:
         return emit_new(g, type, val);
     case SYNC_START:
-        call_turn(g, "xo_sync_start", sync);
+        call_turn(g, "axon_sync_start", sync);
         break;
     case SYNC_SET: {
         LLVMValueRef at = inside_of(g, b, sync);
@@ -95,7 +96,7 @@ LLVMValueRef lg_emit_sync(gen_t *g, const ir_inst_t *in) {
     }
     case SYNC_END: {
         LLVMValueRef own = val != nullptr ? lg_emit_own(g, b, in->type, val) : nullptr;
-        call_turn(g, "xo_sync_end", sync);
+        call_turn(g, "axon_sync_end", sync);
         return own;
     }
     case SYNC_OP_COUNT:

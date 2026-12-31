@@ -92,8 +92,8 @@
  * may hold an `error` node (AST_ERROR) instead of the kind listed above.
  */
 
-#ifndef XO_SYNTAX_AST_H
-#define XO_SYNTAX_AST_H
+#ifndef AXON_SYNTAX_AST_H
+#define AXON_SYNTAX_AST_H
 
 #include <stdint.h>
 #include <stdio.h>
@@ -113,7 +113,7 @@ constexpr node_id_t NODE_NONE = UINT32_MAX;
  * constant is AST_KIND and ast_kind_name() returns "name". Values are
  * contiguous from zero.
  */
-#define XO_AST_KINDS(X) \
+#define AXON_AST_KINDS(X) \
     X(ERROR, "error") X(FILE, "file") X(BLOCK, "block") X(ASSIGN, "assign") \
     X(TILDE_BIND, "tilde_bind") X(DOLLAR_BIND, "dollar_bind") X(HASH_BIND, "hash_bind") \
     X(BIND_ITEM, "bind_item") X(PERCENT_SHAPE, "percent_shape") X(AT_SHAPE, "at_shape") \
@@ -133,9 +133,9 @@ constexpr node_id_t NODE_NONE = UINT32_MAX;
     X(DOT_DOT, "dot_dot") X(CONTRACTS, "contracts") X(CONTRACT, "contract")
 
 typedef enum : uint8_t {
-#define XO_AST_ENUM(kind, name) AST_##kind,
-    XO_AST_KINDS(XO_AST_ENUM)
-#undef XO_AST_ENUM
+#define AXON_AST_ENUM(kind, name) AST_##kind,
+    AXON_AST_KINDS(AXON_AST_ENUM)
+#undef AXON_AST_ENUM
     AST_KIND_COUNT,
 } ast_kind_t;
 

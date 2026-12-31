@@ -1,5 +1,5 @@
 /*
- * ir/lower.h - Lowering from checked xo AST (`check_t`) to typed xo IR.
+ * ir/lower.h - Lowering from checked Axon AST (`check_t`) to typed Axon IR.
  *
  * ir_lower() consumes the immutable result of check_file() and produces an
  * `ir_module_t` with:
@@ -13,8 +13,8 @@
  * module before passing it to `llvmgen_emit()` or `ir_print()`.
  */
 
-#ifndef XO_IR_LOWER_H
-#define XO_IR_LOWER_H
+#ifndef AXON_IR_LOWER_H
+#define AXON_IR_LOWER_H
 
 #include "base/arena.h"
 #include "ir/ir.h"

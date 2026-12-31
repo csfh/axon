@@ -1,15 +1,15 @@
-# Idiomatic xo
+# Idiomatic Axon
 
-Conventions for writing clean, consistent xo code that matches the compiler,
+Conventions for writing clean, consistent Axon code that matches the compiler,
 the standard library, and the examples in this repository.
 
 ## Naming and casing
 
 Use lowercase `snake_case` for variables, functions, methods, parameters,
 modules, and `%` shapes. Sigils already tell the reader what kind of binding
-something is, so capitalization carries no type meaning in xo.
+something is, so capitalization carries no type meaning in Axon.
 
-```xo
+```axon
 % point {
   ~ x = 0
   ~ y = 0
@@ -28,7 +28,7 @@ comments and keep them short and direct.
 Default to `$` for values that do not change. Reach for `~` only when you
 reassign the variable or mutate a field or list element through it.
 
-```xo
+```axon
 $ limit = 50
 ~ total = 0
 * i: 0..limit {
@@ -45,7 +45,7 @@ Declare data with `%`, and attach behavior with `@`. Give fields sensible
 defaults so callers can construct empty shapes with `name{}` when that makes
 sense.
 
-```xo
+```axon
 % point {
   ~ x = 0
   ~ y = 0
@@ -75,7 +75,7 @@ different value (an average, a label, a boolean check), return it with `^`.
 Prefer early returns over nested `?` / `:` ladders. Flat guards keep the happy
 path at the left margin.
 
-```xo
+```axon
 $ letter = (avg) {
   ? avg >= 90.0 {
     ^ 'A'
@@ -94,7 +94,7 @@ Use `* x: a..b` or `* x: xs` instead of manual index counters whenever you
 need every element or every value in a range. Remember that `a..b` is
 inclusive, so list index loops run `0..xs.len - 1`.
 
-```xo
+```axon
 ~ sum = 0
 * s: scores {
   ~ sum = sum + s
@@ -118,14 +118,14 @@ There are no implicit numeric conversions. Convert explicitly with `<T> (expr)`.
 Written numbers need no cast: they take the type of what is next to them, so
 write `x / 2` and not `x / 2.0` or `x / <f32> 2`.
 
-```xo
+```axon
 $ avg = total / <f64> (scores.len)
 ```
 
 For an empty list whose element type is not yet known from an append or
 literal, seed it with a dummy element and clear it right away:
 
-```xo
+```axon
 ~ primes = [0]
 ~ primes = []
 * i: 2..limit {
@@ -138,17 +138,17 @@ literal, seed it with a dummy element and clear it right away:
 Use single quotes `'...'` for plain strings. Use double quotes `"..."` when
 interpolating expressions with `{expr}`.
 
-```xo
+```axon
 / std/io
 / std/str
 
-$ full = 'hello' + ', ' + 'xo'
+$ full = 'hello' + ', ' + 'axon'
 io.print("{full} (bytes={full.len}, first={full[0]})")
 io.print('apple' < 'banana')
 
 $ parts = str.split(str.trim('  a,b,c  '), ',')
 io.print(str.join(parts, ' | '))
-io.print(str.replace(str.to_upper('hi xo'), 'XO', 'WORLD'))
+io.print(str.replace(str.to_upper('hi axon'), 'AXON', 'WORLD'))
 ```
 
 `s.len` is the UTF-8 byte length, `s[i]` reads a `byte` (`ui8`) with bounds
@@ -170,7 +170,7 @@ Use closures when capturing a small value makes the code clearer. Captures
 snapshot the outer binding by value at closure creation time, so later `~`
 reassignments do not alter what the closure already captured.
 
-```xo
+```axon
 $ make_adder = (n) {
   ^ (x) {
     ^ x + n
@@ -186,7 +186,7 @@ and direct calls with no indirect dispatch overhead. Storing different
 functions or closures of the same signature in a list, shape field, `~`
 variable, or conditional branch erases them to `fn(...) -> R` automatically.
 
-```xo
+```axon
 % handler {
   ~ name = ''
   ~ run
@@ -204,7 +204,7 @@ Import what you need at the top of the file with `/`. Each import binds its
 last path segment (`/ std/io` binds `io`, `/ ./math` binds `math`). Export
 only the public surface of a module with `\ name` or `\ a, b`.
 
-```xo
+```axon
 / std/io
 / std/time
 / ./helpers
@@ -218,14 +218,14 @@ callers should depend on.
 ## C libraries
 
 Keep calls of a C library in a few small functions, and give the rest of the
-program xo values: a text, a list, a shape. Those functions are then the only
+program Axon values: a text, a list, a shape. Those functions are then the only
 place where a wrong length or a freed pointer can hide.
 
 Turn the status that C returns into an error right away. The effect block
 around the calls then does the rest. In `open`, it also passes on the error of
 a `path` with a zero byte in it, which C would cut off there.
 
-```xo
+```axon
 / std/io
 / c/sqlite3
 
@@ -261,7 +261,7 @@ $ open = (path) {
 Use the short names, `sqlite3.OK` and not `sqlite3.SQLITE_OK`. Give numbers
 that C will get their type where they start, so that no cast is needed later:
 
-```xo
+```axon
 # SPEED = <f32> 480
 
 $ box = SDL.FRect{ x: 280, y: 440, w: 80, h: 16 }
@@ -272,11 +272,11 @@ complete piece of work, such as a whole transaction.
 
 ## Hot-swap friendly loops
 
-When writing long-running programs meant for `xo run --watch`, put evolving
+When writing long-running programs meant for `axon run --watch`, put evolving
 logic in small helper functions and keep loop state in the outer loop or a
 shape. Swapping a helper preserves the running state across reloads.
 
-```xo
+```axon
 / std/io
 / std/time
 

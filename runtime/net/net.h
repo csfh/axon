@@ -9,8 +9,8 @@
  * it holds, and net_fail_errno() leaves.
  */
 
-#ifndef XO_RUNTIME_NET_NET_H
-#define XO_RUNTIME_NET_NET_H
+#ifndef AXON_RUNTIME_NET_NET_H
+#define AXON_RUNTIME_NET_NET_H
 
 #include <netdb.h>
 #include <poll.h>
@@ -18,7 +18,7 @@
 #include <stdint.h>
 #include <sys/socket.h>
 
-#include "xo_internal.h"
+#include "axon_internal.h"
 
 static constexpr int64_t NET_SECOND = 1000000000;
 static constexpr int64_t NET_NEVER = INT64_MAX;
@@ -40,10 +40,10 @@ typedef struct {
 const char *net_split_address(const char *ptr, size_t len, net_address_t *out);
 
 /* Adds "127.0.0.1:80" or "[::1]:80". The second takes the address that `fd` has here. */
-void net_write_address(xo_strbuf_t *sb, const struct sockaddr_storage *at);
-void net_put_address(xo_strbuf_t *sb, int fd);
+void net_write_address(axon_strbuf_t *sb, const struct sockaddr_storage *at);
+void net_put_address(axon_strbuf_t *sb, int fd);
 
-/* The error of a program that std/net came to while it runs, as `xo run --watch` allows. It
+/* The error of a program that std/net came to while it runs, as `axon run --watch` allows. It
  * may have started its tasks without a table of files for all of them. */
 extern const char NET_LATE[];
 
@@ -56,14 +56,14 @@ int net_look_up(const char *host, const char *port, int64_t deadline, struct add
 int net_connect_any(const struct addrinfo *list, int64_t deadline, int *out_fd);
 
 /* Lets others connect to "host:port". Returns a socket, or -1 with an error in `out`. */
-int net_listen_at(const char *address, size_t len, xo_str_t *out);
+int net_listen_at(const char *address, size_t len, axon_str_t *out);
 
 /* Sends at once what is written, and notices in three minutes who vanished without a word. */
 void net_tune(int fd);
 
 /* The error "about: why", and the same for an errno. Both return 0. The second is where a
  * program that has to stop leaves: nothing may be locked or held then. */
-uint8_t net_fail(const char *about, size_t len, const char *why, xo_str_t *out);
-uint8_t net_fail_errno(const char *about, size_t len, int err, int64_t timeout, xo_str_t *out);
+uint8_t net_fail(const char *about, size_t len, const char *why, axon_str_t *out);
+uint8_t net_fail_errno(const char *about, size_t len, int err, int64_t timeout, axon_str_t *out);
 
 #endif

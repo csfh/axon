@@ -7,12 +7,12 @@
  * test_failures is non-zero.
  */
 
-#ifndef XO_TESTS_TEST_H
-#define XO_TESTS_TEST_H
+#ifndef AXON_TESTS_TEST_H
+#define AXON_TESTS_TEST_H
 
 #include <stdio.h>
 
-/* Test-only allocation failure hook defined in src/base/arena.c under -DXO_TEST. */
+/* Test-only allocation failure hook defined in src/base/arena.c under -DAXON_TEST. */
 void arena_test_fail_after(int count);
 
 static int test_failures = 0;

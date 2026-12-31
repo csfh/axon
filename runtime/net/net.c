@@ -2,12 +2,12 @@
  * runtime/net/net.c - TCP connections and servers: the C side of `runtime.net_*`.
  *
  * A socket is a string whose owner is a socket_t, and whose text is its addresses. The
- * socket closes when the last reference to that string goes, or in xo_net_close().
+ * socket closes when the last reference to that string goes, or in axon_net_close().
  *
  * Several tasks may use a socket. One reads and one writes at a time, and the others wait for
  * them.
  *
- * Errors start with the address they are about, as those of runtime/xo_fs.c do with a path.
+ * Errors start with the address they are about, as those of runtime/axon_fs.c do with a path.
  */
 
 #define _GNU_SOURCE
@@ -55,13 +55,13 @@ static socket_t *socket_of(const char *text) {
     return (socket_t *)(uintptr_t)(text - offsetof(socket_t, text));
 }
 
-static uint8_t fail_socket(const socket_t *s, int err, int64_t timeout, xo_str_t *out) {
+static uint8_t fail_socket(const socket_t *s, int err, int64_t timeout, axon_str_t *out) {
     const char *about = s->text + s->peer;
     size_t len = s->len - s->peer;
     if (err != ERR_CLOSED && err != ERR_LONG_LINE) {
         return net_fail_errno(about, len, err, timeout, out);
     }
-    xo_rt_check_stop();
+    axon_rt_check_stop();
     return net_fail(about, len,
                     err == ERR_CLOSED ? "this was closed" : "a line of more than 1 MB", out);
 }
@@ -73,38 +73,38 @@ static void drop_socket(void *payload) {
     if (s->fd >= 0) {
         (void)close(s->fd);
     }
-    xo_heap_free(s->buf, s->cap);
+    axon_heap_free(s->buf, s->cap);
     (void)pthread_mutex_destroy(&s->mu);
     (void)pthread_mutex_destroy(&s->read_mu);
     (void)pthread_mutex_destroy(&s->write_mu);
 }
 
-static uint8_t make_socket(int fd, bool is_server, xo_str_t *out) {
+static uint8_t make_socket(int fd, bool is_server, axon_str_t *out) {
     struct sockaddr_storage here = {0};
     struct sockaddr_storage there = {0};
     socklen_t here_len = sizeof here;
     socklen_t there_len = sizeof there;
     (void)getsockname(fd, (struct sockaddr *)&here, &here_len);
-    xo_strbuf_t sb;
-    xo_strbuf_init(&sb);
+    axon_strbuf_t sb;
+    axon_strbuf_init(&sb);
     net_write_address(&sb, &here);
     size_t peer = 0;
     if (!is_server) {
         (void)getpeername(fd, (struct sockaddr *)&there, &there_len);
-        xo_strbuf_str(&sb, " -> ");
+        axon_strbuf_str(&sb, " -> ");
         peer = sb.len;
         net_write_address(&sb, &there);
         net_tune(fd);
     }
-    socket_t *s = xo_rc_alloc(sizeof *s + sb.len, alignof(socket_t), drop_socket);
+    socket_t *s = axon_rc_alloc(sizeof *s + sb.len, alignof(socket_t), drop_socket);
     *s = (socket_t){.fd = fd, .len = sb.len, .peer = peer};
     memcpy(s->text, sb.data, sb.len);
-    xo_strbuf_destroy(&sb);
+    axon_strbuf_destroy(&sb);
     if (pthread_mutex_init(&s->mu, nullptr) != 0 || pthread_mutex_init(&s->read_mu, nullptr) != 0 ||
         pthread_mutex_init(&s->write_mu, nullptr) != 0) {
-        xo_rt_fatal("cannot make a lock for a connection");
+        axon_rt_fatal("cannot make a lock for a connection");
     }
-    *out = (xo_str_t){.ptr = s->text, .len = (int64_t)s->len, .owner = s};
+    *out = (axon_str_t){.ptr = s->text, .len = (int64_t)s->len, .owner = s};
     return 1;
 }
 
@@ -151,19 +151,19 @@ static int leave(socket_t *s, pthread_mutex_t *lock, int err) {
     return closed && err != 0 ? ERR_CLOSED : err;
 }
 
-void xo_net_share(void) {
-    (void)xo_task_share_files();
+void axon_net_share(void) {
+    (void)axon_task_share_files();
 }
 
 /* --- Connecting --- */
 
-uint8_t xo_net_connect(const char *address, int64_t len, int64_t timeout, xo_str_t *out) {
+uint8_t axon_net_connect(const char *address, int64_t len, int64_t timeout, axon_str_t *out) {
     net_address_t parts = {0};
     struct addrinfo *list = nullptr;
     int64_t deadline = net_deadline(timeout);
     int fd = -1;
     int err = 0;
-    const char *why = xo_task_share_files() ? net_split_address(address, (size_t)len, &parts) : NET_LATE;
+    const char *why = axon_task_share_files() ? net_split_address(address, (size_t)len, &parts) : NET_LATE;
     if (why == nullptr) {
         err = net_look_up(parts.host, parts.port, deadline, &list, &why);
     }
@@ -181,12 +181,12 @@ uint8_t xo_net_connect(const char *address, int64_t len, int64_t timeout, xo_str
 
 /* --- Servers --- */
 
-uint8_t xo_net_listen(const char *address, int64_t len, xo_str_t *out) {
+uint8_t axon_net_listen(const char *address, int64_t len, axon_str_t *out) {
     int fd = net_listen_at(address, (size_t)len, out);
     return fd < 0 ? 0 : make_socket(fd, true, out);
 }
 
-uint8_t xo_net_accept(const char *socket, int64_t len, xo_str_t *out) {
+uint8_t axon_net_accept(const char *socket, int64_t len, axon_str_t *out) {
     (void)len;
     socket_t *s = socket_of(socket);
     int fd = -1;
@@ -215,8 +215,8 @@ static void make_room(socket_t *s) {
         /* The last read filled all of it: more is coming than fits. */
         if (s->end == s->cap && s->cap < MAX_BUFFER) {
             size_t cap = s->cap == 0 ? MIN_BUFFER : s->cap * 4;
-            xo_heap_free(s->buf, s->cap);
-            s->buf = xo_heap_alloc(cap);
+            axon_heap_free(s->buf, s->cap);
+            s->buf = axon_heap_alloc(cap);
             s->cap = cap;
         }
         s->from = 0;
@@ -226,11 +226,11 @@ static void make_room(socket_t *s) {
         s->end -= s->from;
         s->from = 0;
     } else if (s->end == s->cap) {
-        s->buf = xo_heap_resize(s->buf, s->cap, s->cap * 2);
+        s->buf = axon_heap_resize(s->buf, s->cap, s->cap * 2);
         s->cap *= 2;
     }
     if (s->buf == nullptr) {
-        xo_rt_fatal("out of memory");
+        axon_rt_fatal("out of memory");
     }
 }
 
@@ -258,10 +258,10 @@ static int receive(socket_t *s, int64_t deadline) {
 }
 
 /* What has arrived, or if nothing has yet, what comes first. */
-static int read_some(socket_t *s, int64_t deadline, xo_str_t *out) {
+static int read_some(socket_t *s, int64_t deadline, axon_str_t *out) {
     int err = s->from == s->end ? receive(s, deadline) : 0;
     if (err == 0) {
-        *out = xo_rc_str(s->buf + s->from, s->end - s->from);
+        *out = axon_rc_str(s->buf + s->from, s->end - s->from);
         /* `end` stays: where it is tells make_room() whether that was all that fits. */
         s->from = s->end;
     }
@@ -269,7 +269,7 @@ static int read_some(socket_t *s, int64_t deadline, xo_str_t *out) {
 }
 
 /* The next line. It ends in one "\n", even if that was "\r\n", or the end of everything. */
-static int read_line(socket_t *s, int64_t deadline, xo_str_t *out) {
+static int read_line(socket_t *s, int64_t deadline, axon_str_t *out) {
     const char *nl = nullptr;
     size_t seen = 0; /* without a newline */
     while (nl == nullptr) {
@@ -294,23 +294,23 @@ static int read_line(socket_t *s, int64_t deadline, xo_str_t *out) {
     const char *line = s->buf + s->from;
     size_t len = nl != nullptr ? (size_t)(nl - line) : s->end - s->from;
     if (nl == nullptr && len == 0) {
-        *out = (xo_str_t){0};
+        *out = (axon_str_t){0};
         return 0;
     }
     s->from += len + (nl != nullptr ? 1 : 0);
     len -= nl != nullptr && len > 0 && line[len - 1] == '\r' ? 1 : 0;
-    char *text = xo_rc_alloc(len + 1, 1, nullptr);
+    char *text = axon_rc_alloc(len + 1, 1, nullptr);
     if (len > 0) {
         memcpy(text, line, len);
     }
     text[len] = '\n';
-    *out = (xo_str_t){.ptr = text, .len = (int64_t)len + 1, .owner = text};
+    *out = (axon_str_t){.ptr = text, .len = (int64_t)len + 1, .owner = text};
     return 0;
 }
 
 /* Both give an empty string when the other side has finished. */
-static uint8_t read_with(const char *socket, int (*how)(socket_t *, int64_t, xo_str_t *),
-                         xo_str_t *out) {
+static uint8_t read_with(const char *socket, int (*how)(socket_t *, int64_t, axon_str_t *),
+                         axon_str_t *out) {
     socket_t *s = socket_of(socket);
     int64_t timeout = atomic_load(&s->timeout);
     int64_t deadline = net_deadline(timeout);
@@ -321,12 +321,12 @@ static uint8_t read_with(const char *socket, int (*how)(socket_t *, int64_t, xo_
     return err == 0 ? 1 : fail_socket(s, err, timeout, out);
 }
 
-uint8_t xo_net_read(const char *socket, int64_t len, xo_str_t *out) {
+uint8_t axon_net_read(const char *socket, int64_t len, axon_str_t *out) {
     (void)len;
     return read_with(socket, read_some, out);
 }
 
-uint8_t xo_net_read_line(const char *socket, int64_t len, xo_str_t *out) {
+uint8_t axon_net_read_line(const char *socket, int64_t len, axon_str_t *out) {
     (void)len;
     return read_with(socket, read_line, out);
 }
@@ -348,8 +348,8 @@ static int send_all(socket_t *s, const char *ptr, size_t len, int64_t timeout) {
     return 0;
 }
 
-uint8_t xo_net_write(const char *socket, int64_t len, const char *text, int64_t text_len,
-                     xo_str_t *out) {
+uint8_t axon_net_write(const char *socket, int64_t len, const char *text, int64_t text_len,
+                       axon_str_t *out) {
     (void)len;
     socket_t *s = socket_of(socket);
     int64_t timeout = atomic_load(&s->timeout);
@@ -360,19 +360,19 @@ uint8_t xo_net_write(const char *socket, int64_t len, const char *text, int64_t 
     if (err != 0) {
         return fail_socket(s, err, timeout, out);
     }
-    *out = (xo_str_t){0};
+    *out = (axon_str_t){0};
     return 1;
 }
 
 /* For every read and write from now on; 0 for no limit. */
-void xo_net_timeout(const char *socket, int64_t len, void *owner, int64_t timeout) {
+void axon_net_timeout(const char *socket, int64_t len, void *owner, int64_t timeout) {
     (void)len;
     (void)owner;
     atomic_store(&socket_of(socket)->timeout, timeout > 0 ? timeout : 0);
 }
 
 /* Who waits for this socket in another task gets an error. */
-void xo_net_close(const char *socket, int64_t len, void *owner) {
+void axon_net_close(const char *socket, int64_t len, void *owner) {
     (void)len;
     (void)owner;
     socket_t *s = socket_of(socket);
@@ -386,9 +386,9 @@ void xo_net_close(const char *socket, int64_t len, void *owner) {
 }
 
 /* A copy, which does not keep the socket open: that of the other side, or of the server. */
-uint8_t xo_net_address(const char *socket, int64_t len, xo_str_t *out) {
+uint8_t axon_net_address(const char *socket, int64_t len, axon_str_t *out) {
     (void)len;
     const socket_t *s = socket_of(socket);
-    *out = xo_rc_str(s->text + s->peer, s->len - s->peer);
+    *out = axon_rc_str(s->text + s->peer, s->len - s->peer);
     return 1;
 }

@@ -3,39 +3,17 @@ export type SiteNavItem = {
   to: string;
 };
 
-export type SiteLink = {
-  title: string;
-  to: string;
-  description: string;
-};
-
-export type HomeHighlight = {
-  title: string;
-  text: string;
-  to: string;
-};
-
-export type HomeExample = {
-  caption: string;
-  note: string;
-  code: string;
-  output: string;
-};
-
-export type FooterLink = {
-  label: string;
-  href: string;
-};
-
 export type FooterLinkGroup = {
   title: string;
-  links: FooterLink[];
+  links: { label: string; href: string }[];
 };
+
+export const REPOSITORY = "https://github.com/csfh/axon";
 
 export const primaryNav: SiteNavItem[] = [
   { label: "Docs", to: "/docs" },
-  { label: "Idiomatic", to: "/docs/idiomatic" },
-  { label: "Toolchain", to: "/docs/toolchain" },
+  { label: "Signs", to: "/docs/leaders" },
+  { label: "Libraries", to: "/docs/modules" },
 ];
 
 export const installCta: SiteNavItem = { label: "Install", to: "/install" };
@@ -45,176 +23,180 @@ export const footerLinkGroups: FooterLinkGroup[] = [
     title: "Learn",
     links: [
       { label: "Install", href: "/install" },
-      { label: "Docs", href: "/docs" },
-      { label: "Idiomatic xo", href: "/docs/idiomatic" },
-      { label: "Toolchain", href: "/docs/toolchain" },
+      { label: "Overview", href: "/docs" },
+      { label: "Idiomatic Axon", href: "/docs/idiomatic" },
+      { label: "Commands", href: "/docs/toolchain" },
     ],
   },
   {
     title: "Language",
     links: [
-      { label: "Leaders", href: "/docs/leaders" },
-      { label: "Shapes", href: "/docs/shapes" },
-      { label: "Closures", href: "/docs/closures" },
-      { label: "Results & unions", href: "/docs/results-unions" },
+      { label: "Signs", href: "/docs/leaders" },
+      { label: "Errors and unions", href: "/docs/results-unions" },
+      { label: "Tasks", href: "/docs/tasks" },
+      { label: "Contracts", href: "/docs/contracts" },
     ],
   },
   {
     title: "Source",
-    links: [{ label: "GitHub", href: "https://github.com/csfh/xo" }],
+    links: [
+      { label: "GitHub", href: REPOSITORY },
+      { label: "Examples", href: `${REPOSITORY}/tree/main/examples` },
+    ],
   },
 ];
 
-export const footerBlurb =
-  "xo is a small compiled language written in clean-room C23 with a single LLVM-C pipeline for JIT runs, live hot swap, and native binaries.";
-
-export function primaryNavItemIsActive(to: string, pathname: string): boolean {
-  if (to === "/docs") {
-    return (
-      pathname === "/docs" ||
-      (pathname.startsWith("/docs/") &&
-        !pathname.startsWith("/docs/idiomatic") &&
-        !pathname.startsWith("/docs/toolchain"))
-    );
-  }
-  return pathname === to || (to !== "/" && pathname.startsWith(`${to}/`));
+/* The nav item that `pathname` belongs to: the longest one it is, or is under. */
+export function activeNavItem(pathname: string): string | null {
+  const exact = primaryNav.find((item) => item.to === pathname);
+  if (exact) return exact.to;
+  return pathname.startsWith("/docs/") ? "/docs" : null;
 }
 
-export const homePage = {
-  definition: "xo is a small compiled language with glyph-led statements.",
-  lead: "A glyph opens each statement and names its role: $ binds, ~ changes, ? branches, * loops, ^ returns, ! fails. The compiler is clean-room C23 targeting one LLVM-C pipeline.",
-  status:
-    "Includes Julia-style specialization, region inference with refcount fallback, first-class closures, tagged unions, a BLAKE3 per-function cache, and live hot swapping with xo run --watch.",
-  sampleCaption: "sum.xo",
-  sample: `/ std/io
-
-$ xs = [1, 2, 3, 4]
-~ sum = 0
-* x: xs {
-  ~ sum = sum + x
-}
-io.print("sum={sum}")`,
-  sampleOutput: "sum=10",
-  highlights: [
-    {
-      title: "Glyph leaders",
-      text: "The first character of a line names what the statement does, so blocks scan straight down the left edge.",
-      to: "/docs/leaders",
-    },
-    {
-      title: "Results & unions",
-      text: "Return errors with !, mix shapes into canonical unboxed unions, and cover every case with exhaustive | matching.",
-      to: "/docs/results-unions",
-    },
-    {
-      title: "Closures",
-      text: "Captures snapshot outer bindings by value. Direct higher-order calls stay specialized while dynamic slots erase to fn(...) -> R.",
-      to: "/docs/closures",
-    },
-    {
-      title: "One LLVM pipeline",
-      text: "xo run executes via ORC LLJIT, xo build emits a native binary, and xo run --watch swaps changed functions live.",
-      to: "/docs/toolchain",
-    },
-  ] satisfies HomeHighlight[],
-  examplesTitle: "Programs and their output",
-  examplesLead: "Runnable snippets checked against the current C23 compiler via xo run.",
-  examples: [
-    {
-      caption: "results.xo",
-      note: "half returns a value with ^ or an error with !. Match arms $ and ! handle each case exhaustively.",
-      code: `/ std/io
+/* The program of the home page, and the lines it goes through when it runs. */
+export const trace = {
+  code: `/ std/io
 
 $ half = (n) {
   ? n % 2 != 0 {
-    ! 'odd'
+    ! "{n} is odd"
   }
   ^ n / 2
 }
 
-$ show = (r) {
-  | r {
-    $ v {
-      io.print(v)
+* n: [4, 5] {
+  | half(n) {
+    $ h {
+      io.print(h)
     }
-    ! e {
-      io.print(e)
-    }
-  }
-}
-
-show(half(10))
-show(half(7))`,
-      output: "5\nodd",
-    },
-    {
-      caption: "closures.xo",
-      note: "make_adder returns a closure that captures n by value with an RC-managed environment.",
-      code: `/ std/io
-
-$ make_adder = (n) {
-  ^ (x) {
-    ^ x + n
-  }
-}
-
-$ add5 = make_adder(5)
-$ add10 = make_adder(10)
-io.print("{add5(3)}, {add10(3)}")`,
-      output: "8, 13",
-    },
-    {
-      caption: "unions.xo",
-      note: "% declares shapes. Returning two shapes produces union(circle, rect), matched with .field or subject narrowing.",
-      code: `/ std/io
-
-% circle {
-  ~ r = 0.0
-}
-
-% rect {
-  ~ w = 0.0
-  ~ h = 0.0
-}
-
-$ make_shape = (flag) {
-  ? flag {
-    ^ circle{ r: 2.0 }
-  }
-  ^ rect{ w: 3.0, h: 4.0 }
-}
-
-$ area = (s) {
-  | s {
-    % circle {
-      ^ 3.14 * .r * .r
-    }
-    % rect {
-      ^ s.w * s.h
+    ! problem {
+      io.print(problem)
     }
   }
-}
-
-io.print(area(make_shape(|)))
-io.print(area(make_shape(_)))`,
-      output: "12.56\n12",
-    },
-  ] satisfies HomeExample[],
-  links: [
-    {
-      title: "Docs",
-      to: "/docs",
-      description: "Core syntax, shapes, closures, tagged unions, and modules.",
-    },
-    {
-      title: "Idiomatic xo",
-      to: "/docs/idiomatic",
-      description: "Naming, control flow, strings, and hot-swap loop conventions.",
-    },
-    {
-      title: "Install",
-      to: "/install",
-      description: "Build xo from source with a C23 compiler and LLVM 23.",
-    },
-  ] satisfies SiteLink[],
+}`,
+  output: "2\n5 is odd",
+  steps: [
+    { line: 1, note: "/ imports a module" },
+    { line: 3, note: "$ binds a name: half is a function" },
+    { line: 10, note: "* loops: n is 4" },
+    { line: 11, note: "| matches what half(4) gives" },
+    { line: 4, note: "? asks whether 4 is odd. It is not" },
+    { line: 7, note: "^ returns 2" },
+    { line: 12, note: "$ takes the value: h is 2" },
+    { line: 13, note: "Prints it", prints: "2" },
+    { line: 10, note: "* goes on: n is 5" },
+    { line: 11, note: "| matches what half(5) gives" },
+    { line: 4, note: "? asks whether 5 is odd. It is" },
+    { line: 5, note: "! returns an error" },
+    { line: 15, note: "! takes the error" },
+    { line: 16, note: "Prints it", prints: "5 is odd" },
+  ] as { line: number; note: string; prints?: string }[],
 };
+
+export type Feature = {
+  title: string;
+  text: string;
+  to: string;
+  code: string;
+  output?: string;
+  /* What a terminal shows, for a program that does not end. */
+  terminal?: string;
+};
+
+export const features: Feature[] = [
+  {
+    title: "The compiler finds the types",
+    text: "A function is compiled for each kind of value it is called with. You declare nothing, and nothing is converted behind your back.",
+    to: "/docs/closures",
+    code: `/ std/io
+
+$ larger = (a, b) {
+  ? a > b {
+    ^ a
+  }
+  ^ b
+}
+
+io.print(larger(3, 8))
+io.print(larger("fig", "pear"))`,
+    output: "8\npear",
+  },
+  {
+    title: "No error goes unseen",
+    text: "In an & block you write as if nothing could fail. It stops at the first error, and an error nobody looks at does not compile.",
+    to: "/docs/results-unions",
+    code: `/ std/io
+/ std/fs
+
+& text = {
+  $ all = fs.read("notes.txt")
+  ^ all
+}
+| text {
+  $ t {
+    io.print(t)
+  }
+  ! e {
+    io.print(e)
+  }
+}`,
+    output: "No such file or directory (os error 2)",
+  },
+  {
+    title: "Tasks that stay apart",
+    text: "+ starts a task and - waits for it. A task that would change a list from outside is a compile error.",
+    to: "/docs/tasks",
+    code: `/ std/io
+
+$ sum_to = (n) {
+  ~ sum = 0
+  * i: 1..n {
+    ~ sum = sum + i
+  }
+  ^ sum
+}
+
++ small = sum_to(10)
++ large = sum_to(1000)
+- a = small
+- b = large
+io.print("{a} and {b}")`,
+    output: "55 and 500500",
+  },
+  {
+    title: "A web server in ten lines",
+    text: "HTTP, JSON, files, and regular expressions are in the standard library, which is built into the compiler.",
+    to: "/docs/modules",
+    code: `/ std/http
+
+& {
+  http.serve("localhost:8080", (req) {
+    ? req.path == "/hello" {
+      ^ http.json({ hello: "world" })
+    }
+    ^ http.reply(404, "not found")
+  })
+}`,
+    terminal: `$ curl localhost:8080/hello
+{"hello":"world"}`,
+  },
+];
+
+/* What \`axon verify\` says about a function that breaks its promise. */
+export const proof = {
+  code: `$ half = (n) [
+  ? n >= 0,
+  ^ . < n
+] {
+  ^ n / 2
+}`,
+  says: `FAIL    half(i64)
+  half.axon:3: postcondition of 'half' failed: ^ . < n, at half.axon:5
+    counterexample: n = 0`,
+};
+
+export const swap = `$ axon run --watch examples/hotswap.axon
+v1 tick=0
+v1 tick=1
+[watch] gen 1: swapped 1 (step), added 0, unchanged 3, cache 0 hit / 1 miss (8.6 ms)
+v2 tick=2`;

@@ -34,7 +34,7 @@ bool mod_merge_modules_ast(module_graph_t *g) {
     size_t extra_dir_kids = 0;
 
     for (size_t mi = 0; mi < g->modules.len; mi++) {
-        const xo_module_t *m = &g->modules.items[mi];
+        const axon_module_t *m = &g->modules.items[mi];
         if (!module_has_source(m)) continue;
         size_t dir_stmts = 0;
         for (size_t fi = 0; fi < m->files.len; fi++) {
@@ -75,7 +75,7 @@ bool mod_merge_modules_ast(module_graph_t *g) {
 
     /* Map import_node in each module by shifting with its owning file's node_base. */
     for (size_t mi = 0; mi < g->modules.len; mi++) {
-        xo_module_t *m = &g->modules.items[mi];
+        axon_module_t *m = &g->modules.items[mi];
         if (!module_has_source(m)) continue;
 
         /* Track import node base offset per file (matching source order). */

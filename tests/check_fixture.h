@@ -3,8 +3,8 @@
  * front-end tests of contracts.
  */
 
-#ifndef XO_TESTS_CHECK_FIXTURE_H
-#define XO_TESTS_CHECK_FIXTURE_H
+#ifndef AXON_TESTS_CHECK_FIXTURE_H
+#define AXON_TESTS_CHECK_FIXTURE_H
 
 #include <string.h>
 

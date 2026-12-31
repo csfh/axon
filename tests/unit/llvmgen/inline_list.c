@@ -40,7 +40,7 @@ static void run_case(void) {
     REQUIRE(fp != nullptr);
     CHECK(llvmgen_print_ir(&res, fp));
     fclose(fp);
-    CHECK(strstr(buf, "xo.0") != nullptr);
+    CHECK(strstr(buf, "axon.0") != nullptr);
     llvmgen_dispose(&res);
 
     arena_destroy(arena);
@@ -54,7 +54,7 @@ static char *tag_of(const char *ir, const char *what, char *out, size_t size) {
     if (tag == nullptr) {
         return out;
     }
-    /* `!5 = !{!6, !6, i64 0}`, and then `!6 = !{!"xo.list.elem.num", ..}` */
+    /* `!5 = !{!6, !6, i64 0}`, and then `!6 = !{!"axon.list.elem.num", ..}` */
     char def[32];
     unsigned id = (unsigned)atoi(tag + strlen("!tbaa !"));
     for (int i = 0; i < 2; i++) {
@@ -91,9 +91,10 @@ static void test_kinds_of_elements(void) {
     CHECK(llvmgen_print_ir(&res, fp));
     fclose(fp);
     char kind[64];
-    CHECK(strcmp(tag_of(buf, "%lelm = load ptr", kind, sizeof kind), "xo.list.elem.ref") == 0);
-    CHECK(strcmp(tag_of(buf, "store i64 5, ptr %ep", kind, sizeof kind), "xo.list.elem.num") == 0);
-    CHECK(strcmp(tag_of(buf, " = load { ptr, i64", kind, sizeof kind), "xo.list.elem") == 0);
+    CHECK(strcmp(tag_of(buf, "%lelm = load ptr", kind, sizeof kind), "axon.list.elem.ref") == 0);
+    CHECK(strcmp(tag_of(buf, "store i64 5, ptr %ep", kind, sizeof kind), "axon.list.elem.num") ==
+          0);
+    CHECK(strcmp(tag_of(buf, " = load { ptr, i64", kind, sizeof kind), "axon.list.elem") == 0);
     llvmgen_dispose(&res);
     arena_destroy(arena);
 }

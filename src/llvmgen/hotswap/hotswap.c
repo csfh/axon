@@ -16,28 +16,28 @@
 #include "ir/lower.h"
 #include "ir/region.h"
 #include "types/check.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 
-xo_hotswap_t *xo_hotswap_create(const char *entry_path, str_t entry_src,
-                                bool use_cache, xo_hotswap_stats_t *stats_out,
-                                char *err_buf, size_t err_cap) {
+axon_hotswap_t *axon_hotswap_create(const char *entry_path, str_t entry_src,
+                                    bool use_cache, axon_hotswap_stats_t *stats_out,
+                                    char *err_buf, size_t err_cap) {
     if (entry_path == nullptr || entry_path[0] == '\0') {
         hs_set_err_buf(err_buf, err_cap, "empty entry path");
         return nullptr;
     }
-    xo_hotswap_t *hs = calloc(1, sizeof *hs);
+    axon_hotswap_t *hs = calloc(1, sizeof *hs);
     if (hs == nullptr) {
         hs_set_err_buf(err_buf, err_cap, "out of memory");
         return nullptr;
     }
     hs->entry_path = hs_dup_cstr(entry_path);
     hs->use_cache = use_cache;
-    hs->main_slot_id = XO_FN_SLOT_NONE;
+    hs->main_slot_id = AXON_FN_SLOT_NONE;
 
     arena_t *tmp = arena_create(4096);
     if (tmp == nullptr || hs->entry_path == nullptr) {
         if (tmp != nullptr) arena_destroy(tmp);
-        xo_hotswap_destroy(hs);
+        axon_hotswap_destroy(hs);
         hs_set_err_buf(err_buf, err_cap, "out of memory");
         return nullptr;
     }
@@ -45,7 +45,7 @@ xo_hotswap_t *xo_hotswap_create(const char *entry_path, str_t entry_src,
     if (!lg_create_jit_with_rt(tmp, &hs->jit, &hs->main_jd, &jerr)) {
         hs_set_err_buf(err_buf, err_cap, jerr != nullptr ? jerr : "failed to create ORC LLJIT");
         arena_destroy(tmp);
-        xo_hotswap_destroy(hs);
+        axon_hotswap_destroy(hs);
         return nullptr;
     }
     arena_destroy(tmp);
@@ -53,14 +53,14 @@ xo_hotswap_t *xo_hotswap_create(const char *entry_path, str_t entry_src,
     char local_err[512] = {0};
     if (!hs_load_generation(hs, entry_src, true, stats_out, local_err, sizeof local_err)) {
         hs_set_err_buf(err_buf, err_cap, local_err);
-        xo_hotswap_destroy(hs);
+        axon_hotswap_destroy(hs);
         return nullptr;
     }
     return hs;
 }
 
-bool xo_hotswap_reload(xo_hotswap_t *hs, str_t entry_src,
-                       xo_hotswap_stats_t *stats_out) {
+bool axon_hotswap_reload(axon_hotswap_t *hs, str_t entry_src,
+                         axon_hotswap_stats_t *stats_out) {
     if (hs == nullptr) {
         return false;
     }
@@ -68,7 +68,7 @@ bool xo_hotswap_reload(xo_hotswap_t *hs, str_t entry_src,
     if (!hs_load_generation(hs, entry_src, false, stats_out, local_err, sizeof local_err)) {
         hs_set_err(hs, local_err);
         if (stats_out != nullptr) {
-            *stats_out = (xo_hotswap_stats_t){
+            *stats_out = (axon_hotswap_stats_t){
                 .gen = hs->gen,
                 .error = hs->last_error,
             };
@@ -78,25 +78,25 @@ bool xo_hotswap_reload(xo_hotswap_t *hs, str_t entry_src,
     return true;
 }
 
-uint32_t xo_hotswap_find_slot(const xo_hotswap_t *hs, const char *name) {
+uint32_t axon_hotswap_find_slot(const axon_hotswap_t *hs, const char *name) {
     if (hs == nullptr || name == nullptr) {
-        return XO_FN_SLOT_NONE;
+        return AXON_FN_SLOT_NONE;
     }
     for (size_t i = 0; i < hs->entries_len; i++) {
         if (strcmp(hs->entries[i].display_name, name) == 0) {
             return hs->entries[i].slot_id;
         }
     }
-    return XO_FN_SLOT_NONE;
+    return AXON_FN_SLOT_NONE;
 }
 
-bool xo_hotswap_run_main(xo_hotswap_t *hs, int *exit_code_out,
-                         char *err_buf, size_t err_cap) {
-    if (hs == nullptr || hs->main_slot_id == XO_FN_SLOT_NONE) {
+bool axon_hotswap_run_main(axon_hotswap_t *hs, int *exit_code_out,
+                           char *err_buf, size_t err_cap) {
+    if (hs == nullptr || hs->main_slot_id == AXON_FN_SLOT_NONE) {
         hs_set_err_buf(err_buf, err_cap, "hot-swap session has no <main> slot");
         return false;
     }
-    void *fn_ptr = xo_fn_slot_load(hs->main_slot_id);
+    void *fn_ptr = axon_fn_slot_load(hs->main_slot_id);
     if (fn_ptr == nullptr) {
         hs_set_err_buf(err_buf, err_cap, "hot-swap <main> slot is null");
         return false;
@@ -108,7 +108,7 @@ bool xo_hotswap_run_main(xo_hotswap_t *hs, int *exit_code_out,
         fn();
         fflush(stdout);
         code = ty == TYPE_UNIT ? 0 : 1;
-        if (xo_take_err_exit()) code = 1;
+        if (axon_take_err_exit()) code = 1;
         if (exit_code_out != nullptr) *exit_code_out = code;
         return true;
     }
@@ -180,10 +180,14 @@ bool xo_hotswap_run_main(xo_hotswap_t *hs, int *exit_code_out,
     default: {
         /* For str/list/shape return types, release any RC-owned return value via glue or skip. */
         if (type_is_str_like(ty)) {
-            typedef struct xo_str_abi_t { const char *ptr; int64_t len; void *owner; } xo_str_abi_t;
-            xo_str_abi_t (*fn)(void) = (xo_str_abi_t (*)(void))(uintptr_t)fn_ptr;
-            xo_str_abi_t s = fn();
-            xo_rc_release(s.owner);
+            typedef struct axon_str_abi_t {
+                const char *ptr;
+                int64_t len;
+                void *owner;
+            } axon_str_abi_t;
+            axon_str_abi_t (*fn)(void) = (axon_str_abi_t (*)(void))(uintptr_t)fn_ptr;
+            axon_str_abi_t s = fn();
+            axon_rc_release(s.owner);
         } else {
             void *(*fn)(void) = (void *(*)(void))(uintptr_t)fn_ptr;
             (void)fn();
@@ -193,7 +197,7 @@ bool xo_hotswap_run_main(xo_hotswap_t *hs, int *exit_code_out,
     }
     }
     fflush(stdout);
-    if (xo_take_err_exit()) {
+    if (axon_take_err_exit()) {
         code = 1;
     }
     if (exit_code_out != nullptr) {
@@ -202,7 +206,7 @@ bool xo_hotswap_run_main(xo_hotswap_t *hs, int *exit_code_out,
     return true;
 }
 
-const char *const *xo_hotswap_watch_paths(const xo_hotswap_t *hs, size_t *count_out) {
+const char *const *axon_hotswap_watch_paths(const axon_hotswap_t *hs, size_t *count_out) {
     if (hs == nullptr) {
         if (count_out != nullptr) *count_out = 0;
         return nullptr;
@@ -211,12 +215,12 @@ const char *const *xo_hotswap_watch_paths(const xo_hotswap_t *hs, size_t *count_
     return (const char *const *)hs->watch_paths;
 }
 
-void xo_hotswap_destroy(xo_hotswap_t *hs) {
+void axon_hotswap_destroy(axon_hotswap_t *hs) {
     if (hs == nullptr) {
         return;
     }
     /* Ensure all spawned tasks finish before unmapping any JIT code generations. */
-    (void)xo_task_shutdown(0);
+    (void)axon_task_shutdown(0);
     for (size_t i = 0; i < hs->gen_rts_len; i++) {
         if (hs->gen_rts[i] != nullptr) {
             LLVMOrcReleaseResourceTracker(hs->gen_rts[i]);

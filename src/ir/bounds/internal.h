@@ -3,8 +3,8 @@
  * versioning passes.
  */
 
-#ifndef XO_IR_BOUNDS_INTERNAL_H
-#define XO_IR_BOUNDS_INTERNAL_H
+#ifndef AXON_IR_BOUNDS_INTERNAL_H
+#define AXON_IR_BOUNDS_INTERNAL_H
 
 #include "ir/bounds.h"
 

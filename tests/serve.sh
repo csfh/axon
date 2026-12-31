@@ -3,14 +3,14 @@
 
 set -u
 
-BIN="${1:-./build/debug/xo}"
+BIN="${1:-./build/debug/axon}"
 failures=0
 passed=0
 
 tmp_dir=$(mktemp -d)
 pid=
 trap '[ -z "$pid" ] || kill "$pid" 2>/dev/null; rm -rf "$tmp_dir"' EXIT
-export XO_CACHE_DIR="$tmp_dir/cache"
+export AXON_CACHE_DIR="$tmp_dir/cache"
 
 # check NAME GOT WANT
 check() {
@@ -34,7 +34,7 @@ until_true() {
 }
 
 # A port that is free now. Nobody else gets it that soon.
-cat >"$tmp_dir/port.xo" <<'EOF'
+cat >"$tmp_dir/port.axon" <<'EOF'
 / std/io
 / std/net
 & {
@@ -43,7 +43,7 @@ cat >"$tmp_dir/port.xo" <<'EOF'
 }
 EOF
 
-cat >"$tmp_dir/server.xo" <<'EOF'
+cat >"$tmp_dir/server.axon" <<'EOF'
 / std/collections/map
 / std/fs
 / std/http
@@ -116,7 +116,7 @@ $ answer = (req) {
 }
 EOF
 
-cat >"$tmp_dir/client.xo" <<'EOF'
+cat >"$tmp_dir/client.axon" <<'EOF'
 / std/http
 / std/io
 / std/net
@@ -164,10 +164,10 @@ $ took = time.now_ms() - start
 io.print("{quiet.len} quiet, soon {took < 3000}")
 EOF
 
-address=$("$BIN" run "$tmp_dir/port.xo")
-"$BIN" run --watch "$tmp_dir/server.xo" -- "$address" >"$tmp_dir/out" 2>"$tmp_dir/err" &
+address=$("$BIN" run "$tmp_dir/port.axon")
+"$BIN" run --watch "$tmp_dir/server.axon" -- "$address" >"$tmp_dir/out" 2>"$tmp_dir/err" &
 pid=$!
-cat >"$tmp_dir/ask.xo" <<'EOF'
+cat >"$tmp_dir/ask.axon" <<'EOF'
 / std/http
 / std/io
 / std/os
@@ -176,8 +176,8 @@ cat >"$tmp_dir/ask.xo" <<'EOF'
   io.print(r.body)
 }
 EOF
-until_true "$BIN" run "$tmp_dir/ask.xo" -- "$address" up
-"$BIN" run "$tmp_dir/client.xo" -- "$address" "$tmp_dir/note" >"$tmp_dir/got" 2>&1
+until_true "$BIN" run "$tmp_dir/ask.axon" -- "$address" up
+"$BIN" run "$tmp_dir/client.axon" -- "$address" "$tmp_dir/note" >"$tmp_dir/got" 2>&1
 check clients "$(cat "$tmp_dir/got")" '200 some("application/json") {"body":"text","name":"Ann & Bob","tag":"t"}
 200 some("text/html") <p>
 500 none 
@@ -191,18 +191,18 @@ until_true test -s "$tmp_dir/note"
 check note "$(cat "$tmp_dir/note")" noted
 check wrong_header "$(grep -c '^http.serve: X-A: a header cannot have line breaks in it$' "$tmp_dir/err")" 1
 
-got=$("$BIN" run "$tmp_dir/server.xo" -- "$address" 2>&1)
-check port_taken "$got" "xo runtime: unhandled error: $address: Address already in use (os error 98)"
+got=$("$BIN" run "$tmp_dir/server.axon" -- "$address" 2>&1)
+check port_taken "$got" "axon runtime: unhandled error: $address: Address already in use (os error 98)"
 
-sed -i 's/version 1/version 2/' "$tmp_dir/server.xo"
+sed -i 's/version 1/version 2/' "$tmp_dir/server.axon"
 is_new() {
-    "$BIN" run "$tmp_dir/ask.xo" -- "$address" x | grep 'version 2'
+    "$BIN" run "$tmp_dir/ask.axon" -- "$address" x | grep 'version 2'
 }
 until_true is_new
-check new_code "$("$BIN" run "$tmp_dir/ask.xo" -- "$address" x)" "GET /x: version 2"
+check new_code "$("$BIN" run "$tmp_dir/ask.axon" -- "$address" x)" "GET /x: version 2"
 
 # Many requests at once count in one map.
-cat >"$tmp_dir/hits.xo" <<'EOF'
+cat >"$tmp_dir/hits.axon" <<'EOF'
 / std/http
 / std/os
 
@@ -223,8 +223,8 @@ $ url = "http://{os.args()[0]}/hit"
   }
 }
 EOF
-"$BIN" run "$tmp_dir/hits.xo" -- "$address" >"$tmp_dir/got" 2>&1
-check hits "$(cat "$tmp_dir/got")$("$BIN" run "$tmp_dir/ask.xo" -- "$address" hit)" 2001
+"$BIN" run "$tmp_dir/hits.axon" -- "$address" >"$tmp_dir/got" 2>&1
+check hits "$(cat "$tmp_dir/got")$("$BIN" run "$tmp_dir/ask.axon" -- "$address" hit)" 2001
 
 kill -INT "$pid"
 is_gone() {

@@ -3,7 +3,7 @@
 
 set -u
 
-BIN="${1:-./build/debug/xo}"
+BIN="${1:-./build/debug/axon}"
 failures=0
 passed=0
 
@@ -15,7 +15,7 @@ fi
 tmp_dir=$(mktemp -d)
 servers=
 trap 'for pid in $servers; do kill "$pid" 2>/dev/null; done; rm -rf "$tmp_dir"' EXIT
-export XO_CACHE_DIR="$tmp_dir/cache"
+export AXON_CACHE_DIR="$tmp_dir/cache"
 mkdir "$tmp_dir/www"
 
 # check NAME WANT: compares with $got
@@ -57,10 +57,10 @@ serve() {
 }
 
 ask() {
-    got=$("$BIN" run "$tmp_dir/ask.xo" -- "$1" 2>&1 | sed "s/:$port/:PORT/")
+    got=$("$BIN" run "$tmp_dir/ask.axon" -- "$1" 2>&1 | sed "s/:$port/:PORT/")
 }
 
-cat >"$tmp_dir/ask.xo" <<'EOF'
+cat >"$tmp_dir/ask.axon" <<'EOF'
 / std/io
 / std/os
 / std/http
@@ -77,7 +77,7 @@ cat >"$tmp_dir/ask.xo" <<'EOF'
 }
 EOF
 
-openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=xo test" \
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=axon test" \
     -not_before 20200101000000Z -not_after 21000101000000Z \
     -keyout "$tmp_dir/ca.key" -out "$tmp_dir/ca.pem" 2>/dev/null
 certificate good 21000101000000Z "DNS:localhost,IP:127.0.0.1" &

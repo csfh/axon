@@ -12,29 +12,29 @@
 
 static void test_cmd_syntax_arg_validation(void) {
     char *missing_out[] = {"-o"};
-    CHECK(xo_cli_cmd_syntax(1, missing_out) == 2);
+    CHECK(axon_cli_cmd_syntax(1, missing_out) == 2);
 
     char *empty_out[] = {"-o", ""};
-    CHECK(xo_cli_cmd_syntax(2, empty_out) == 2);
+    CHECK(axon_cli_cmd_syntax(2, empty_out) == 2);
 
     char *dup_out[] = {"-o", "a.json", "-o", "b.json"};
-    CHECK(xo_cli_cmd_syntax(4, dup_out) == 2);
+    CHECK(axon_cli_cmd_syntax(4, dup_out) == 2);
 
     char *bad_opt[] = {"--bogus"};
-    CHECK(xo_cli_cmd_syntax(1, bad_opt) == 2);
+    CHECK(axon_cli_cmd_syntax(1, bad_opt) == 2);
 
     char *pos_arg[] = {"extra"};
-    CHECK(xo_cli_cmd_syntax(1, pos_arg) == 2);
+    CHECK(axon_cli_cmd_syntax(1, pos_arg) == 2);
 }
 
 static void test_cmd_syntax_output_file(void) {
-    char tmpl[] = "/tmp/xo_unit_syntax_XXXXXX";
+    char tmpl[] = "/tmp/axon_unit_syntax_XXXXXX";
     int fd = mkstemp(tmpl);
     REQUIRE(fd >= 0);
     close(fd);
 
     char *argv[] = {"-o", tmpl};
-    CHECK(xo_cli_cmd_syntax(2, argv) == 0);
+    CHECK(axon_cli_cmd_syntax(2, argv) == 0);
 
     FILE *fp = fopen(tmpl, "rb");
     REQUIRE(fp != nullptr);
@@ -43,12 +43,12 @@ static void test_cmd_syntax_output_file(void) {
     fclose(fp);
     buf[n] = '\0';
     CHECK(n > 0);
-    CHECK(strstr(buf, "\"scopeName\": \"source.xo\"") != nullptr);
+    CHECK(strstr(buf, "\"scopeName\": \"source.axon\"") != nullptr);
 
     (void)remove(tmpl);
 
-    char *bad_path[] = {"-o", "/no/such/dir/xo.tmLanguage.json"};
-    CHECK(xo_cli_cmd_syntax(2, bad_path) == 1);
+    char *bad_path[] = {"-o", "/no/such/dir/axon.tmLanguage.json"};
+    CHECK(axon_cli_cmd_syntax(2, bad_path) == 1);
 }
 
 int main(void) {

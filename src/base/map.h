@@ -19,8 +19,8 @@
  *   fn_t *found = map_get(&names, STR("main"));
  */
 
-#ifndef XO_BASE_MAP_H
-#define XO_BASE_MAP_H
+#ifndef AXON_BASE_MAP_H
+#define AXON_BASE_MAP_H
 
 #include <stddef.h>
 #include <stdint.h>

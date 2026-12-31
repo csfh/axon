@@ -19,7 +19,7 @@ static void test_pipeline_salt_and_hashes(void) {
     CHECK(salt.llvm_version != nullptr);
     CHECK(salt.target_triple != nullptr);
 
-    char path[] = "/tmp/xo_unit_pipe_XXXXXX";
+    char path[] = "/tmp/axon_unit_pipe_XXXXXX";
     int fd = mkstemp(path);
     REQUIRE(fd >= 0);
     /* `add` is inlined, and `larger` has a branch and stays a function. */
@@ -30,13 +30,13 @@ static void test_pipeline_salt_and_hashes(void) {
     close(fd);
 
     ir_module_t ir = {0};
-    CHECK(xo_cli_compile_to_ir(arena, "hash", path, &ir, nullptr) == 0);
+    CHECK(axon_cli_compile_to_ir(arena, "hash", path, &ir, nullptr) == 0);
     CHECK(ir.fns.len >= 3);
-    uint8_t (*hashes)[XO_BLAKE3_OUT_LEN] = nullptr;
-    CHECK(xo_cli_compute_fn_hashes(arena, &ir, &hashes));
+    uint8_t (*hashes)[AXON_BLAKE3_OUT_LEN] = nullptr;
+    CHECK(axon_cli_compute_fn_hashes(arena, &ir, &hashes));
     REQUIRE(hashes != nullptr);
     uint32_t *reach = nullptr; size_t n_reach = 0;
-    CHECK(xo_cli_collect_reachable_fns(arena, &ir, &reach, &n_reach));
+    CHECK(axon_cli_collect_reachable_fns(arena, &ir, &reach, &n_reach));
     CHECK(n_reach == 2);
     CHECK(reach[0] == 0);
     unlink(path);

@@ -51,7 +51,7 @@ void hash_tarjan_visit(hash_tarjan_t *t, uint32_t f) {
 typedef struct scc_sort_item_t {
     uint32_t fn_idx;
     uint32_t prev_rank;
-    uint8_t digest[XO_BLAKE3_OUT_LEN];
+    uint8_t digest[AXON_BLAKE3_OUT_LEN];
 } scc_sort_item_t;
 
 

@@ -3,8 +3,8 @@
  * insertion.
  */
 
-#ifndef XO_IR_RC_INTERNAL_H
-#define XO_IR_RC_INTERNAL_H
+#ifndef AXON_IR_RC_INTERNAL_H
+#define AXON_IR_RC_INTERNAL_H
 
 #include "ir/rc.h"
 

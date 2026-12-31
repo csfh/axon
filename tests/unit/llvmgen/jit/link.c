@@ -21,7 +21,7 @@ static constexpr size_t MAX_FNS = 8;
 typedef struct program_t {
     llvmgen_obj_t objs[MAX_FNS];
     size_t n;
-    char main_symbol[70];
+    char main_symbol[72];
 } program_t;
 
 /* Compiles each function of a program to an object. */
@@ -36,9 +36,9 @@ static void compile(arena_t *arena, const char *text, program_t *out) {
     ir_module_t ir = ir_lower(arena, &chk);
     REQUIRE(ir.ok && ir.fns.len <= MAX_FNS);
     REQUIRE(ir_infer_regions(&ir));
-    ir_hash_salt_t salt = {.xo_version = "1", .llvm_version = "1", .target_triple = "", .cpu = "",
+    ir_hash_salt_t salt = {.axon_version = "1", .llvm_version = "1", .target_triple = "", .cpu = "",
                            .features = "", .opt_pipeline = "default<O2>", .ptr_bits = 64};
-    uint8_t hashes[MAX_FNS][XO_BLAKE3_OUT_LEN];
+    uint8_t hashes[MAX_FNS][AXON_BLAKE3_OUT_LEN];
     REQUIRE(ir_hash_functions(arena, &ir, &salt, hashes));
     for (uint32_t i = 0; i < ir.fns.len; i++) {
         const char *err = nullptr;

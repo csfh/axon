@@ -31,7 +31,7 @@ static bool is_capture_slot(const ir_fn_t *fn, ir_slot_id_t slot) {
 bool rc_param_is_borrowed(const ir_fn_t *fn, const bool *const *param_borrowed,
                               ir_slot_id_t slot) {
     if (is_capture_slot(fn, slot)) {
-        /* Capture slots are owned by the closure env and freed by xo.env.drop. */
+        /* Capture slots are owned by the closure env and freed by axon.env.drop. */
         return true;
     }
     if (param_borrowed == nullptr || fn->id >= 0xFFFFFFFFu) {

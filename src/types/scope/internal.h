@@ -2,8 +2,8 @@
  * types/scope/internal.h - Private state and helpers shared by resolve modules.
  */
 
-#ifndef XO_TYPES_SCOPE_INTERNAL_H
-#define XO_TYPES_SCOPE_INTERNAL_H
+#ifndef AXON_TYPES_SCOPE_INTERNAL_H
+#define AXON_TYPES_SCOPE_INTERNAL_H
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -315,15 +315,16 @@ bool sc_fn_return_unsupported(const fn_ctx_t *ctx, bool falls_off);
 void sc_resolve_interp_string(resolver_t *r, node_id_t id);
 
 /* scope/c.c */
-struct xo_module_t;
+struct axon_module_t;
 /* Resolves `id`, a name of the C header `mod` that is not called. */
-void sc_resolve_c_value(resolver_t *r, node_id_t id, const struct xo_module_t *mod);
+void sc_resolve_c_value(resolver_t *r, node_id_t id, const struct axon_module_t *mod);
 /* Resolves the call `id` to a function of the C header `mod`. */
-void sc_resolve_c_call(resolver_t *r, node_id_t id, const struct xo_module_t *mod);
+void sc_resolve_c_call(resolver_t *r, node_id_t id, const struct axon_module_t *mod);
 /* Makes a shape of each struct and union of C that can be a value. */
 void sc_add_c_shapes(resolver_t *r);
 /* The shape for `name{..}` at `at`, a struct of the C header `mod`. If none, it says so. */
-shape_id_t sc_find_c_shape(resolver_t *r, node_id_t at, const struct xo_module_t *mod, str_t name);
+shape_id_t sc_find_c_shape(resolver_t *r, node_id_t at, const struct axon_module_t *mod,
+                           str_t name);
 /* Checks that the literal at `at` can set the field `name` of `shape`, which is of C. */
 bool sc_check_c_field(resolver_t *r, node_id_t at, const shape_info_t *shape, str_t name);
 /* Reports each `~ name` without a value that no C function gets. After the walk. */

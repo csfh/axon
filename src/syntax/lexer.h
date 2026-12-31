@@ -22,8 +22,8 @@
  * character"), and such a string is TOK_ERROR.
  */
 
-#ifndef XO_SYNTAX_LEXER_H
-#define XO_SYNTAX_LEXER_H
+#ifndef AXON_SYNTAX_LEXER_H
+#define AXON_SYNTAX_LEXER_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -46,7 +46,7 @@
  * are not also operators; the parser accepts them only as statement or arm
  * leaders.
  */
-#define XO_TOKEN_KINDS(X) \
+#define AXON_TOKEN_KINDS(X) \
     X(EOF, "eof") X(ERROR, "error") X(NEWLINE, "newline") \
     X(BANG_EQ_EQ, "bang_eq_eq") X(EQ_EQ_EQ, "eq_eq_eq") \
     X(PIPE_PIPE, "pipe_pipe") X(AMP_AMP, "amp_amp") X(EQ_EQ, "eq_eq") \
@@ -64,9 +64,9 @@
     X(BYTES, "bytes") X(LOCATOR, "locator")
 
 typedef enum : uint8_t {
-#define XO_TOKEN_ENUM(kind, name) TOK_##kind,
-    XO_TOKEN_KINDS(XO_TOKEN_ENUM)
-#undef XO_TOKEN_ENUM
+#define AXON_TOKEN_ENUM(kind, name) TOK_##kind,
+    AXON_TOKEN_KINDS(AXON_TOKEN_ENUM)
+#undef AXON_TOKEN_ENUM
     TOK_KIND_COUNT,
 } token_kind_t;
 

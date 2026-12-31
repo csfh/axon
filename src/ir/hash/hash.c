@@ -1,14 +1,14 @@
 /*
- * ir/hash/hash.c - Per-function canonical BLAKE3 content hashing for xo IR.
+ * ir/hash/hash.c - Per-function canonical BLAKE3 content hashing for Axon IR.
  *
  * Hash input layout
  * -----------------
  * 1. The digest of the salt (`hash_salt`), which is made once for all functions:
- *      u32(XO_IR_CACHE_SCHEMA), u32(XO_FN_OBJ_VERSION),
- *      bytes(xo_version), bytes(llvm_version), bytes(target_triple),
+ *      u32(AXON_IR_CACHE_SCHEMA), u32(AXON_FN_OBJ_VERSION),
+ *      bytes(axon_version), bytes(llvm_version), bytes(target_triple),
  *      bytes(cpu), bytes(features), bytes(opt_pipeline),
  *      u32(ptr_bits), u8(endianness)
- *    (All `bytes(...)` calls are length-prefixed by `xo_blake3_bytes`.)
+ *    (All `bytes(...)` calls are length-prefixed by `axon_blake3_bytes`.)
  *
  * 2. Function body stream (`hash_fn_stream`):
  *      - signature: u32(nparams), [u32(canon_slot), type] * nparams, return_type
@@ -50,14 +50,14 @@
  *      - Collect SCC-wide external callee hashes (deduplicated, sorted by
  *        `memcmp`).
  *      - Member signature:
- *          sig[i] = BLAKE3("XO_MEM_V1", salt, u32(k), u32(i), body_stream)
+ *          sig[i] = BLAKE3("AXON_MEM_V1", salt, u32(k), u32(i), body_stream)
  *      - Shared SCC digest (ensures editing ANY member or ANY external callee
  *        called by ANY member invalidates the entire SCC so no member retains
- *        a stale `xo.h.<old>` call target):
- *          scc_hash = BLAKE3("XO_SCC_V1", salt, u32(k), u32(n_ext),
+ *        a stale `axon.h.<old>` call target):
+ *          scc_hash = BLAKE3("AXON_SCC_V1", salt, u32(k), u32(n_ext),
  *                            ext_hashes[0..n_ext-1], sig[0..k-1])
  *      - Final member digest:
- *          out[m] = BLAKE3("XO_FN_V1", scc_hash, u32(local_idx[m]))
+ *          out[m] = BLAKE3("AXON_FN_V1", scc_hash, u32(local_idx[m]))
  *
  * Per-function ABI facts check
  * ----------------------------
@@ -81,7 +81,7 @@ static int cmp_scc_item(const void *a, const void *b) {
     if (x->prev_rank != y->prev_rank) {
         return x->prev_rank < y->prev_rank ? -1 : 1;
     }
-    int c = memcmp(x->digest, y->digest, XO_BLAKE3_OUT_LEN);
+    int c = memcmp(x->digest, y->digest, AXON_BLAKE3_OUT_LEN);
     if (c != 0) {
         return c;
     }
@@ -90,12 +90,12 @@ static int cmp_scc_item(const void *a, const void *b) {
 }
 
 static int cmp_digest(const void *a, const void *b) {
-    return memcmp(a, b, XO_BLAKE3_OUT_LEN);
+    return memcmp(a, b, AXON_BLAKE3_OUT_LEN);
 }
 
 bool ir_hash_functions(arena_t *arena, const ir_module_t *mod,
                        const ir_hash_salt_t *salt,
-                       uint8_t (*out)[XO_BLAKE3_OUT_LEN]) {
+                       uint8_t (*out)[AXON_BLAKE3_OUT_LEN]) {
     if (arena == nullptr || mod == nullptr || salt == nullptr || out == nullptr) {
         return false;
     }
@@ -103,7 +103,7 @@ bool ir_hash_functions(arena_t *arena, const ir_module_t *mod,
     if (nfns == 0) {
         return true;
     }
-    uint8_t salted[XO_BLAKE3_OUT_LEN];
+    uint8_t salted[AXON_BLAKE3_OUT_LEN];
     hash_salt(salt, salted);
 
     hash_tarjan_t tj = {0};
@@ -145,22 +145,22 @@ bool ir_hash_functions(arena_t *arena, const ir_module_t *mod,
                 uint32_t m = members[i];
                 items[i].fn_idx = m;
                 items[i].prev_rank = 0;
-                xo_blake3_t h;
-                xo_blake3_init(&h);
-                xo_blake3_bytes(&h, "XO_PRE_V1", 9);
-                xo_blake3_update(&h, salted, sizeof salted);
+                axon_blake3_t h;
+                axon_blake3_init(&h);
+                axon_blake3_bytes(&h, "AXON_PRE_V1", 9);
+                axon_blake3_update(&h, salted, sizeof salted);
                 bool ok = true;
                 hash_fn_stream(arena, &h, mod, &mod->fns.items[m], &cc, &ok);
                 if (!ok) {
                     return false;
                 }
-                xo_blake3_final(&h, items[i].digest);
+                axon_blake3_final(&h, items[i].digest);
             }
 
             qsort(items, k, sizeof *items, cmp_scc_item);
             uint32_t nclasses = 0;
             for (uint32_t i = 0; i < k; i++) {
-                if (i == 0 || memcmp(items[i].digest, items[i - 1].digest, XO_BLAKE3_OUT_LEN) != 0) {
+                if (i == 0 || memcmp(items[i].digest, items[i - 1].digest, AXON_BLAKE3_OUT_LEN) != 0) {
                     nclasses = i;
                 }
                 fn_local[items[i].fn_idx] = nclasses;
@@ -179,17 +179,17 @@ bool ir_hash_functions(arena_t *arena, const ir_module_t *mod,
                 for (uint32_t i = 0; i < k; i++) {
                     uint32_t m = items[i].fn_idx;
                     items[i].prev_rank = fn_local[m];
-                    xo_blake3_t h;
-                    xo_blake3_init(&h);
-                    xo_blake3_bytes(&h, "XO_REF_V1", 9);
-                    xo_blake3_update(&h, salted, sizeof salted);
-                    xo_blake3_u32(&h, items[i].prev_rank);
+                    axon_blake3_t h;
+                    axon_blake3_init(&h);
+                    axon_blake3_bytes(&h, "AXON_REF_V1", 9);
+                    axon_blake3_update(&h, salted, sizeof salted);
+                    axon_blake3_u32(&h, items[i].prev_rank);
                     bool ok = true;
                     hash_fn_stream(arena, &h, mod, &mod->fns.items[m], &cc, &ok);
                     if (!ok) {
                         return false;
                     }
-                    xo_blake3_final(&h, items[i].digest);
+                    axon_blake3_final(&h, items[i].digest);
                 }
 
                 qsort(items, k, sizeof *items, cmp_scc_item);
@@ -197,7 +197,7 @@ bool ir_hash_functions(arena_t *arena, const ir_module_t *mod,
                 for (uint32_t i = 0; i < k; i++) {
                     bool same = i > 0 &&
                                 items[i].prev_rank == items[i - 1].prev_rank &&
-                                memcmp(items[i].digest, items[i - 1].digest, XO_BLAKE3_OUT_LEN) == 0;
+                                memcmp(items[i].digest, items[i - 1].digest, AXON_BLAKE3_OUT_LEN) == 0;
                     if (i > 0 && !same) {
                         next_distinct++;
                     }
@@ -227,10 +227,10 @@ bool ir_hash_functions(arena_t *arena, const ir_module_t *mod,
                 }
             }
         }
-        uint8_t (*ext_hashes)[XO_BLAKE3_OUT_LEN] = nullptr;
+        uint8_t (*ext_hashes)[AXON_BLAKE3_OUT_LEN] = nullptr;
         size_t n_ext = 0;
         if (ext_cap > 0) {
-            ext_hashes = arena_alloc(arena, ext_cap * XO_BLAKE3_OUT_LEN);
+            ext_hashes = arena_alloc(arena, ext_cap * AXON_BLAKE3_OUT_LEN);
             if (ext_hashes == nullptr) {
                 return false;
             }
@@ -240,16 +240,16 @@ bool ir_hash_functions(arena_t *arena, const ir_module_t *mod,
                     const ir_inst_t *in = &fn->insts.items[j];
                     uint32_t tgt = ir_inst_target(in);
                     if (tgt < nfns && tj.fn_scc[tgt] != sid) {
-                        memcpy(ext_hashes[n_ext++], out[tgt], XO_BLAKE3_OUT_LEN);
+                        memcpy(ext_hashes[n_ext++], out[tgt], AXON_BLAKE3_OUT_LEN);
                     }
                 }
             }
-            qsort(ext_hashes, n_ext, XO_BLAKE3_OUT_LEN, cmp_digest);
+            qsort(ext_hashes, n_ext, AXON_BLAKE3_OUT_LEN, cmp_digest);
             size_t u = 0;
             for (size_t i = 0; i < n_ext; i++) {
-                if (u == 0 || memcmp(ext_hashes[i], ext_hashes[u - 1], XO_BLAKE3_OUT_LEN) != 0) {
+                if (u == 0 || memcmp(ext_hashes[i], ext_hashes[u - 1], AXON_BLAKE3_OUT_LEN) != 0) {
                     if (u != i) {
-                        memcpy(ext_hashes[u], ext_hashes[i], XO_BLAKE3_OUT_LEN);
+                        memcpy(ext_hashes[u], ext_hashes[i], AXON_BLAKE3_OUT_LEN);
                     }
                     u++;
                 }
@@ -266,45 +266,45 @@ bool ir_hash_functions(arena_t *arena, const ir_module_t *mod,
             .fn_hashes = out,
             .nfns = nfns,
         };
-        xo_blake3_t scc_h;
-        xo_blake3_init(&scc_h);
-        xo_blake3_bytes(&scc_h, "XO_SCC_V1", 9);
-        xo_blake3_update(&scc_h, salted, sizeof salted);
-        xo_blake3_u32(&scc_h, k);
-        xo_blake3_u32(&scc_h, (uint32_t)n_ext);
+        axon_blake3_t scc_h;
+        axon_blake3_init(&scc_h);
+        axon_blake3_bytes(&scc_h, "AXON_SCC_V1", 9);
+        axon_blake3_update(&scc_h, salted, sizeof salted);
+        axon_blake3_u32(&scc_h, k);
+        axon_blake3_u32(&scc_h, (uint32_t)n_ext);
         for (size_t i = 0; i < n_ext; i++) {
-            xo_blake3_update(&scc_h, ext_hashes[i], XO_BLAKE3_OUT_LEN);
+            axon_blake3_update(&scc_h, ext_hashes[i], AXON_BLAKE3_OUT_LEN);
         }
 
         for (uint32_t i = 0; i < k; i++) {
             uint32_t m = ordered[i];
-            xo_blake3_t mh;
-            xo_blake3_init(&mh);
-            xo_blake3_bytes(&mh, "XO_MEM_V1", 9);
-            xo_blake3_update(&mh, salted, sizeof salted);
-            xo_blake3_u32(&mh, k);
-            xo_blake3_u32(&mh, i);
+            axon_blake3_t mh;
+            axon_blake3_init(&mh);
+            axon_blake3_bytes(&mh, "AXON_MEM_V1", 9);
+            axon_blake3_update(&mh, salted, sizeof salted);
+            axon_blake3_u32(&mh, k);
+            axon_blake3_u32(&mh, i);
             bool ok = true;
             hash_fn_stream(arena, &mh, mod, &mod->fns.items[m], &final_cc, &ok);
             if (!ok) {
                 return false;
             }
-            uint8_t sig[XO_BLAKE3_OUT_LEN];
-            xo_blake3_final(&mh, sig);
-            xo_blake3_update(&scc_h, sig, XO_BLAKE3_OUT_LEN);
+            uint8_t sig[AXON_BLAKE3_OUT_LEN];
+            axon_blake3_final(&mh, sig);
+            axon_blake3_update(&scc_h, sig, AXON_BLAKE3_OUT_LEN);
         }
 
         /* Step B & C: shared SCC hash -> final member hash. */
-        uint8_t scc_digest[XO_BLAKE3_OUT_LEN];
-        xo_blake3_final(&scc_h, scc_digest);
+        uint8_t scc_digest[AXON_BLAKE3_OUT_LEN];
+        axon_blake3_final(&scc_h, scc_digest);
         for (uint32_t i = 0; i < k; i++) {
             uint32_t m = ordered[i];
-            xo_blake3_t fh;
-            xo_blake3_init(&fh);
-            xo_blake3_bytes(&fh, "XO_FN_V1", 8);
-            xo_blake3_update(&fh, scc_digest, XO_BLAKE3_OUT_LEN);
-            xo_blake3_u32(&fh, i);
-            xo_blake3_final(&fh, out[m]);
+            axon_blake3_t fh;
+            axon_blake3_init(&fh);
+            axon_blake3_bytes(&fh, "AXON_FN_V1", 8);
+            axon_blake3_update(&fh, scc_digest, AXON_BLAKE3_OUT_LEN);
+            axon_blake3_u32(&fh, i);
+            axon_blake3_final(&fh, out[m]);
         }
     }
 
@@ -314,13 +314,13 @@ bool ir_hash_functions(arena_t *arena, const ir_module_t *mod,
 bool ir_hash_functions_hotswap(arena_t *arena, const ir_module_t *mod,
                                const ir_hash_salt_t *salt,
                                const uint32_t *fn_slots,
-                               uint8_t (*out)[XO_BLAKE3_OUT_LEN]) {
+                               uint8_t (*out)[AXON_BLAKE3_OUT_LEN]) {
     if (arena == nullptr || mod == nullptr || salt == nullptr ||
         fn_slots == nullptr || out == nullptr) {
         return false;
     }
     size_t nfns = mod->fns.len;
-    uint8_t salted[XO_BLAKE3_OUT_LEN];
+    uint8_t salted[AXON_BLAKE3_OUT_LEN];
     hash_salt(salt, salted);
     call_enc_ctx_t cc = {
         .mode = CALL_ENC_SLOT,
@@ -328,17 +328,17 @@ bool ir_hash_functions_hotswap(arena_t *arena, const ir_module_t *mod,
         .nfns = nfns,
     };
     for (size_t f = 0; f < nfns; f++) {
-        xo_blake3_t h;
-        xo_blake3_init(&h);
-        xo_blake3_bytes(&h, "XO_HS_V1", 8);
-        xo_blake3_u8(&h, 1u); /* dispatch_mode = 1 (indirect slot dispatch) */
-        xo_blake3_update(&h, salted, sizeof salted);
+        axon_blake3_t h;
+        axon_blake3_init(&h);
+        axon_blake3_bytes(&h, "AXON_HS_V1", 8);
+        axon_blake3_u8(&h, 1u); /* dispatch_mode = 1 (indirect slot dispatch) */
+        axon_blake3_update(&h, salted, sizeof salted);
         bool ok = true;
         hash_fn_stream(arena, &h, mod, &mod->fns.items[f], &cc, &ok);
         if (!ok) {
             return false;
         }
-        xo_blake3_final(&h, out[f]);
+        axon_blake3_final(&h, out[f]);
     }
     return true;
 }

@@ -1,18 +1,18 @@
-tests/golden/check/c_options_errors.xo:6:14: error: a pointer that C returned is an option, and 'none' if it is NULL: match it with '|'
-tests/golden/check/c_options_errors.xo:9:24: error: a pointer that C returned is an option, and 'none' if it is NULL: match it with '|'
-tests/golden/check/c_options_errors.xo:10:30: error: cannot access field 'w' on value of type option(const things_picture *)
-tests/golden/check/c_options_errors.xo:10:34: error: cannot index a value of type option(const things_picture *)
-tests/golden/check/c_options_errors.xo:11:13: error: 'things.free' takes void * as argument 1, got option(char *): it is 'none' if C returned NULL, so match it with '|' first
-tests/golden/check/c_options_errors.xo:12:14: error: 'things.close' takes things_box * as argument 1, got option(void *): it is 'none' if C returned NULL, so match it with '|' first
-tests/golden/check/c_options_errors.xo:15:3: error: this can fail, and nothing looks at the error: put it in '& { ... }', match it with '|', or ignore it with '$ _ = ...'
-tests/golden/check/c_options_errors.xo:18:10: note: in size(str), called here
-tests/golden/check/c_options_errors.xo:16:5: error: 'things.length' can fail here, because its text may have a zero byte in it: give what it returns a name in '& { ... }' first, or match it with '|'
-tests/golden/check/c_options_errors.xo:18:10: note: in size(str), called here
-tests/golden/check/c_options_errors.xo:20:5: error: 'things.same_text' can fail here, because its text may have a zero byte in it: give what it returns a name in '& { ... }' first, or match it with '|'
-tests/golden/check/c_options_errors.xo:28:1: note: in same(str, str), called here
-tests/golden/check/c_options_errors.xo:23:16: error: 'things.close' takes things_box * as argument 1, got result(i32, str)
-tests/golden/check/c_options_errors.xo:28:1: note: in same(str, str), called here
-tests/golden/check/c_options_errors.xo:24:10: error: 'things.same_text' can fail here, because its text may have a zero byte in it: give what it returns a name in '& { ... }' first, or match it with '|'
-tests/golden/check/c_options_errors.xo:28:1: note: in same(str, str), called here
-std/io.xo:6:23: error: cannot print a value of type option(void *)
-tests/golden/check/c_options_errors.xo:29:1: note: in print(option(void *)), called here
+tests/golden/check/c_options_errors.axon:6:14: error: a pointer that C returned is an option, and 'none' if it is NULL: match it with '|'
+tests/golden/check/c_options_errors.axon:9:24: error: a pointer that C returned is an option, and 'none' if it is NULL: match it with '|'
+tests/golden/check/c_options_errors.axon:10:30: error: cannot access field 'w' on value of type option(const things_picture *)
+tests/golden/check/c_options_errors.axon:10:34: error: cannot index a value of type option(const things_picture *)
+tests/golden/check/c_options_errors.axon:11:13: error: 'things.free' takes void * as argument 1, got option(char *): it is 'none' if C returned NULL, so match it with '|' first
+tests/golden/check/c_options_errors.axon:12:14: error: 'things.close' takes things_box * as argument 1, got option(void *): it is 'none' if C returned NULL, so match it with '|' first
+tests/golden/check/c_options_errors.axon:15:3: error: this can fail, and nothing looks at the error: put it in '& { ... }', match it with '|', or ignore it with '$ _ = ...'
+tests/golden/check/c_options_errors.axon:18:10: note: in size(str), called here
+tests/golden/check/c_options_errors.axon:16:5: error: 'things.length' can fail here, because its text may have a zero byte in it: give what it returns a name in '& { ... }' first, or match it with '|'
+tests/golden/check/c_options_errors.axon:18:10: note: in size(str), called here
+tests/golden/check/c_options_errors.axon:20:5: error: 'things.same_text' can fail here, because its text may have a zero byte in it: give what it returns a name in '& { ... }' first, or match it with '|'
+tests/golden/check/c_options_errors.axon:28:1: note: in same(str, str), called here
+tests/golden/check/c_options_errors.axon:23:16: error: 'things.close' takes things_box * as argument 1, got result(i32, str)
+tests/golden/check/c_options_errors.axon:28:1: note: in same(str, str), called here
+tests/golden/check/c_options_errors.axon:24:10: error: 'things.same_text' can fail here, because its text may have a zero byte in it: give what it returns a name in '& { ... }' first, or match it with '|'
+tests/golden/check/c_options_errors.axon:28:1: note: in same(str, str), called here
+std/io.axon:6:23: error: cannot print a value of type option(void *)
+tests/golden/check/c_options_errors.axon:29:1: note: in print(option(void *)), called here

@@ -47,11 +47,11 @@
 
 const char *ast_kind_name(ast_kind_t kind) {
     switch (kind) {
-#define XO_AST_NAME(kind, name) \
+#define AXON_AST_NAME(kind, name) \
     case AST_##kind:            \
         return name;
-        XO_AST_KINDS(XO_AST_NAME)
-#undef XO_AST_NAME
+        AXON_AST_KINDS(AXON_AST_NAME)
+#undef AXON_AST_NAME
     case AST_KIND_COUNT:
         break;
     }

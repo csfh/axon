@@ -1,7 +1,7 @@
 /*
  * tests/unit/llvmgen/emit/map_table.c - Unit tests for src/llvmgen/emit/map_table.c.
  *
- * tests/golden/run/map_table.xo covers what the functions do.
+ * tests/golden/run/map_table.axon covers what the functions do.
  */
 
 #include "base/arena.h"
@@ -41,7 +41,7 @@ static void test_one_fn_per_type(void) {
         "$ c = map.make()\n"
         "c.put('k', 1)\n"
         "io.print(\"{a.get(1)} {a.has(2)} {b.get(3)} {c.remove('k')}\")\n");
-    module_graph_t graph = loader_load(arena, "unit_table.xo", src, "check");
+    module_graph_t graph = loader_load(arena, "unit_table.axon", src, "check");
     REQUIRE(graph.ok && !graph.oom && graph.diags.len == 0);
     diag_array_t diags = {0};
     check_t chk = check_modules(arena, &graph, &diags);
@@ -52,10 +52,10 @@ static void test_one_fn_per_type(void) {
     CHECK(ir_verify(&ir, &diags));
     llvmgen_result_t res = llvmgen_emit(arena, &ir, "unit_map_table");
     REQUIRE(res.ok);
-    CHECK(count_fns(res.mod, "xo.map.put.") == 2);
-    CHECK(count_fns(res.mod, "xo.map.find.") == 1);
-    CHECK(count_fns(res.mod, "xo.map.remove.") == 1);
-    CHECK(LLVMGetNamedFunction(res.mod, "xo_map_find") == nullptr);
+    CHECK(count_fns(res.mod, "axon.map.put.") == 2);
+    CHECK(count_fns(res.mod, "axon.map.find.") == 1);
+    CHECK(count_fns(res.mod, "axon.map.remove.") == 1);
+    CHECK(LLVMGetNamedFunction(res.mod, "axon_map_find") == nullptr);
     llvmgen_dispose(&res);
     arena_destroy(arena);
 }

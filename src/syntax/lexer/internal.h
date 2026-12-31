@@ -2,8 +2,8 @@
  * syntax/lexer/internal.h - Shared state and scanner helpers for the lexer.
  */
 
-#ifndef XO_SYNTAX_LEXER_INTERNAL_H
-#define XO_SYNTAX_LEXER_INTERNAL_H
+#ifndef AXON_SYNTAX_LEXER_INTERNAL_H
+#define AXON_SYNTAX_LEXER_INTERNAL_H
 
 #include "syntax/lexer.h"
 

@@ -10,8 +10,8 @@
  *   itself, and those within them. Besides, each instruction that makes boxes has one.
  */
 
-#ifndef XO_IR_TASKS_INTERNAL_H
-#define XO_IR_TASKS_INTERNAL_H
+#ifndef AXON_IR_TASKS_INTERNAL_H
+#define AXON_IR_TASKS_INTERNAL_H
 
 #include "ir/bitset.h"
 #include "ir/tasks.h"

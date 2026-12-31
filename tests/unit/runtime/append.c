@@ -1,5 +1,5 @@
 /*
- * tests/unit/runtime/append.c - Unit tests for strings that grow in place (runtime/xo_str.c).
+ * tests/unit/runtime/append.c - Unit tests for strings that grow in place (runtime/axon_str.c).
  */
 
 #include <pthread.h>
@@ -7,7 +7,7 @@
 #include <string.h>
 
 #include "test.h"
-#include "xo_internal.h"
+#include "axon_internal.h"
 
 typedef struct text_t {
     char *ptr;
@@ -17,12 +17,12 @@ typedef struct text_t {
 /* `a` with `b` behind it. It has a count of its own, or that of `a` if it `takes` that. */
 static text_t append(text_t a, const char *b, bool takes) {
     text_t out;
-    out.ptr = xo_str_append(a.ptr, a.len, a.ptr, takes, b, (int64_t)strlen(b), &out.len);
+    out.ptr = axon_str_append(a.ptr, a.len, a.ptr, takes, b, (int64_t)strlen(b), &out.len);
     return out;
 }
 
 static text_t repeat(char c, int64_t n) {
-    text_t out = {.ptr = xo_rc_alloc((uint64_t)n, 1, nullptr), .len = n};
+    text_t out = {.ptr = axon_rc_alloc((uint64_t)n, 1, nullptr), .len = n};
     memset(out.ptr, c, (size_t)n);
     return out;
 }
@@ -39,7 +39,7 @@ static void test_takes_the_only_count(void) {
     }
     CHECK(s.len == 1500);
     CHECK(ends_with(s, "abcabc"));
-    xo_rc_release(s.ptr);
+    axon_rc_release(s.ptr);
 }
 
 static void test_copies_a_short_one_that_is_kept(void) {
@@ -47,8 +47,8 @@ static void test_copies_a_short_one_that_is_kept(void) {
     text_t t = append(s, "t", false);
     CHECK(t.ptr != s.ptr);
     CHECK(ends_with(t, "sst"));
-    xo_rc_release(t.ptr);
-    xo_rc_release(s.ptr);
+    axon_rc_release(t.ptr);
+    axon_rc_release(s.ptr);
 }
 
 static void test_continues_one_that_others_have(void) {
@@ -67,10 +67,10 @@ static void test_continues_one_that_others_have(void) {
     CHECK(w.ptr != t.ptr);
     CHECK(ends_with(w, "stw"));
     CHECK(ends_with(v, "stuv"));
-    xo_rc_release(t.ptr);
-    xo_rc_release(v.ptr);
-    xo_rc_release(w.ptr);
-    xo_rc_release(s.ptr);
+    axon_rc_release(t.ptr);
+    axon_rc_release(v.ptr);
+    axon_rc_release(w.ptr);
+    axon_rc_release(s.ptr);
 }
 
 static void test_gets_more_room(void) {
@@ -79,7 +79,7 @@ static void test_gets_more_room(void) {
     for (int i = 0; i < 10000; i++) {
         text_t next = append(s, "xyz", false);
         moved += next.ptr != s.ptr;
-        xo_rc_release(s.ptr);
+        axon_rc_release(s.ptr);
         s = next;
     }
     CHECK(s.len == 31000);
@@ -93,24 +93,24 @@ static void test_gets_more_room(void) {
     CHECK(ends_with(shorter, "ssend"));
     text_t again = append(shorter, "!", false);
     CHECK(again.ptr == shorter.ptr);
-    xo_rc_release(again.ptr);
-    xo_rc_release(shorter.ptr);
+    axon_rc_release(again.ptr);
+    axon_rc_release(shorter.ptr);
 }
 
 static void test_finds_the_first_part_again(void) {
     text_t s = repeat('s', 400);
     s = append(s, "t", true);
     for (int i = 0; i < 5; i++) {
-        const xo_text_t parts[4] = {
+        const axon_text_t parts[4] = {
             {.ptr = s.ptr, .len = s.len}, {.ptr = ",", .len = 1}, {.ptr = s.ptr, .len = s.len},
             {.ptr = ";", .len = 1}};
         int64_t len = s.len;
-        s.ptr = xo_str_append_parts(s.ptr, true, parts, 4, &s.len);
+        s.ptr = axon_str_append_parts(s.ptr, true, parts, 4, &s.len);
         CHECK(s.len == 2 * len + 2);
         CHECK(memcmp(s.ptr, s.ptr + len + 1, (size_t)len) == 0);
         CHECK(s.ptr[len] == ',' && s.ptr[s.len - 1] == ';');
     }
-    xo_rc_release(s.ptr);
+    axon_rc_release(s.ptr);
 }
 
 typedef struct job_t {
@@ -127,7 +127,7 @@ static void *run_job(void *arg) {
     for (int i = 0; i < 200; i++) {
         text_t next = append(s, job->mark, i % 3 == 0);
         if (i % 3 != 0) {
-            xo_rc_release(s.ptr);
+            axon_rc_release(s.ptr);
         }
         s = next;
     }
@@ -135,12 +135,12 @@ static void *run_job(void *arg) {
     for (int64_t i = 0; i < s.len; i++) {
         job->ok = job->ok && s.ptr[i] == (i < job->base.len ? job->base.ptr[i] : job->mark[0]);
     }
-    xo_rc_release(s.ptr);
+    axon_rc_release(s.ptr);
     return nullptr;
 }
 
 static void test_on_many_threads(void) {
-    xo_rt_share(true);
+    axon_rt_share(true);
     for (int round = 0; round < 200; round++) {
         text_t first = repeat('s', 500);
         text_t base = append(first, "t", false); /* has room */
@@ -153,10 +153,10 @@ static void test_on_many_threads(void) {
             pthread_join(jobs[i].thread, nullptr);
             CHECK(jobs[i].ok);
         }
-        xo_rc_release(base.ptr);
-        xo_rc_release(first.ptr);
+        axon_rc_release(base.ptr);
+        axon_rc_release(first.ptr);
     }
-    xo_rt_share(false);
+    axon_rt_share(false);
 }
 
 int main(void) {

@@ -2,7 +2,7 @@
  * types/check/c.c - Calls to C functions, and the constants of C headers.
  *
  * What a C function takes and returns is in the table made of its header (cheader/cheader.h).
- * An argument has to be of the type that stands for the C one: xo converts nothing. But a number
+ * An argument has to be of the type that stands for the C one: Axon converts nothing. But a number
  * that the program writes out, or that comes from the header, takes the type that C wants.
  */
 
@@ -163,7 +163,7 @@ typedef struct c_arg_t {
     str_t name; /* of the function, as in the program */
     uint32_t number;
     c_use_t use;
-    type_id_t want; /* what stands for its type in xo */
+    type_id_t want; /* what stands for its type in Axon */
 } c_arg_t;
 
 /* Reports that argument `arg` at `at` has the type `type`, which C does not take. */
@@ -457,7 +457,7 @@ static type_id_t check_arg(checker_t *k, node_id_t id, const c_arg_t *arg) {
                           ": it is 'none' if C returned NULL, so match it with '|' first");
     }
     if (ck_is_callable_type(types, type) && target->kind == C_FN) {
-        REPORT(k, id, "C cannot call functions of xo yet: '%.*s' takes one as argument %" PRIu32,
+        REPORT(k, id, "C cannot call functions of Axon yet: '%.*s' takes one as argument %" PRIu32,
                STR_ARG(arg->name), arg->number);
         return TYPE_ERROR;
     }
@@ -679,7 +679,7 @@ type_id_t ck_check_c_index(checker_t *k, node_id_t id, type_id_t base) {
     }
     if (type == TYPE_NONE || type == TYPE_UNIT) {
         char name[64];
-        REPORT(k, id, "cannot index a value of type %s: xo does not know what it points to",
+        REPORT(k, id, "cannot index a value of type %s: Axon does not know what it points to",
                type_name(&k->c->types, base, name, sizeof name));
         return TYPE_ERROR;
     }

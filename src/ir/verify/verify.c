@@ -1,6 +1,6 @@
 /*
  * ir/verify/verify.c - Structural, type, scope, and region verifier driver
- * for xo IR.
+ * for Axon IR.
  */
 
 #include "ir/verify/internal.h"

@@ -2,8 +2,8 @@
  * ir/inline/internal.h - Shared types and helpers for leaf-function inlining.
  */
 
-#ifndef XO_IR_INLINE_INTERNAL_H
-#define XO_IR_INLINE_INTERNAL_H
+#ifndef AXON_IR_INLINE_INTERNAL_H
+#define AXON_IR_INLINE_INTERNAL_H
 
 #include "ir/inline.h"
 

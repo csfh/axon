@@ -1,10 +1,10 @@
 /*
- * tests/smt_fixture.h - Compiles a source string as `xo verify` does, for
+ * tests/smt_fixture.h - Compiles a source string as `axon verify` does, for
  * the tests of src/smt/.
  */
 
-#ifndef XO_TESTS_SMT_FIXTURE_H
-#define XO_TESTS_SMT_FIXTURE_H
+#ifndef AXON_TESTS_SMT_FIXTURE_H
+#define AXON_TESTS_SMT_FIXTURE_H
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -34,9 +34,9 @@ typedef struct smt_fixture_t {
     const token_t *tok = n != nullptr ? ast_token(&f->ast, n->first_token) : nullptr;
     char *buf = arena_alloc(f->arena, 32);
     if (buf == nullptr) {
-        return "t.xo";
+        return "t.axon";
     }
-    snprintf(buf, 32, "t.xo:%" PRIu32, tok != nullptr ? tok->line : 0);
+    snprintf(buf, 32, "t.axon:%" PRIu32, tok != nullptr ? tok->line : 0);
     return buf;
 }
 
@@ -53,7 +53,7 @@ typedef struct smt_fixture_t {
     f->check = check_file(f->arena, &f->ast, &diags);
     if (f->check.oom || diags.len != 0) {
         for (size_t i = 0; i < diags.len; i++) {
-            fprintf(stderr, "t.xo:%" PRIu32 ": %s\n", diags.items[i].line,
+            fprintf(stderr, "t.axon:%" PRIu32 ": %s\n", diags.items[i].line,
                     diags.items[i].message);
         }
         return;

@@ -3,7 +3,7 @@
  * for each map type.
  *
  * With the type known, keys are compared in place and sizes are constants. The table is
- * the one of runtime/xo_map.c, which does what is rare: making room.
+ * the one of runtime/axon_map.c, which does what is rare: making room.
  */
 
 #include "llvmgen/internal.h"
@@ -12,7 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 
-/* The fields of `xo_map_t`. */
+/* The fields of `axon_map_t`. */
 enum { MAP_ENTRIES = 0, MAP_BUCKETS = 1, MAP_LEN = 2, MAP_USED = 3, MAP_ENTRY_CAP = 4,
        MAP_BUCKET_CAP = 5 };
 
@@ -105,14 +105,14 @@ static void branch_rare(gen_t *g, LLVMValueRef cond, LLVMBasicBlockRef rare,
 }
 
 /*
- * Starts `internal ret @xo.map.<what>.<map_ty>(ptr map, i64 hash, key[, value])`. Returns
+ * Starts `internal ret @axon.map.<what>.<map_ty>(ptr map, i64 hash, key[, value])`. Returns
  * false when there is nothing to emit: `t->fn` is then the function from before, or null
  * for a type that has no LLVM type.
  */
 static bool begin_fn(table_fn_t *t, gen_t *g, type_id_t map_ty, const char *what,
                      LLVMTypeRef ret_ty, bool with_val) {
     char name[64];
-    snprintf(name, sizeof name, "xo.map.%s.%" PRIu32, what, map_ty);
+    snprintf(name, sizeof name, "axon.map.%s.%" PRIu32, what, map_ty);
     *t = (table_fn_t){.g = g, .fn = LLVMGetNamedFunction(g->mod, name)};
     const map_sig_t *sig = type_map_sig(g->ir->types, map_ty);
     if (t->fn != nullptr || sig == nullptr) {
@@ -330,7 +330,7 @@ LLVMValueRef lg_get_map_put_fn(gen_t *g, type_id_t map_ty) {
     LLVMValueRef most = LLVMBuildMul(g->builder, load_field(&t, MAP_BUCKET_CAP, "bucket_cap"),
                                      const_i64(g, 7), "cap7");
     make_room_if(&t, LLVMBuildICmp(g->builder, LLVMIntSGE, need, most, "crowded"),
-                 "xo_map_make_room", false);
+                 "axon_map_make_room", false);
 
     probe_t p = emit_probe(&t, true);
     release(&t, t.key_ty, nullptr, 0);
@@ -343,7 +343,7 @@ LLVMValueRef lg_get_map_put_fn(gen_t *g, type_id_t map_ty) {
     make_room_if(&t,
                  LLVMBuildICmp(g->builder, LLVMIntSGE, idx,
                                load_field(&t, MAP_ENTRY_CAP, "entry_cap"), "full"),
-                 "xo_map_grow_entries", true);
+                 "axon_map_grow_entries", true);
     LLVMValueRef entry = entry_ptr(&t, load_field(&t, MAP_ENTRIES, "entries"), idx);
     LLVMBuildStore(g->builder, t.hash, entry);
     LLVMBuildStore(g->builder, LLVMConstInt(LLVMInt8TypeInContext(g->ctx), 1, 0),

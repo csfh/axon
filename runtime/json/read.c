@@ -20,11 +20,11 @@ typedef struct {
     const uint8_t *text;
     size_t len;
     size_t at;       /* the next byte */
-    xo_list_t *tape;
+    axon_list_t *tape;
     int64_t *words;  /* of `tape` */
     size_t nwords;
     size_t cap;
-    xo_str_t *error; /* what to say, once something is wrong */
+    axon_str_t *error; /* what to say, once something is wrong */
 } reader_t;
 
 /* Text */
@@ -163,7 +163,7 @@ static bool fail(reader_t *r, size_t at, const char *before, const char *what, c
     char msg[256];
     int n = snprintf(msg, sizeof msg, "line %zu, column %zu: %s%s%s", line, column, before, what,
                      after);
-    *r->error = xo_rc_str(msg, (size_t)n);
+    *r->error = axon_rc_str(msg, (size_t)n);
     return false;
 }
 
@@ -189,7 +189,7 @@ static void make_room(reader_t *r, size_t more) {
         return;
     }
     r->tape->len = (int64_t)r->nwords;
-    xo_list_reserve(r->tape, (int64_t)(r->nwords + more), sizeof *r->words, alignof(int64_t));
+    axon_list_reserve(r->tape, (int64_t)(r->nwords + more), sizeof *r->words, alignof(int64_t));
     r->words = r->tape->data;
     r->cap = (size_t)r->tape->cap;
 }
@@ -222,7 +222,7 @@ static name_t name_of(const uint8_t *text, size_t len, int64_t word) {
     }
     uint8_t *own = malloc(n);
     if (own == nullptr) {
-        xo_rt_fatal("out of memory");
+        axon_rt_fatal("out of memory");
     }
     return (name_t){.ptr = own, .len = unescape(own, from, from + n), .own = own};
 }
@@ -249,7 +249,7 @@ static uint64_t hash_keys[2];
 
 static void make_hash_keys(void) {
     if (getrandom(hash_keys, sizeof hash_keys, GRND_NONBLOCK) != sizeof hash_keys) {
-        hash_keys[0] = (uint64_t)xo_time_ns();
+        hash_keys[0] = (uint64_t)axon_time_ns();
         hash_keys[1] = (uint64_t)(uintptr_t)&hash_keys;
     }
 }
@@ -257,7 +257,7 @@ static void make_hash_keys(void) {
 static uint32_t hash_name(const uint8_t *ptr, size_t len) {
     static pthread_once_t once = PTHREAD_ONCE_INIT;
     (void)pthread_once(&once, make_hash_keys);
-    return (uint32_t)xo_map_siphash24(hash_keys[0], hash_keys[1], 0, ptr, len);
+    return (uint32_t)axon_map_siphash24(hash_keys[0], hash_keys[1], 0, ptr, len);
 }
 
 /* Marks the names in the object at `top` that come again, and returns how many are left. */
@@ -584,27 +584,27 @@ name:
     goto value;
 }
 
-/* What std/json.xo calls, in the convention of src/types/rtcall.h */
+/* What std/json.axon calls, in the convention of src/types/rtcall.h */
 
 /* The tape of `text`, or what is wrong with it. */
-uint8_t xo_json_parse(const char *text, int64_t len, void (*drop_fn)(void *payload),
-                      xo_list_t **out, xo_str_t *err_out) {
+uint8_t axon_json_parse(const char *text, int64_t len, void (*drop_fn)(void *payload),
+                        axon_list_t **out, axon_str_t *err_out) {
     reader_t r = {.text = (const uint8_t *)(len > 0 ? text : ""),
                   .len = (size_t)len,
                   .error = err_out};
     if (r.len > TEXT_MAX) {
         static const char msg[] = "the text is longer than 2 GB";
-        *err_out = xo_rc_str(msg, sizeof msg - 1);
+        *err_out = axon_rc_str(msg, sizeof msg - 1);
         return 0;
     }
     if (r.len >= 3 && memcmp(text, "\xEF\xBB\xBF", 3) == 0) {
         r.at = 3; /* a byte order mark, which some editors write */
     }
-    r.tape = xo_list_new_rc(len / 8 + 4, sizeof *r.words, alignof(int64_t), drop_fn);
+    r.tape = axon_list_new_rc(len / 8 + 4, sizeof *r.words, alignof(int64_t), drop_fn);
     r.words = r.tape->data;
     r.cap = (size_t)r.tape->cap;
     if (!read_text(&r)) {
-        xo_rc_release(r.tape);
+        axon_rc_release(r.tape);
         return 0;
     }
     r.tape->len = (int64_t)r.nwords;
@@ -613,24 +613,24 @@ uint8_t xo_json_parse(const char *text, int64_t len, void (*drop_fn)(void *paylo
 }
 
 /* Where the text of the string, name, or number of `word` ends. */
-int64_t xo_json_end(const char *text, int64_t len, int64_t word) {
+int64_t axon_json_end(const char *text, int64_t len, int64_t word) {
     return (int64_t)json_end(text, (size_t)len, word);
 }
 
 /* text[from..end), the inside of a string, without its escapes. */
-uint8_t xo_json_unescape(const char *text, int64_t len, int64_t from, int64_t end,
-                         xo_str_t *out) {
+uint8_t axon_json_unescape(const char *text, int64_t len, int64_t from, int64_t end,
+                           axon_str_t *out) {
     (void)len;
-    uint8_t *own = xo_rc_alloc((uint64_t)(end - from), 1, nullptr);
+    uint8_t *own = axon_rc_alloc((uint64_t)(end - from), 1, nullptr);
     size_t n = unescape(own, (const uint8_t *)text + from, (const uint8_t *)text + end);
-    *out = (xo_str_t){.ptr = (const char *)own, .len = (int64_t)n, .owner = own};
+    *out = (axon_str_t){.ptr = (const char *)own, .len = (int64_t)n, .owner = own};
     return 1;
 }
 
 /* Where the value of the field `name` of the value at `at` is: -1 if there is no such
  * field, -2 if that is no object. */
-int64_t xo_json_find(const char *text, int64_t len, const xo_list_t *tape, int64_t at,
-                     const char *name, int64_t name_len) {
+int64_t axon_json_find(const char *text, int64_t len, const axon_list_t *tape, int64_t at,
+                       const char *name, int64_t name_len) {
     const int64_t *words = (const int64_t *)tape->data + at;
     const uint8_t *utext = (const uint8_t *)text;
     const uint8_t *uname = (const uint8_t *)name;
@@ -672,7 +672,7 @@ int64_t xo_json_find(const char *text, int64_t len, const xo_list_t *tape, int64
 }
 
 /* Where element `i` of the value at `at` is: -1 if there is none, -2 if that is no list. */
-int64_t xo_json_element(const xo_list_t *tape, int64_t at, int64_t i) {
+int64_t axon_json_element(const axon_list_t *tape, int64_t at, int64_t i) {
     const int64_t *words = (const int64_t *)tape->data + at;
     if (json_kind(words[0]) != JSON_LIST) {
         return -2;
@@ -702,10 +702,10 @@ static bool grow(uint64_t *v, uint64_t by, uint64_t add, uint64_t max) {
 
 /* The number text[from..end) and 1, or two zeros if it does not fit in an i64, or nothing if
  * it is no integer. With a point or an exponent it may be one, as 1.0 and 25e2 are. */
-xo_list_t *xo_json_whole(const char *text, int64_t len, int64_t from, int64_t end,
-                         void (*drop_fn)(void *payload)) {
+axon_list_t *axon_json_whole(const char *text, int64_t len, int64_t from, int64_t end,
+                             void (*drop_fn)(void *payload)) {
     (void)len;
-    xo_list_t *list = xo_list_new_rc(2, sizeof(int64_t), alignof(int64_t), drop_fn);
+    axon_list_t *list = axon_list_new_rc(2, sizeof(int64_t), alignof(int64_t), drop_fn);
     int64_t *out = list->data;
     out[0] = out[1] = 0;
     int64_t at = from;

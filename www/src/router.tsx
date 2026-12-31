@@ -7,21 +7,12 @@ import {
   Outlet,
   useLocation,
 } from "@tanstack/react-router";
-import { AnimatePresence, motion } from "motion/react";
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useState } from "react";
 import { HomePage } from "./app";
+import { Code, Text } from "./components/code";
 import { CtaLink } from "./components/cta-link";
 import { DocsSearch } from "./components/docs-search";
 import { Logo } from "./components/logo";
-import { XoCode } from "./components/xo-code";
 import {
   docsNavigation,
   docsPageByPath,
@@ -30,128 +21,56 @@ import {
   type DocsBlock,
   type DocsPage,
 } from "./docs/content";
-import {
-  footerBlurb,
-  footerLinkGroups,
-  installCta,
-  primaryNav,
-  primaryNavItemIsActive,
-} from "./docs/site";
+import { activeNavItem, footerLinkGroups, installCta, primaryNav } from "./docs/site";
 import { InstallPage } from "./install";
 
-type DocsPageMeta = {
-  category: string;
-  title: string;
-  headings: string[];
-};
+const SITE = "Axon programming language";
 
-const defaultDocsMeta: DocsPageMeta = {
-  category: docsPages[0].category,
-  title: docsPages[0].title,
-  headings: docsPages[0].sections.map((s) => s.title),
-};
-
-const DocsLayoutContext = createContext<{ setMeta: (meta: DocsPageMeta) => void } | null>(null);
-
-function isDocsPath(pathname: string): boolean {
-  return pathname === "/docs" || pathname.startsWith("/docs/");
+function useTitle(title: string | null) {
+  useEffect(() => {
+    document.title = title ? `${title} - Axon` : SITE;
+  }, [title]);
 }
 
-function DocsNavigationList({ onNavigate, pathname }: { onNavigate?: () => void; pathname: string }) {
-  const railRef = useRef<HTMLDivElement | null>(null);
-  const itemRefs = useRef<Record<string, HTMLLIElement | null>>({});
-  const [trainY, setTrainY] = useState(0);
-
-  const activeKey = useMemo(() => {
-    for (const group of docsNavigation) {
-      for (const link of group.links) {
-        if (pathname === link.to) return link.to;
-      }
-    }
-    return null;
-  }, [pathname]);
-
-  useLayoutEffect(() => {
-    let raf = 0;
-    function update() {
-      const rail = railRef.current;
-      const item = activeKey ? itemRefs.current[activeKey] : null;
-      if (!rail || !item) {
-        setTrainY(0);
-        return;
-      }
-      const railRect = rail.getBoundingClientRect();
-      const itemRect = item.getBoundingClientRect();
-      setTrainY(itemRect.top - railRect.top + itemRect.height / 2 - 9);
-    }
-    function schedule() {
-      window.cancelAnimationFrame(raf);
-      raf = window.requestAnimationFrame(update);
-    }
-    schedule();
-    window.addEventListener("resize", schedule);
-    return () => {
-      window.cancelAnimationFrame(raf);
-      window.removeEventListener("resize", schedule);
-    };
-  }, [activeKey, pathname]);
-
+function DocsNavigationList({ onNavigate }: { onNavigate?: () => void }) {
+  const { pathname } = useLocation();
   return (
-    <div className="relative pl-6" ref={railRef}>
-      <span aria-hidden="true" className="absolute bottom-0 left-0 top-0 w-px bg-slate-200" />
-      {activeKey ? (
-        <motion.span
-          aria-hidden="true"
-          animate={{ y: trainY }}
-          className="docs-primary-nav-train docs-logo-gradient-rail absolute left-[-1px] top-0 h-[18px] w-[3px] rounded-full"
-          initial={false}
-          transition={{ duration: 0.16, ease: "easeOut" }}
-        />
-      ) : null}
-      <div className="space-y-8">
-        {docsNavigation.map((group) => (
-          <section key={group.title}>
-            <h2 className="text-sm font-semibold leading-6 text-slate-950">{group.title}</h2>
-            <ul className="mt-3 space-y-3">
-              {group.links.map((link) => {
-                const active = pathname === link.to;
-                return (
-                  <li
-                    key={link.to}
-                    ref={(el) => {
-                      itemRefs.current[link.to] = el;
-                    }}
+    <div className="space-y-8">
+      {docsNavigation.map((group) => (
+        <section key={group.title}>
+          <h2 className="text-base font-bold">{group.title}</h2>
+          <ul className="mt-2">
+            {group.links.map((link) => {
+              const active = pathname.replace(/(.)\/$/, "$1") === link.to;
+              return (
+                <li key={link.to}>
+                  <Link
+                    aria-current={active ? "page" : undefined}
+                    className={`-ml-3 flex min-h-9 items-center rounded-full px-3 text-base transition-colors ${
+                      active ? "bg-ink font-semibold text-white" : "text-dim hover:bg-mist hover:text-ink"
+                    }`}
+                    onClick={onNavigate}
+                    to={link.to as "/"}
                   >
-                    <Link
-                      className={
-                        active
-                          ? "text-sm font-semibold leading-6 text-slate-950"
-                          : "text-sm leading-6 text-slate-500 transition hover:text-slate-950"
-                      }
-                      onClick={onNavigate}
-                      to={link.to as "/"}
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
-      </div>
+                    {link.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }
 
 function Topbar() {
-  const location = useLocation();
+  const { pathname } = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const onDocs = isDocsPath(location.pathname);
+  const active = activeNavItem(pathname);
+  const onDocs = pathname.startsWith("/docs");
 
-  useEffect(() => {
-    setIsMenuOpen(false);
-  }, [location.pathname]);
+  useEffect(() => setIsMenuOpen(false), [pathname]);
 
   useEffect(() => {
     if (!isMenuOpen) return;
@@ -168,210 +87,128 @@ function Topbar() {
   }, [isMenuOpen]);
 
   return (
-    <>
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-slate-200/70 bg-white/88 px-5 shadow-2xs backdrop-blur-xl sm:px-6">
-        <div className="mx-auto flex h-20 w-full max-w-7xl items-center justify-between gap-4 md:grid md:grid-cols-[auto_1fr_auto] md:gap-6 lg:grid-cols-[220px_minmax(0,720px)_minmax(220px,auto)] lg:gap-12">
-          <Link
-            aria-label="xo home"
-            className="block w-16 shrink-0 opacity-90 transition hover:opacity-100 lg:w-20"
-            to="/"
-          >
-            <img alt="xo" className="h-8 w-full" src="/logo.svg" />
-          </Link>
-          <nav
-            aria-label="Primary navigation"
-            className="hidden items-center justify-start gap-7 text-sm font-semibold text-slate-500 md:flex lg:gap-8"
-          >
-            {primaryNav.map((item) => (
-              <Link
-                key={item.to}
-                className={
-                  primaryNavItemIsActive(item.to, location.pathname)
-                    ? "text-slate-950"
-                    : "transition hover:text-violet-700"
-                }
-                to={item.to as "/"}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-          <div className="flex items-center justify-end gap-2 sm:gap-3">
-            <span className="hidden xl:inline-flex">
-              <DocsSearch />
-            </span>
-            <span className="hidden md:inline-flex xl:hidden">
-              <DocsSearch iconOnly />
-            </span>
-            <span className="inline-flex md:hidden">
-              <DocsSearch iconOnly />
-            </span>
-            <CtaLink compact to="/install">
-              Install
-            </CtaLink>
-            <button
-              aria-expanded={isMenuOpen}
-              aria-label={isMenuOpen ? "Close menu" : "Open menu"}
-              className={
-                onDocs
-                  ? "inline-flex size-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-violet-300 hover:text-violet-700 lg:hidden"
-                  : "inline-flex size-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-violet-300 hover:text-violet-700 md:hidden"
-              }
-              onClick={() => setIsMenuOpen((v) => !v)}
-              type="button"
+    <header className="fixed inset-x-0 top-0 z-50 border-b border-line bg-white">
+      <div className="mx-auto flex h-18 w-full max-w-[81rem] items-center gap-8 px-5 sm:px-8">
+        <Link aria-label="Axon home" className="text-[2rem]" to="/">
+          <Logo />
+        </Link>
+        <nav aria-label="Primary navigation" className="hidden flex-1 gap-7 text-base font-semibold md:flex">
+          {primaryNav.map((item) => (
+            <Link
+              className={`decoration-signal decoration-[3px] underline-offset-8 hover:underline ${active === item.to ? "underline" : ""}`}
+              key={item.to}
+              to={item.to as "/"}
             >
-              {isMenuOpen ? <RiCloseLine size={20} /> : <RiMenuLine size={20} />}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <AnimatePresence>
-        {isMenuOpen ? (
-          <motion.div
-            animate={{ opacity: 1, y: 0 }}
-            aria-label="Site menu"
-            aria-modal="true"
-            className="fixed inset-0 z-[60] overflow-y-auto bg-white lg:hidden"
-            exit={{ opacity: 0, y: -8 }}
-            initial={{ opacity: 0, y: -8 }}
-            role="dialog"
-            transition={{ duration: 0.16, ease: "easeOut" }}
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="ml-auto flex items-center gap-2">
+          <DocsSearch />
+          <Link
+            className="hidden min-h-11 items-center rounded-full bg-ink px-5 text-base font-semibold text-white transition-colors hover:bg-signal hover:text-ink sm:inline-flex"
+            to="/install"
           >
-            <div className="flex h-20 items-center justify-between border-b border-slate-200 px-5">
-              <Link
-                aria-label="xo home"
-                className="block w-16 opacity-90"
-                onClick={() => setIsMenuOpen(false)}
-                to="/"
-              >
-                <img alt="xo" className="h-8 w-full" src="/logo.svg" />
-              </Link>
-              <button
-                aria-label="Close menu"
-                className="inline-flex size-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600"
-                onClick={() => setIsMenuOpen(false)}
-                type="button"
-              >
-                <RiCloseLine size={20} />
-              </button>
+            Install
+          </Link>
+          <button
+            aria-expanded={isMenuOpen}
+            aria-label={isMenuOpen ? "Close menu" : "Open menu"}
+            className={`grid size-11 place-items-center rounded-full hover:bg-mist ${onDocs ? "lg:hidden" : "md:hidden"}`}
+            onClick={() => setIsMenuOpen((v) => !v)}
+            type="button"
+          >
+            {isMenuOpen ? <RiCloseLine size={24} /> : <RiMenuLine size={24} />}
+          </button>
+        </div>
+      </div>
+
+      {isMenuOpen ? (
+        <nav
+          aria-label="Site menu"
+          className="h-[calc(100dvh-4.5rem)] overflow-y-auto bg-white px-5 pb-12 pt-4 sm:px-8"
+        >
+          {[...primaryNav, installCta].map(({ label, to }) => (
+            <Link
+              className="block border-b border-line py-4 text-2xl font-semibold"
+              key={to}
+              onClick={() => setIsMenuOpen(false)}
+              to={to as "/"}
+            >
+              {label}
+            </Link>
+          ))}
+          {onDocs ? (
+            <div className="mt-8">
+              <DocsNavigationList onNavigate={() => setIsMenuOpen(false)} />
             </div>
-            <div className="mx-auto flex w-full max-w-lg flex-col px-5 pb-10 pt-6">
-              <DocsSearch fullWidth onNavigate={() => setIsMenuOpen(false)} />
-              <nav className="mt-6 border-t border-slate-200">
-                {[...primaryNav, installCta].map(({ label, to }) => (
-                  <Link
-                    key={to}
-                    className="flex items-center justify-between border-b border-slate-200 py-5 font-display text-2xl font-bold tracking-tight text-slate-950 transition hover:text-violet-700"
-                    onClick={() => setIsMenuOpen(false)}
-                    to={to as "/"}
-                  >
-                    {label}
-                    <span className="text-lg font-normal text-slate-400" aria-hidden="true">
-                      →
-                    </span>
-                  </Link>
-                ))}
-              </nav>
-              {onDocs ? (
-                <div className="mt-10 border-t border-slate-200 pt-8">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                    Sections
-                  </p>
-                  <div className="mt-5">
-                    <DocsNavigationList
-                      onNavigate={() => setIsMenuOpen(false)}
-                      pathname={location.pathname}
-                    />
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
-    </>
+          ) : null}
+        </nav>
+      ) : null}
+    </header>
   );
 }
 
 function SiteFooter() {
   return (
-    <footer className="overflow-hidden border-t border-slate-200 bg-white px-6 pt-24 text-slate-600">
-      <div className="mx-auto grid w-full max-w-7xl gap-14 lg:grid-cols-[minmax(0,360px)_1fr]">
-        <section>
-          <p className="max-w-sm text-xl font-semibold leading-8 text-slate-950">xo</p>
-          <p className="mt-5 max-w-sm text-sm leading-6 text-slate-500">{footerBlurb}</p>
-          <p className="mt-10 text-sm text-slate-400">© 2026 Christoffer Hallas</p>
-        </section>
-
-        <nav aria-label="Footer navigation" className="grid gap-10 sm:grid-cols-3">
+    <footer className="bg-ink px-5 py-16 text-white sm:px-8 lg:py-20">
+      <div className="mx-auto grid w-full max-w-[77rem] gap-12 lg:grid-cols-[minmax(0,1fr)_2fr]">
+        <div>
+          <p className="text-[2.5rem]">
+            <Logo />
+          </p>
+          <p className="mt-5 max-w-xs text-pretty text-base leading-7 text-white/80">
+            A small programming language that compiles to native code. The compiler is written in
+            C23.
+          </p>
+          <p className="mt-6 text-base text-white/70">© 2026 Christoffer Hallas</p>
+        </div>
+        <nav aria-label="Footer navigation" className="grid grid-cols-2 gap-10 sm:grid-cols-3">
           {footerLinkGroups.map((group) => (
             <section key={group.title}>
-              <h2 className="text-sm font-semibold text-slate-950">{group.title}</h2>
-              <ul className="mt-6 flex flex-col gap-4">
-                {group.links.map((link) => (
-                  <li key={link.label}>
-                    {link.href.startsWith("http") ? (
-                      <a
-                        className="text-sm text-slate-500 transition hover:text-slate-950"
-                        href={link.href}
-                        rel="noreferrer"
-                        target="_blank"
-                      >
-                        {link.label}
-                      </a>
-                    ) : (
-                      <Link
-                        className="text-sm text-slate-500 transition hover:text-slate-950"
-                        to={link.href as "/"}
-                      >
-                        {link.label}
-                      </Link>
-                    )}
-                  </li>
-                ))}
+              <h2 className="text-lg font-bold">{group.title}</h2>
+              <ul className="mt-3">
+                {group.links.map((link) => {
+                  const look = "flex min-h-9 items-center text-base text-white/80 hover:text-white";
+                  return (
+                    <li key={link.label}>
+                      {link.href.startsWith("http") ? (
+                        <a className={look} href={link.href} rel="noreferrer" target="_blank">
+                          {link.label}
+                        </a>
+                      ) : (
+                        <Link className={look} to={link.href as "/"}>
+                          {link.label}
+                        </Link>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           ))}
         </nav>
       </div>
-
-      <div className="mx-auto mt-32 flex w-full max-w-7xl justify-end pb-10">
-        <div className="w-full max-w-md opacity-90">
-          <Logo />
-        </div>
-      </div>
     </footer>
   );
 }
 
-function DocsLayout() {
-  const location = useLocation();
-  const [meta, setMeta] = useState<DocsPageMeta>(defaultDocsMeta);
-  const ctx = useMemo(() => ({ setMeta }), []);
-  const { category, title, headings } = meta;
-  const [activeHeading, setActiveHeading] = useState(headings[0] ?? "");
-  const railRef = useRef<HTMLDivElement | null>(null);
-  const itemRefs = useRef<Record<string, HTMLLIElement | null>>({});
-  const [trainY, setTrainY] = useState(0);
-
+/* The heading that is being read: the last one above the upper part of the window. */
+function useActiveHeading(headings: string[]): string {
+  const [active, setActive] = useState(headings[0] ?? "");
   useEffect(() => {
     let raf = 0;
     function update() {
-      const next =
-        headings.findLast((h) => {
-          const el = document.getElementById(headingId(h));
-          return el ? el.getBoundingClientRect().top <= 160 : false;
-        }) ??
-        headings[0] ??
-        "";
-      setActiveHeading(next);
+      const above = headings.findLast((h) => {
+        const el = document.getElementById(headingId(h));
+        return el ? el.getBoundingClientRect().top <= 160 : false;
+      });
+      setActive(above ?? headings[0] ?? "");
     }
     function schedule() {
       window.cancelAnimationFrame(raf);
       raf = window.requestAnimationFrame(update);
     }
-    setActiveHeading(headings[0] ?? "");
     schedule();
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
@@ -381,103 +218,21 @@ function DocsLayout() {
       window.removeEventListener("resize", schedule);
     };
   }, [headings]);
+  return active;
+}
 
-  useLayoutEffect(() => {
-    let raf = 0;
-    function update() {
-      const rail = railRef.current;
-      const item = itemRefs.current[activeHeading];
-      if (!rail || !item) {
-        setTrainY(0);
-        return;
-      }
-      const railRect = rail.getBoundingClientRect();
-      const itemRect = item.getBoundingClientRect();
-      setTrainY(itemRect.top - railRect.top + itemRect.height / 2 - 9);
-    }
-    function schedule() {
-      window.cancelAnimationFrame(raf);
-      raf = window.requestAnimationFrame(update);
-    }
-    schedule();
-    window.addEventListener("resize", schedule);
-    return () => {
-      window.cancelAnimationFrame(raf);
-      window.removeEventListener("resize", schedule);
-    };
-  }, [activeHeading, headings]);
-
+function DocsLayout() {
   return (
-    <main className="min-h-screen bg-white px-6 pb-24 pt-28 text-slate-950 lg:pt-32">
-      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-12 lg:grid-cols-[220px_minmax(0,720px)] xl:grid-cols-[220px_minmax(0,720px)_220px]">
-        <aside className="hidden lg:block">
-          <nav
-            aria-label="Documentation sections"
-            className="scrollbar-nice sticky top-32 max-h-[calc(100vh-12rem)] overflow-y-auto pr-2"
-          >
-            <DocsNavigationList pathname={location.pathname} />
-          </nav>
-        </aside>
-
-        <DocsLayoutContext.Provider value={ctx}>
-          <article className="max-w-none">
-            <p className="text-sm font-semibold text-slate-500">{category}</p>
-            <h1 className="mt-4 font-display text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">
-              {title}
-            </h1>
-            <Outlet />
-          </article>
-        </DocsLayoutContext.Provider>
-
-        <aside className="hidden xl:block">
-          <nav aria-label="On this page" className="sticky top-32">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-              On this page
-            </h2>
-            <div className="relative mt-5 pl-6" ref={railRef}>
-              <span aria-hidden="true" className="absolute bottom-0 left-0 top-0 w-px bg-slate-200" />
-              <motion.span
-                aria-hidden="true"
-                animate={{ y: trainY }}
-                className="docs-on-this-page-train docs-logo-gradient-rail absolute left-[-1px] top-0 h-[18px] w-[3px] rounded-full"
-                transition={{ duration: 0.16, ease: "easeOut" }}
-              />
-              <ul className="docs-on-this-page-links space-y-3">
-                {headings.map((h) => (
-                  <li
-                    key={h}
-                    ref={(el) => {
-                      itemRefs.current[h] = el;
-                    }}
-                  >
-                    <a
-                      className={
-                        activeHeading === h
-                          ? "text-sm font-semibold leading-6 text-slate-950 transition"
-                          : "text-sm leading-6 text-slate-500 transition hover:text-slate-950"
-                      }
-                      href={`#${headingId(h)}`}
-                      onClick={(e) => {
-                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                        e.preventDefault();
-                        const el = document.getElementById(headingId(h));
-                        if (!el) return;
-                        window.history.pushState(null, "", `#${headingId(h)}`);
-                        window.scrollTo({
-                          behavior: "smooth",
-                          top: el.getBoundingClientRect().top + window.scrollY - 112,
-                        });
-                      }}
-                    >
-                      {h}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </nav>
-        </aside>
-      </div>
+    <main className="mx-auto grid w-full max-w-[81rem] gap-12 px-5 pb-24 pt-28 sm:px-8 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-16 lg:pt-32">
+      <aside className="hidden lg:block">
+        <nav
+          aria-label="Documentation"
+          className="sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto pb-6 pl-3"
+        >
+          <DocsNavigationList />
+        </nav>
+      </aside>
+      <Outlet />
     </main>
   );
 }
@@ -485,87 +240,127 @@ function DocsLayout() {
 function renderBlock(block: DocsBlock, idx: number) {
   if (block.kind === "p") {
     return (
-      <p key={idx} className="mt-5 text-pretty text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">
-        {block.text}
+      <p className="mt-5 text-pretty text-lg leading-8" key={idx}>
+        <Text>{block.text}</Text>
       </p>
     );
   }
   if (block.kind === "code") {
-    return <XoCode key={idx} code={block.code} language={block.language ?? "xo"} variant="block" />;
+    return (
+      <div className="mt-6" key={idx}>
+        <Code code={block.code} language={block.language} output={block.output} />
+      </div>
+    );
   }
+  /* Signs are short, so they get a narrow column. */
+  const signs = block.items.every((item) => item.term.length === 1);
   return (
-    <ul key={idx} className="mt-6 space-y-3 text-base leading-7 text-slate-600">
+    <dl className="mt-6 border-t border-line" key={idx}>
       {block.items.map((item) => (
-        <li key={item.term} className="flex flex-col gap-1 sm:flex-row sm:gap-3">
-          <code className="w-fit shrink-0 rounded bg-slate-100 px-2 py-0.5 font-mono text-sm font-semibold text-slate-900">
+        <div
+          className={`grid items-baseline gap-x-5 border-b border-line py-3 ${
+            signs ? "grid-cols-[2.5rem_minmax(0,1fr)]" : "sm:grid-cols-[12.5rem_minmax(0,1fr)]"
+          }`}
+          key={item.term}
+        >
+          <dt
+            className={
+              signs
+                ? "grid h-7 place-items-center rounded-full bg-ink font-mono text-base font-semibold text-white"
+                : "text-base font-semibold"
+            }
+          >
             {item.term}
-          </code>
-          <span>{item.text}</span>
-        </li>
+          </dt>
+          <dd className="text-base leading-7 text-dim">
+            <Text>{item.text}</Text>
+          </dd>
+        </div>
       ))}
-    </ul>
+    </dl>
   );
 }
 
+const HEADINGS = new Map(docsPages.map((page) => [page.path, page.sections.map((s) => s.title)]));
+
 function DocsPageView({ page }: { page: DocsPage }) {
-  const layout = useContext(DocsLayoutContext);
-  const headings = useMemo(() => page.sections.map((s) => s.title), [page.sections]);
+  const headings = HEADINGS.get(page.path) ?? [];
+  const active = useActiveHeading(headings);
+  useTitle(page.path === "/docs" ? "Docs" : page.title);
 
-  useLayoutEffect(() => {
-    layout?.setMeta({ category: page.category, title: page.title, headings });
-  }, [headings, layout, page.category, page.title]);
-
-  const idx = docsPages.findIndex((p) => p.path === page.path);
-  const prev = idx > 0 ? docsPages[idx - 1] : null;
-  const next = idx >= 0 && idx + 1 < docsPages.length ? docsPages[idx + 1] : null;
-
+  const idx = docsPages.indexOf(page);
+  const near = "text-lg font-bold decoration-signal decoration-[3px] underline-offset-4 hover:underline";
   return (
-    <>
-      <p className="mt-6 text-pretty text-lg leading-8 text-slate-600">{page.summary}</p>
-      {page.sections.map((section) => (
-        <section key={section.title} className="mt-12 scroll-mt-28" id={headingId(section.title)}>
-          <h2 className="font-display text-2xl font-bold tracking-tight text-slate-950">
-            {section.title}
-          </h2>
-          {section.blocks.map(renderBlock)}
-        </section>
-      ))}
-      <nav
-        aria-label="Adjacent documentation pages"
-        className="mt-16 flex items-center justify-between border-t border-slate-200 pt-8 text-sm font-semibold"
-      >
-        {prev ? (
-          <Link className="text-slate-600 transition hover:text-violet-700" to={prev.path as "/"}>
-            ← {prev.title}
-          </Link>
-        ) : (
-          <span />
-        )}
-        {next ? (
-          <Link className="text-slate-600 transition hover:text-violet-700" to={next.path as "/"}>
-            {next.title} →
-          </Link>
-        ) : (
-          <span />
-        )}
-      </nav>
-    </>
+    <div className="grid min-w-0 gap-16 xl:grid-cols-[minmax(0,46rem)_12rem] xl:justify-between">
+      <article className="min-w-0 max-w-[46rem]">
+        <h1 className="text-[clamp(2.4rem,5vw,3.25rem)] font-semibold leading-[1.05] tracking-[-0.035em]">
+          {page.title}
+        </h1>
+        <p className="mt-4 text-pretty text-xl leading-8 text-dim">{page.summary}</p>
+        {page.sections.map((section) => (
+          <section className="mt-14" id={headingId(section.title)} key={section.title}>
+            <h2 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em]">
+              {section.title}
+            </h2>
+            {section.blocks.map(renderBlock)}
+          </section>
+        ))}
+        <nav
+          aria-label="Next and previous page"
+          className="mt-16 flex justify-between gap-6 border-t-2 border-ink pt-6"
+        >
+          {idx > 0 ? (
+            <Link className={near} to={docsPages[idx - 1].path as "/"}>
+              ← {docsPages[idx - 1].title}
+            </Link>
+          ) : (
+            <span />
+          )}
+          {idx + 1 < docsPages.length ? (
+            <Link className={`text-right ${near}`} to={docsPages[idx + 1].path as "/"}>
+              {docsPages[idx + 1].title} →
+            </Link>
+          ) : null}
+        </nav>
+      </article>
+      <aside className="hidden xl:block">
+        <nav aria-label="On this page" className="sticky top-32">
+          <h2 className="text-base font-bold">On this page</h2>
+          <ul className="mt-3 border-l-2 border-line">
+            {headings.map((h) => (
+              <li key={h}>
+                <a
+                  className={`-ml-0.5 block border-l-2 py-1.5 pl-4 text-base leading-6 ${
+                    active === h
+                      ? "border-signal font-semibold"
+                      : "border-transparent text-dim hover:text-ink"
+                  }`}
+                  href={`#${headingId(h)}`}
+                >
+                  {h}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </aside>
+    </div>
   );
 }
 
 function NotFoundPage() {
+  useTitle("Page not found");
   return (
-    <main className="bg-white px-6 py-32 text-slate-950">
+    <main className="bg-mist px-5 pb-32 pt-40 sm:px-8">
       <section className="mx-auto max-w-3xl">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">404</p>
-        <h1 className="mt-4 font-display text-4xl font-bold sm:text-5xl">Page not found</h1>
-        <p className="mt-5 text-lg leading-8 text-slate-600">
-          That page does not exist or has moved.
-        </p>
-        <div className="mt-8 flex gap-3">
-          <CtaLink to="/docs">Open docs</CtaLink>
+        <h1 className="text-[clamp(2.5rem,6vw,4rem)] font-semibold leading-none tracking-[-0.035em]">
+          There is no page here
+        </h1>
+        <p className="mt-5 text-xl leading-8">It may have moved. The docs have a search.</p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <CtaLink to="/docs">Open the docs</CtaLink>
           <CtaLink to="/" variant="secondary">
-            Back home
+            Home
           </CtaLink>
         </div>
       </section>
@@ -593,13 +388,19 @@ const rootRoute = createRootRoute({
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  component: HomePage,
+  component: () => {
+    useTitle(null);
+    return <HomePage />;
+  },
 });
 
 const installRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/install",
-  component: InstallPage,
+  component: () => {
+    useTitle("Install");
+    return <InstallPage />;
+  },
 });
 
 const docsLayoutRoute = createRoute({

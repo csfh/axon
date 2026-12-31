@@ -1,1 +1,1 @@
-xo runtime: open_shapes_invariant.xo:6: invariant of shape 'range' failed: ? .lo <= .hi
+axon runtime: open_shapes_invariant.axon:6: invariant of shape 'range' failed: ? .lo <= .hi

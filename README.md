@@ -1,8 +1,7 @@
-# xo
+# Axon
 
-xo, short for **Axon**, is a small programming language that compiles to native code. You
-write no types, and the compiler finds them. Statements start with a sign instead of a
-keyword.
+Axon is a small programming language that compiles to native code. You write no types, and
+the compiler finds them. Statements start with a sign instead of a keyword.
 
 ```
 / std/io
@@ -46,73 +45,71 @@ io.print(p)                      ; point{ x: 4, y: 6 }
   looks at is a compile error.
 - **Tasks** start with `+` and are joined with `-`. They cannot change each other's lists and
   maps.
-- **Contracts** in `[ ... ]` are checked while a program runs, and `xo verify` tries to prove
+- **Contracts** in `[ ... ]` are checked while a program runs, and `axon verify` tries to prove
   them for every input.
 - **C libraries** work from their headers: `/ c/sqlite3`.
-- **Live code swapping:** `xo run --watch` replaces functions while the program runs, as in
+- **Live code swapping:** `axon run --watch` replaces functions while the program runs, as in
   Erlang.
 - **A standard library** with files, JSON, regular expressions, HTTP, and more.
 
-The compiler is written in C23 and uses LLVM for `xo run` and `xo build` alike. The code is
+The compiler is written in C23 and uses LLVM for `axon run` and `axon build` alike. The code is
 version 0.1.0, and the language still changes.
 
 [Getting started](#getting-started) · [Commands](#commands) · [The language](#the-language) ·
 [Standard library](#standard-library) · [C libraries](#c-libraries) · [Contracts](#contracts) ·
-[How it works](#how-it-works) · [Working on xo](#working-on-xo)
+[How it works](#how-it-works) · [Working on axon](#working-on-axon)
 
 ## Getting started
 
 You need:
 
 - Linux
-
 - A C23 compiler (GCC or Clang)
 - LLVM, with `llvm-config` on your `PATH` (developed against LLVM 23)
 - GNU Make
 - For programs that import `c/..`: libclang (package `clang`, or `libclang-dev` on Debian and
   Ubuntu) and `pkg-config`. Nothing else needs them.
 - [`just`](https://github.com/casey/just) (optional)
-
-- For `xo verify`: [`z3`](https://github.com/Z3Prover/z3) on your `PATH`
+- For `axon verify`: [`z3`](https://github.com/Z3Prover/z3) on your `PATH`
 - For programs that use `https`: OpenSSL 3 or 4, which is loaded when a program first needs it
 
 ```sh
-make                             # build/xo, and build/runtime/xo_rt.o for `xo build`
-build/xo run examples/fib.xo     # compile and run a program
-build/xo build examples/fib.xo   # make the executable ./fib
+make                             # build/axon, and build/runtime/axon_rt.o for `axon build`
+build/axon run examples/fib.axon     # compile and run a program
+build/axon build examples/fib.axon   # make the executable ./fib
 ```
 
 If `llvm-config` isn't on your `PATH`, point the build at it:
 `make LLVM_CONFIG=/path/to/llvm-config`.
 
-[`examples/`](examples/) has programs to start from: `fib.xo`, `shapes.xo`, `tasks.xo`,
-`maps.xo`, two that use C libraries in `c/`, and a port of ripgrep. How to write xo that
+[`examples/`](examples/) has programs to start from: `fib.axon`, `shapes.axon`, `tasks.axon`,
+`maps.axon`, two that use C libraries in `c/`, and a port of ripgrep. How to write Axon that
 looks like the rest is in [`docs/idiomatic.md`](docs/idiomatic.md).
 
 ## Commands
 
 ```sh
-xo run [-p|--profile] [--json] [--no-cache] [--watch] [--mem-limit <limit>] <file> [-- <args>]
-xo bench [-n <N>|--iters <N>] [--warmup <W>] [--json] [--no-cache] [--mem-limit <limit>] <file>
-xo llvm <file>                                               # print verified LLVM IR for a program
-xo build [-o <out>] [-p|--profile] [--json] [--no-cache] <file> # compile a program to a native executable
-xo hash <file>                                               # print per-function BLAKE3 content hashes
-xo cache stats|clear                                         # inspect or empty the BLAKE3 object cache
-xo verify [--emit-smt] [--no-cache] [--timeout <ms>] <file> # prove contracts and runtime safety
-xo ir <file>                                                 # lower, verify, and dump typed xo IR
-xo lex <file>                                                # print tokens for a source file
-xo parse <file>                                              # print the syntax tree of a source file
-xo check <file>                                              # resolve names, infer types, and print each function instance
-xo fmt [--check] [<file or folder>...]                       # format source files, by default all in this folder and below
-xo syntax [-o <file>]                                        # emit a TextMate grammar (.tmLanguage.json)
-xo version                                                   # print the xo and LLVM versions
+axon run [-p|--profile] [--json] [--no-cache] [--watch] [--mem-limit <limit>] <file> [-- <args>]
+axon bench [-n <N>|--iters <N>] [--warmup <W>] [--json] [--no-cache] [--mem-limit <limit>] <file>
+axon llvm <file>                                               # print verified LLVM IR for a program
+axon build [-o <out>] [-p|--profile] [--json] [--no-cache] <file> # compile a program to a native executable
+axon hash <file>                                               # print per-function BLAKE3 content hashes
+axon cache stats|clear                                         # inspect or empty the BLAKE3 object cache
+axon verify [--emit-smt] [--no-cache] [--timeout <ms>] <file> # prove contracts and runtime safety
+axon ir <file>                                                 # lower, verify, and dump typed Axon IR
+axon lex <file>                                                # print tokens for a source file
+axon parse <file>                                              # print the syntax tree of a source file
+axon check <file>                                              # resolve names, infer types, and print each function instance
+axon fmt [--check] [<file or folder>...]                       # format source files, by default all in this folder and below
+axon syntax [-o <file>]                                        # emit a TextMate grammar (.tmLanguage.json)
+axon version                                                   # print the Axon and LLVM versions
 ```
 
 ### Running and building
 
-`xo run` compiles a program in memory and runs it. `xo build` writes an executable to
+`axon run` compiles a program in memory and runs it. `axon build` writes an executable to
 `./<name>`, or to `-o <out>`, which it links with `CC` (`cc` if that is not set). Both use the
-same compiler, so a program does the same either way. All commands print errors as `xo check`
+same compiler, so a program does the same either way. All commands print errors as `axon check`
 does, and exit 1 if there are any.
 
 The statements at the top of the file are the program. Nothing is printed by itself: output
@@ -122,16 +119,16 @@ without a value, an integer as itself (its low 8 bits), and 1 for a value of ano
 A program ends with a trap when an integer is divided by zero (or its type's minimum by
 `-1`), and when a list index is out of bounds. Shift counts are masked to the width of the
 number, casts from floats to integers stop at the ends of the integer type, and `!=` is true
-for NaN. Runaway recursion ends with `xo runtime: stack overflow` and status 1.
+for NaN. Runaway recursion ends with `axon runtime: stack overflow` and status 1.
 
 ### Changing a program while it runs
 
-`xo run --watch` watches the file and the modules it imports. When you save one, it compiles
+`axon run --watch` watches the file and the modules it imports. When you save one, it compiles
 the functions that changed and puts them in the place of the old ones. Variables keep their
 values, and a call that is still running finishes with the old code:
 
 ```
-$ xo run --watch examples/hotswap.xo
+$ axon run --watch examples/hotswap.axon
 [watch] gen 0: watching 1 file(s), 4 function(s) (cache 0 hit / 4 miss, 13.3 ms)
 v1 tick=0
 v1 tick=1
@@ -144,59 +141,58 @@ level is already running, so a change to it needs a restart. A server made with 
 
 ### Measuring
 
-`-p` (or `--profile`) with `xo run` or `xo build` prints to `stderr` how long each stage took,
-and for `xo run` also what was allocated. `xo bench` compiles once, runs the program normally
+`-p` (or `--profile`) with `axon run` or `axon build` prints to `stderr` how long each stage took,
+and for `axon run` also what was allocated. `axon bench` compiles once, runs the program normally
 once, warms up, and then runs it in batches with its output muted. It reports `min`, `median`,
 `mean`, `p95`, `max`, `runs/s`, the compile time, and the allocations of one run. `-n <N>` sets
 the number of runs. `--json` prints one line of JSON, to `stderr` with `-p` and to `stdout` with
-`xo bench`, where it mutes that first run too. Use the release binary (`build/xo`) for this, not
-the one with sanitizers (`build/debug/xo`).
+`axon bench`, where it mutes that first run too. Use the release binary (`build/axon`) for this, not
+the one with sanitizers (`build/debug/axon`).
 
 ### Memory limit
 
-`xo run` and `xo bench` stop a program that uses more than half of the available memory, as
+`axon run` and `axon bench` stop a program that uses more than half of the available memory, as
 Linux or its cgroup reports it, with a floor of 256 MiB where there is that much. Another limit
-comes from `--mem-limit <limit>` or else `XO_MEM_LIMIT`: `512M`, `2G`, `50%`, or `0`, `off`, or
-`unlimited` for none. Executables made by `xo build` have no limit unless `XO_MEM_LIMIT` is set.
+comes from `--mem-limit <limit>` or else `AXON_MEM_LIMIT`: `512M`, `2G`, `50%`, or `0`, `off`, or
+`unlimited` for none. Executables made by `axon build` have no limit unless `AXON_MEM_LIMIT` is set.
 With glibc, a program keeps memory it has freed for its next large lists: up to 256 MiB in the
 main thread, and about 64 MiB in each worker thread that had some. The limit counts only what is
 in use.
 
 ### Formatting and editors
 
+`axon fmt` lays out `.axon` files the one way there is (`src/fmt/fmt.h` has the
 rules), and prints the names of those it changed. There are no settings. It
 keeps your line breaks: it never splits a long line and never joins short ones.
-Without arguments it formats every `.xo` file in the current folder and below,
+Without arguments it formats every `.axon` file in the current folder and below,
 except in folders whose names start with `.` and behind links. `--check` changes
 nothing, prints the files that are not formatted, and exits 1 if there are any.
 A file with a syntax error is left alone, and so is one where the result would
-not be the same program, which `xo fmt` checks before it writes.
+not be the same program, which `axon fmt` checks before it writes.
 
-`xo syntax [-o <file>]` prints a TextMate JSON grammar (`source.xo`,
-
-`xo syntax` prints a TextMate grammar (`source.xo`) made from the tables of the lexer
+`axon syntax` prints a TextMate grammar (`source.axon`) made from the tables of the lexer
 (`src/syntax/spec.h`), for VS Code, Cursor, Shiki, JetBrains, Sublime Text, and GitHub
-Linguist. `-o xo.tmLanguage.json` writes it to a file.
+Linguist. `-o axon.tmLanguage.json` writes it to a file.
 
 ### Looking inside
 
-`xo lex`, `xo parse`, `xo check`, `xo ir`, and `xo llvm` print what each stage of the compiler
+`axon lex`, `axon parse`, `axon check`, `axon ir`, and `axon llvm` print what each stage of the compiler
 made of a program: the tokens, the syntax tree, each function with the types found for it, the
 typed IR (the format is described in `src/ir/ir.h`), and the LLVM IR before optimization.
-`xo hash` prints the content hash of each function, by which the [cache](#compile-cache) knows
+`axon hash` prints the content hash of each function, by which the [cache](#compile-cache) knows
 it.
 
 ### Environment variables
 
 | Variable | Sets |
 | --- | --- |
-| `XO_CACHE_DIR` | where the cache is (`$XDG_CACHE_HOME/xo` or `$HOME/.cache/xo` if not set) |
-| `XO_NO_CACHE=1` | no cache, as with `--no-cache` |
-| `XO_MEM_LIMIT` | the memory limit, see above |
-| `XO_STD_DIR` | a folder to read the standard library from, in place of the one in the compiler |
-| `XO_RUNTIME_OBJ` | the `xo_rt.o` that `xo build` links |
-| `XO_LIBCLANG` | the libclang that reads C headers |
-| `CC` | what `xo build` links with |
+| `AXON_CACHE_DIR` | where the cache is (`$XDG_CACHE_HOME/axon` or `$HOME/.cache/axon` if not set) |
+| `AXON_NO_CACHE=1` | no cache, as with `--no-cache` |
+| `AXON_MEM_LIMIT` | the memory limit, see above |
+| `AXON_STD_DIR` | a folder to read the standard library from, in place of the one in the compiler |
+| `AXON_RUNTIME_OBJ` | the `axon_rt.o` that `axon build` links |
+| `AXON_LIBCLANG` | the libclang that reads C headers |
+| `CC` | what `axon build` links with |
 
 ## The language
 
@@ -305,9 +301,9 @@ yet are ranges as values, and arithmetic and ordering with lists.
 
 - Strings (`str`) are immutable `{ ptr, i64 len, ptr owner }` UTF-8 fat slices,
   where `len` is the byte length. `owner` is `NULL` for static constant-pool
-  literals and region-allocated strings, and points to an `xo_rc_alloc` payload
+  literals and region-allocated strings, and points to an `axon_rc_alloc` payload
   for RC-allocated strings (and slices sharing an RC source), so
-  `xo_rc_retain`/`xo_rc_release` are no-ops on `NULL`. Pure `'...'` strings
+  `axon_rc_retain`/`axon_rc_release` are no-ops on `NULL`. Pure `'...'` strings
   keep raw bytes and never interpolate; rich `"..."` strings decode `\n`, `\t`,
   `\r`, `\\`, `\"`, `\{`, `\}`, and `\xHH`/`\XHH`, and split unescaped `{expr}`
   holes in a later pass. Hole expressions may be any printable type (integers,
@@ -315,8 +311,8 @@ yet are ranges as values, and arithmetic and ordering with lists.
   `io.print(x)`. A float is written with the fewest digits that read back as the same float
   (`0.1`, `0.3333333333333333`, `1e+23`), a whole one in full up to 17 digits, or 9 for `f32`.
   Strings support `==`, `!=`, `===`, `!==` (byte-wise via
-  `xo_str_eq`), unsigned byte-wise lexicographic `<`, `<=`, `>`, `>=` (via
-  `xo_str_cmp`), `+` concatenation on two `str` values (no implicit
+  `axon_str_eq`), unsigned byte-wise lexicographic `<`, `<=`, `>`, `>=` (via
+  `axon_str_cmp`), `+` concatenation on two `str` values (no implicit
   conversion; a sum of several, also with interpolated ones, is built as one
   string, and one that grows as in `~ s = s + x` is continued in place, so that
   takes time for `x` only), `s.len` (`i64`), bounds-checked byte indexing `s[i]` (`ui8` /
@@ -335,7 +331,7 @@ yet are ranges as values, and arithmetic and ordering with lists.
 
 ### Lists, tuples, and loops
 
-- Lists (`[T]`) are primitive reference-semantic heap objects (`xo_list_t`:
+- Lists (`[T]`) are primitive reference-semantic heap objects (`axon_list_t`:
   `{ data, len, cap, owner, region }`). Binding, assignment, passing,
   returning, and storing in a shape field copy the reference; copying a shape
   that holds a list shares that list. Because lists are primitive, binding a
@@ -491,7 +487,7 @@ yet are ranges as values, and arithmetic and ordering with lists.
     `- { ... }` propagate failure like unbound `&`, while bound `- r = { ... }`
     is always an error boundary. As in an unbound `&`, `^ x` in `- { ... }` is a
     compile error. Joining the same handle twice is a static error
-    on a straight-line path and a runtime fatal (`xo runtime: task joined twice`)
+    on a straight-line path and a runtime fatal (`axon runtime: task joined twice`)
     otherwise.
   - Join blocks (`- { ... }`, `- r = { ... }`) track ownership dynamically on a
     per-thread frame stack (including tasks spawned by called helpers) and wait
@@ -517,8 +513,8 @@ per call that led to it, innermost first, back to the call in the
 script:
 
 ```
-add.xo:2:5: error: mismatched operand types for '+': i64 and f64 (no implicit conversion)
-add.xo:5:9: note: in add(i64, f64), called here
+add.axon:2:5: error: mismatched operand types for '+': i64 and f64 (no implicit conversion)
+add.axon:5:9: note: in add(i64, f64), called here
 ```
 
 Calls with the same argument types share one instance, so the note names
@@ -529,8 +525,8 @@ pass (such as unreachable code) have no notes.
 ### Modules
 
 `/` imports a module and binds the last part of its path: `/ std/io` binds `io`, and `/ ./math`
-binds `math`. A path that starts with `.` is a file next to this one, `<path>.xo`, or a folder,
-whose `.xo` files then make one module together. Only the names that a module exports with
+binds `math`. A path that starts with `.` is a file next to this one, `<path>.axon`, or a folder,
+whose `.axon` files then make one module together. Only the names that a module exports with
 `\ name` or `\ a, b` can be seen from outside, as `mod.name` or `mod.shape{ ... }`. `/ runtime` is for the standard library alone.
 
 ## Standard library
@@ -594,10 +590,10 @@ of any element type. They leave the list they are given as it is.
 inside. `sort` orders everything that `==` compares: tuples and shapes by the
 first field that differs, lists by the first element that does, `_` before `|`,
 `none` before any value, and NaN last (`src/llvmgen/order.c`). It sorts numbers
-and durations with a radix sort in the runtime (`runtime/xo_sort.c`), texts by
-eight bytes at a time (`runtime/xo_order.c`), and everything else, like
-`sort_by`, with a merge sort. All of them are stable, and `get` returns an option instead of trapping. An argument that does
-not fit is reported at the call (`src/types/check/stdlist.c`):
+and durations with a radix sort in the runtime (`runtime/axon_sort.c`), texts by
+eight bytes at a time (`runtime/axon_order.c`), and everything else, like
+`sort_by`, with a merge sort. All of them are stable, and `get` returns an option
+instead of trapping. An argument that does not fit is reported at the call (`src/types/check/stdlist.c`):
 
 ```
 $ pairs = [(2, 'b'), (1, 'a')]
@@ -617,7 +613,7 @@ collection.from([1, 2, 3]).reduce(0, (acc, x) {   ; 6
 ### `std/collections/map`
 
 Hash maps (`/ std/collections/map`) are standard-library reference-semantic
-heap objects (`xo_map_t`: compact insertion-ordered entry table plus a
+heap objects (`axon_map_t`: compact insertion-ordered entry table plus a
 power-of-two open-addressed index table hashed by kind and value;
 there is no map-literal syntax, keeping `{ k: v }` reserved for objects). The
 compiler makes the code that finds, puts, and removes entries for each map type
@@ -693,7 +689,7 @@ A match is a list of where it starts and ends in the text, and then the same for
 }
 ```
 
-The top of [`std/regex.xo`](std/regex.xo) lists the flags.
+The top of [`std/regex.axon`](std/regex.axon) lists the flags.
 
 ### `std/net`
 
@@ -775,7 +771,7 @@ watch all connections together, and the one that gets a request answers it
 There are as many of these as other tasks have (up to 16), and so many requests are
 answered at once; more wait. `path` has `%20` and the like replaced, and never has `..` in
 it. A body can have 10 MB and all headers 64 KB; connections are closed after 60 seconds
-without a request. `xo run --watch` swaps the code of a server while it runs. It speaks
+without a request. `axon run --watch` swaps the code of a server while it runs. It speaks
 HTTP/1.1 without encryption, for which it needs a server such as Caddy in front.
 
 ### `std/sync`
@@ -804,7 +800,7 @@ $ paths = sync.from([""])
 Lists and maps are copied on their way in and out, so nothing outside can still change
 what is inside (`src/ir/tasks/sync.c`). A turn cannot start a task, wait for one, or use a
 sync value, because tasks could then wait for each other forever: that is a compile error,
-or ends the program where the compiler cannot see it (`runtime/xo_sync.c`).
+or ends the program where the compiler cannot see it (`runtime/axon_sync.c`).
 
 ## C libraries
 
@@ -840,8 +836,8 @@ sqlite3.close(db)
 
 - **Header and library.** `/ c/SDL3/SDL` is the header `SDL3/SDL.h`. `pkg-config` tells
   where it is and which library goes with it, by the name of one of the parts; where a
-  package has another name, put it first: `/ c/libjpeg/jpeglib`. `xo run` opens the library,
-  and `xo build` links the program to it.
+  package has another name, put it first: `/ c/libjpeg/jpeglib`. `axon run` opens the library,
+  and `axon build` links the program to it.
 - **Names.** `sqlite3.close` is `sqlite3_close`, and `sqlite3.OK` is `SQLITE_OK`. The full
   name works too, and an exact name wins over a short one. Names that start with something
   else than the header does have no short one: `jpeglib.jpeg_std_error`.
@@ -890,7 +886,7 @@ sqlite3.close(db)
   bytes at a pointer. `c.using(p, free, use)` calls `use` with `p`, then `free`, and gives
   what `use` gave.
 
-xo never frees what a library made. With `c.using` that happens also when something fails in
+Axon never frees what a library made. With `c.using` that happens also when something fails in
 between, where a `!` or an effect block would leave the function before it gets to the end:
 
 ```
@@ -906,7 +902,7 @@ $ price = c.using(stmt, finalize, (stmt) {
 })
 ```
 
-**What can go wrong.** xo cannot see what C does with memory. These crash a program, or give
+**What can go wrong.** Axon cannot see what C does with memory. These crash a program, or give
 it wrong values, and nothing warns you:
 
 - using a pointer after the library freed it, such as `db` after `sqlite3.close(db)`
@@ -917,7 +913,7 @@ it wrong values, and nothing warns you:
   `sqlite3.TRANSIENT`, which makes SQLite copy the text.
 
 **Tasks** cannot use a C pointer from outside, nor a struct with one in it. That is a compile
-error. Keep it in `sync.from(db)`, and only use it inside `use` and `change`. xo sees
+error. Keep it in `sync.from(db)`, and only use it inside `use` and `change`. Axon sees
 pointers, but not what a library shares behind them: SDL, for one, wants most of its calls
 from the main program.
 
@@ -931,7 +927,7 @@ from the main program.
 - in a variable or a list, writing to a union or to a field in a part that has no name
 - writing a struct as JSON that has a pointer, an array or a union in it
 
-`xo verify` knows nothing of what C returns or changes, nor of what is behind a pointer or
+`axon verify` knows nothing of what C returns or changes, nor of what is behind a pointer or
 in a union. A contract cannot call C.
 
 ## Contracts
@@ -975,8 +971,8 @@ separately and must all hold. A loop invariant cannot use the loop variable. A
 shape invariant is checked after each field write, so two fields that must
 change together cannot be updated one at a time: build a new value instead.
 
-`xo run` and `xo build` check every clause as the program runs. One that fails
-ends the program with status 1. For example, `half.xo` breaks its own promise
+`axon run` and `axon build` check every clause as the program runs. One that fails
+ends the program with status 1. For example, `half.axon` breaks its own promise
 at zero:
 
 ```
@@ -991,27 +987,27 @@ half(0)
 ```
 
 ```
-xo runtime: half.xo:3: postcondition of 'half' failed: ^ . < n
+axon runtime: half.axon:3: postcondition of 'half' failed: ^ . < n
 ```
 
 Clauses inside `[ ... ]` are always comma-separated; newlines are up to the
 user, both inside and around `[ ... ]`, and `[]` is allowed.
 
-### `xo verify`
+### `axon verify`
 
-`xo verify` tries to prove, for every input, that no contract fails, no list
+`axon verify` tries to prove, for every input, that no contract fails, no list
 index is out of bounds and no division traps: the divisor is never zero, and a
 signed `/` or `%` never takes the type's minimum by `-1`. A precondition such
 as `? b > 0` rules out both. It needs
 [`z3`](https://github.com/Z3Prover/z3) on `PATH`, and starts it once per run.
 `--emit-smt` prints the SMT-LIB2 instead and needs no `z3`.
 
-For `half.xo` it says:
+For `half.axon` it says:
 
 ```
 ok      main: 1 obligation
 FAIL    half(i64)
-  half.xo:3: postcondition of 'half' failed: ^ . < n, at half.xo:5
+  half.axon:3: postcondition of 'half' failed: ^ . < n, at half.axon:5
     counterexample: n = 0
 1 ok, 1 failed, 0 unknown
 ```
@@ -1029,7 +1025,7 @@ are cached under `v<schema>/verify/`, so unchanged functions verify at once.
 
 Verification is modular. A caller sees only a callee's contract, and a loop
 only its invariants (a function with no contract and no loop is evaluated in
-place). When the solver finds a counterexample, `xo verify` first rules out a
+place). When the solver finds a counterexample, `axon verify` first rules out a
 call returning a list the caller kept to itself (one it made, received as an
 unaliased parameter, or got from an earlier call that took no list), and then
 runs the function on the solver's inputs with printing and sleeping muted.
@@ -1061,17 +1057,17 @@ A program goes through these stages:
 5. **`verify`:** checks the IR itself for mistakes of the compiler.
 6. **`llvmgen`:** LLVM IR, optimized with `default<O2>`, to an object for each function that
    the cache does not have. Functions are compiled on all processors at once.
-7. `xo run` links the objects in memory, and `xo build` makes an executable of them and the
+7. `axon run` links the objects in memory, and `axon build` makes an executable of them and the
    runtime. On x86-64 Linux the first has a small linker of its own (`src/llvmgen/jit/link.c`),
    and LLVM's ORC JIT elsewhere.
 
-Loading LLVM takes longer than most of the rest. So on x86-64 Linux a release build of `xo`
+Loading LLVM takes longer than most of the rest. So on x86-64 Linux a release build of `axon`
 loads it when it has something to compile, and otherwise not at all: `check`, `fmt`, and `run`
 with everything in the cache do without (`src/llvmgen/lazy/`).
 
 Apart from libclang for C headers, the compiler needs no library but LLVM. Three languages gave
-the ideas: Julia (a version of a function for the types it gets), Unison (code is known by its hash), and Erlang (swap code
-while it runs). [`NORTHSTAR.md`](NORTHSTAR.md) has more on that.
+the ideas: Julia (a version of a function for the types it gets), Unison (code is known by its hash),
+and Erlang (swap code while it runs). [`NORTHSTAR.md`](NORTHSTAR.md) has more on that.
 
 ### Bounds checks
 
@@ -1084,10 +1080,10 @@ are at least 64 rows and 16 columns. That takes 8 bytes per row until the functi
 ### Memory
 
 There is no garbage collector. Non-escaping lists and interpolated strings
-live in the innermost enclosing scope's `xo_region_t` bump arena and are
+live in the innermost enclosing scope's `axon_region_t` bump arena and are
 freed in bulk on `region.exit`. Values that escape (returned, stored into
 an outer scope or across a loop, passed to an escaping parameter, or
-containers receiving RC-capable elements) promote to `xo_rc_alloc`. For
+containers receiving RC-capable elements) promote to `axon_rc_alloc`. For
 values that may be RC-owned, the compiler inserts explicit `retain`,
 `release`, `release.slot`, and `clear.slot` IR instructions
 (`src/ir/rc/rc.c`): producers yield 1 owned ref, and what is read from a
@@ -1095,16 +1091,16 @@ slot, field, or list is only borrowed until something keeps it. The last read
 of a slot moves its ref out and clears the slot, returns transfer ownership to
 the caller, overwrites release the old value, and scope exits release owned
 RC slots (zeroed on entry and on release to prevent double-frees). Counts are
-updated atomically only while threads of tasks run (`xo_rt_rc_mode`), so a program
+updated atomically only while threads of tasks run (`axon_rt_rc_mode`), so a program
 without tasks does not pay for them. Memory for
-these values comes from `runtime/xo_heap.c`, where each thread keeps what it
+these values comes from `runtime/axon_heap.c`, where each thread keeps what it
 frees, since tasks often free what another thread allocated.
 
 ### Compile cache
 
-`xo run`, `xo bench`, and `xo build` keep the object of each function, so only functions that
+`axon run`, `axon bench`, and `axon build` keep the object of each function, so only functions that
 changed are compiled again. An object is known by the BLAKE3 hash of the function's IR, the
-hashes of the functions it calls, and the compiler: its cache version, the versions of xo and
+hashes of the functions it calls, and the compiler: its cache version, the versions of Axon and
 of the LLVM it was built with, and the processor. File names, comments, formatting, the names of functions and variables, and
 functions that have nothing to do with it make no difference. Functions that call each other in
 a circle share a part of their hash, so a change to one compiles all of them again, and their
@@ -1116,9 +1112,9 @@ bodies of those that it calls (up to 60 instructions each and 300 in all) as
 a change to one of them compiles its callers again, as any change to a callee does.
 Hot swap (`--watch`) leaves this out, since it can replace each function by itself.
 
-Entries are in `$XO_CACHE_DIR/v<version>/fn/<hh>/<64-hex>.o`, and what `xo verify` has proved in
-`v<version>/verify/`. `xo cache stats` shows how many there are, with those of older versions as
-`legacy`, and `xo cache clear` deletes both. With `-p`, `xo run` and `xo build` print
+Entries are in `$AXON_CACHE_DIR/v<version>/fn/<hh>/<64-hex>.o`, and what `axon verify` has proved in
+`v<version>/verify/`. `axon cache stats` shows how many there are, with those of older versions as
+`legacy`, and `axon cache clear` deletes both. With `-p`, `axon run` and `axon build` print
 `cache <H> hit, <M> miss`. With `--json` these are `"cache_hits"` and `"cache_misses"`, with the
 `"hash"` of the top level and `"cache_hit"`, which is true when nothing had to be compiled.
 
@@ -1129,11 +1125,11 @@ types. A reload compiles what changed, checks that all of it loads, and only the
 addresses in the table (`src/llvmgen/hotswap/`). Old code stays in memory for calls that are
 still running.
 
-## Working on xo
+## Working on Axon
 
 ```sh
-make             # release build: build/xo and build/runtime/xo_rt.o
-make debug       # with ASan and UBSan: build/debug/xo
+make             # release build: build/axon and build/runtime/axon_rt.o
+make debug       # with ASan and UBSan: build/debug/axon
 make test        # everything: unit tests, golden tests of each stage, and tests of the commands
 make bench       # compare with C, Rust, Go, JavaScript, and Python
 make bench-check # only build the benchmarks and compare what they print
@@ -1144,27 +1140,27 @@ make clean       # remove build/
 Release and debug builds have separate object files, so you can switch between them without a
 clean. `make test` skips what needs `z3` when it is not there. With `just`, the same names work
 (`just build` is `make`), `just bench` and `just bench-http` pass on their arguments, `just run
-<args>` builds and runs `build/xo`, and `just rebuild` starts from scratch. What the benchmarks
+<args>` builds and runs `build/axon`, and `just rebuild` starts from scratch. What the benchmarks
 measure is in [`benchmarks/README.md`](benchmarks/README.md).
 
 ```
 src/cli/       the commands, and what they share (`pipeline`, `io`); `src/main.c` calls them
 src/base/      arena allocator, strings, arrays, hash map, BLAKE3, timer
 src/syntax/    lexer, parser, syntax tree, and the TextMate grammar
-src/fmt/       `xo fmt`
+src/fmt/       `axon fmt`
 src/modules/   finds and loads modules, and holds the standard library
 src/cheader/   reads the headers of C libraries, and opens the libraries
 src/types/     `types/` (what types there are), `scope/` (what names mean), `check/` (types of expressions), and tables of the runtime calls that `std/` makes (`rtcall`, `mathfn`)
 src/ir/        the typed IR: `lower/`, `tasks/`, `region/`, `rc/`, `bounds/`, `inline/`, `hash/`, and `verify/`
 src/llvmgen/   IR to LLVM: `emit/`, `print/`, `jit/`, `hotswap/`, `lazy/`, and executables (`aot`)
-src/smt/       `xo verify`
+src/smt/       `axon verify`
 src/cache/     objects and proofs on disk
 runtime/       what programs call as they run: memory, lists, maps, text, tasks, files, and `json/`, `net/`, `http/`, and `regex/`
-std/           the standard library, in xo
+std/           the standard library, in axon
 tests/         `unit/` (one file for each C file), `golden/` (programs and what each stage prints for them), and scripts that test the commands
 examples/      small programs, `c/`, `radix/`, and `ripgrep/`
 benchmarks/    the same programs in several languages, and what runs and compares them
-docs/          how to write idiomatic xo
+docs/          how to write idiomatic axon
 www/           the website
 NORTHSTAR.md   design direction and grammar
 ```

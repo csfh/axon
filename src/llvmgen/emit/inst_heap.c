@@ -18,7 +18,7 @@
 
 #include "base/blake3.h"
 #include "llvmgen/inline_list.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 
 /* A stack slot of type `ty` in the current function's entry block. */
 LLVMValueRef lg_entry_alloca(gen_t *g, LLVMTypeRef ty, const char *name) {
@@ -35,20 +35,20 @@ LLVMValueRef lg_entry_alloca(gen_t *g, LLVMTypeRef ty, const char *name) {
     return slot;
 }
 
-/* Emits a call in the convention of types/rtcall.h and returns its xo value. */
-/* The xo_num_t of the values of `ty`, a type of number or a duration. */
-static xo_num_t number_kind(type_id_t ty) {
+/* Emits a call in the convention of types/rtcall.h and returns its Axon value. */
+/* The axon_num_t of the values of `ty`, a type of number or a duration. */
+static axon_num_t number_kind(type_id_t ty) {
     switch (ty) {
-    case TYPE_I8: return XO_NUM_I8;
-    case TYPE_I16: return XO_NUM_I16;
-    case TYPE_I32: return XO_NUM_I32;
-    case TYPE_UI8: return XO_NUM_U8;
-    case TYPE_UI16: return XO_NUM_U16;
-    case TYPE_UI32: return XO_NUM_U32;
-    case TYPE_UI64: return XO_NUM_U64;
-    case TYPE_F32: return XO_NUM_F32;
-    case TYPE_F64: return XO_NUM_F64;
-    default: return XO_NUM_I64;
+    case TYPE_I8: return AXON_NUM_I8;
+    case TYPE_I16: return AXON_NUM_I16;
+    case TYPE_I32: return AXON_NUM_I32;
+    case TYPE_UI8: return AXON_NUM_U8;
+    case TYPE_UI16: return AXON_NUM_U16;
+    case TYPE_UI32: return AXON_NUM_U32;
+    case TYPE_UI64: return AXON_NUM_U64;
+    case TYPE_F32: return AXON_NUM_F32;
+    case TYPE_F64: return AXON_NUM_F64;
+    default: return AXON_NUM_I64;
     }
 }
 
@@ -87,7 +87,7 @@ static bool copy_const_elems(gen_t *g, const ir_val_t *elems, uint32_t n, LLVMTy
 }
 
 /*
- * xo_str_at(), with a comparison only if the first byte is the same: most texts differ there, or
+ * axon_str_at(), with a comparison only if the first byte is the same: most texts differ there, or
  * are too short. `args` are those of the function.
  */
 static LLVMValueRef emit_text_at(gen_t *g, LLVMValueRef *args) {
@@ -313,7 +313,7 @@ static void emit_str_parts(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, uin
         LLVMValueRef text = text_of(g, p);
         LLVMTypeRef params[3] = {ptr_ty, ptr_ty, LLVMInt64TypeInContext(g->ctx)};
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef bfn = lg_get_rt_helper(g->mod, g->ctx, "xo_strbuf_bytes", params, 3, &fn_ty);
+        LLVMValueRef bfn = lg_get_rt_helper(g->mod, g->ctx, "axon_strbuf_bytes", params, 3, &fn_ty);
         LLVMValueRef args[3] = {sb, LLVMBuildExtractValue(g->builder, text, 0, "hptr"),
                                 LLVMBuildExtractValue(g->builder, text, 1, "hlen")};
         LLVMBuildCall2(g->builder, fn_ty, bfn, args, 3, "");
@@ -355,7 +355,7 @@ static LLVMValueRef emit_str_build(gen_t *g, const ir_fn_t *fn, const ir_inst_t 
     bool appends = start != nullptr;
     LLVMValueRef takes_it = LLVMConstInt(LLVMInt8TypeInContext(g->ctx), takes, 0);
     if (n == 2) {
-        name = appends ? "xo_str_append" : in_region ? "xo_str_cat_region" : "xo_str_cat_rc";
+        name = appends ? "axon_str_append" : in_region ? "axon_str_cat_region" : "axon_str_cat_rc";
         for (uint32_t k = 0; k < 2; k++) {
             LLVMValueRef text = text_of(g, parts[k]);
             args[nargs++] = LLVMBuildExtractValue(g->builder, text, 0, "tptr");
@@ -366,7 +366,7 @@ static LLVMValueRef emit_str_build(gen_t *g, const ir_fn_t *fn, const ir_inst_t 
             }
         }
     } else if (n > 2) {
-        name = appends ? "xo_str_append_parts" : "xo_str_cat_parts";
+        name = appends ? "axon_str_append_parts" : "axon_str_cat_parts";
         LLVMTypeRef text_ty = lg_llvm_text_type(g->ctx);
         for (uint32_t k = 0; k < n; k++) {
             LLVMValueRef text = text_of(g, parts[k]);
@@ -386,15 +386,15 @@ static LLVMValueRef emit_str_build(gen_t *g, const ir_fn_t *fn, const ir_inst_t 
         args[nargs++] = g->texts_alloca;
         args[nargs++] = LLVMConstInt(i64_ty, n, 0);
     } else {
-        name = appends     ? "xo_strbuf_finish_append"
-               : in_region ? "xo_strbuf_finish_region"
-                           : "xo_strbuf_finish_rc";
+        name = appends     ? "axon_strbuf_finish_append"
+               : in_region ? "axon_strbuf_finish_region"
+                           : "axon_strbuf_finish_rc";
         LLVMValueRef sb = g->strbuf_alloca;
         LLVMTypeRef sb_ty = lg_llvm_strbuf_type(g->ctx);
         LLVMValueRef fields[3] = {
             LLVMBuildStructGEP2(g->builder, sb_ty, sb, 3, "sbroom"),
             LLVMConstInt(i64_ty, 0, 0),
-            LLVMConstInt(i64_ty, XO_STRBUF_ROOM, 0),
+            LLVMConstInt(i64_ty, AXON_STRBUF_ROOM, 0),
         };
         for (unsigned k = 0; k < 3; k++) {
             LLVMBuildStore(g->builder, fields[k],
@@ -454,14 +454,14 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
             }
             LLVMTypeRef params[3] = {ptr_ty, i64_ty, i64_ty};
             LLVMTypeRef fn_ty = nullptr;
-            LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "xo_region_alloc", ptr_ty, params, 3,
+            LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "axon_region_alloc", ptr_ty, params, 3,
                                          &fn_ty);
             LLVMValueRef args[3] = {reg, sz_val, al_val};
             out = LLVMBuildCall2(g->builder, fn_ty, rfn, args, 3, "ralloc");
         } else {
             LLVMTypeRef params[3] = {i64_ty, i64_ty, ptr_ty};
             LLVMTypeRef fn_ty = nullptr;
-            LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "xo_rc_alloc", ptr_ty, params, 3,
+            LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "axon_rc_alloc", ptr_ty, params, 3,
                                          &fn_ty);
             LLVMValueRef args[3] = {sz_val, al_val, LLVMConstNull(ptr_ty)};
             out = LLVMBuildCall2(g->builder, fn_ty, rfn, args, 3, "rcalloc");
@@ -498,15 +498,15 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
             }
             LLVMTypeRef params[4] = {ptr_ty, i64_ty, i64_ty, i64_ty};
             LLVMTypeRef fn_ty = nullptr;
-            LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "xo_list_new_region", ptr_ty, params, 4,
-                                         &fn_ty);
+            LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "axon_list_new_region", ptr_ty, params,
+                                            4, &fn_ty);
             LLVMValueRef args[4] = {reg, cap_val, sz_val, al_val};
             list_ptr = LLVMBuildCall2(g->builder, fn_ty, rfn, args, 4, "list");
         } else {
             LLVMValueRef drop_fn = lg_get_list_drop_fn(g, in->type);
             LLVMTypeRef params[4] = {i64_ty, i64_ty, i64_ty, ptr_ty};
             LLVMTypeRef fn_ty = nullptr;
-            LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "xo_list_new_rc", ptr_ty, params, 4,
+            LLVMValueRef rfn = lg_get_rt_fn(g->mod, g->ctx, "axon_list_new_rc", ptr_ty, params, 4,
                                          &fn_ty);
             LLVMValueRef args[4] = {cap_val, sz_val, al_val, drop_fn};
             list_ptr = LLVMBuildCall2(g->builder, fn_ty, rfn, args, 4, "rclist");
@@ -623,7 +623,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
         LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
         LLVMTypeRef rparams[4] = {ptr_ty, i64_ty, i64_ty, i64_ty};
         LLVMTypeRef rty = nullptr;
-        LLVMValueRef rfn = lg_get_rt_helper(g->mod, g->ctx, "xo_list_reserve", rparams, 4, &rty);
+        LLVMValueRef rfn = lg_get_rt_helper(g->mod, g->ctx, "axon_list_reserve", rparams, 4, &rty);
         LLVMValueRef rargs[4] = {
             g->vals[in->binop.lhs],
             g->vals[in->binop.rhs],
@@ -649,7 +649,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
         LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
         LLVMTypeRef params[4] = {ptr_ty, ptr_ty, i64_ty, i64_ty};
         LLVMTypeRef fn_ty = nullptr;
-        LLVMValueRef find_fn = lg_get_rt_fn(g->mod, g->ctx, "xo_rows_find", i64_ty, params, 4,
+        LLVMValueRef find_fn = lg_get_rt_fn(g->mod, g->ctx, "axon_rows_find", i64_ty, params, 4,
                                             &fn_ty);
         /* By way of another place, so that LLVM can keep the slot itself in a register. */
         LLVMValueRef slot = g->slots[in->rows_find.slot];
@@ -696,7 +696,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
         LLVMTypeRef params[3] = {ptr_ty, ptr_ty, i32_ty};
         LLVMTypeRef fn_ty = nullptr;
         LLVMValueRef sort_fn =
-            lg_get_rt_helper(g->mod, g->ctx, "xo_list_sort", params, 3, &fn_ty);
+            lg_get_rt_helper(g->mod, g->ctx, "axon_list_sort", params, 3, &fn_ty);
         LLVMValueRef args[3] = {
             g->vals[in->binop.lhs],
             g->vals[in->binop.rhs],
@@ -710,7 +710,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
         LLVMTypeRef params[2] = {ptr_ty, ptr_ty};
         LLVMTypeRef fn_ty = nullptr;
         LLVMValueRef order_fn =
-            lg_get_rt_helper(g->mod, g->ctx, "xo_text_order", params, 2, &fn_ty);
+            lg_get_rt_helper(g->mod, g->ctx, "axon_text_order", params, 2, &fn_ty);
         LLVMValueRef args[2] = {g->vals[in->binop.lhs], g->vals[in->binop.rhs]};
         LLVMBuildCall2(g->builder, fn_ty, order_fn, args, 2, "");
         return true;
@@ -733,7 +733,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
         LLVMTypeRef rty = nullptr;
         LLVMValueRef rfn = nullptr;
         if ((in->flags & IR_F_UNCHECKED) == 0) {
-            rfn = lg_get_rt_helper(g->mod, g->ctx, "xo_list_reserve", rparams, 4, &rty);
+            rfn = lg_get_rt_helper(g->mod, g->ctx, "axon_list_reserve", rparams, 4, &rty);
         }
         if (!g->has_list_tbaa) {
             llvmgen_init_list_tbaa(g->ctx, &g->list_tbaa);
@@ -815,7 +815,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
             LLVMTypeRef cparams[4] = {ptr_ty, i64_ty, i64_ty, i64_ty};
             LLVMTypeRef cty = nullptr;
             LLVMValueRef cfn =
-                lg_get_rt_fn(g->mod, g->ctx, "xo_str_slice_check", i32_ty, cparams, 4, &cty);
+                lg_get_rt_fn(g->mod, g->ctx, "axon_str_slice_check", i32_ty, cparams, 4, &cty);
             LLVMValueRef cargs[4] = {sptr, slen, start_v, end_v};
             status = LLVMBuildCall2(g->builder, cty, cfn, cargs, 4, "slchk");
         }
@@ -924,7 +924,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
             LLVMTypeRef cparams[4] = {ptr_ty, ptr_ty, i64_ty, i8_ty};
             LLVMTypeRef cty = nullptr;
             LLVMValueRef cfn =
-                lg_get_rt_fn(g->mod, g->ctx, "xo_str_case_region", ptr_ty, cparams, 4, &cty);
+                lg_get_rt_fn(g->mod, g->ctx, "axon_str_case_region", ptr_ty, cparams, 4, &cty);
             LLVMValueRef cargs[4] = {reg, sptr, slen, up};
             buf_ptr = LLVMBuildCall2(g->builder, cty, cfn, cargs, 4, "casebuf");
             owner = LLVMConstNull(ptr_ty);
@@ -932,7 +932,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
             LLVMTypeRef cparams[3] = {ptr_ty, i64_ty, i8_ty};
             LLVMTypeRef cty = nullptr;
             LLVMValueRef cfn =
-                lg_get_rt_fn(g->mod, g->ctx, "xo_str_case_rc", ptr_ty, cparams, 3, &cty);
+                lg_get_rt_fn(g->mod, g->ctx, "axon_str_case_rc", ptr_ty, cparams, 3, &cty);
             LLVMValueRef cargs[3] = {sptr, slen, up};
             buf_ptr = LLVMBuildCall2(g->builder, cty, cfn, cargs, 3, "casebuf");
             owner = buf_ptr;
@@ -964,7 +964,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
             LLVMTypeRef rparams[5] = {ptr_ty, ptr_ty, i64_ty, i64_ty, ptr_ty};
             LLVMTypeRef rty = nullptr;
             LLVMValueRef rfn =
-                lg_get_rt_fn(g->mod, g->ctx, "xo_str_repeat_region", ptr_ty, rparams, 5, &rty);
+                lg_get_rt_fn(g->mod, g->ctx, "axon_str_repeat_region", ptr_ty, rparams, 5, &rty);
             LLVMValueRef rargs[5] = {reg, sptr, slen, nv, len_ptr};
             buf_ptr = LLVMBuildCall2(g->builder, rty, rfn, rargs, 5, "repbuf");
             owner = LLVMConstNull(ptr_ty);
@@ -972,7 +972,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
             LLVMTypeRef rparams[4] = {ptr_ty, i64_ty, i64_ty, ptr_ty};
             LLVMTypeRef rty = nullptr;
             LLVMValueRef rfn =
-                lg_get_rt_fn(g->mod, g->ctx, "xo_str_repeat_rc", ptr_ty, rparams, 4, &rty);
+                lg_get_rt_fn(g->mod, g->ctx, "axon_str_repeat_rc", ptr_ty, rparams, 4, &rty);
             LLVMValueRef rargs[4] = {sptr, slen, nv, len_ptr};
             buf_ptr = LLVMBuildCall2(g->builder, rty, rfn, rargs, 4, "repbuf");
             owner = buf_ptr;
@@ -1005,7 +1005,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
             LLVMTypeRef jparams[5] = {ptr_ty, ptr_ty, ptr_ty, i64_ty, ptr_ty};
             LLVMTypeRef jty = nullptr;
             LLVMValueRef jfn =
-                lg_get_rt_fn(g->mod, g->ctx, "xo_str_join_region", ptr_ty, jparams, 5, &jty);
+                lg_get_rt_fn(g->mod, g->ctx, "axon_str_join_region", ptr_ty, jparams, 5, &jty);
             LLVMValueRef jargs[5] = {reg, parts, sep_ptr, sep_len, len_ptr};
             buf_ptr = LLVMBuildCall2(g->builder, jty, jfn, jargs, 5, "jbuf");
             owner = LLVMConstNull(ptr_ty);
@@ -1013,7 +1013,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
             LLVMTypeRef jparams[4] = {ptr_ty, ptr_ty, i64_ty, ptr_ty};
             LLVMTypeRef jty = nullptr;
             LLVMValueRef jfn =
-                lg_get_rt_fn(g->mod, g->ctx, "xo_str_join_rc", ptr_ty, jparams, 4, &jty);
+                lg_get_rt_fn(g->mod, g->ctx, "axon_str_join_rc", ptr_ty, jparams, 4, &jty);
             LLVMValueRef jargs[4] = {parts, sep_ptr, sep_len, len_ptr};
             buf_ptr = LLVMBuildCall2(g->builder, jty, jfn, jargs, 4, "jbuf");
             owner = buf_ptr;
@@ -1056,7 +1056,7 @@ bool lg_emit_heap_inst(gen_t *g, const ir_fn_t *fn, const ir_inst_t *in, LLVMVal
         LLVMTypeRef pparams[3] = {ptr_ty, i64_ty, ptr_ty};
         LLVMTypeRef pty = nullptr;
         LLVMValueRef pfn = lg_get_rt_fn(g->mod, g->ctx,
-                                        is_int ? "xo_str_parse_int" : "xo_str_parse_float",
+                                        is_int ? "axon_str_parse_int" : "axon_str_parse_float",
                                         i8_ty, pparams, 3, &pty);
         LLVMValueRef pargs[3] = {sptr, slen, vslot};
         LLVMValueRef ok_raw = LLVMBuildCall2(g->builder, pty, pfn, pargs, 3, "pok");

@@ -1,0 +1,52 @@
+; Checks radix.axon against std/list and std/collection:
+;
+;   axon run examples/radix/test.axon
+
+/ std/io
+/ std/list
+/ std/collection
+/ ./radix
+
+$ random = (n, shift) {
+  ~ out = []
+  ~ s = 88172645463325252
+  * _: 1..n {
+    ~ s = s * 6364136223846793005 + 1442695040888963407
+    ~ out[] = s >> shift
+  }
+  ^ out
+}
+
+$ none = random(0, 0)
+~ failed = 0
+$ edge = [5, -1, 0, 9223372036854775807, -9223372036854775808, 256, -256, 255, 5, -1]
+$ before = "{edge}"
+io.print(radix.sort(edge))
+$ after = "{edge}"
+io.print("input kept: {before == after}")
+io.print("empty: {radix.sort(none)}, one: {radix.sort([7])}")
+* shift: [0, 1, 20, 40, 56, 62] {
+  * n: [2, 3, 255, 256, 257, 5000] {
+    $ xs = random(n, shift)
+    ? radix.sort(xs) != list.sort(xs) {
+      io.print("differs from list.sort: n {n}, shift {shift}")
+      ~ failed = failed + 1
+    }
+  }
+}
+io.print("random lists that differ from list.sort: {failed}")
+
+; Stable: equal keys keep their order.
+~ pairs = []
+~ i = 0
+* x: random(5000, 60) {
+  ~ pairs[] = (x, i)
+  ~ i = i + 1
+}
+$ a = radix.sort_by_key(pairs, (p) {
+  ^ p.0
+})
+$ b = collection.from(pairs).sort_by((p, q) {
+  ^ p.0 < q.0
+}).items
+io.print("stable: {a == b}")

@@ -54,38 +54,38 @@ static void test_textmate_emit_metadata_and_spec_coverage(void) {
     CHECK(json[len - 1] == '\n');
 
     CHECK(strstr(json, "\"$schema\"") != nullptr);
-    CHECK(strstr(json, "\"name\": \"xo\"") != nullptr);
-    CHECK(strstr(json, "\"scopeName\": \"source.xo\"") != nullptr);
+    CHECK(strstr(json, "\"name\": \"axon\"") != nullptr);
+    CHECK(strstr(json, "\"scopeName\": \"source.axon\"") != nullptr);
     CHECK(strstr(json, "\"fileTypes\"") != nullptr);
-    CHECK(strstr(json, "\"xo\"") != nullptr);
+    CHECK(strstr(json, "\"axon\"") != nullptr);
     CHECK(strstr(json, "\"patterns\"") != nullptr);
     CHECK(strstr(json, "\"repository\"") != nullptr);
 
-    /* Every width tag in XO_WIDTH_TAGS must appear in the emitted grammar. */
+    /* Every width tag in AXON_WIDTH_TAGS must appear in the emitted grammar. */
     static const char *const widths[] = {
-#define XO_W(name, ty) name,
-        XO_WIDTH_TAGS(XO_W)
-#undef XO_W
+#define AXON_W(name, ty) name,
+        AXON_WIDTH_TAGS(AXON_W)
+#undef AXON_W
     };
     for (size_t i = 0; i < sizeof widths / sizeof widths[0]; i++) {
         CHECK(strstr(json, widths[i]) != nullptr);
     }
 
-    /* Every duration unit in XO_DURATION_UNITS_* must appear in the emitted grammar. */
+    /* Every duration unit in AXON_DURATION_UNITS_* must appear in the emitted grammar. */
     static const char *const units[] = {
-#define XO_U(u) u,
-        XO_DURATION_UNITS_2(XO_U) XO_DURATION_UNITS_1(XO_U)
-#undef XO_U
+#define AXON_U(u) u,
+        AXON_DURATION_UNITS_2(AXON_U) AXON_DURATION_UNITS_1(AXON_U)
+#undef AXON_U
     };
     for (size_t i = 0; i < sizeof units / sizeof units[0]; i++) {
         CHECK(strstr(json, units[i]) != nullptr);
     }
 
-    /* Every string prefix scope in XO_STRING_PREFIXES must appear in the emitted grammar. */
+    /* Every string prefix scope in AXON_STRING_PREFIXES must appear in the emitted grammar. */
     static const char *const prefix_scopes[] = {
-#define XO_P(ch, kind, scope) scope,
-        XO_STRING_PREFIXES(XO_P)
-#undef XO_P
+#define AXON_P(ch, kind, scope) scope,
+        AXON_STRING_PREFIXES(AXON_P)
+#undef AXON_P
     };
     for (size_t i = 0; i < sizeof prefix_scopes / sizeof prefix_scopes[0]; i++) {
         CHECK(strstr(json, prefix_scopes[i]) != nullptr);

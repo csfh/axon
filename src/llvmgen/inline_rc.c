@@ -8,10 +8,10 @@
 #include <stdint.h>
 
 #include "llvmgen/internal.h"
-#include "xo_rt.h"
+#include "axon_rt.h"
 
 static LLVMValueRef get_mode(LLVMModuleRef mod, LLVMContextRef ctx) {
-    static const char NAME[] = "xo_rt_rc_mode";
+    static const char NAME[] = "axon_rt_rc_mode";
     LLVMValueRef g = LLVMGetNamedGlobal(mod, NAME);
     if (g == nullptr) {
         g = LLVMAddGlobal(mod, LLVMInt8TypeInContext(ctx), NAME);
@@ -52,16 +52,16 @@ void llvmgen_emit_rc_update(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRe
 
     LLVMBuildCondBr(builder, is_null, done_bb, mode_bb);
 
-    /* `xo_rc_header_t.count` lies before what `owner` points to. */
+    /* `axon_rc_header_t.count` lies before what `owner` points to. */
     LLVMPositionBuilderAtEnd(builder, mode_bb);
-    LLVMValueRef neg_hdr = LLVMConstInt(i64_ty, (uint64_t)(-(int64_t)sizeof(xo_rc_header_t)), 1);
+    LLVMValueRef neg_hdr = LLVMConstInt(i64_ty, (uint64_t)(-(int64_t)sizeof(axon_rc_header_t)), 1);
     LLVMValueRef cnt_ptr = LLVMBuildGEP2(builder, i8_ty, owner, &neg_hdr, 1, "rchdr");
     LLVMValueRef one = LLVMConstInt(cnt_ty, 1, 0);
     LLVMValueRef by = LLVMConstInt(cnt_ty, is_retain ? 1 : UINT64_MAX, 1);
     LLVMValueRef mode = LLVMBuildLoad2(builder, i8_ty, get_mode(mod, ctx), "rcmode");
     LLVMValueRef sw = LLVMBuildSwitch(builder, mode, slow_bb, 2);
-    LLVMAddCase(sw, LLVMConstInt(i8_ty, XO_RC_PLAIN, 0), plain_bb);
-    LLVMAddCase(sw, LLVMConstInt(i8_ty, XO_RC_ATOMIC, 0), atomic_bb);
+    LLVMAddCase(sw, LLVMConstInt(i8_ty, AXON_RC_PLAIN, 0), plain_bb);
+    LLVMAddCase(sw, LLVMConstInt(i8_ty, AXON_RC_ATOMIC, 0), atomic_bb);
 
     LLVMPositionBuilderAtEnd(builder, plain_bb);
     LLVMValueRef plain = LLVMBuildLoad2(builder, cnt_ty, cnt_ptr, "rcplain");
@@ -87,13 +87,13 @@ void llvmgen_emit_rc_update(LLVMContextRef ctx, LLVMModuleRef mod, LLVMBuilderRe
     LLVMPositionBuilderAtEnd(builder, edge_bb);
     LLVMTypeRef edge_ty = nullptr;
     if (is_retain) {
-        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_rc_bad_retain", &cnt_ty, 1, &edge_ty);
+        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "axon_rc_bad_retain", &cnt_ty, 1, &edge_ty);
         LLVMBuildCall2(builder, edge_ty, fn, &prev, 1, "");
         LLVMBuildUnreachable(builder);
     } else {
         LLVMTypeRef params[2] = {ptr_ty, cnt_ty};
         LLVMValueRef args[2] = {owner, prev};
-        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "xo_rc_release_last", params, 2, &edge_ty);
+        LLVMValueRef fn = lg_get_rt_helper(mod, ctx, "axon_rc_release_last", params, 2, &edge_ty);
         LLVMBuildCall2(builder, edge_ty, fn, args, 2, "");
         LLVMBuildBr(builder, done_bb);
     }

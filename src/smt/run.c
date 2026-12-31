@@ -17,7 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "xo_rt.h"
+#include "axon_rt.h"
 
 static constexpr uint32_t MAX_STEPS = 200000;
 static constexpr uint32_t MAX_CALL_DEPTH = 128;
@@ -909,54 +909,54 @@ static bool order_texts(run_ctx_t *ctx, run_list_t *to, const run_list_t *texts)
     if (texts->len == 0) {
         return true;
     }
-    xo_str_t *strs = arena_alloc(ctx->arena, texts->len * sizeof *strs);
+    axon_str_t *strs = arena_alloc(ctx->arena, texts->len * sizeof *strs);
     run_val_t *items = arena_alloc(ctx->arena, texts->len * sizeof *items);
     if (strs == nullptr || items == nullptr) {
         return false;
     }
     for (size_t i = 0; i < texts->len; i++) {
         const run_val_t *text = &texts->items[i];
-        strs[i] = (xo_str_t){.ptr = text->str.ptr, .len = (int64_t)text->str.len};
+        strs[i] = (axon_str_t){.ptr = text->str.ptr, .len = (int64_t)text->str.len};
     }
     int64_t len = (int64_t)texts->len;
-    xo_list_t order = {0};
-    xo_text_order(&order, &(xo_list_t){.data = strs, .len = len, .cap = len});
+    axon_list_t order = {0};
+    axon_text_order(&order, &(axon_list_t){.data = strs, .len = len, .cap = len});
     for (size_t i = 0; i < texts->len; i++) {
         items[i] = (run_val_t){.u = (uint64_t)((const int64_t *)order.data)[i]};
     }
-    xo_list_free_data(order.data);
+    axon_list_free_data(order.data);
     *to = (run_list_t){.items = items, .len = texts->len, .cap = texts->len};
     return true;
 }
 
 /* Moves a text of the runtime to the arena. */
-static bool take_text(run_ctx_t *ctx, xo_str_t from, run_val_t *out) {
+static bool take_text(run_ctx_t *ctx, axon_str_t from, run_val_t *out) {
     size_t len = (size_t)from.len;
     char *own = arena_alloc(ctx->arena, len + 1);
     if (own != nullptr && len > 0) {
         memcpy(own, from.ptr, len);
     }
-    xo_rc_release(from.owner);
+    axon_rc_release(from.owner);
     *out = (run_val_t){.str = {.ptr = own, .len = len}};
     return own != nullptr;
 }
 
 /* The parts of `text` between each `sep`, or null without memory. */
 static run_list_t *split_text(run_ctx_t *ctx, run_val_t text, run_val_t sep) {
-    xo_list_t *parts = xo_str_split(text.str.ptr, (int64_t)text.str.len, nullptr, sep.str.ptr,
-                                    (int64_t)sep.str.len, nullptr);
+    axon_list_t *parts = axon_str_split(text.str.ptr, (int64_t)text.str.len, nullptr, sep.str.ptr,
+                                        (int64_t)sep.str.len, nullptr);
     size_t n = (size_t)parts->len;
     run_list_t *list = arena_alloc(ctx->arena, sizeof *list);
     run_val_t *items = arena_alloc(ctx->arena, n * sizeof *items);
     bool ok = list != nullptr && items != nullptr;
     for (size_t i = 0; i < n; i++) {
         run_val_t part;
-        ok = take_text(ctx, ((const xo_str_t *)parts->data)[i], &part) && ok;
+        ok = take_text(ctx, ((const axon_str_t *)parts->data)[i], &part) && ok;
         if (ok) {
             items[i] = part;
         }
     }
-    xo_rc_release(parts);
+    axon_rc_release(parts);
     if (!ok) {
         return nullptr;
     }
@@ -985,8 +985,8 @@ static bool eval_binop(run_ctx_t *ctx, bool active, uint32_t fn_id, uint32_t ins
         return true;
     }
     if (type_is_str_like(ty)) {
-        int32_t cmp = xo_str_cmp(lhs.str.ptr, (int64_t)lhs.str.len, rhs.str.ptr,
-                                 (int64_t)rhs.str.len);
+        int32_t cmp = axon_str_cmp(lhs.str.ptr, (int64_t)lhs.str.len, rhs.str.ptr,
+                                   (int64_t)rhs.str.len);
         switch (op) {
         case TOK_LT:
             out->b = cmp < 0;
@@ -1289,117 +1289,117 @@ static bool copy_val(run_ctx_t *ctx, const ir_module_t *mod, type_id_t ty, run_v
     return array_push(ctx->arena, &ctx->copied, ((copied_t){.from = from, .to = *out}));
 }
 
-static void fmt_value(const ir_module_t *mod, xo_strbuf_t *sb, type_id_t ty, run_val_t v,
+static void fmt_value(const ir_module_t *mod, axon_strbuf_t *sb, type_id_t ty, run_val_t v,
                       bool quote_str) {
     if (type_is_signed_int(ty)) {
-        xo_strbuf_i64(sb, sign_ext(v.u, ty));
+        axon_strbuf_i64(sb, sign_ext(v.u, ty));
     } else if (type_is_unsigned_int(ty)) {
-        xo_strbuf_ui64(sb, mask_int(v.u, ty));
+        axon_strbuf_ui64(sb, mask_int(v.u, ty));
     } else if (ty == TYPE_BOOL) {
-        xo_strbuf_bool(sb, v.b ? 1 : 0);
+        axon_strbuf_bool(sb, v.b ? 1 : 0);
     } else if (ty == TYPE_F32) {
-        xo_strbuf_f32(sb, (float)v.f);
+        axon_strbuf_f32(sb, (float)v.f);
     } else if (ty == TYPE_F64) {
-        xo_strbuf_f64(sb, v.f);
+        axon_strbuf_f64(sb, v.f);
     } else if (type_is_str_like(ty)) {
         if (ty == TYPE_BYTES) {
-            xo_strbuf_bytes_lit(sb, v.str.ptr, (int64_t)v.str.len);
+            axon_strbuf_bytes_lit(sb, v.str.ptr, (int64_t)v.str.len);
         } else if (ty == TYPE_LOCATOR) {
-            xo_strbuf_locator_lit(sb, v.str.ptr, (int64_t)v.str.len);
+            axon_strbuf_locator_lit(sb, v.str.ptr, (int64_t)v.str.len);
         } else if (quote_str) {
-            xo_strbuf_str_quoted(sb, v.str.ptr, (int64_t)v.str.len);
+            axon_strbuf_str_quoted(sb, v.str.ptr, (int64_t)v.str.len);
         } else if (v.str.len > 0) {
-            xo_strbuf_bytes(sb, v.str.ptr, (int64_t)v.str.len);
+            axon_strbuf_bytes(sb, v.str.ptr, (int64_t)v.str.len);
         }
     } else if (ty == TYPE_DURATION) {
-        xo_strbuf_duration(sb, (int64_t)v.u);
+        axon_strbuf_duration(sb, (int64_t)v.u);
     } else if (type_is_shape(mod->types, ty)) {
         shape_id_t sid = type_shape_id(mod->types, ty);
         const shape_info_t *sh = &mod->shapes->items[sid];
-        xo_strbuf_bytes(sb, sh->name.ptr, (int64_t)sh->name.len);
+        axon_strbuf_bytes(sb, sh->name.ptr, (int64_t)sh->name.len);
         if (sh->nfields == 0) {
-            xo_strbuf_str(sb, "{}");
+            axon_strbuf_str(sb, "{}");
             return;
         }
-        xo_strbuf_str(sb, "{ ");
+        axon_strbuf_str(sb, "{ ");
         for (uint32_t f = 0; f < sh->nfields; f++) {
             if (f > 0) {
-                xo_strbuf_str(sb, ", ");
+                axon_strbuf_str(sb, ", ");
             }
             str_t fname = shape_field_name(mod, sid, f);
-            xo_strbuf_bytes(sb, fname.ptr, (int64_t)fname.len);
-            xo_strbuf_str(sb, ": ");
+            axon_strbuf_bytes(sb, fname.ptr, (int64_t)fname.len);
+            axon_strbuf_str(sb, ": ");
             fmt_value(mod, sb, ir_field_type(mod, sid, f), v.fields[f], true);
         }
-        xo_strbuf_str(sb, " }");
+        axon_strbuf_str(sb, " }");
     } else if (type_is_list(mod->types, ty)) {
         type_id_t elem = type_list_elem(mod->types, ty);
-        xo_strbuf_str(sb, "[");
+        axon_strbuf_str(sb, "[");
         for (size_t i = 0; v.list != nullptr && i < v.list->len; i++) {
             if (i > 0) {
-                xo_strbuf_str(sb, ", ");
+                axon_strbuf_str(sb, ", ");
             }
             fmt_value(mod, sb, elem, v.list->items[i], true);
         }
-        xo_strbuf_str(sb, "]");
+        axon_strbuf_str(sb, "]");
     } else if (type_is_tuple(mod->types, ty)) {
         const tuple_sig_t *ts = type_tuple_sig(mod->types, ty);
-        xo_strbuf_str(sb, "(");
+        axon_strbuf_str(sb, "(");
         for (uint32_t i = 0; ts != nullptr && v.fields != nullptr && i < ts->nelems; i++) {
             if (i > 0) {
-                xo_strbuf_str(sb, ", ");
+                axon_strbuf_str(sb, ", ");
             }
             fmt_value(mod, sb, ts->elems[i], v.fields[i], true);
         }
-        xo_strbuf_str(sb, ")");
+        axon_strbuf_str(sb, ")");
     } else if (type_is_map(mod->types, ty)) {
         const map_sig_t *ms = type_map_sig(mod->types, ty);
         if (ms == nullptr || v.map == nullptr || v.map->len == 0) {
-            xo_strbuf_str(sb, "map{}");
+            axon_strbuf_str(sb, "map{}");
             return;
         }
-        xo_strbuf_str(sb, "map{ ");
+        axon_strbuf_str(sb, "map{ ");
         bool first = true;
         for (size_t i = 0; i < v.map->used; i++) {
             if (!v.map->entries[i].alive) {
                 continue;
             }
             if (!first) {
-                xo_strbuf_str(sb, ", ");
+                axon_strbuf_str(sb, ", ");
             }
             first = false;
             fmt_value(mod, sb, ms->key, v.map->entries[i].key, true);
-            xo_strbuf_str(sb, ": ");
+            axon_strbuf_str(sb, ": ");
             fmt_value(mod, sb, ms->val, v.map->entries[i].val, true);
         }
-        xo_strbuf_str(sb, " }");
+        axon_strbuf_str(sb, " }");
     } else if (type_is_sum(mod->types, ty)) {
         bool is_res = type_is_result(mod->types, ty);
         bool is_opt = type_is_option(mod->types, ty);
         if (is_opt) {
             if (v.sum.tag == 1) {
-                xo_strbuf_str(sb, "none");
+                axon_strbuf_str(sb, "none");
             } else {
-                xo_strbuf_str(sb, "some(");
+                axon_strbuf_str(sb, "some(");
                 type_id_t vty = type_sum_variant_type(mod->types, ty, 0);
                 if (v.sum.payload != nullptr) {
                     fmt_value(mod, sb, vty, *v.sum.payload, true);
                 }
-                xo_strbuf_str(sb, ")");
+                axon_strbuf_str(sb, ")");
             }
             return;
         }
         if (is_res) {
-            xo_strbuf_str(sb, v.sum.tag == 0 ? "ok(" : "err(");
+            axon_strbuf_str(sb, v.sum.tag == 0 ? "ok(" : "err(");
         }
         type_id_t vty = type_sum_variant_type(mod->types, ty, v.sum.tag);
         if (vty == TYPE_UNIT) {
-            xo_strbuf_str(sb, "unit");
+            axon_strbuf_str(sb, "unit");
         } else {
             fmt_value(mod, sb, vty, *v.sum.payload, true);
         }
         if (is_res) {
-            xo_strbuf_str(sb, ")");
+            axon_strbuf_str(sb, ")");
         }
     }
 }
@@ -2007,14 +2007,14 @@ static bool exec_fn(run_ctx_t *ctx, const ir_fn_t *fn, const run_val_t *args, ui
                 }
                 break;
             case IR_STR_BUILD: {
-                xo_strbuf_t sb;
-                xo_strbuf_init(&sb);
+                axon_strbuf_t sb;
+                axon_strbuf_init(&sb);
                 for (uint32_t i = 0; i < in->str_build.part_count; i++) {
                     ir_str_part_t part = fn->str_parts.items[in->str_build.part_start + i];
                     if (!part.is_hole) {
                         ir_str_t s = mod->strings.items[part.str_id];
                         if (s.len > 0) {
-                            xo_strbuf_bytes(&sb, s.ptr, (int64_t)s.len);
+                            axon_strbuf_bytes(&sb, s.ptr, (int64_t)s.len);
                         }
                     } else if (part.json != TYPE_NONE) {
                         stop_run(ctx, SMT_RUN_INCONCLUSIVE);
@@ -2025,7 +2025,7 @@ static bool exec_fn(run_ctx_t *ctx, const ir_fn_t *fn, const run_val_t *args, ui
                 size_t len = sb.len;
                 char *copy = arena_alloc(ctx->arena, len + 1);
                 if (copy == nullptr) {
-                    xo_strbuf_destroy(&sb);
+                    axon_strbuf_destroy(&sb);
                     stop_run(ctx, SMT_RUN_INCONCLUSIVE);
                     break;
                 }
@@ -2033,7 +2033,7 @@ static bool exec_fn(run_ctx_t *ctx, const ir_fn_t *fn, const run_val_t *args, ui
                     memcpy(copy, sb.data, len);
                 }
                 copy[len] = '\0';
-                xo_strbuf_destroy(&sb);
+                axon_strbuf_destroy(&sb);
                 out.str.ptr = len > 0 ? copy : "";
                 out.str.len = len;
                 break;
@@ -2203,9 +2203,10 @@ static bool exec_fn(run_ctx_t *ctx, const ir_fn_t *fn, const run_val_t *args, ui
                 }
                 if (strcmp(call->name, "str_replace") == 0) {
                     run_val_t to = vals[in->rtcall.args[2]];
-                    xo_str_t replaced = {0};
-                    xo_str_replace(text.str.ptr, (int64_t)text.str.len, b.str.ptr,
-                                   (int64_t)b.str.len, to.str.ptr, (int64_t)to.str.len, &replaced);
+                    axon_str_t replaced = {0};
+                    axon_str_replace(text.str.ptr, (int64_t)text.str.len, b.str.ptr,
+                                     (int64_t)b.str.len, to.str.ptr, (int64_t)to.str.len,
+                                     &replaced);
                     if (!take_text(ctx, replaced, &out)) {
                         stop_run(ctx, SMT_RUN_INCONCLUSIVE);
                     }
@@ -2219,7 +2220,7 @@ static bool exec_fn(run_ctx_t *ctx, const ir_fn_t *fn, const run_val_t *args, ui
                     out.str.ptr = from < to ? text.str.ptr + from : "";
                     out.str.len = from < to ? (size_t)(to - from) : 0;
                 } else {
-                    out.u = (uint64_t)(strcmp(call->name, "str_find") == 0 ? xo_str_find : xo_str_at)(
+                    out.u = (uint64_t)(strcmp(call->name, "str_find") == 0 ? axon_str_find : axon_str_at)(
                         text.str.ptr, len, b.str.ptr, (int64_t)b.str.len, c);
                 }
                 break;

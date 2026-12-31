@@ -3,8 +3,8 @@
  * benchmarking.
  */
 
-#ifndef XO_LLVMGEN_JIT_INTERNAL_H
-#define XO_LLVMGEN_JIT_INTERNAL_H
+#ifndef AXON_LLVMGEN_JIT_INTERNAL_H
+#define AXON_LLVMGEN_JIT_INTERNAL_H
 
 #include "llvmgen/internal.h"
 

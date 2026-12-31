@@ -1,6 +1,6 @@
 /*
  * tests/unit/main.c - Unit tests covering src/main.c CLI dispatch
- * (invokes the built xo_cli_* helpers used by main()).
+ * (invokes the built axon_cli_* helpers used by main()).
  */
 
 #include <stdio.h>
@@ -13,7 +13,7 @@ static void test_usage_lists_commands(void) {
     char buf[2048];
     FILE *fp = fmemopen(buf, sizeof buf, "w");
     REQUIRE(fp != nullptr);
-    xo_cli_print_usage(fp);
+    axon_cli_print_usage(fp);
     fclose(fp);
     CHECK(strstr(buf, "run ") != nullptr);
     CHECK(strstr(buf, "build ") != nullptr);

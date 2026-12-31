@@ -42,7 +42,7 @@ static LLVMValueRef fn_calling(LLVMModuleRef mod, const char *prefix, const char
 
 /* The functions that call one hash or the other for the same type of key. */
 static int count_switches(LLVMModuleRef mod) {
-    static const char prefix[] = "xo.map.hash.";
+    static const char prefix[] = "axon.map.hash.";
     int n = 0;
     for (LLVMValueRef fn = LLVMGetFirstFunction(mod); fn != nullptr; fn = LLVMGetNextFunction(fn)) {
         size_t len = 0;
@@ -52,8 +52,8 @@ static int count_switches(LLVMModuleRef mod) {
         }
         char sip[64];
         char mix[64];
-        snprintf(sip, sizeof sip, "xo.map.sip.%s", name + sizeof prefix - 1);
-        snprintf(mix, sizeof mix, "xo.map.mix.%s", name + sizeof prefix - 1);
+        snprintf(sip, sizeof sip, "axon.map.sip.%s", name + sizeof prefix - 1);
+        snprintf(mix, sizeof mix, "axon.map.mix.%s", name + sizeof prefix - 1);
         n += count_calls(fn, sip) == 1 && count_calls(fn, mix) == 1;
     }
     return n;
@@ -77,7 +77,7 @@ static void test_emit_map_ops_and_keys(void) {
         "tm.put((|, 'k'), 99)\n"
         "$ idx = map.from_indexed(['a', 'b'])\n"
         "io.print(\"{m} {tm} {idx} {got} {rem} {seeded} {ks.len} {vs.len} {es.len} {m == m}\")\n");
-    module_graph_t graph = loader_load(arena, "unit_map.xo", src, "check");
+    module_graph_t graph = loader_load(arena, "unit_map.axon", src, "check");
     REQUIRE(graph.ok && !graph.oom && graph.diags.len == 0);
     diag_array_t diags = {0};
     check_t chk = check_modules(arena, &graph, &diags);
@@ -89,8 +89,8 @@ static void test_emit_map_ops_and_keys(void) {
     llvmgen_result_t res = llvmgen_emit(arena, &ir, "unit_inst_map");
     REQUIRE(res.ok);
     /* Text is hashed by the runtime: with SipHash for a map that was seeded, and if not, fast. */
-    CHECK(fn_calling(res.mod, "xo.map.sip.", "xo_map_siphash24") != nullptr);
-    CHECK(fn_calling(res.mod, "xo.map.mix.", "xo_map_mix") != nullptr);
+    CHECK(fn_calling(res.mod, "axon.map.sip.", "axon_map_siphash24") != nullptr);
+    CHECK(fn_calling(res.mod, "axon.map.mix.", "axon_map_mix") != nullptr);
     CHECK(count_switches(res.mod) == 3);
     llvmgen_dispose(&res);
     arena_destroy(arena);

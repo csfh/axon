@@ -3,7 +3,7 @@
 (set-logic ALL)
 (declare-fun fun.1 (Int Int Int) Int)
 (define-fun v0 () Bool (<= 0 10))
-; clamp.xo:4: precondition of 'clamp': ? lo <= hi, called at clamp.xo:16
+; clamp.axon:4: precondition of 'clamp': ? lo <= hi, called at clamp.axon:16
 (push 1)
 (assert true)
 (assert (not v0))
@@ -41,7 +41,7 @@
 (define-fun v8 () Bool (<= arg.x arg.hi))
 (define-fun v9 () Bool (or v6 v7))
 (define-fun v10 () Bool (ite v6 false v8))
-; clamp.xo:5: postcondition of 'clamp': ^ . >= lo && . <= hi, at clamp.xo:13
+; clamp.axon:5: postcondition of 'clamp': ^ . >= lo && . <= hi, at clamp.axon:13
 (push 1)
 (assert v9)
 (assert (not v10))
@@ -55,7 +55,7 @@
 (define-fun v15 () Bool (<= arg.hi arg.hi))
 (define-fun v16 () Bool (or v13 v14))
 (define-fun v17 () Bool (ite v13 false v15))
-; clamp.xo:5: postcondition of 'clamp': ^ . >= lo && . <= hi, at clamp.xo:11
+; clamp.axon:5: postcondition of 'clamp': ^ . >= lo && . <= hi, at clamp.axon:11
 (push 1)
 (assert v16)
 (assert (not v17))
@@ -69,7 +69,7 @@
 (define-fun v22 () Bool (<= arg.lo arg.hi))
 (define-fun v23 () Bool (or v20 v21))
 (define-fun v24 () Bool (ite v20 false v22))
-; clamp.xo:5: postcondition of 'clamp': ^ . >= lo && . <= hi, at clamp.xo:8
+; clamp.axon:5: postcondition of 'clamp': ^ . >= lo && . <= hi, at clamp.axon:8
 (push 1)
 (assert v23)
 (assert (not v24))
