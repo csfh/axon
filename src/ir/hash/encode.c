@@ -83,6 +83,15 @@ static void hash_c_type(axon_blake3_t *h, const c_table_t *c, c_type_id_t id) {
     const c_type_t *type = &c->types.items[id];
     axon_blake3_u8(h, type->kind);
     axon_blake3_u8(h, type->kind == C_NUM ? type->num : 0);
+    if (type->kind == C_RECORD) {
+        const c_record_t *record = &c->records.items[type->of];
+        axon_blake3_u32(h, record->size);
+        axon_blake3_u32(h, record->align);
+        axon_blake3_u8(h, record->nparts);
+        for (uint32_t i = 0; i < record->nparts; i++) {
+            axon_blake3_u8(h, record->parts[i]);
+        }
+    }
 }
 
 static void hash_type(axon_blake3_t *h, const ir_module_t *mod, type_id_t tid, uint32_t depth) {

@@ -211,11 +211,44 @@ void things_free_canvas(things_canvas *canvas);
 /* What is in it and in `next`, a line for each. */
 const char *things_canvas_text(const things_canvas *canvas, int pixels);
 
+/* ---- Structs by value ---- */
+
+typedef struct things_span {
+    double from;
+    int64_t steps;
+} things_span;
+
+typedef struct things_color {
+    uint8_t r;
+    uint8_t g;
+    uint8_t b;
+    uint8_t a;
+} things_color;
+
+typedef struct things_matrix {
+    float m[4];
+} things_matrix;
+
+things_point things_origin(void);
+float things_length_of(things_point p);
+things_point things_scale(things_point p, float by);
+things_span things_later(things_span span, int64_t steps);
+things_color things_mix_colors(things_color a, things_color b);
+things_matrix things_turn(things_matrix m);
+float things_matrix_sum(things_matrix m);
+/* More than fits in registers. */
+things_rect things_grow(things_rect rect, things_point by);
+things_event things_key_of(things_event event, uint16_t code);
+double things_spill(things_span a, things_span b, things_span c, things_span d, things_span e,
+                    things_span f, int g, things_span h, int i, int j, double k, double l,
+                    double m, double n);
+/* A struct, and a number through a pointer. */
+things_point things_halve(things_point p, int *times);
+
 /* ---- What Axon cannot call ---- */
 
 int things_print(const char *format, ...);
-things_point things_origin(void);
-float things_length_of(things_point p);
+int things_tight_sum(things_tight t);
 long double things_long_double(long double v);
 int things_each(int (*call)(int), int times);
 

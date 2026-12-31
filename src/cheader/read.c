@@ -8,6 +8,7 @@
  */
 
 #include "cheader/internal.h"
+#include "cheader/pass.h"
 
 #include <ctype.h>
 #include <inttypes.h>
@@ -492,6 +493,7 @@ static void read_fields(reader_t *r, cx_type_t type) {
         }
     }
     c_record_t *record = &table->records.items[index];
+    c_read_passing(r->cx, canon, record);
     record->why_not = fields.has_bits ? "some of its fields are only bits of a number"
                                       : check_layout(table, record);
     /* What is behind a pointer matters only if the program goes there. */
@@ -620,17 +622,31 @@ static c_name_t add_const(reader_t *r, c_const_t value) {
     return (c_name_t){.kind = C_NAME_CONST, .index = (uint32_t)r->table->consts.len - 1};
 }
 
-/* Whether Axon can pass or get a value of the type `use`; else `*why` says why not. */
-static bool can_pass(reader_t *r, c_use_t use, const char **why) {
+/*
+ * Whether Axon can pass or get a value of the type `use`, whose fields are read; else `*why` says
+ * why not. `verb` is what it would do with it.
+ */
+static bool can_pass(reader_t *r, c_use_t use, const char *verb, const char **why) {
     if (use.type == C_TYPE_NONE) {
         *why = "out of memory";
         return false;
     }
     const c_type_t *type = &r->table->types.items[use.type];
     if (type->kind == C_RECORD) {
-        *why = c_fmt(r->table, "a struct that is not behind a pointer ('%s')", type->name);
+        const c_record_t *record = &r->table->records.items[type->of];
+        if (!record->is_read) {
+            *why = c_fmt(r->table, "'%s', and the C header does not say what is in it", type->name);
+        } else if (record->why_not != nullptr) {
+            *why = c_fmt(r->table, "'%s', which cannot be a value, because %s", type->name,
+                         record->why_not);
+        } else if (record->why_not_passed != nullptr) {
+            *why = c_fmt(r->table, "'%s', which Axon cannot %s without a pointer, because %s",
+                         type->name, verb, record->why_not_passed);
+        } else {
+            return true;
+        }
     } else if (type->kind == C_OTHER || type->kind == C_FN) {
-        *why = c_fmt(r->table, "the C type '%s'", type->name);
+        *why = c_fmt(r->table, "the C type '%s', which Axon cannot %s yet", type->name, verb);
     }
     return type->kind == C_NUM || type->kind == C_PTR;
 }
@@ -666,19 +682,17 @@ static c_name_t read_function(reader_t *r, const entry_t *entry) {
     const char *why = nullptr;
     cx_type_t result = cx->getResultType(written);
     fn.ret = use_of(r, result);
-    if (cx->getCanonicalType(result).kind != CXT_VOID && !can_pass(r, fn.ret, &why)) {
-        return bad_name(c_fmt(table, "'%.*s' returns %s, which Axon cannot take yet",
-                              STR_ARG(entry->name), why));
-    }
     read_fields(r, result);
+    if (cx->getCanonicalType(result).kind != CXT_VOID && !can_pass(r, fn.ret, "take", &why)) {
+        return bad_name(c_fmt(table, "'%.*s' returns %s", STR_ARG(entry->name), why));
+    }
     for (uint32_t i = 0; i < fn.nparams; i++) {
         cx_type_t param = cx->getArgType(written, i);
         fn.params[i] = use_of(r, param);
-        if (!can_pass(r, fn.params[i], &why)) {
-            return bad_name(c_fmt(table, "'%.*s' takes %s, which Axon cannot pass yet",
-                                  STR_ARG(entry->name), why));
-        }
         read_fields(r, param);
+        if (!can_pass(r, fn.params[i], "pass", &why)) {
+            return bad_name(c_fmt(table, "'%.*s' takes %s", STR_ARG(entry->name), why));
+        }
     }
     if (!array_push(table->arena, &table->fns, fn)) {
         set_oom(r);

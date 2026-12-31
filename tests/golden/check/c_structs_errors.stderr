@@ -17,7 +17,7 @@ tests/golden/check/c_structs_errors.axon:24:13: error: field 'x' of the C struct
 tests/golden/check/c_structs_errors.axon:25:13: error: field 'x' of the C struct 'things_point' has type f32, got i64: cast it with <f32>
 tests/golden/check/c_structs_errors.axon:26:13: error: 'things.move' takes a pointer to things_rect as argument 1, but 'point' is things_point
 tests/golden/check/c_structs_errors.axon:27:22: error: 'things.area' takes const things_point * as argument 1, got things_point: put it in a variable 'x' and pass '&x'
-tests/golden/check/c_structs_errors.axon:28:19: error: 'things_length_of' takes a struct that is not behind a pointer ('things_point'), which Axon cannot pass yet
+tests/golden/check/c_structs_errors.axon:28:29: error: 'things.length_of' takes things_point as argument 1, got things_span
 tests/golden/check/c_structs_errors.axon:29:18: error: the C struct 'things_point' has no field 'z'
 tests/golden/check/c_structs_errors.axon:32:16: error: 'things_tight' cannot be a value, because its layout is unusual
 tests/golden/check/c_structs_errors.axon:36:9: error: Axon cannot write to a C union yet, and 'type' is in one

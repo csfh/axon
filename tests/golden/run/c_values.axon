@@ -1,0 +1,59 @@
+; Structs and unions that C functions take and return by value.
+/ std/io
+/ c/things
+
+; In registers: floats in one, a float and an integer in two, small numbers together.
+$ start = things.origin()
+io.print(start)
+io.print(things.length_of(start))
+io.print(things.length_of(things.point{ x: 1.5, y: 2 }))
+io.print(things.scale(things.scale(start, 4), 0.5))
+io.print(things.later(things.span{ from: 0.25, steps: 10 }, 3))
+$ red = things.color{ r: 200, a: 255 }
+io.print(things.mix_colors(red, things.color{ r: 100, g: 50, b: 9 }))
+
+; An array that only C can look into.
+$ turned = things.turn(things.turn(things.matrix{}))
+io.print("{things.matrix_sum(turned)} {turned}")
+
+; In memory. What was passed stays as it was.
+$ rect = things.rect{ at: start, kind: -3, weight: 1.25, on: 1 == 2, color: things.CYAN }
+$ grown = things.grow(rect, things.point{ x: 1, y: 1 })
+io.print(rect)
+io.print(grown)
+~ event
+? !things.next_event(&event) {
+  ! 'no event'
+}
+$ key = things.key_of(event, 77)
+io.print("{key.type - event.type} {key.key.code} {key.key.down}")
+
+; When the registers run out, whole structs go to memory, and later numbers take what is left.
+$ at = (n) {
+  ^ things.span{ from: <f64> n / 2, steps: n }
+}
+io.print(things.spill(at(1), at(2), at(3), at(4), at(5), at(6), 7, at(8), 9, 10, 11, 12, 13, 14))
+
+; Together with a variable that C changes.
+~ times = <i32> 4
+$ half = things.halve(start, &times)
+io.print("{half} {times}")
+
+; In lists, functions, loops, and tasks.
+$ scaled = (points, by) {
+  ~ out = [start]
+  * p: points {
+    ~ out[] = things.scale(p, by)
+  }
+  ^ out
+}
+io.print(scaled([start, half], <f32> 2))
++ sum = {
+  ~ total = things.origin()
+  * _: 1..1000 {
+    ~ total = things.scale(total, 1.0)
+  }
+  ^ things.length_of(total)
+}
+- s = sum
+io.print(s)

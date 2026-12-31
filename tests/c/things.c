@@ -297,8 +297,52 @@ int things_print(const char *format, ...) {
     return n;
 }
 
-things_point things_origin(void) { return (things_point){0, 0}; }
+int things_tight_sum(things_tight t) { return t.a + t.b; }
+
+things_point things_origin(void) { return (things_point){0.5f, -1}; }
 float things_length_of(things_point p) { return p.x + p.y; }
+things_point things_scale(things_point p, float by) {
+    return (things_point){p.x * by, p.y * by};
+}
+things_span things_later(things_span span, int64_t steps) {
+    return (things_span){span.from + (double)steps, span.steps - steps};
+}
+things_color things_mix_colors(things_color a, things_color b) {
+    return (things_color){(uint8_t)((a.r + b.r) / 2), (uint8_t)((a.g + b.g) / 2),
+                          (uint8_t)((a.b + b.b) / 2), a.a};
+}
+things_matrix things_turn(things_matrix m) {
+    return (things_matrix){{m.m[1] + 1, m.m[2] + 2, m.m[3] + 3, m.m[0] + 4}};
+}
+float things_matrix_sum(things_matrix m) {
+    return m.m[0] + 10 * m.m[1] + 100 * m.m[2] + 1000 * m.m[3];
+}
+things_rect things_grow(things_rect rect, things_point by) {
+    rect.at.x += by.x;
+    rect.at.y += by.y;
+    rect.weight *= 2;
+    rect.on = !rect.on;
+    rect.color = THINGS_PINK;
+    return rect;
+}
+things_event things_key_of(things_event event, uint16_t code) {
+    things_event key = {.key = {.type = event.type + 1, .code = code, .down = true}};
+    return key;
+}
+double things_spill(things_span a, things_span b, things_span c, things_span d, things_span e,
+                    things_span f, int g, things_span h, int i, int j, double k, double l,
+                    double m, double n) {
+    things_span all[] = {a, b, c, d, e, f, h};
+    double sum = g + 10.0 * i + 100.0 * j + k + 2 * l + 3 * m + 4 * n;
+    for (int at = 0; at < 7; at++) {
+        sum = sum * 3 + all[at].from + (double)all[at].steps;
+    }
+    return sum;
+}
+things_point things_halve(things_point p, int *times) {
+    *times += 1;
+    return (things_point){p.x / 2, p.y / 2};
+}
 long double things_long_double(long double v) { return v; }
 
 int things_each(int (*call)(int), int times) {

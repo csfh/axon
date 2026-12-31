@@ -171,12 +171,11 @@ static void test_records(void) {
 
 static void test_reasons(void) {
     begin();
-    uint32_t h = READ("things", "print", "origin", "length_of", "long_double", "inline", "TWICE",
+    uint32_t h = READ("things", "print", "tight_sum", "long_double", "inline", "TWICE",
                       "NOTHING", "ODD", "counter", "text", "done_fn", "missing", "add");
     REQUIRE(h != UINT32_MAX);
     CHECK(says(h, "print", "any number of arguments"));
-    CHECK(says(h, "origin", "returns a struct that is not behind a pointer"));
-    CHECK(says(h, "length_of", "takes a struct that is not behind a pointer"));
+    CHECK(says(h, "tight_sum", "takes 'things_tight', which cannot be a value"));
     CHECK(says(h, "long_double", "long double"));
     CHECK(says(h, "inline", "only in the header"));
     CHECK(says(h, "TWICE", "macro with arguments"));
@@ -188,6 +187,31 @@ static void test_reasons(void) {
     CHECK(c_find_name(table, h, STR("missing")) == nullptr);
     /* An odd macro does not break the others. */
     CHECK(function(h, "add") != nullptr);
+}
+
+/* Whether `record` goes in `n` registers, with `first` and `second` in them. */
+static bool passed_in(const c_record_t *record, uint32_t n, c_part_t first, c_part_t second) {
+    return record != nullptr && record->why_not_passed == nullptr && record->nparts == n &&
+           (n < 1 || record->parts[0] == first) && (n < 2 || record->parts[1] == second);
+}
+
+static void test_passing(void) {
+#ifdef __x86_64__
+    begin();
+    uint32_t h = READ("things", "point", "span", "color", "matrix", "shape", "key_event", "rect",
+                      "event", "labeled");
+    REQUIRE(h != UINT32_MAX);
+    CHECK(passed_in(record(h, "point"), 1, C_PART_FLOATS, 0));
+    CHECK(passed_in(record(h, "span"), 2, C_PART_DOUBLE, C_PART_INT));
+    CHECK(passed_in(record(h, "color"), 1, C_PART_INT, 0));
+    CHECK(passed_in(record(h, "matrix"), 2, C_PART_FLOATS, C_PART_FLOATS));
+    CHECK(passed_in(record(h, "key_event"), 1, C_PART_INT, 0));
+    /* A float next to an integer is not alone. The one after it shares with two small numbers. */
+    CHECK(passed_in(record(h, "shape"), 2, C_PART_INT, C_PART_INT));
+    CHECK(passed_in(record(h, "rect"), 0, 0, 0));
+    CHECK(passed_in(record(h, "event"), 0, 0, 0));
+    CHECK(passed_in(record(h, "labeled"), 0, 0, 0));
+#endif
 }
 
 static void test_places(void) {
@@ -283,6 +307,7 @@ int main(void) {
     RUN(test_functions);
     RUN(test_records);
     RUN(test_reasons);
+    RUN(test_passing);
     RUN(test_places);
     RUN(test_fields);
     RUN(test_one_type_for_all);

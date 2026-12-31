@@ -63,6 +63,14 @@ typedef struct c_field_t {
     const char *why_not; /* Axon cannot read it, or NULL */
 } c_field_t;
 
+/* What is in 8 bytes of a struct that C passes in registers. */
+typedef enum : uint8_t {
+    C_PART_INT,    /* anything but floats */
+    C_PART_FLOAT,  /* one `float` */
+    C_PART_FLOATS, /* two of them */
+    C_PART_DOUBLE,
+} c_part_t;
+
 typedef struct c_record_t {
     str_t name;
     c_type_id_t type;    /* the one that is this record */
@@ -72,6 +80,10 @@ typedef struct c_record_t {
     bool is_defined;     /* the headers say what is in it */
     bool is_read;        /* `fields` are here */
     const char *why_not; /* there can be no value of it in Axon, or NULL */
+    /* How a function takes and returns it: in `nparts` registers, or in memory if that is 0. */
+    c_part_t parts[2];
+    uint8_t nparts;
+    const char *why_not_passed; /* Axon cannot do that, or NULL */
     c_field_t *fields;
     uint32_t nfields;
 } c_record_t;

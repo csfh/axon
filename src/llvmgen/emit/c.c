@@ -10,6 +10,7 @@
  *   C leaves there is a part of the result.
  * - A text as a copy that ends in a NUL. One that the program spells out needs no copy. Bytes for
  *   a `const char *` get that NUL too, as many functions look for it.
+ * - A struct as C does it (cheader/pass.c): in registers, or as a copy in memory.
  * - Other bytes and lists as the address of their first element. For none of them that is not
  *   NULL, which has a meaning of its own for many functions.
  */
@@ -27,6 +28,129 @@ static LLVMTypeRef type_of(gen_t *g, c_type_id_t id) {
     return type->kind == C_VOID ? LLVMVoidTypeInContext(g->ctx)
            : type->kind == C_NUM ? lg_llvm_type_of(g, type->num)
                                  : LLVMPointerTypeInContext(g->ctx, 0);
+}
+
+/* The struct or union that the type `id` of C is, or NULL. */
+static const c_record_t *record_of(gen_t *g, c_type_id_t id) {
+    const c_type_t *type = &g->ir->c->types.items[id];
+    return type->kind == C_RECORD ? &g->ir->c->records.items[type->of] : nullptr;
+}
+
+/* The LLVM type for part `i` of a struct that goes in registers. */
+static LLVMTypeRef part_type(gen_t *g, const c_record_t *record, uint32_t i) {
+    LLVMTypeRef float_ty = LLVMFloatTypeInContext(g->ctx);
+    switch (record->parts[i]) {
+    case C_PART_FLOAT:
+        return float_ty;
+    case C_PART_FLOATS:
+        return LLVMVectorType(float_ty, 2);
+    case C_PART_DOUBLE:
+        return LLVMDoubleTypeInContext(g->ctx);
+    case C_PART_INT:
+        break;
+    }
+    return LLVMInt64TypeInContext(g->ctx);
+}
+
+/* The LLVM type of what a function returns whose result is `record`, in registers. */
+static LLVMTypeRef parts_type(gen_t *g, const c_record_t *record) {
+    LLVMTypeRef types[2] = {part_type(g, record, 0)};
+    if (record->nparts == 1) {
+        return types[0];
+    }
+    types[1] = part_type(g, record, 1);
+    return LLVMStructTypeInContext(g->ctx, types, 2, /*Packed=*/0);
+}
+
+/* Memory for `record`, with room for all of its last register. */
+static LLVMValueRef record_room(gen_t *g, const c_record_t *record, const char *name) {
+    uint32_t size = record->nparts > 0 ? record->nparts * 8u : record->size;
+    LLVMValueRef room =
+        lg_entry_alloca(g, LLVMArrayType2(LLVMInt8TypeInContext(g->ctx), size), name);
+    LLVMSetAlignment(room, 8);
+    return room;
+}
+
+/* The address of part `i` of the struct at `at`. */
+static LLVMValueRef part_at(gen_t *g, LLVMValueRef at, uint32_t i) {
+    LLVMValueRef offset = LLVMConstInt(LLVMInt64TypeInContext(g->ctx), i * 8u, 0);
+    return i == 0 ? at
+                  : LLVMBuildGEP2(g->builder, LLVMInt8TypeInContext(g->ctx), at, &offset, 1,
+                                  "c.part");
+}
+
+/* The arguments of a call as LLVM gets them: a struct can be two. */
+typedef struct passed_t {
+    LLVMValueRef *vals;
+    LLVMTypeRef *types;
+    uint32_t n;
+    uint32_t ints;   /* registers that are left for them */
+    uint32_t floats;
+} passed_t;
+
+static void pass(passed_t *p, LLVMValueRef v, LLVMTypeRef type) {
+    p->vals[p->n] = v;
+    p->types[p->n++] = type;
+}
+
+/* Passes a number or a pointer. */
+static void pass_one(passed_t *p, LLVMValueRef v, LLVMTypeRef type) {
+    LLVMTypeKind kind = LLVMGetTypeKind(type);
+    bool is_float = kind == LLVMFloatTypeKind || kind == LLVMDoubleTypeKind;
+    uint32_t *left = is_float ? &p->floats : &p->ints;
+    *left -= *left > 0;
+    pass(p, v, type);
+}
+
+/*
+ * Passes the struct `v`. If there are too few registers for all of it, then it goes in memory, and
+ * they stay free for the arguments after it. Returns whether it is in memory.
+ */
+static bool pass_record(gen_t *g, passed_t *p, const c_record_t *record, LLVMValueRef v) {
+    LLVMValueRef room = record_room(g, record, "c.struct");
+    LLVMSetAlignment(LLVMBuildStore(g->builder, v, room), record->align);
+    uint32_t ints = 0;
+    for (uint32_t i = 0; i < record->nparts; i++) {
+        ints += record->parts[i] == C_PART_INT;
+    }
+    uint32_t floats = record->nparts - ints;
+    if (record->nparts == 0 || ints > p->ints || floats > p->floats) {
+        pass(p, room, LLVMPointerTypeInContext(g->ctx, 0));
+        return true;
+    }
+    p->ints -= ints;
+    p->floats -= floats;
+    for (uint32_t i = 0; i < record->nparts; i++) {
+        LLVMTypeRef type = part_type(g, record, i);
+        LLVMValueRef part = LLVMBuildLoad2(g->builder, type, part_at(g, room, i), "c.reg");
+        LLVMSetAlignment(part, 8);
+        pass(p, part, type);
+    }
+    return false;
+}
+
+/* The struct that `call` returned in registers, as a value of the type `type`. */
+static LLVMValueRef take_record(gen_t *g, const c_record_t *record, LLVMValueRef call,
+                                LLVMTypeRef type) {
+    LLVMValueRef room = record_room(g, record, "c.struct");
+    for (uint32_t i = 0; i < record->nparts; i++) {
+        LLVMValueRef part =
+            record->nparts == 1 ? call : LLVMBuildExtractValue(g->builder, call, i, "c.reg");
+        LLVMSetAlignment(LLVMBuildStore(g->builder, part, part_at(g, room, i)), 8);
+    }
+    LLVMValueRef v = LLVMBuildLoad2(g->builder, type, room, "c.value");
+    LLVMSetAlignment(v, record->align);
+    return v;
+}
+
+/* Says that argument `i` of `call` is the address of a struct: a copy, or where the result goes. */
+static void mark_memory(gen_t *g, LLVMValueRef call, uint32_t i, const char *what,
+                        const c_record_t *record) {
+    LLVMTypeRef type = LLVMArrayType2(LLVMInt8TypeInContext(g->ctx), record->size);
+    unsigned kind = LLVMGetEnumAttributeKindForName(what, strlen(what));
+    LLVMAddCallSiteAttribute(call, i + 1, LLVMCreateTypeAttribute(g->ctx, kind, type));
+    kind = LLVMGetEnumAttributeKindForName("align", 5);
+    LLVMAddCallSiteAttribute(call, i + 1, LLVMCreateEnumAttribute(g->ctx, kind, 8));
 }
 
 /* A constant without a name that only this module has. */
@@ -166,12 +290,23 @@ static LLVMValueRef declare(gen_t *g, const c_fn_t *callee, LLVMTypeRef type) {
 LLVMValueRef lg_emit_ccall(gen_t *g, const ir_inst_t *in) {
     const c_fn_t *callee = &g->ir->c->fns.items[in->ccall.fn];
     uint32_t nargs = in->ccall.arg_count;
-    LLVMValueRef *args = arena_alloc(g->arena, (nargs + 1) * sizeof *args);
-    LLVMTypeRef *params = arena_alloc(g->arena, (nargs + 1) * sizeof *params);
+    const c_record_t *ret = record_of(g, callee->ret.type);
+    passed_t passed = {.ints = 6, .floats = 8};
+    passed.vals = arena_alloc(g->arena, (2 * nargs + 1) * sizeof *passed.vals);
+    passed.types = arena_alloc(g->arena, (2 * nargs + 1) * sizeof *passed.types);
     given_t *given = arena_alloc(g->arena, (nargs + 1) * sizeof *given);
-    if (args == nullptr || params == nullptr || given == nullptr) {
+    /* Where each argument begins, and whether it is a struct in memory. */
+    uint32_t *starts = arena_alloc(g->arena, (nargs + 1) * sizeof *starts);
+    bool *in_memory = arena_alloc_zeroed(g->arena, (nargs + 1) * sizeof *in_memory);
+    if (passed.vals == nullptr || passed.types == nullptr || given == nullptr ||
+        starts == nullptr || in_memory == nullptr) {
         g->oom = true;
         return nullptr;
+    }
+    LLVMValueRef result = nullptr;
+    if (ret != nullptr && ret->nparts == 0) {
+        result = record_room(g, ret, "c.result");
+        pass_one(&passed, result, LLVMPointerTypeInContext(g->ctx, 0));
     }
     uint32_t ngiven = 0;
     uint32_t next = in->ccall.ref_start;
@@ -180,41 +315,52 @@ LLVMValueRef lg_emit_ccall(gen_t *g, const ir_inst_t *in) {
         ir_val_t arg = g->fn->args.items[in->ccall.arg_start + i];
         LLVMValueRef v = g->vals[arg];
         type_id_t type = value_type(g, arg);
-        params[i] = type_of(g, callee->params[i].type);
+        LLVMValueRef to_c = v;
+        starts[i] = passed.n;
         if (next < end && g->fn->c_refs.items[next].arg == i) {
-            args[i] = home_of(g, g->fn->c_refs.items[next++].slot, LLVMTypeOf(v));
-            if (args[i] != nullptr) {
-                LLVMBuildStore(g->builder, v, args[i]);
+            to_c = home_of(g, g->fn->c_refs.items[next++].slot, LLVMTypeOf(v));
+            if (to_c != nullptr) {
+                LLVMBuildStore(g->builder, v, to_c);
             }
+        } else if (record_of(g, callee->params[i].type) != nullptr) {
+            in_memory[i] = pass_record(g, &passed, record_of(g, callee->params[i].type), v);
+            continue;
         } else if (type == TYPE_STR || (type == TYPE_BYTES && callee->params[i].is_text)) {
-            args[i] = constant_text(g, v);
-            if (args[i] == nullptr) {
+            to_c = constant_text(g, v);
+            if (to_c == nullptr) {
                 given[ngiven] = give_text(g, v, ngiven);
-                args[i] = given[ngiven++].copy;
+                to_c = given[ngiven++].copy;
             }
         } else if (type == TYPE_BYTES) {
-            args[i] = first_element(g, LLVMBuildExtractValue(g->builder, v, 0, "c.bytes"));
+            to_c = first_element(g, LLVMBuildExtractValue(g->builder, v, 0, "c.bytes"));
         } else if (type_is_list(g->ir->types, type)) {
             LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
             LLVMValueRef at = LLVMBuildStructGEP2(g->builder, lg_llvm_list_header_type(g->ctx), v,
                                                   0, "c.datap");
-            args[i] = first_element(g, LLVMBuildLoad2(g->builder, ptr_ty, at, "c.data"));
-        } else {
-            args[i] = v;
+            to_c = first_element(g, LLVMBuildLoad2(g->builder, ptr_ty, at, "c.data"));
         }
+        pass_one(&passed, to_c, type_of(g, callee->params[i].type));
     }
-    LLVMTypeRef ret_ty = type_of(g, callee->ret.type);
-    LLVMTypeRef fn_ty = LLVMFunctionType(ret_ty, params, nargs, /*IsVarArg=*/0);
+    LLVMTypeRef ret_ty = result != nullptr ? LLVMVoidTypeInContext(g->ctx)
+                         : ret != nullptr  ? parts_type(g, ret)
+                                           : type_of(g, callee->ret.type);
+    LLVMTypeRef fn_ty = LLVMFunctionType(ret_ty, passed.types, passed.n, /*IsVarArg=*/0);
     if (g->oom || g->error != nullptr) {
         return nullptr;
     }
-    bool returns = LLVMGetTypeKind(ret_ty) != LLVMVoidTypeKind;
-    LLVMValueRef call = LLVMBuildCall2(g->builder, fn_ty, declare(g, callee, fn_ty), args, nargs,
-                                       returns ? "c" : "");
+    bool returns = result != nullptr || LLVMGetTypeKind(ret_ty) != LLVMVoidTypeKind;
+    LLVMValueRef call =
+        LLVMBuildCall2(g->builder, fn_ty, declare(g, callee, fn_ty), passed.vals, passed.n,
+                       returns && result == nullptr ? "c" : "");
+    if (result != nullptr) {
+        mark_memory(g, call, 0, "sret", ret);
+    }
     for (uint32_t i = 0; i < nargs; i++) {
         const c_type_t *type = &g->ir->c->types.items[callee->params[i].type];
         if (type->kind == C_NUM) {
-            extend_param(g, call, i, type->num);
+            extend_param(g, call, starts[i], type->num);
+        } else if (in_memory[i]) {
+            mark_memory(g, call, starts[i], "byval", record_of(g, callee->params[i].type));
         }
     }
     for (uint32_t i = 0; i < ngiven; i++) {
@@ -222,6 +368,18 @@ LLVMValueRef lg_emit_ccall(gen_t *g, const ir_inst_t *in) {
     }
 
     const tuple_sig_t *parts = type_tuple_sig(g->ir->types, in->type);
+    if (ret != nullptr) {
+        LLVMTypeRef type = lg_llvm_type_of(g, parts != nullptr ? parts->elems[0] : in->type);
+        if (type == nullptr) {
+            return nullptr;
+        }
+        if (result == nullptr) {
+            call = take_record(g, ret, call, type);
+        } else {
+            call = LLVMBuildLoad2(g->builder, type, result, "c.value");
+            LLVMSetAlignment(call, ret->align);
+        }
+    }
     LLVMValueRef out = parts == nullptr ? call : LLVMGetUndef(lg_llvm_type_of(g, in->type));
     uint32_t part = 0;
     if (parts != nullptr && returns) {

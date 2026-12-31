@@ -3,8 +3,8 @@
 / c/things
 
 things.print('%d', 1)
-$ a = things.origin()
-$ b = things.length_of(1)
+$ a = things.tight_sum(1)
+$ b = things.NOTHING
 $ c = things.long_double(1)
 $ d = things.inline(1)
 $ e = things.TWICE(2)

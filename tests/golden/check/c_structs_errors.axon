@@ -25,7 +25,7 @@ io.print("{a} {b} {c} {d.kind} {e.type} {f.type} {g.type} {h} {i} {j} {k} {l} {m
 ~ point.x = n
 things.move(&point, 1, 1)
 $ area = things.area(point)
-$ length = things.length_of(point)
+$ length = things.length_of(things.span{ steps: 1 })
 io.print("{point.z} {area} {length}")
 
 ~ tight

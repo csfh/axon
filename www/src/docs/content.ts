@@ -1046,7 +1046,7 @@ sqlite3.close(db)`,
           },
           {
             kind: "p",
-            text: "Callbacks, functions with any number of arguments, and structs passed by value do not work yet. Each is a compile error where a program uses it.",
+            text: "Callbacks and functions with any number of arguments do not work yet. Each is a compile error where a program uses it.",
           },
         ],
       },

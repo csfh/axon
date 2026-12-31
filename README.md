@@ -876,8 +876,9 @@ sqlite3.close(db)
   message. A `void *` has no elements, because the header does not say what is there.
 - **`const`** is part of the type of a pointer, and it stays: a `const Frame *` cannot be
   passed or stored where C may change what is there. The other way round is fine.
-- **Structs** work as shapes do: `SDL.FRect{ x: 10, w: 50 }`, `~ box.x = box.x + step`,
-  lists of them. What a literal leaves out is zero. Of a union such as `SDL_Event`, every
+- **Structs** work as shapes do: `SDL.FRect{ x: 10, w: 50 }`, `~ box.x = box.x + step`, lists of
+  them. A function can take and return them by value, as in `$ p = lib.scale(p0, 2)`, or
+  behind a pointer. What a literal leaves out is zero. Of a union such as `SDL_Event`, every
   member can be read: `event.key.scancode`. Printed, a pointer in a struct is `pointer` or
   `NULL`, and arrays and unions are just `array` and `union`.
 - **Lists and `bytes`** give C their elements. If C may change them, that counts as changing
@@ -920,9 +921,9 @@ from the main program.
 
 **What does not work yet**, each a compile error where a program uses it:
 
-- callbacks, functions with any number of arguments such as `curl_easy_setopt`, structs
-  passed or returned by value, functions that are only in the header, and macros that take
-  arguments
+- callbacks, functions with any number of arguments such as `curl_easy_setopt`, functions that
+  are only in the header, and macros that take arguments
+- structs passed or returned by value on anything but x86-64
 - fields that are arrays or bit fields, and as a value a struct that is packed or has bit
   fields
 - in a variable or a list, writing to a union or to a field in a part that has no name
