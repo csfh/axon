@@ -70,6 +70,19 @@ check_case "ir_no_file"    2 '' 'xo ir: expected exactly one <file>' ir
 check_case "ir_two_files"  2 '' 'xo ir: expected exactly one <file>' ir a b
 check_case "build_no_file" 2 '' 'xo build: expected exactly one <file>' build
 check_case "build_bad_opt" 2 '' "xo build: unknown option '-x'" build -x examples/fib.axon
+
+# A build that cannot write its objects, as on a full disk, leaves nothing behind.
+mkdir "$tmp_cache/temp"
+said=$(trap '' XFSZ && ulimit -f 0 &&
+    TMPDIR="$tmp_cache/temp" "$BIN" build --no-cache -o "$tmp_cache/none" examples/fib.axon 2>&1)
+rc=$?
+if [ "$rc" -eq 1 ] && [ "$said" = "xo build: failed to write temporary object file" ] &&
+    [ -z "$(ls "$tmp_cache/temp")" ]; then
+    printf '  ok   build_cannot_write\n'
+else
+    printf 'FAIL build_cannot_write: exit %s: %s %s\n' "$rc" "$said" "$(ls "$tmp_cache/temp")" >&2
+    failures=$((failures + 1))
+fi
 check_case "run_two_files" 2 '' 'xo run: expected exactly one <file>' run a b
 check_case "lex_no_file"   2 '' 'xo lex: expected exactly one <file>' lex
 check_case "lex_two_files" 2 '' 'xo lex: expected exactly one <file>' lex a b

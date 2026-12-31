@@ -30,6 +30,19 @@
 #include "types/check.h"
 #include "axon_rt.h"
 
+/* Writes a temporary object. After an error, part of it may be there. */
+static bool write_object(const char *path, const uint8_t *bytes, size_t size) {
+    FILE *fp = fopen(path, "wb");
+    bool ok = fp != nullptr && fwrite(bytes, 1, size, fp) == size;
+    if (fp != nullptr && fclose(fp) != 0) {
+        ok = false;
+    }
+    if (!ok) {
+        fprintf(stderr, "xo build: failed to write temporary object file\n");
+    }
+    return ok;
+}
+
 int axon_cli_cmd_build(int argc, char **argv) {
     const char *src_path = nullptr;
     const char *out_path = nullptr;
@@ -184,14 +197,12 @@ int axon_cli_cmd_build(int argc, char **argv) {
         } else {
             snprintf(tpath, pn, "%s/fn_%zu.o", work_dir, i);
         }
-        FILE *fp = fopen(tpath, "wb");
-        if (fp == nullptr || fwrite(bytes, 1, size, fp) != size || fclose(fp) != 0) {
-            fprintf(stderr, "xo build: failed to write temporary object file\n");
+        temp_paths[n_temps++] = tpath;
+        if (!write_object(tpath, bytes, size)) {
             status = 1;
             break;
         }
         obj_paths[i] = tpath;
-        temp_paths[n_temps++] = tpath;
     }
 
     if (status == 0) {
@@ -237,15 +248,12 @@ int axon_cli_cmd_build(int argc, char **argv) {
                         break;
                     }
                     snprintf(tpath, pn, "%s/fn_%zu.o", work_dir, i);
-                    FILE *fp = fopen(tpath, "wb");
-                    if (fp == nullptr || fwrite(fresh_bytes, 1, fresh_size, fp) != fresh_size ||
-                        fclose(fp) != 0) {
-                        fprintf(stderr, "xo build: failed to write temporary object file\n");
+                    temp_paths[n_temps++] = tpath;
+                    if (!write_object(tpath, fresh_bytes, fresh_size)) {
                         rebuilt = false;
                         break;
                     }
                     obj_paths[i] = tpath;
-                    temp_paths[n_temps++] = tpath;
                     bundle.was_hit[i] = false;
                     if (profile && prof.cache_used && prof.cache_hits > 0) {
                         prof.cache_hits--;
