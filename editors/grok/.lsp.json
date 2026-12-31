@@ -1,0 +1,3 @@
+{
+  "axon": { "command": "xo", "args": ["lsp"], "extensionToLanguage": { ".xo": "axon" } }
+}

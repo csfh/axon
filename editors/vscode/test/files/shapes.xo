@@ -1,0 +1,6 @@
+/ std/io
+/ ./area
+
+; A room, in metres.
+$ room = { width: 4, depth: 5 }
+io.print("{area.of(room.width, room.depth)} m2")

@@ -184,8 +184,30 @@ Protocol over standard input and output. It does four things:
 The types in a function come from its calls, so a module is checked as part of the programs in
 the open folder that import it, up to 8 of them. If there are none it is checked alone, without
 errors about types that only a call can give. Text that is not saved yet counts, in every open
-file. Nothing of the program runs. Any editor that can start a language server can use it: the
-command is `xo lsp`, for files that end in `.xo`.
+file. Nothing of the program runs.
+
+[`editors/vscode`](editors/vscode) is an extension for Grok Build, Cursor, and VS Code, with
+colors and all of the above. It is not in their marketplaces yet. With Node installed, and after
+`make`:
+
+```sh
+cd editors/vscode
+npm install && npm run package
+grok-build --install-extension axon.vsix     # or `cursor`, or `code`
+```
+
+If `xo` is not on your `PATH`, set `axon.path` in the editor to where it is. `npm test` tries the
+extension in the editor you have.
+
+Grok Build in the terminal can see the errors in what it writes, too. This needs `xo` on your
+`PATH`:
+
+```sh
+grok plugin install csfh/axon#editors/grok --trust
+```
+
+Any other editor that can start a language server can use it: the command is `xo lsp`, for files
+that end in `.xo`.
 
 `xo syntax` prints a TextMate grammar (`source.axon`) made from the tables of the lexer
 (`src/syntax/spec.h`), for VS Code, Cursor, Shiki, JetBrains, Sublime Text, and GitHub

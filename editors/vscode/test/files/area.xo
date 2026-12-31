@@ -1,0 +1,6 @@
+\ of
+
+; What a floor measures.
+$ of = (width, depth) {
+  ^ width * depth
+}

@@ -1,0 +1,8 @@
+{
+  "name": "axon",
+  "version": "0.1.0",
+  "description": "Shows Grok the errors that Axon finds in .xo files, as it edits them",
+  "homepage": "https://xo.run",
+  "repository": "https://github.com/csfh/axon",
+  "license": "MIT"
+}

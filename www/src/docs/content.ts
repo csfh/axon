@@ -1141,6 +1141,35 @@ sqlite3.close(db)`,
         ],
       },
       {
+        title: "Editors",
+        blocks: [
+          {
+            kind: "p",
+            text: "There is an extension for Grok Build, Cursor, and VS Code. It shows colors, errors while you type, and types, goes to where a name is made, and formats. You build it from the source of Axon, with Node:",
+          },
+          {
+            kind: "code",
+            language: "shell",
+            code: `cd editors/vscode
+npm install && npm run package
+grok-build --install-extension axon.vsix    # or cursor, or code`,
+          },
+          {
+            kind: "p",
+            text: "If `xo` is not on your `PATH`, set `axon.path` in the editor to where it is. Other editors can start `xo lsp` themselves.",
+          },
+          {
+            kind: "p",
+            text: "Grok Build in the terminal can see the errors in what it writes, too:",
+          },
+          {
+            kind: "code",
+            language: "shell",
+            code: "grok plugin install csfh/axon#editors/grok --trust",
+          },
+        ],
+      },
+      {
         title: "Changing a program while it runs",
         blocks: [
           {
