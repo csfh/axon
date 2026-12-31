@@ -182,6 +182,9 @@ ir_val_t flow_input(const flow_t *f, const ir_inst_t *in, uint32_t callee, uint3
         count = in->call_indirect.arg_count;
         env = in->call_indirect.callee;
         break;
+    case IR_C_FN:
+        env = in->unop.operand;
+        break;
     case IR_SPAWN:
         /* A task has no parameters: all it gets is captured. */
         start = in->spawn.arg_start;
@@ -427,7 +430,8 @@ static bool walk_inst(flow_t *f, uint32_t inst) {
     case IR_SPAWN:
         return in->spawn.target >= f->t->mod->fns.len || walk_call(f, inst, in->spawn.target);
     case IR_CALL_INDIRECT:
-        return walk_call_of_kept(f, inst, f->types[in->call_indirect.callee]);
+    case IR_C_FN:
+        return walk_call_of_kept(f, inst, f->types[kept_callee(in)]);
     default:
         break;
     }
@@ -827,7 +831,7 @@ bool flow_run_turn(flow_t *f, tasks_t *t, arena_t *arena, uint32_t fn_id, const 
 static bool is_outdated(const tasks_t *t, const ir_fn_t *fn, const uint64_t *news, uint64_t then) {
     for (size_t i = 0; i < fn->insts.len; i++) {
         const ir_inst_t *in = &fn->insts.items[i];
-        if (in->op == IR_CALL_INDIRECT) {
+        if (kept_callee(in) != IR_VAL_NONE) {
             for (size_t k = 0; k < t->kept.len; k++) {
                 if (news[t->kept.items[k].fn] > then) {
                     return true;
@@ -937,9 +941,10 @@ bool flow_changes(flow_t *f, uint32_t inst, changed_array_t *out) {
         return in->call.target >= f->t->mod->fns.len ||
                add_changes(f, in, in->call.target, out);
     case IR_CALL_INDIRECT:
+    case IR_C_FN:
         for (size_t i = 0; i < f->t->kept.len; i++) {
             const kept_t *one = &f->t->kept.items[i];
-            if (one->type == f->types[in->call_indirect.callee] &&
+            if (one->type == f->types[kept_callee(in)] &&
                 !add_changes(f, in, one->fn, out)) {
                 return false;
             }

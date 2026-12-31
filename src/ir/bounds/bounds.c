@@ -11,7 +11,7 @@
  * Pass 1: Eliminates the redundant `list.get` bounds check inside a `for-in`
  * list-iteration loop (`* x: xs { ... }`).
  */
-static void elim_for_in_list_reads(ir_fn_t *fn) {
+static void elim_for_in_list_reads(const ir_module_t *mod, ir_fn_t *fn) {
     for (size_t b = 0; b < fn->blocks.len; b++) {
         const ir_block_t *cond = &fn->blocks.items[b];
         if (!bounds_is_label(cond, "for.cond") || !cond->has_term ||
@@ -52,6 +52,7 @@ static void elim_for_in_list_reads(ir_fn_t *fn) {
             if (in->op == IR_CALL || in->op == IR_CALL_INDIRECT ||
                 in->op == IR_SPAWN || in->op == IR_JOIN ||
                 in->op == IR_JOIN_FRAME_ENTER || in->op == IR_JOIN_FRAME_EXIT ||
+                (in->op == IR_CCALL && mod->calls_back) ||
                 ((in->op == IR_STORE_SLOT || in->op == IR_RELEASE_SLOT) &&
                  (in->slot_op.slot == list_slot || in->slot_op.slot == idx_slot))) {
                 break;
@@ -76,7 +77,7 @@ bool ir_elim_bounds_checks(ir_module_t *mod) {
     bool oom = false;
     for (size_t f = 0; f < mod->fns.len; f++) {
         ir_fn_t *fn = &mod->fns.items[f];
-        elim_for_in_list_reads(fn);
+        elim_for_in_list_reads(mod, fn);
         if (!bounds_version_push_loops(mod->arena, mod, fn, &oom) ||
             !bounds_version_range_loops(mod->arena, mod, fn, &oom) ||
             !bounds_version_counter_loops(mod->arena, mod, fn, &oom)) {

@@ -870,16 +870,24 @@ LLVMValueRef lg_get_list_drop_fn(gen_t *g, type_id_t list_ty) {
 
 /*
  * Builds the LLVM struct type holding a capturing closure's environment payload: what it captured,
- * and before that the function that copies it if the module needs it (see lg_get_env_copy_fn).
+ * and before that the function that copies it if the module needs it (see lg_get_env_copy_fn), and
+ * its size if functions go to C (see axon_c_fn).
  */
+static uint32_t env_base(const gen_t *g) {
+    return (g->ir->copies_captures ? 1u : 0u) + (g->ir->calls_back ? 1u : 0u);
+}
+
 LLVMTypeRef lg_build_env_type(gen_t *g, const ir_fn_t *target) {
-    uint32_t base = g->ir->copies_captures ? 1 : 0;
-    LLVMTypeRef *ftys = arena_alloc(g->arena, (base + target->ncaptures + 1) * sizeof *ftys);
+    uint32_t base = env_base(g);
+    LLVMTypeRef *ftys = arena_alloc(g->arena, (base + target->ncaptures + 2) * sizeof *ftys);
     if (ftys == nullptr) {
         g->oom = true;
         return nullptr;
     }
     ftys[0] = LLVMPointerTypeInContext(g->ctx, 0);
+    if (g->ir->calls_back) {
+        ftys[base - 1] = LLVMInt64TypeInContext(g->ctx);
+    }
     for (uint32_t c = 0; c < target->ncaptures; c++) {
         type_id_t cty = target->slots.items[target->captures[c]].type;
         ftys[base + c] = lg_llvm_type_of(g, cty);
@@ -890,10 +898,25 @@ LLVMTypeRef lg_build_env_type(gen_t *g, const ir_fn_t *target) {
     return LLVMStructTypeInContext(g->ctx, ftys, base + target->ncaptures, /*Packed=*/0);
 }
 
+/*
+ * Fills in what the new environment `env` has besides what is captured and the function that copies
+ * it. If functions go to C, two with the same values are the same function, so no byte may be
+ * left as it was.
+ */
+void lg_begin_env(gen_t *g, LLVMBuilderRef b, LLVMTypeRef env_ty, LLVMValueRef env) {
+    LLVMTargetDataRef dl = lg_get_alloc_datalayout(g);
+    if (!g->ir->calls_back || dl == nullptr) {
+        return;
+    }
+    LLVMValueRef size = LLVMConstInt(LLVMInt64TypeInContext(g->ctx), LLVMABISizeOfType(dl, env_ty), 0);
+    LLVMBuildMemSet(b, env, LLVMConstInt(LLVMInt8TypeInContext(g->ctx), 0, 0), size, 8);
+    LLVMBuildStore(b, size, LLVMBuildStructGEP2(b, env_ty, env, env_base(g) - 1, "size.at"));
+}
+
 /* Where the captured value `c` is in an environment of the type `env_ty`. */
 LLVMValueRef lg_env_field(gen_t *g, LLVMBuilderRef b, LLVMTypeRef env_ty, LLVMValueRef env,
                           uint32_t c, const char *name) {
-    return LLVMBuildStructGEP2(b, env_ty, env, c + (g->ir->copies_captures ? 1 : 0), name);
+    return LLVMBuildStructGEP2(b, env_ty, env, c + env_base(g), name);
 }
 
 /*
@@ -996,7 +1019,8 @@ LLVMValueRef lg_get_closure_thunk(gen_t *g, uint32_t target_id, type_id_t closur
     }
     LLVMTypeRef thunk_ty = LLVMFunctionType(ret_ty, ptys, total_params, 0);
     LLVMValueRef thunk = LLVMAddFunction(g->mod, tname, thunk_ty);
-    LLVMSetLinkage(thunk, LLVMInternalLinkage);
+    /* C can compare the functions that it gets, so they are the same in every module then. */
+    LLVMSetLinkage(thunk, g->ir->calls_back ? LLVMLinkOnceODRLinkage : LLVMInternalLinkage);
 
     LLVMBuilderRef b = LLVMCreateBuilderInContext(g->ctx);
     LLVMBasicBlockRef entry = LLVMAppendBasicBlockInContext(g->ctx, thunk, "entry");

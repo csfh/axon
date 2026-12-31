@@ -1056,6 +1056,46 @@ sqlite3.close(db)`,
         ],
       },
       {
+        title: "Functions that C calls",
+        blocks: [
+          {
+            kind: "p",
+            text: "Where C wants a function, pass one of yours. It gets and returns what the header says, and it uses the names around it as any other function does.",
+          },
+          {
+            kind: "code",
+            code: `/ std/c
+/ std/io
+/ c/sqlite3
+
+~ db
+? sqlite3.open(':memory:', &db) != sqlite3.OK {
+  ! 'cannot open the database'
+}
+$ make = "create table fruit (name); insert into fruit values ('pear'), ('fig')"
+sqlite3.exec(db, make, 0, 0, 0)
+
+~ found = ['']
+sqlite3.exec(db, 'select name from fruit', (user, n, values, names) {
+  | c.text(values[0]) {
+    $ name {
+      ~ found[] = name
+    }
+    : {}
+  }
+  ^ 0
+}, 0, 0)
+io.print(found)
+sqlite3.close(db)`,
+            output: '["", "pear", "fig"]',
+          },
+          {
+            kind: "p",
+            text: "C can keep the function and call it later: Axon never frees one that C got. A library that calls it from a thread of its own stops the program with a message.",
+          },
+        ],
+      },
+      {
         title: "Limits",
         blocks: [
           {
@@ -1064,7 +1104,7 @@ sqlite3.close(db)`,
           },
           {
             kind: "p",
-            text: "Callbacks and functions with any number of arguments do not work yet. Each is a compile error where a program uses it.",
+            text: "Functions with any number of arguments do not work yet. Calling one is a compile error.",
           },
         ],
       },

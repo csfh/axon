@@ -175,6 +175,12 @@ bool c_is_const(const c_table_t *table, c_type_id_t type) {
     return type != C_TYPE_NONE && table->types.items[type].is_const;
 }
 
+const c_fn_type_t *c_fn_behind(const c_table_t *table, c_type_id_t type) {
+    const c_type_t *ptr = &table->types.items[type];
+    const c_type_t *target = ptr->kind == C_PTR ? &table->types.items[ptr->of] : ptr;
+    return target->kind == C_FN ? &table->fn_types.items[target->of] : nullptr;
+}
+
 static c_type_id_t pointer_to(c_table_t *table, c_type_id_t of, bool is_const) {
     if (of == C_TYPE_NONE) {
         return C_TYPE_NONE;
@@ -334,6 +340,60 @@ static c_type_id_t record_type(reader_t *r, cx_type_t type) {
     return record->type;
 }
 
+static void read_fields(reader_t *r, cx_type_t type);
+static c_type_id_t type_of(reader_t *r, cx_type_t type);
+
+/* The type of a function that the canonical type `type` is. */
+static c_type_id_t fn_type(reader_t *r, cx_type_t type) {
+    c_table_t *table = r->table;
+    str_t name = take(r, r->cx->getTypeSpelling(type));
+    const char *key = c_fmt(table, "f%s", name.ptr);
+    void *known = map_get(&table->type_ids, str_from_cstr(key));
+    if (known != nullptr) {
+        return (c_type_id_t)(uintptr_t)known - 1;
+    }
+    /* First, as a struct that it gets can have a pointer to such a function. */
+    uint32_t index = (uint32_t)table->fn_types.len;
+    c_fn_type_t fn = {0};
+    if (!array_push(table->arena, &table->fn_types, fn)) {
+        set_oom(r);
+        return C_TYPE_NONE;
+    }
+    c_type_id_t id =
+        intern(table, key, (c_type_t){.kind = C_FN, .of = index, .name = shown_name(r, name.ptr)});
+    int nparams = r->cx->getNumArgTypes(type);
+    fn.nparams = nparams < 0 ? 0 : (uint32_t)nparams;
+    fn.params = arena_alloc_zeroed(table->arena, (fn.nparams + 1) * sizeof *fn.params);
+    if (fn.params == nullptr) {
+        set_oom(r);
+        return C_TYPE_NONE;
+    }
+    if (type.kind == CXT_FN_NO_PROTO) {
+        fn.why_not = "the C header does not say what it takes";
+    } else if (r->cx->isFunctionTypeVariadic(type) != 0) {
+        fn.why_not = "it takes any number of arguments";
+    }
+#ifndef __x86_64__
+    fn.why_not = "that works only on x86-64 so far";
+#endif
+    for (uint32_t i = 0; i <= fn.nparams && !table->oom; i++) {
+        bool is_ret = i == fn.nparams;
+        cx_type_t part = is_ret ? r->cx->getResultType(type) : r->cx->getArgType(type, i);
+        c_use_t *use = is_ret ? &fn.ret : &fn.params[i];
+        use->type = type_of(r, part);
+        read_fields(r, part);
+        const c_type_t *t = use->type != C_TYPE_NONE ? &table->types.items[use->type] : nullptr;
+        bool fits = t != nullptr &&
+                    (t->kind == C_NUM || t->kind == C_PTR || (is_ret && t->kind == C_VOID));
+        if (!fits && fn.why_not == nullptr && t != nullptr) {
+            fn.why_not = c_fmt(table, "it %s '%s'%s", is_ret ? "returns" : "gets", t->name,
+                               t->kind == C_RECORD ? " without a pointer" : "");
+        }
+    }
+    table->fn_types.items[index] = fn;
+    return id;
+}
+
 static c_type_id_t type_of(reader_t *r, cx_type_t type) {
     c_table_t *table = r->table;
     cx_type_t canon = r->cx->getCanonicalType(type);
@@ -357,11 +417,8 @@ static c_type_id_t type_of(reader_t *r, cx_type_t type) {
         return pointer_to(table, type_of(r, to), r->cx->isConstQualifiedType(to) != 0);
     }
     case CXT_FN_PROTO:
-    case CXT_FN_NO_PROTO: {
-        str_t name = take(r, r->cx->getTypeSpelling(canon));
-        c_type_t made = {.kind = C_FN, .name = name.ptr};
-        return intern(table, c_fmt(table, "f%s", name.ptr), made);
-    }
+    case CXT_FN_NO_PROTO:
+        return fn_type(r, canon);
     case CXT_RECORD:
         return record_type(r, canon);
     default:

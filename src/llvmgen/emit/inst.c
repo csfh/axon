@@ -276,6 +276,7 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
                                      drop_fn};
             env_ptr = LLVMBuildCall2(g->builder, rfn_ty, rfn, rargs, 3, "cenvrc");
         }
+        lg_begin_env(g, g->builder, env_ty, env_ptr);
         for (uint32_t c = 0; c < in->closure_new.arg_count; c++) {
             ir_val_t cv = fn->args.items[in->closure_new.arg_start + c];
             LLVMValueRef fp = lg_env_field(g, g->builder, env_ty, env_ptr, c, "ecsp");
@@ -319,6 +320,9 @@ void lg_emit_ir_inst(gen_t *g, const ir_inst_t *in) {
     case IR_C_STORE:
         lg_emit_c_store(g, in);
         return;
+    case IR_C_FN:
+        out = lg_emit_c_fn(g, in);
+        break;
     case IR_C_MEMBER:
         out = lg_emit_c_member(g, in);
         break;

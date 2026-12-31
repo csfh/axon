@@ -65,7 +65,7 @@ static uint32_t callee_at(const sync_t *s, const ir_inst_t *in, type_id_t type, 
     if (in->op == IR_CALL) {
         return (*at)++ == 0 && in->call.target < s->mod->fns.len ? in->call.target : UINT32_MAX;
     }
-    while (in->op == IR_CALL_INDIRECT && *at < s->tasks->kept.len) {
+    while (kept_callee(in) != IR_VAL_NONE && *at < s->tasks->kept.len) {
         const kept_t *one = &s->tasks->kept.items[(*at)++];
         if (one->type == type) {
             return one->fn;
@@ -284,7 +284,7 @@ static bool call_crosses(sync_t *s, body_t *b, const ir_inst_t *in, uint32_t cal
 
 /* The same for all that `in` may call. These have to make the copies then. */
 static bool look_at_call(sync_t *s, body_t *b, const ir_inst_t *in, bool *any) {
-    type_id_t type = in->op == IR_CALL ? TYPE_NONE : b->flow.types[in->call_indirect.callee];
+    type_id_t type = in->op == IR_CALL ? TYPE_NONE : b->flow.types[kept_callee(in)];
     size_t at = 0;
     uint32_t callee = UINT32_MAX;
     *any = false;
@@ -317,10 +317,10 @@ static bool find_bodies(sync_t *s) {
                 return false;
             }
             for (size_t i = 0; i < fn->insts.len; i++) {
-                ir_op_t op = fn->insts.items[i].op;
+                const ir_inst_t *in = &fn->insts.items[i];
                 bool any = false;
-                if ((op == IR_CALL || op == IR_CALL_INDIRECT) &&
-                    !look_at_call(s, b, &fn->insts.items[i], &any)) {
+                if ((in->op == IR_CALL || kept_callee(in) != IR_VAL_NONE) &&
+                    !look_at_call(s, b, in, &any)) {
                     return false;
                 }
             }
@@ -435,8 +435,8 @@ static bool rewrite(sync_t *s, uint32_t id) {
 /* True if something that `in` calls has copies. */
 static bool calls_copies(const sync_t *s, const ir_fn_t *fn, const ir_inst_t *in) {
     type_id_t type = TYPE_NONE;
-    for (size_t i = 0; i < fn->insts.len && in->op == IR_CALL_INDIRECT; i++) {
-        if (fn->insts.items[i].result == in->call_indirect.callee) {
+    for (size_t i = 0; i < fn->insts.len && kept_callee(in) != IR_VAL_NONE; i++) {
+        if (fn->insts.items[i].result == kept_callee(in)) {
             type = fn->insts.items[i].type;
         }
     }

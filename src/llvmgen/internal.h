@@ -235,6 +235,7 @@ LLVMTypeRef lg_llvm_str_type(LLVMContextRef ctx);
 LLVMTypeRef lg_llvm_strbuf_type(LLVMContextRef ctx);
 LLVMTypeRef lg_llvm_closure_type(LLVMContextRef ctx);
 LLVMTypeRef lg_build_env_type(gen_t *g, const ir_fn_t *target);
+void lg_begin_env(gen_t *g, LLVMBuilderRef b, LLVMTypeRef env_ty, LLVMValueRef env);
 LLVMValueRef lg_env_field(gen_t *g, LLVMBuilderRef b, LLVMTypeRef env_ty, LLVMValueRef env,
                           uint32_t c, const char *name);
 LLVMValueRef lg_get_env_drop_fn(gen_t *g, uint32_t target_id);
@@ -249,6 +250,7 @@ LLVMValueRef lg_emit_ccall(gen_t *g, const ir_inst_t *in);
 LLVMValueRef lg_emit_c_load(gen_t *g, const ir_inst_t *in);
 void lg_emit_c_store(gen_t *g, const ir_inst_t *in);
 LLVMValueRef lg_emit_c_member(gen_t *g, const ir_inst_t *in);
+LLVMValueRef lg_emit_c_fn(gen_t *g, const ir_inst_t *in);
 LLVMValueRef lg_get_val_drop_fn(gen_t *g, type_id_t ty);
 LLVMValueRef lg_get_val_retain_fn(gen_t *g, type_id_t ty);
 LLVMValueRef lg_get_map_drop_fn(gen_t *g, type_id_t map_ty);

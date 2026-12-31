@@ -1,0 +1,23 @@
+; Once C has a function, what any C function does to lists is not known.
+/ std/io
+/ c/things
+~ xs = [1, 2]
+$ grow = (i, user) {
+  ~ xs[] = 3
+  ~ xs[0] = 9
+  ^ 0
+}
+$ look = (list) [^ . == 2] {
+  $ before = <i64> list[0]
+  things.each(1, grow, 0)
+  ? list[0] != before {
+    ^ 3
+  }
+  ^ 2
+}
+$ calls = (list) [? list[0] == 1, ^ . == 1] {
+  things.calls()
+  ^ list[0]
+}
+io.print(calls(xs))
+io.print(look(xs))

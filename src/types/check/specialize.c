@@ -433,31 +433,33 @@ void ck_check_new_instance(checker_t *k, fn_instance_t *inst, node_id_t at) {
     ck_leave(k);
 }
 
-/* Builds the key bytes of (fn, args, cap_types) into k->key. Returns false on OOM. */
-bool ck_build_key(checker_t *k, node_id_t fn, const type_id_t *args, uint32_t nargs,
-                  const type_id_t *cap_types, uint32_t ncaps, str_t *out) {
+/* Builds the bytes of `key` into k->key. Returns false on OOM. */
+bool ck_build_key(checker_t *k, const inst_key_t *key, str_t *out) {
+    size_t len = (size_t)key->nargs + key->ncaps + 2;
     k->key.len = 0;
-    if (!array_reserve(k->c->arena, &k->key, (size_t)nargs + ncaps + 1)) {
+    if (!array_reserve(k->c->arena, &k->key, len)) {
         return false;
     }
-    k->key.items[0] = fn;
-    for (uint32_t i = 0; i < nargs; i++) {
-        k->key.items[1 + i] = args[i];
+    k->key.items[0] = key->fn.node;
+    k->key.items[1] = key->ret;
+    for (uint32_t i = 0; i < key->nargs; i++) {
+        k->key.items[2 + i] = key->args[i];
     }
-    for (uint32_t i = 0; i < ncaps; i++) {
-        k->key.items[1 + nargs + i] = cap_types[i];
+    for (uint32_t i = 0; i < key->ncaps; i++) {
+        k->key.items[2 + key->nargs + i] = key->cap_types[i];
     }
-    k->key.len = (size_t)nargs + ncaps + 1;
+    k->key.len = len;
     *out = (str_t){.ptr = (const char *)k->key.items, .len = k->key.len * sizeof(uint32_t)};
     return true;
 }
 
 
-/* Creates and registers the instance of `fn` for `(args, cap_types)`, unchecked. NULL on OOM. */
-fn_instance_t *ck_new_instance(checker_t *k, node_id_t fn, const type_id_t *args,
-                               uint32_t nargs, const type_id_t *cap_types, uint32_t ncaps,
-                               str_t key) {
+/* Creates and registers the instance for `key`, whose bytes are `text`, unchecked. NULL on OOM. */
+fn_instance_t *ck_new_instance(checker_t *k, const inst_key_t *key, str_t text) {
     check_t *c = k->c;
+    node_id_t fn = key->fn.node;
+    uint32_t nargs = key->nargs;
+    uint32_t ncaps = key->ncaps;
     uint32_t info_index = c->names.fn_index[fn];
     const fn_info_t *info = &c->names.fns.items[info_index];
     fn_instance_t *inst = arena_new(c->arena, fn_instance_t);
@@ -469,10 +471,10 @@ fn_instance_t *ck_new_instance(checker_t *k, node_id_t fn, const type_id_t *args
         return nullptr;
     }
     for (uint32_t i = 0; i < nargs; i++) {
-        copy[i] = args[i];
+        copy[i] = key->args[i];
     }
     for (uint32_t i = 0; i < ncaps; i++) {
-        cap_copy[i] = cap_types[i];
+        cap_copy[i] = key->cap_types[i];
     }
     *inst = (fn_instance_t){
         .id = (instance_id_t)c->instances.len,
@@ -480,7 +482,8 @@ fn_instance_t *ck_new_instance(checker_t *k, node_id_t fn, const type_id_t *args
                 .args = copy,
                 .nargs = nargs,
                 .cap_types = cap_copy,
-                .ncaps = ncaps},
+                .ncaps = ncaps,
+                .ret = key->ret},
         .fn_info = info_index,
         /* ck_specialize() fills in the call; `<main>` has none. */
         .caller = INSTANCE_NONE,
@@ -504,7 +507,7 @@ fn_instance_t *ck_new_instance(checker_t *k, node_id_t fn, const type_id_t *args
     inst->slot_types = ck_alloc_u32(c->arena, inst->nslots);
     if (inst->types == nullptr || inst->targets == nullptr || inst->node_flags == nullptr ||
         inst->slot_types == nullptr || !array_push(c->arena, &c->instances, inst) ||
-        !map_put(&c->index, key, inst)) {
+        !map_put(&c->index, text, inst)) {
         ck_set_oom(k);
         return nullptr;
     }
@@ -517,17 +520,15 @@ fn_instance_t *ck_new_instance(checker_t *k, node_id_t fn, const type_id_t *args
 }
 
 /*
- * Returns the instance of `fn` for `args`, creating and checking it on
+ * Returns the instance for `want`, creating and checking it on
  * first use. A call that finds an instance still being checked gets it as
  * it is, return type TYPE_UNKNOWN included. NULL on OOM, or when `fn` is of
  * `std/list` and the arguments do not fit it, which has been reported.
  */
-fn_instance_t *ck_specialize_caps(checker_t *k, node_id_t at, node_id_t fn,
-                                   const type_id_t *args, uint32_t nargs,
-                                   const type_id_t *cap_types, uint32_t ncaps) {
-    bool fits = ck_check_std_call(k, at, fn, args, nargs);
+static fn_instance_t *find_or_make(checker_t *k, node_id_t at, const inst_key_t *want) {
+    bool fits = ck_check_std_call(k, at, want->fn.node, want->args, want->nargs);
     str_t key = {0};
-    if (!ck_build_key(k, fn, args, nargs, cap_types, ncaps, &key)) {
+    if (!ck_build_key(k, want, &key)) {
         ck_set_oom(k);
         return nullptr;
     }
@@ -559,7 +560,7 @@ fn_instance_t *ck_specialize_caps(checker_t *k, node_id_t at, node_id_t fn,
         }
         return nullptr;
     }
-    fn_instance_t *inst = ck_new_instance(k, fn, args, nargs, cap_types, ncaps, key);
+    fn_instance_t *inst = ck_new_instance(k, want, key);
     if (inst != nullptr) {
         /* The call chain for notes; see "Notes" in types/check.h. */
         const fn_instance_t *caller = k->inst;
@@ -603,10 +604,30 @@ fn_instance_t *ck_specialize_caps(checker_t *k, node_id_t at, node_id_t fn,
     return inst;
 }
 
+fn_instance_t *ck_specialize_caps(checker_t *k, node_id_t at, node_id_t fn,
+                                  const type_id_t *args, uint32_t nargs,
+                                  const type_id_t *cap_types, uint32_t ncaps) {
+    inst_key_t want = {.fn = {.node = fn}, .args = args, .nargs = nargs, .cap_types = cap_types,
+                       .ncaps = ncaps};
+    return find_or_make(k, at, &want);
+}
+
 fn_instance_t *ck_specialize(checker_t *k, node_id_t at, type_id_t fn_type, const type_id_t *args,
                              uint32_t nargs) {
     fn_sig_t sig = type_fn_sig(&k->c->types, fn_type);
     return ck_specialize_caps(k, at, sig.node, args, nargs, sig.caps, sig.ncaps);
+}
+
+fn_instance_t *ck_specialize_kept(checker_t *k, node_id_t at, type_id_t fn_type,
+                                  type_id_t closure) {
+    const closure_sig_t *cs = type_closure_sig(&k->c->types, closure);
+    fn_sig_t sig = type_fn_sig(&k->c->types, fn_type);
+    inst_key_t want = {.fn = {.node = sig.node}, .args = cs->params, .nargs = cs->nparams,
+                       .cap_types = sig.caps, .ncaps = sig.ncaps};
+    for (size_t i = 0; i < k->for_c.len; i++) {
+        want.ret = k->for_c.items[i] == closure && cs->ret != TYPE_UNIT ? cs->ret : want.ret;
+    }
+    return find_or_make(k, at, &want);
 }
 
 /* Ensures k->scratch is allocated (used for constant and field-default checks). */

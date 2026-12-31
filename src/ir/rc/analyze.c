@@ -101,6 +101,7 @@ bool rc_inst_uses(arena_t *arena, const ir_module_t *mod, const ir_fn_t *fn, con
     case IR_COPY:
     case IR_STR_LEN:
     case IR_C_MEMBER:
+    case IR_C_FN:
     case IR_STR_PARSE_INT:
     case IR_STR_PARSE_FLOAT:
     case IR_PRINT:
@@ -209,6 +210,8 @@ bool rc_inst_may_change_list(const ir_module_t *mod, const ir_inst_t *in) {
     case IR_SLEEP_MS:
     case IR_SYNC:
         return true;
+    case IR_CCALL:
+        return mod->calls_back;
     default:
         return false;
     }

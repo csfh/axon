@@ -631,8 +631,9 @@ bool ir_print(const ir_module_t *mod, FILE *out) {
                     }
                     break;
                 case IR_C_MEMBER:
-                    fprintf(out, "%%%" PRIu32 " = c.member %%%" PRIu32, in->result,
-                            in->unop.operand);
+                case IR_C_FN:
+                    fprintf(out, "%%%" PRIu32 " = %s %%%" PRIu32, in->result,
+                            in->op == IR_C_FN ? "c.fn" : "c.member", in->unop.operand);
                     break;
                 case IR_CCALL: {
                     if (in->result != IR_VAL_NONE) {

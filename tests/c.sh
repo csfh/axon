@@ -214,6 +214,54 @@ else
     fail watch_ends
 fi
 
+# ---- Functions that C calls ----
+
+library 'void gizmo_keep(int (*fn)(int));
+int gizmo_call(int by);' 'static int (*kept)(int);
+void gizmo_keep(int (*fn)(int)) { kept = fn; }
+int gizmo_call(int by) { return kept(by); }'
+calls() {
+    cat <<EOF >"$tmp_dir/new.axon"
+/ std/io
+/ std/time
+/ c/gizmo
+
+~ count = <i32> 0
+\$ up = (by) {
+  ~ count = count + 1
+  ^ count * by * $1
+}
+gizmo.keep(up)
+* _: 1..$2 {
+  io.print("got {gizmo.call(2)}")
+  time.sleep_ms(20)
+}
+EOF
+    mv "$tmp_dir/new.axon" "$tmp_dir/live.axon"
+}
+calls 1 2
+expect build_callback 0 '' '' build "$tmp_dir/live.axon" -o "$tmp_dir/prog"
+"$tmp_dir/prog" >"$tmp_out" 2>&1
+if [ "$(cat "$tmp_out")" = "$(printf 'got 2\ngot 4')" ]; then
+    pass built_callback
+else
+    fail built_callback
+fi
+calls 1 100000
+"$BIN" run --watch "$tmp_dir/live.axon" >"$tmp_out" 2>"$tmp_err" &
+pid=$!
+if wait_for 'got 6$' && calls -1 100000 && wait_for 'got -'; then
+    pass watch_swaps_callback
+else
+    fail watch_swaps_callback
+fi
+kill -TERM "$pid" 2>/dev/null
+if wait "$pid" && ! grep -q 'Sanitizer' "$tmp_err"; then
+    pass watch_ends_with_callback
+else
+    fail watch_ends_with_callback
+fi
+
 if [ "$failures" -ne 0 ]; then
     printf '%d test(s) of C libraries failed\n' "$failures" >&2
     exit 1

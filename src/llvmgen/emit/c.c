@@ -1,7 +1,7 @@
 /*
  * llvmgen/emit/c.c - Code for calls straight to a function in a C library (IR_CCALL), and for
- * reading and writing what is at a pointer that one gave (IR_C_LOAD, IR_C_STORE), and reading a
- * member of a union (IR_C_MEMBER).
+ * reading and writing what is at a pointer that one gave (IR_C_LOAD, IR_C_STORE), reading a member
+ * of a union (IR_C_MEMBER), and functions that C can call (IR_C_FN).
  *
  * What goes over to C
  * -------------------
@@ -17,6 +17,8 @@
 
 #include "llvmgen/internal.h"
 
+#include <inttypes.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "cheader/cheader.h"
@@ -469,4 +471,88 @@ LLVMValueRef lg_emit_c_member(gen_t *g, const ir_inst_t *in) {
     LLVMValueRef at = lg_entry_alloca(g, LLVMTypeOf(v), "c.union");
     LLVMBuildStore(g->builder, v, at);
     return LLVMBuildLoad2(g->builder, type, at, "c.member");
+}
+
+/*
+ * The function that C comes to when it calls a kept function of the type `cs`. Which one that is
+ * says a register that C does not use for arguments (`nest`): see runtime/axon_c.c.
+ */
+static LLVMValueRef entry_from_c(gen_t *g, type_id_t type, const closure_sig_t *cs) {
+    char name[48];
+    (void)snprintf(name, sizeof name, "axon.from.c.%" PRIu32, type);
+    LLVMValueRef fn = LLVMGetNamedFunction(g->mod, name);
+    if (fn != nullptr) {
+        return fn;
+    }
+    LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
+    LLVMTypeRef ret_ty = lg_llvm_type_of(g, cs->ret);
+    LLVMTypeRef *types = arena_alloc(g->arena, (cs->nparams + 1u) * sizeof *types);
+    LLVMValueRef *args = arena_alloc(g->arena, (cs->nparams + 1u) * sizeof *args);
+    if (ret_ty == nullptr || types == nullptr || args == nullptr) {
+        g->oom = g->oom || ret_ty != nullptr;
+        return nullptr;
+    }
+    types[0] = ptr_ty;
+    for (uint32_t i = 0; i < cs->nparams; i++) {
+        types[i + 1] = lg_llvm_type_of(g, cs->params[i]);
+        if (types[i + 1] == nullptr) {
+            return nullptr;
+        }
+    }
+    LLVMTypeRef fn_ty = LLVMFunctionType(ret_ty, types, cs->nparams + 1, /*IsVarArg=*/0);
+    fn = LLVMAddFunction(g->mod, name, fn_ty);
+    LLVMSetLinkage(fn, LLVMInternalLinkage);
+    LLVMAddAttributeAtIndex(
+        fn, 1,
+        LLVMCreateEnumAttribute(g->ctx, LLVMGetEnumAttributeKindForName("nest", 4), 0));
+    if (cs->ret == TYPE_BOOL || (type_is_int(cs->ret) && lg_type_bits(cs->ret) < 32)) {
+        const char *extend = type_is_signed_int(cs->ret) ? "signext" : "zeroext";
+        unsigned kind = LLVMGetEnumAttributeKindForName(extend, strlen(extend));
+        LLVMAddAttributeAtIndex(fn, LLVMAttributeReturnIndex,
+                                LLVMCreateEnumAttribute(g->ctx, kind, 0));
+    }
+
+    LLVMBuilderRef b = LLVMCreateBuilderInContext(g->ctx);
+    LLVMPositionBuilderAtEnd(b, LLVMAppendBasicBlockInContext(g->ctx, fn, "entry"));
+    LLVMTypeRef enter_ty = nullptr;
+    LLVMValueRef enter = lg_get_rt_helper(g->mod, g->ctx, "axon_c_enter", nullptr, 0, &enter_ty);
+    LLVMBuildCall2(b, enter_ty, enter, nullptr, 0, "");
+    LLVMTypeRef closure_ty = lg_llvm_closure_type(g->ctx);
+    LLVMValueRef kept = LLVMBuildLoad2(b, closure_ty, LLVMGetParam(fn, 0), "kept");
+    args[0] = LLVMBuildExtractValue(b, kept, 1, "env");
+    for (uint32_t i = 0; i < cs->nparams; i++) {
+        args[i + 1] = LLVMGetParam(fn, i + 1);
+    }
+    bool returns = LLVMGetTypeKind(ret_ty) != LLVMVoidTypeKind;
+    LLVMValueRef result = LLVMBuildCall2(b, fn_ty, LLVMBuildExtractValue(b, kept, 0, "fn"), args,
+                                         cs->nparams + 1, returns ? "result" : "");
+    if (returns) {
+        LLVMBuildRet(b, result);
+    } else {
+        LLVMBuildRetVoid(b);
+    }
+    LLVMDisposeBuilder(b);
+    return fn;
+}
+
+LLVMValueRef lg_emit_c_fn(gen_t *g, const ir_inst_t *in) {
+    const closure_sig_t *cs = type_closure_sig(g->ir->types, in->aux_type);
+    if (cs == nullptr) {
+        lg_fail(g, "invalid type of a function for C");
+        return nullptr;
+    }
+    LLVMTypeRef ptr_ty = LLVMPointerTypeInContext(g->ctx, 0);
+    LLVMTypeRef i64_ty = LLVMInt64TypeInContext(g->ctx);
+    LLVMValueRef entry = entry_from_c(g, in->aux_type, cs);
+    if (entry == nullptr) {
+        return nullptr;
+    }
+    LLVMValueRef kept = g->vals[in->unop.operand];
+    LLVMTypeRef types[4] = {ptr_ty, ptr_ty, ptr_ty, i64_ty};
+    LLVMValueRef args[4] = {entry, LLVMBuildExtractValue(g->builder, kept, 0, "kept.fn"),
+                            LLVMBuildExtractValue(g->builder, kept, 1, "kept.env"),
+                            LLVMConstInt(i64_ty, g->ir->copies_captures ? sizeof(void *) : 0, 0)};
+    LLVMTypeRef fn_ty = nullptr;
+    LLVMValueRef fn = lg_get_rt_fn(g->mod, g->ctx, "axon_c_fn", ptr_ty, types, 4, &fn_ty);
+    return LLVMBuildCall2(g->builder, fn_ty, fn, args, 4, "c.fn");
 }

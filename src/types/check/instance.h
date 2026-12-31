@@ -58,6 +58,12 @@ typedef struct inst_key_t {
 
     /* Number of entries in `cap_types` (0 for non-capturing functions). */
     uint32_t ncaps;
+
+    /*
+     * The type that C wants from this function, so that `^ 0` can be a number of it or NULL. Else
+     * TYPE_ERROR, which is 0. See ck_specialize_kept().
+     */
+    type_id_t ret;
 } inst_key_t;
 
 /* Where an instance is in its check. */

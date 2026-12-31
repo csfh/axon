@@ -323,6 +323,7 @@ bool region_compute_call_summaries(arena_t *arena, const ir_module_t *mod,
                                                            out->param_escapes[f]);
                             break;
                         case IR_COPY:
+                        case IR_C_FN:
                             changed |= mark_taint_escaping(fn, vt, nw, in->unop.operand,
                                                            out->param_escapes[f]);
                             break;

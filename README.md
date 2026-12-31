@@ -893,6 +893,29 @@ sqlite3.close(db)
   behind a pointer. What a literal leaves out is zero. Of a union such as `SDL_Event`, every
   member can be read: `event.key.scancode`. Printed, a pointer in a struct is `pointer` or
   `NULL`, and arrays and unions are just `array` and `union`.
+- **Functions** that C calls are ordinary ones, with a name or written in place. What they get
+  and return is what the header says, and `^ 0` gives a number of the type that C wants, or
+  NULL. They use outside names as everywhere, so a `void *` for data of your own, which most
+  libraries pass along, can be 0:
+
+  ```
+  ~ found = ['']
+  sqlite3.exec(db, 'select name from fruit', (user, n, values, names) {
+    | c.text(values[0]) {
+      $ name {
+        ~ found[] = name
+      }
+      : {}
+    }
+    ^ 0
+  }, 0, 0)
+  ```
+
+  A field of a struct takes one too: `~ handlers.stop = () { ... }`. C can call it until the
+  program ends, because Axon never frees a function that C got, nor what it uses. The same
+  function with the same outside names has one address, so a library can find it again to
+  remove it. One that is made anew in each round of a long loop, with other names, takes more
+  memory each time.
 - **Lists and `bytes`** give C their elements. If C may change them, that counts as changing
   the list.
 - **`std/c`** has what headers do not tell. `c.text(p)` is the text at a `char *`, which some
@@ -929,20 +952,25 @@ it wrong values, and nothing warns you:
 **Tasks** cannot use a C pointer from outside, nor a struct with one in it. That is a compile
 error. Keep it in `sync.from(db)`, and only use it inside `use` and `change`. Axon sees
 pointers, but not what a library shares behind them: SDL, for one, wants most of its calls
-from the main program.
+from the main program. A task that gives C a function counts as calling it, so that function
+cannot change what is outside the task. What Axon cannot see is a task whose call makes C run a
+function that it got elsewhere. And a library that calls from a thread of its own, as those for
+sound do, stops the program with a message.
 
 **What does not work yet**, each a compile error where a program uses it:
 
-- callbacks, functions with any number of arguments such as `curl_easy_setopt`, functions that
-  are only in the header, and macros that take arguments
-- structs passed or returned by value on anything but x86-64
+- functions with any number of arguments such as `curl_easy_setopt`, functions that are only in
+  the header, and macros that take arguments
+- giving C a function that takes any number of arguments, or a struct without a pointer
+- structs passed or returned by value, and functions that C calls, on anything but x86-64
 - fields that are arrays or bit fields, and as a value a struct that is packed or has bit
   fields
 - in a variable or a list, writing to a union or to a field in a part that has no name
 - writing a struct as JSON that has a pointer, an array or a union in it
 
 `xo verify` knows nothing of what C returns or changes, nor of what is behind a pointer or
-in a union. A contract cannot call C.
+in a union. In a program that gives C a function, every C call may change every list and map. A
+contract cannot call C.
 
 ## Contracts
 

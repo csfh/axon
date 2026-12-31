@@ -205,6 +205,15 @@ static bool find_address(lower_t *l, node_id_t id, ir_inst_t *in) {
     return true;
 }
 
+ir_val_t lw_fn_for_c(lower_t *l, ir_val_t val, type_id_t type, type_id_t want) {
+    if (!type_is_closure(&l->check->types, type) || !type_is_c_ptr(&l->check->types, want)) {
+        return val;
+    }
+    ir_inst_t in = {.op = IR_C_FN, .tok_op = TOK_EOF, .type = want, .aux_type = type,
+                    .unop = {.operand = val}};
+    return lw_emit_inst(l, in, true);
+}
+
 bool lw_lower_c_store(lower_t *l, const ast_node_t *node) {
     ir_inst_t in = {.op = IR_C_STORE, .tok_op = TOK_EOF, .type = TYPE_UNIT,
                     .c_mem = {.index = IR_VAL_NONE, .index_type = TYPE_NONE}};
@@ -214,6 +223,7 @@ bool lw_lower_c_store(lower_t *l, const ast_node_t *node) {
     type_id_t type = TYPE_NONE;
     if (!l->oom && l->error == nullptr) {
         in.c_mem.val = lw_lower_effect_rhs(l, node->b, &type, true);
+        in.c_mem.val = lw_fn_for_c(l, in.c_mem.val, type, lw_cur_type_of(l, node->a));
     }
     if (!l->oom && l->error == nullptr) {
         (void)lw_emit_inst(l, in, false);
@@ -354,6 +364,10 @@ ir_val_t lw_lower_c_call(lower_t *l, node_id_t id) {
         const ast_node_t *arg = ast_get(ast, nodes.items[i]);
         bool is_ref = arg->kind == AST_UNARY && arg->op == TOK_AMP;
         vals[i] = lw_lower_expr(l, is_ref ? arg->a : nodes.items[i]);
+        if (l->check->calls_back && l->error == nullptr && !l->oom) {
+            vals[i] = lw_fn_for_c(l, vals[i], lw_cur_type_of(l, nodes.items[i]),
+                                  type_find_c(&l->check->types, fn->params[i].type));
+        }
         if (l->oom || l->error != nullptr) {
             return IR_VAL_NONE;
         }

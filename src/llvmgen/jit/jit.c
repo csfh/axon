@@ -194,6 +194,8 @@ static const lg_symbol_t rt_syms[] = {
     {"axon_c_bytes", (void *)(uintptr_t)&axon_c_bytes},
     {"axon_c_give", (void *)(uintptr_t)&axon_c_give},
     {"axon_c_null", (void *)(uintptr_t)&axon_c_null},
+    {"axon_c_fn", (void *)(uintptr_t)&axon_c_fn},
+    {"axon_c_enter", (void *)(uintptr_t)&axon_c_enter},
     {"axon_c_take", (void *)(uintptr_t)&axon_c_take},
     {"axon_str_cut", (void *)(uintptr_t)&axon_str_cut},
     {"axon_str_of_byte", (void *)(uintptr_t)&axon_str_of_byte},

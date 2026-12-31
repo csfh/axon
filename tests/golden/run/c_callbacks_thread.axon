@@ -1,0 +1,8 @@
+; C calls it in a thread that it made, where Axon cannot run.
+/ std/io
+/ c/things
+
+io.print('before')
+things.elsewhere(() {
+  io.print('never')
+})

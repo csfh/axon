@@ -11,7 +11,7 @@ tests/golden/check/c_errors.axon:22:14: error: 'things.OK' is a constant, not a 
 tests/golden/check/c_errors.axon:23:7: error: 'things.point' is a struct, not a value
 tests/golden/check/c_errors.axon:24:14: error: the C header 'things.h' has no 'nope'
 tests/golden/check/c_errors.axon:25:14: error: 'things_print' takes any number of arguments, which Axon cannot pass yet
-tests/golden/check/c_errors.axon:28:24: error: C cannot call functions of Axon yet: 'things.done' takes one as argument 2
+tests/golden/check/c_errors.axon:28:24: error: function takes 0 arguments, expected fn(void *) -> unit
 tests/golden/check/c_errors.axon:29:24: error: the only number that can stand for a pointer is 0, which is NULL
 tests/golden/check/c_errors.axon:30:19: error: 'things.free' may change what argument 1 points to, but a str never changes: pass a pointer or a list
 tests/golden/check/c_errors.axon:31:18: error: literal '1e300' is out of range for f32

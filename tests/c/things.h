@@ -245,12 +245,56 @@ double things_spill(things_span a, things_span b, things_span c, things_span d, 
 /* A struct, and a number through a pointer. */
 things_point things_halve(things_point p, int *times);
 
+/* ---- Functions that C calls ---- */
+
+typedef int (*things_step_fn)(int i, void *user);
+typedef void (*things_event_fn)(int kind, const char *text);
+typedef bool (*things_test_fn)(int8_t a, uint8_t b, int16_t c, uint16_t d, uint32_t e, uint64_t f,
+                               int64_t g, float h, double i, bool j, things_box *k);
+
+/* Calls `step` until it returns something other than 0, and returns that. */
+int things_each(int times, things_step_fn step, void *user);
+void things_sort(int32_t *list, size_t len, int (*order)(const void *a, const void *b));
+bool things_test(things_test_fn test, things_box *box);
+/* What each returns for `v`, as an int. */
+int things_small(int8_t (*a)(int8_t), uint16_t (*b)(uint16_t), bool (*c)(bool), int8_t v);
+double things_apply(double (*f)(double), double v);
+float things_apply_float(float (*f)(float), float v);
+int things_walk(const things_canvas *canvas, void (*visit)(const things_canvas *canvas));
+
+/* Whether `f` returns NULL for `v`. */
+bool things_gives_nothing(void *(*f)(int v), int v);
+/* Calls what `pick` returns, unless that is NULL. */
+bool things_pick(things_event_fn (*pick)(int v), int v);
+
+/* Calls all that were added in things_fire(). One is only added once. */
+bool things_on(things_event_fn fn);
+bool things_off(things_event_fn fn);
+int things_fire(int kind, const char *text);
+
+typedef struct things_handlers {
+    void (*start)(int id);
+    int (*value)(int id, void *user);
+    void *user;
+    void (*stop)(void);
+} things_handlers;
+
+/* NULL for those that are missing. */
+int things_handle(const things_handlers *handlers, int id);
+int things_handle_value(things_handlers handlers, int id);
+things_handlers *things_new_handlers(void);
+
+/* Calls it in a thread that this makes. */
+void things_elsewhere(void (*fn)(void));
+
 /* ---- What Axon cannot call ---- */
+
+int things_log(int (*print)(const char *format, ...));
+int things_points(void (*fn)(things_point p));
 
 int things_print(const char *format, ...);
 int things_tight_sum(things_tight t);
 long double things_long_double(long double v);
-int things_each(int (*call)(int), int times);
 
 static inline int things_inline(int v) {
     return v + 1;

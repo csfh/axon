@@ -1,0 +1,144 @@
+shape things_handlers
+  ~ field start: void (int) *
+  ~ field value: int (int, void *) *
+  ~ field user: void *
+  ~ field stop: void (void) *
+shape things_point
+  ~ field x: f32
+  ~ field y: f32
+instance 0 <main>() -> unit
+  #15 call: <error>
+  #16 function: fn#16
+  #25 call: <error>
+  #26 function: fn#26
+  #37 field: fn#244
+  #39 call: <error>
+  #43 call: <error>
+  #44 number: i32
+  #45 function: fn#45
+  #50 number: void *
+  #53 field: fn#244
+  #55 call: <error>
+  #59 call: <error>
+  #60 number: i32
+  #61 function: fn#61
+  #67 number: void *
+  #70 field: fn#244
+  #72 call: <error>
+  #76 call: <error>
+  #77 number: i32
+  #78 function: fn#78
+  #88 number: void *
+  #91 field: fn#244
+  #93 call: <error>
+  #97 call: <error>
+  #98 number: i32
+  #99 function: fn#99
+  #105 number: void *
+  #107 bind_item: i64 $ sym 28 wide slot 11:10
+  #109 number: i64
+  #112 field: fn#244
+  #114 call: <error>
+  #118 call: <error>
+  #119 number: i32
+  #120 function: fn#120
+  #126 number: void *
+  #129 field: fn#244
+  #131 call: <error>
+  #135 call: <error>
+  #136 function: fn#136
+  #146 number: f64
+  #151 call: <error>
+  #152 function: fn#152
+  #158 field: fn#244
+  #160 call: <error>
+  #164 call: <error>
+  #165 function: fn#165
+  #170 number: i32
+  #175 call: <error>
+  #176 ident: <error>
+  #177 field: <error>
+  #180 bind_item: things_handlers $ sym 34 h slot 11:11
+  #188 function: fn#188
+  #196 named_struct: things_handlers
+  #199 field: fn#244
+  #201 call: unit -> instance 9
+  #203 field: i32
+  #205 call: i32
+  #206 ident: things_handlers sym 34 h
+  #207 unary: const things_handlers *
+  #208 number: i32
+  #210 bind_item: [fn(i32, void *) -> bool] $ sym 37 kept slot 11:12
+  #212 list: [fn(i32, void *) -> bool]
+  #213 function: fn(i32, void *) -> bool
+  #222 ident: fn(i32, void *) -> bool param sym 38 one slot 25:13
+  #223 ident: [fn(i32, void *) -> bool] sym 37 kept
+  #227 field: fn#244
+  #229 call: <error>
+  #233 call: <error>
+  #234 number: i32
+  #235 ident: fn(i32, void *) -> bool sym 38 one
+  #236 number: void *
+  #242 bind_item: fn#244 $ sym 1 print slot 0:0
+  #244 function: fn#244
+  #254 bind_item: fn#256 $ sym 2 write slot 0:1
+  #256 function: fn#256
+  #271 bind_item: fn#273 $ sym 3 write_range slot 0:2
+  #273 function: fn#273
+  #288 bind_item: fn#290 $ sym 4 hold slot 0:3
+  #290 function: fn#290
+  #298 bind_item: fn#300 $ sym 5 held slot 0:4
+  #300 function: fn#300
+  #308 bind_item: fn#310 $ sym 6 eprint slot 0:5
+  #310 function: fn#310
+  #329 bind_item: fn#331 $ sym 7 read slot 0:6
+  #331 function: fn#331
+  #339 bind_item: fn#341 $ sym 8 read_lines slot 0:7
+  #341 function: fn#341
+  #349 bind_item: fn#351 $ sym 9 is_stdin_tty slot 0:8
+  #351 function: fn#351
+  #362 bind_item: fn#364 $ sym 10 is_stdout_tty slot 0:9
+  #364 function: fn#364
+instance 1 <fn#61>(i32, void *) -> <error>
+  #62 ident: i32 param sym 22 i slot 15:0
+  #63 ident: void * param sym 23 user slot 15:1
+  #66 string: str
+instance 2 <fn#78>(i32, void *) -> unit
+  #79 ident: i32 param sym 24 i slot 16:0
+  #80 ident: void * param sym 25 user slot 16:1
+  #84 field: fn#244
+  #86 call: unit -> instance 3
+  #87 string: str
+instance 3 print(str) -> unit
+  #245 ident: str param sym 11 x slot 1:0
+  #251 call: unit
+  #252 ident: str sym 11 x
+instance 4 <fn#99>(i32, void *) -> <error>
+  #100 ident: i32 param sym 26 i slot 17:0
+  #101 ident: void * param sym 27 user slot 17:1
+  #104 number: f64
+instance 5 <fn#120>(i32, void *) -> <error>
+  #121 ident: i32 param sym 29 i slot 18:0
+  #122 ident: void * param sym 30 user slot 18:1
+  #125 ident: i64 sym 31 wide
+instance 6 <fn#136>(f64) -> option(f64)
+  #137 ident: f64 param sym 32 v slot 19:0
+  #140 ident: f64 sym 32 v
+  #141 number: f64
+  #142 binary: bool
+  #145 ident: f64 sym 32 v
+instance 7 <fn#152>() -> result(unit, str)
+  #155 string: str
+instance 8 <fn#165>(i32) -> <error>
+  #166 ident: i32 param sym 33 v slot 22:0
+  #169 string: str
+instance 9 print(i32) -> unit
+  #245 ident: i32 param sym 11 x slot 1:0
+  #251 call: unit
+  #252 ident: i32 sym 11 x
+instance 10 <fn#213>(i32, void *) -> bool
+  #214 ident: i32 param sym 35 i slot 24:0
+  #215 ident: void * param sym 36 user slot 24:1
+  #218 ident: i32 sym 35 i
+  #219 number: i32
+  #220 binary: bool

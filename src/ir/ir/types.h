@@ -210,6 +210,12 @@ typedef enum : uint8_t {
     IR_C_STORE,
     /* A member of the C union `unop.operand`: its first bytes, as a value of the type `type`. */
     IR_C_MEMBER,
+    /*
+     * The pointer that C can call for the kept function `unop.operand`, whose type is `aux_type`.
+     * C may call it at any time from then on: during this instruction, for the passes that follow
+     * calls, and in every later IR_CCALL (`calls_back` of the module). So it is never freed.
+     */
+    IR_C_FN,
 } ir_op_t;
 
 /* What a contract clause, and each IR_CHECK of it, states. */

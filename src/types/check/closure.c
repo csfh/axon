@@ -1052,7 +1052,7 @@ static type_id_t coerce_fn(checker_t *k, node_id_t at, type_id_t fn_ty,
                np, np == 1 ? "" : "s", buf);
         return TYPE_ERROR;
     }
-    fn_instance_t *inst = ck_specialize(k, at, fn_ty, cs->params, cs->nparams);
+    fn_instance_t *inst = ck_specialize_kept(k, at, fn_ty, target_closure);
     if (inst == nullptr) {
         return TYPE_ERROR;
     }
@@ -1231,7 +1231,7 @@ static instance_id_t kept_target(checker_t *k, node_id_t expr, type_id_t fn_ty,
         return INSTANCE_NONE;
     }
     /* What it captured may have been unknown when the closure type was found. */
-    const fn_instance_t *target = ck_specialize(k, expr, fn_ty, cs->params, cs->nparams);
+    const fn_instance_t *target = ck_specialize_kept(k, expr, fn_ty, closure_ty);
     if (target == nullptr) {
         return INSTANCE_NONE;
     }

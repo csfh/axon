@@ -412,6 +412,56 @@ static bool may_have_nul(const checker_t *k, node_id_t id) {
     return !has_no_nul(k, at, id, 0);
 }
 
+/*
+ * Checks the value `id` of the type `type`, a function, where C wants the pointer `want` to one:
+ * `what` it goes to, for messages. C calls it with the types that the header says, so it becomes a
+ * kept function of these. Returns its type, or TYPE_ERROR if it cannot be one.
+ */
+static type_id_t check_fn_for_c(checker_t *k, node_id_t id, type_id_t type, type_id_t want,
+                                const char *what) {
+    type_table_t *types = &k->c->types;
+    const c_fn_type_t *fn = c_fn_behind(types->c, type_get(types, want)->c_type);
+    if (fn->why_not != nullptr) {
+        char name[128];
+        REPORT(k, id, "%s has the type '%s', which no function of Axon can have yet, because %s", what,
+               type_name(types, want, name, sizeof name), fn->why_not);
+        return TYPE_ERROR;
+    }
+    type_id_t *params = ck_alloc_u32(k->c->arena, fn->nparams);
+    if (params == nullptr) {
+        ck_set_oom(k);
+        return TYPE_ERROR;
+    }
+    bool ok = true;
+    for (uint32_t i = 0; i < fn->nparams; i++) {
+        params[i] = type_of_c(types, fn->params[i].type);
+        ok = ok && params[i] != TYPE_NONE;
+    }
+    type_id_t ret = type_of_c(types, fn->ret.type);
+    type_id_t kept = ok && ret != TYPE_NONE ? type_closure(types, params, fn->nparams, ret)
+                                            : TYPE_NONE;
+    if (kept == TYPE_NONE) {
+        ck_set_oom(k);
+        return TYPE_ERROR;
+    }
+    k->c->calls_back = true;
+    bool is_new = true;
+    for (size_t i = 0; i < k->for_c.len; i++) {
+        is_new = is_new && k->for_c.items[i] != kept;
+    }
+    if (is_new && !array_push(k->c->arena, &k->for_c, kept)) {
+        ck_set_oom(k);
+        return TYPE_ERROR;
+    }
+    type = type_is_closure(types, type) ? ck_unify_callable(k, id, kept, type)
+                                        : ck_keep_fns(k, id, type, kept);
+    if (type == TYPE_UNKNOWN || type_is_fn_pending(types, type)) {
+        ck_saw_unknown(k);
+        return TYPE_UNKNOWN;
+    }
+    return type;
+}
+
 /* Checks the argument at `id`. Returns TYPE_ERROR if it does not fit. */
 static type_id_t check_arg(checker_t *k, node_id_t id, const c_arg_t *arg) {
     type_table_t *types = &k->c->types;
@@ -457,9 +507,10 @@ static type_id_t check_arg(checker_t *k, node_id_t id, const c_arg_t *arg) {
                           ": it is 'none' if C returned NULL, so match it with '|' first");
     }
     if (ck_is_callable_type(types, type) && target->kind == C_FN) {
-        REPORT(k, id, "C cannot call functions of Axon yet: '%.*s' takes one as argument %" PRIu32,
-               STR_ARG(arg->name), arg->number);
-        return TYPE_ERROR;
+        char what[96];
+        (void)snprintf(what, sizeof what, "argument %" PRIu32 " of '%.*s'", arg->number,
+                       STR_ARG(arg->name));
+        return check_fn_for_c(k, id, type, arg->want, what);
     }
     if (!elements_fit(k, type, target, held)) {
         return report_arg(k, id, arg, type,
@@ -719,6 +770,10 @@ static type_id_t check_stored(checker_t *k, const char *what, type_id_t want, no
     if (type == want || type_c_ptr_fits(types, type, want)) {
         return want;
     }
+    if (ck_is_callable_type(types, type) && type_is_c_ptr(types, want) &&
+        c_fn_behind(types->c, type_get(types, want)->c_type) != nullptr) {
+        return check_fn_for_c(k, value, type, want, what);
+    }
     char got[64];
     char wanted[64];
     char name[32];
@@ -739,6 +794,10 @@ static type_id_t check_stored(checker_t *k, const char *what, type_id_t want, no
            type_name(types, want, wanted, sizeof wanted), type_name(types, type, got, sizeof got),
            hint);
     return TYPE_ERROR;
+}
+
+type_id_t ck_check_c_return(checker_t *k, type_id_t want, node_id_t value) {
+    return check_stored(k, "what this function returns to C", want, value, false);
 }
 
 type_id_t ck_check_c_field_value(checker_t *k, const shape_info_t *shape,

@@ -681,6 +681,15 @@ void axon_c_take(const char *copy);
 [[noreturn]] void axon_c_null(const char *type);
 uint8_t axon_c_text(const void *text, axon_str_t *out);
 void axon_c_bytes(const void *at, int64_t len, axon_str_t *out);
+/*
+ * Returns a function that C can call. It goes to `entry` with the address of `fn` and `env`, a kept
+ * function of Axon, in a register that C does not use for arguments. It works until the program
+ * ends, and `env` stays as long. `skip` is where in `env` its size is, with the captured values
+ * after that: the same function with the same values gives the same address again.
+ */
+void *axon_c_fn(void *entry, void *fn, void *env, int64_t skip);
+/* Stops the program if C calls a function of Axon in a thread that it started itself. */
+void axon_c_enter(void);
 
 /*
  * A failed contract check: flushes stdout, writes `msg` (`len` bytes: file,

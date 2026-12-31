@@ -1,0 +1,3 @@
+tests/golden/check/c_callbacks_tasks.axon:7:3: error: a task cannot change 'sum', because others may use it at the same time; keep it in sync.from(..)
+tests/golden/check/c_callbacks_tasks.axon:16:12: note: in add, called here
+tests/golden/check/c_callbacks_tasks.axon:15:1: note: in a task, started here

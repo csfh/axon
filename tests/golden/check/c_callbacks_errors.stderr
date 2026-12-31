@@ -1,0 +1,17 @@
+tests/golden/check/c_callbacks_errors.axon:5:12: error: argument 1 of 'things.log' has the type 'int (const char *, ...) *', which no function of Axon can have yet, because it takes any number of arguments
+tests/golden/check/c_callbacks_errors.axon:8:15: error: argument 1 of 'things.points' has the type 'void (struct things_point) *', which no function of Axon can have yet, because it gets 'things_point' without a pointer
+tests/golden/check/c_callbacks_errors.axon:11:25: error: function takes 1 argument, expected fn(i32, void *) -> i32
+tests/golden/check/c_callbacks_errors.axon:15:5: error: what this function returns to C has type i32, got str
+tests/golden/check/c_callbacks_errors.axon:14:25: note: in <fn#61>(i32, void *), called here
+tests/golden/check/c_callbacks_errors.axon:17:25: error: function returns unit, expected i32
+tests/golden/check/c_callbacks_errors.axon:21:5: error: what this function returns to C has type i32, got f64: cast it with <i32>
+tests/golden/check/c_callbacks_errors.axon:20:25: note: in <fn#99>(i32, void *), called here
+tests/golden/check/c_callbacks_errors.axon:25:5: error: what this function returns to C has type i32, got i64: cast it with <i32>
+tests/golden/check/c_callbacks_errors.axon:24:25: note: in <fn#120>(i32, void *), called here
+tests/golden/check/c_callbacks_errors.axon:27:23: error: function returns option(f64), expected f64
+tests/golden/check/c_callbacks_errors.axon:32:18: error: function returns result(unit, str), expected unit
+tests/golden/check/c_callbacks_errors.axon:36:5: error: what this function returns to C is a void *, which only points to a text: make a copy that stays there for C, such as with strdup, and free it later
+tests/golden/check/c_callbacks_errors.axon:35:31: note: in <fn#165>(i32), called here
+tests/golden/check/c_callbacks_errors.axon:38:11: error: 'things.fire' is a C function, which can only be called
+tests/golden/check/c_callbacks_errors.axon:39:31: error: function takes 0 arguments, expected fn(i32) -> unit
+tests/golden/check/c_callbacks_errors.axon:47:27: error: incompatible function types: fn(i32, void *) -> i32 and fn(i32, void *) -> bool

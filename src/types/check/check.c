@@ -314,12 +314,13 @@ static check_t check_once(arena_t *arena, const ast_t *ast, const struct module_
     checker_t k = {.c = &c, .result_type = TYPE_NONE, .uses = uses};
     map_init(&k.anon_shapes, arena);
     map_init(&k.shape_versions, arena);
+    inst_key_t main_key = {0};
     str_t key = {0};
-    if (!ck_build_key(&k, 0, nullptr, 0, nullptr, 0, &key)) {
+    if (!ck_build_key(&k, &main_key, &key)) {
         c.oom = true;
         return c;
     }
-    k.main = ck_new_instance(&k, 0, nullptr, 0, nullptr, 0, key);
+    k.main = ck_new_instance(&k, &main_key, key);
     if (k.main == nullptr) {
         return c;
     }
@@ -426,16 +427,17 @@ instance_id_t check_find_instance(const check_t *check, inst_key_t key) {
         return INSTANCE_NONE;
     }
     if (key.nargs + key.ncaps <= 8) {
-        uint32_t buf[9];
+        uint32_t buf[10];
         buf[0] = key.fn.node;
+        buf[1] = key.ret;
         for (uint32_t i = 0; i < key.nargs; i++) {
-            buf[1 + i] = key.args[i];
+            buf[2 + i] = key.args[i];
         }
         for (uint32_t i = 0; i < key.ncaps; i++) {
-            buf[1 + key.nargs + i] = key.cap_types[i];
+            buf[2 + key.nargs + i] = key.cap_types[i];
         }
         str_t slice = {.ptr = (const char *)buf,
-                       .len = (1 + (size_t)key.nargs + key.ncaps) * sizeof(uint32_t)};
+                       .len = (2 + (size_t)key.nargs + key.ncaps) * sizeof(uint32_t)};
         void *found = nullptr;
         if (map_lookup(&check->index, slice, &found)) {
             return ((const fn_instance_t *)found)->id;
@@ -445,7 +447,7 @@ instance_id_t check_find_instance(const check_t *check, inst_key_t key) {
     for (size_t i = 0; i < check->instances.len; i++) {
         const fn_instance_t *inst = check->instances.items[i];
         if (inst->key.fn.node != key.fn.node || inst->key.nargs != key.nargs ||
-            inst->key.ncaps != key.ncaps) {
+            inst->key.ncaps != key.ncaps || inst->key.ret != key.ret) {
             continue;
         }
         if ((key.nargs == 0 ||

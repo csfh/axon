@@ -2122,7 +2122,17 @@ static void check_stmt(checker_t *k, node_id_t id) {
          * `^ value` too it would be "none", and the return type is
          * TYPE_ERROR already: see fn_info_t.return_unsupported).
          */
-        if (node->a != NODE_NONE && ck_number_literal(k, node->a) != NODE_NONE) {
+        if (k->inst->key.ret != TYPE_ERROR && node->a != NODE_NONE &&
+            !k->inst->has_err_return && !k->inst->is_option) {
+            type_id_t type = ck_check_c_return(k, k->inst->key.ret, node->a);
+            if (type == TYPE_ERROR) {
+                k->inst->returned_error = true;
+            } else if (type == TYPE_UNKNOWN) {
+                k->inst->returned_unknown = true;
+            } else {
+                k->inst->return_type = k->inst->key.ret;
+            }
+        } else if (node->a != NODE_NONE && ck_number_literal(k, node->a) != NODE_NONE) {
             check_literal_return(k, id, node->a);
         } else if (node->a == NODE_NONE && k->inst->is_option && !ck_is_main(k->inst)) {
             /* Bare `^` in an option-shaped function is `none`, not `unit`. */

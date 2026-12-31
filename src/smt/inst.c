@@ -46,6 +46,18 @@ static void opaque(smt_frame_t *f, const ir_inst_t *in, const char *why) {
     f->vals[in->result] = (smt_sym_t){.term = term, .doubt = why};
 }
 
+/* Code that is not known ran: it may have changed every list and map. */
+static void forget_all(smt_frame_t *f, const char *why) {
+    const smt_program_t *prog = f->e->prog;
+    for (uint32_t i = 0; i < prog->nlists; i++) {
+        smt_forget_list_len(f, i, nullptr, why);
+        smt_forget_list_data(f, i, nullptr, why);
+    }
+    for (uint32_t m = 0; m < prog->nmaps; m++) {
+        smt_forget_map(f, m, nullptr, why, why);
+    }
+}
+
 /* A call of the runtime. The pure ones search and cut text, which SMT-LIB can do too. */
 static void exec_rtcall(smt_frame_t *f, const ir_inst_t *in) {
     const rtcall_t *call = rtcall_get(in->rtcall.id);
@@ -1266,14 +1278,7 @@ void smt_exec(smt_frame_t *f, const ir_inst_t *in) {
             smt_oblige(f, SMT_SITE_NONE, UINT32_MAX, call, call, nullptr, "false", nullptr,
                        "the preconditions of an unknown function cannot be checked");
         }
-        const char *why = "depends on what a function value changed";
-        for (uint32_t i = 0; i < e->prog->nlists; i++) {
-            smt_forget_list_len(f, i, nullptr, why);
-            smt_forget_list_data(f, i, nullptr, why);
-        }
-        for (uint32_t m = 0; m < e->prog->nmaps; m++) {
-            smt_forget_map(f, m, nullptr, why, why);
-        }
+        forget_all(f, "depends on what a function value changed");
         if (in->result != IR_VAL_NONE) {
             opaque(f, in, "depends on the result of a function value");
         }
@@ -1293,7 +1298,18 @@ void smt_exec(smt_frame_t *f, const ir_inst_t *in) {
     case IR_C_MEMBER:
         opaque(f, in, "depends on a C union");
         break;
+    case IR_C_FN:
+        if (f->mode == SMT_WALK_CHECK || f->mode == SMT_WALK_OBLIGE) {
+            const char *given = smt_fmt(e->arena, "%s: a function for C", smt_line(e, in->node));
+            smt_oblige(f, SMT_SITE_NONE, UINT32_MAX, given, given, nullptr, "false", nullptr,
+                       "what C calls it with cannot be checked");
+        }
+        opaque(f, in, "depends on a C pointer");
+        break;
     case IR_CCALL:
+        if (e->prog->mod->calls_back) {
+            forget_all(f, "depends on what a function that C called changed");
+        }
         for (uint32_t i = 0; in->ccall.sets_lists && i < e->prog->nlists; i++) {
             smt_forget_list_data(f, i, nullptr, "depends on what a C function wrote to a list");
         }

@@ -209,10 +209,10 @@ static uint32_t input_objs(const ir_fn_t *fn) {
 /* The functions that `in` may call or start, one after the other, or UINT32_MAX. */
 static uint32_t callee_of(const copies_t *c, const flow_t *f, const ir_inst_t *in, size_t *at) {
     size_t n = c->mod->fns.len;
-    if (in->op == IR_CALL_INDIRECT) {
+    if (kept_callee(in) != IR_VAL_NONE) {
         for (; *at < c->tasks->kept.len; (*at)++) {
             const kept_t *one = &c->tasks->kept.items[*at];
-            if (one->type == f->types[in->call_indirect.callee]) {
+            if (one->type == f->types[kept_callee(in)]) {
                 (*at)++;
                 return one->fn;
             }
@@ -243,7 +243,7 @@ static bool find_starters(copies_t *c) {
                 starts = in->op == IR_SPAWN ||
                          (in->op == IR_CALL && in->call.target < n &&
                           c->starters[in->call.target] != nullptr);
-                for (size_t j = 0; j < c->tasks->kept.len && in->op == IR_CALL_INDIRECT; j++) {
+                for (size_t j = 0; j < c->tasks->kept.len && kept_callee(in) != IR_VAL_NONE; j++) {
                     starts |= c->starters[c->tasks->kept.items[j].fn] != nullptr;
                 }
             }
@@ -313,7 +313,7 @@ static bool look_at_inputs(copies_t *c, flow_t *f, const ir_inst_t *in, uint32_t
         objects_at(f, in, callee, obj, &sets[obj * here]);
     }
     /* Of what was captured the place where the function was made says more than a call. */
-    bool calls = in->op == IR_CALL || in->op == IR_CALL_INDIRECT;
+    bool calls = in->op == IR_CALL || kept_callee(in) != IR_VAL_NONE;
     for (uint32_t a = 0; a < n; a++) {
         const uint64_t *boxes = boxes_of(c, g->slots.items[input_slot(g, a / 2)].type, a);
         for (uint32_t b = 2 * (a / 2) + 2; b < n && !(calls && a / 2 >= g->nparams); b++) {

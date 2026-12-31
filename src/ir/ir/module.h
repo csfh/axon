@@ -208,6 +208,12 @@ typedef struct ir_module_t {
      */
     bool copies_captures;
 
+    /*
+     * True when the program hands functions to C, so that any C function may call them. An
+     * environment then has its size before the captured values (see lg_build_env_type).
+     */
+    bool calls_back;
+
     /* True when lowering succeeded without allocation failure. */
     bool ok;
 

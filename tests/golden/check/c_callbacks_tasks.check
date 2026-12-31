@@ -1,0 +1,94 @@
+instance 0 <main>() -> unit
+  #12 bind_item: i32 ~ sym 21 sum slot 11:12
+  #15 tagged: i32
+  #17 bind_item: fn#19 $ sym 19 add slot 11:10
+  #19 function: fn#19
+  #32 bind_item: [i32] ~ sym 25 seen slot 11:13
+  #34 list: [i32]
+  #36 tagged: i32
+  #38 bind_item: fn#40 $ sym 20 note slot 11:11
+  #40 function: fn#40
+  #50 spawn: task(unit, never) $ sym 33 t slot 11:14 -> instance 1
+  #111 join: unit
+  #112 ident: task(unit, never) sym 33 t
+  #115 field: fn#126
+  #117 call: unit -> instance 6
+  #118 string: str
+  #124 bind_item: fn#126 $ sym 1 print slot 0:0
+  #126 function: fn#126
+  #136 bind_item: fn#138 $ sym 2 write slot 0:1
+  #138 function: fn#138
+  #153 bind_item: fn#155 $ sym 3 write_range slot 0:2
+  #155 function: fn#155
+  #170 bind_item: fn#172 $ sym 4 hold slot 0:3
+  #172 function: fn#172
+  #180 bind_item: fn#182 $ sym 5 held slot 0:4
+  #182 function: fn#182
+  #190 bind_item: fn#192 $ sym 6 eprint slot 0:5
+  #192 function: fn#192
+  #211 bind_item: fn#213 $ sym 7 read slot 0:6
+  #213 function: fn#213
+  #221 bind_item: fn#223 $ sym 8 read_lines slot 0:7
+  #223 function: fn#223
+  #231 bind_item: fn#233 $ sym 9 is_stdin_tty slot 0:8
+  #233 function: fn#233
+  #244 bind_item: fn#246 $ sym 10 is_stdout_tty slot 0:9
+  #246 function: fn#246
+instance 1 <task#50>() -> unit
+  #55 field: fn#126
+  #57 call: unit -> instance 3
+  #59 field: i32
+  #61 call: i32
+  #62 number: i32
+  #63 ident: fn(i32, void *) -> i32 sym 19 add
+  #64 number: void *
+  #67 field: fn#126
+  #69 call: unit -> instance 3
+  #71 field: i32
+  #73 call: i32
+  #74 number: i32
+  #75 ident: fn(i32, void *) -> i32 sym 20 note
+  #76 number: void *
+  #78 bind_item: i32 ~ sym 29 own slot 14:0
+  #81 tagged: i32
+  #84 field: fn#126
+  #86 call: unit -> instance 3
+  #88 field: i32
+  #90 call: i32
+  #91 number: i32
+  #92 function: fn(i32, void *) -> i32
+  #104 number: void *
+  #107 field: fn#126
+  #109 call: unit -> instance 3
+  #110 ident: i32 sym 29 own
+instance 2 add(i32, void *) -> i32
+  #20 ident: i32 param sym 22 i slot 12:0
+  #21 ident: void * param sym 23 user slot 12:1
+  #24 bind_item: i32 assign sym 24 sum slot 12:2
+  #26 ident: i32 sym 24 sum
+  #27 ident: i32 sym 22 i
+  #28 binary: i32
+  #30 number: i32
+instance 3 print(i32) -> unit
+  #127 ident: i32 param sym 11 x slot 1:0
+  #133 call: unit
+  #134 ident: i32 sym 11 x
+instance 4 note(i32, void *) -> i32
+  #41 ident: i32 param sym 26 i slot 13:0
+  #42 ident: void * param sym 27 user slot 13:1
+  #45 ident: [i32] sym 28 seen
+  #46 index: i32
+  #47 ident: i32 sym 26 i
+  #49 number: i32
+instance 5 <fn#92>(i32, void *) -> i32
+  #93 ident: i32 param sym 30 i slot 15:0
+  #94 ident: void * param sym 31 user slot 15:1
+  #97 bind_item: i32 assign sym 32 own slot 15:2
+  #99 ident: i32 sym 32 own
+  #100 ident: i32 sym 30 i
+  #101 binary: i32
+  #103 number: i32
+instance 6 print(str) -> unit
+  #127 ident: str param sym 11 x slot 1:0
+  #133 call: unit
+  #134 ident: str sym 11 x

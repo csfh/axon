@@ -27,7 +27,7 @@ static bool has_type(const type_set_t *set, type_id_t type) {
 }
 
 /* True if `in` runs or waits for code that is not known, or writes to who knows what. */
-static bool may_do_anything(const ir_inst_t *in) {
+static bool may_do_anything(const ir_module_t *mod, const ir_inst_t *in) {
     switch (in->op) {
     case IR_CALL_INDIRECT:
     case IR_SPAWN:
@@ -40,7 +40,7 @@ static bool may_do_anything(const ir_inst_t *in) {
     case IR_PTR_STORE:
         return true;
     case IR_CCALL:
-        return in->ccall.sets_lists;
+        return in->ccall.sets_lists || mod->calls_back;
     default:
         return false;
     }
@@ -93,7 +93,7 @@ static bool find_own_effects(arena_t *arena, const ir_module_t *mod, const ir_fn
             ok = add_type(arena, e, &e->pushes, in->aux_type, &changed);
         } else if (in->op == IR_CALL && in->call.target < mod->fns.len) {
             ok = array_push(arena, &e->to, in->call.target);
-        } else if (in->op == IR_CALL || may_do_anything(in)) {
+        } else if (in->op == IR_CALL || may_do_anything(mod, in)) {
             e->any = true;
         }
         if (!ok) {
@@ -147,7 +147,7 @@ bool ir_inst_may_set(const ir_module_t *mod, const ir_inst_t *in, type_id_t elem
         return e == nullptr || has_type(&e->sets, elem);
     }
     return in->op == IR_LIST_SET || in->op == IR_ROWS_SET ? in->aux_type == elem
-                                                          : may_do_anything(in);
+                                                          : may_do_anything(mod, in);
 }
 
 bool ir_inst_may_push(const ir_module_t *mod, const ir_inst_t *in, type_id_t elem) {
@@ -156,5 +156,6 @@ bool ir_inst_may_push(const ir_module_t *mod, const ir_inst_t *in, type_id_t ele
         return e == nullptr || has_type(&e->pushes, elem);
     }
     return in->op == IR_LIST_PUSH ? in->aux_type == elem
-                                  : in->op != IR_CCALL && may_do_anything(in);
+           : in->op == IR_CCALL   ? mod->calls_back
+                                  : may_do_anything(mod, in);
 }

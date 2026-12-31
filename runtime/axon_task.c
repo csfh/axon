@@ -337,6 +337,10 @@ static void execute_task(axon_task_t *t) {
 }
 
 /* Runs the task `arg`, or if that is null those of the queue. */
+bool axon_task_is_worker(void) {
+    return tls_is_worker;
+}
+
 static void *thread_main(void *arg) {
     tls_is_worker = true;
     /* Threads that open many files wait for each other in the kernel when they

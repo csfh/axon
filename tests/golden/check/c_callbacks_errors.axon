@@ -1,0 +1,48 @@
+; Functions that C cannot call.
+/ std/io
+/ c/things
+
+things.log((format) {
+  ^ 0
+})
+things.points((p) {
+  io.print(p)
+})
+io.print(things.each(3, (i) {
+  ^ i
+}, 0))
+io.print(things.each(3, (i, user) {
+  ^ 'x'
+}, 0))
+io.print(things.each(3, (i, user) {
+  io.print("{i} {user == 0}")
+}, 0))
+io.print(things.each(3, (i, user) {
+  ^ 1.5
+}, 0))
+$ wide = 3
+io.print(things.each(3, (i, user) {
+  ^ wide
+}, 0))
+io.print(things.apply((v) {
+  ? v > 1 {
+    ^ v
+  }
+}, 2))
+things.elsewhere(() {
+  ! 'bad'
+})
+io.print(things.gives_nothing((v) {
+  ^ 'text'
+}, 1))
+things.on(things.fire)
+$ h = things.handlers{ start: () {
+  io.print(2)
+} }
+io.print(things.handle(&h, 1))
+$ kept = [(i, user) {
+  ^ i > 1
+}]
+* one: kept {
+  io.print(things.each(1, one, 0))
+}

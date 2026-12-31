@@ -12,5 +12,5 @@ $ f = things.TWICE
 $ g = things.NOTHING
 $ h = things.ODD
 $ i = things.counter
-$ j = things.each(things.inline, 3)
+$ j = things.each(3, things.inline, 0)
 io.print("{a} {b} {c} {d} {e} {f} {g} {h} {i} {j}")

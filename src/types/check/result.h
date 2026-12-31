@@ -69,6 +69,9 @@ typedef struct check_t {
 
     /* True when any resolve/check diagnostic was emitted or AST_ERROR was seen. */
     bool has_errors;
+
+    /* True when the program hands functions to C, which then may call them. */
+    bool calls_back;
 } check_t;
 
 /*

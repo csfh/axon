@@ -44,7 +44,7 @@ typedef struct c_type_t {
     c_kind_t kind;
     uint8_t num;      /* C_NUM: the TYPE_* of types/types.h that is the same */
     bool is_const;    /* C_PTR: what is there must not be changed through it */
-    uint32_t of;      /* C_PTR: a type; C_RECORD: a record */
+    uint32_t of;      /* C_PTR: a type; C_RECORD: a record; C_FN: one of `fn_types` */
     uint32_t size;    /* C_OTHER: in bytes, or 0 if that is not known */
     uint32_t align;   /* C_OTHER */
     const char *name; /* as in C, for messages */
@@ -96,6 +96,14 @@ typedef struct c_fn_t {
     uint32_t nparams;
 } c_fn_t;
 
+/* What a function is that C gets a pointer to, so that it can call it. */
+typedef struct c_fn_type_t {
+    c_use_t ret;
+    c_use_t *params;
+    uint32_t nparams;
+    const char *why_not; /* it cannot be a function of Axon, or NULL */
+} c_fn_type_t;
+
 typedef enum : uint8_t { C_CONST_INT, C_CONST_FLOAT, C_CONST_TEXT } c_const_kind_t;
 
 typedef struct c_const_t {
@@ -131,6 +139,7 @@ typedef struct c_table_t {
     array_t(c_type_t) types;
     array_t(c_record_t) records;
     array_t(c_fn_t) fns;
+    array_t(c_fn_type_t) fn_types;
     array_t(c_const_t) consts;
     array_t(c_name_t) names;
     array_t(c_header_t) headers;
@@ -178,6 +187,9 @@ const char *c_find_field(arena_t *arena, const c_table_t *table, uint32_t record
 
 /* Whether a value of `type` may have a pointer in it. */
 bool c_has_pointer(const c_table_t *table, c_type_id_t type);
+
+/* What a function is that the type `type` points to, or NULL if it does not point to one. */
+const c_fn_type_t *c_fn_behind(const c_table_t *table, c_type_id_t type);
 
 /* Whether `type` is a pointer to something that must not be changed through it. */
 bool c_is_const(const c_table_t *table, c_type_id_t type);

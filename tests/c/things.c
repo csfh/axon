@@ -4,6 +4,7 @@
 
 #include "things.h"
 
+#include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -345,10 +346,98 @@ things_point things_halve(things_point p, int *times) {
 }
 long double things_long_double(long double v) { return v; }
 
-int things_each(int (*call)(int), int times) {
-    int sum = 0;
-    for (int i = 0; i < times; i++) {
-        sum += call(i);
+int things_each(int times, things_step_fn step, void *user) {
+    int stopped = 0;
+    for (int i = 0; i < times && stopped == 0; i++) {
+        stopped = step(i, user);
     }
-    return sum;
+    return stopped;
+}
+void things_sort(int32_t *list, size_t len, int (*order)(const void *a, const void *b)) {
+    qsort(list, len, sizeof *list, order);
+}
+bool things_test(things_test_fn test, things_box *box) {
+    return test(-8, 200, -16000, 60000, 4000000000u, 1ull << 63, -5, 0.5f, 0.25, true, box);
+}
+int things_small(int8_t (*a)(int8_t), uint16_t (*b)(uint16_t), bool (*c)(bool), int8_t v) {
+    return a(v) * 1000000 + b((uint16_t)v) * 10 + c(v < 0);
+}
+double things_apply(double (*f)(double), double v) { return f(v); }
+float things_apply_float(float (*f)(float), float v) { return f(v); }
+int things_walk(const things_canvas *canvas, void (*visit)(const things_canvas *canvas)) {
+    int n = 0;
+    for (; canvas != NULL; canvas = canvas->next, n++) {
+        visit(canvas);
+    }
+    return n;
+}
+
+bool things_gives_nothing(void *(*f)(int v), int v) { return f(v) == NULL; }
+bool things_pick(things_event_fn (*pick)(int v), int v) {
+    things_event_fn fn = pick(v);
+    if (fn != NULL) {
+        fn(v, "picked");
+    }
+    return fn != NULL;
+}
+
+static things_event_fn added[16];
+static int nadded = 0;
+
+bool things_on(things_event_fn fn) {
+    for (int i = 0; i < nadded; i++) {
+        if (added[i] == fn) {
+            return false;
+        }
+    }
+    added[nadded++] = fn;
+    return true;
+}
+bool things_off(things_event_fn fn) {
+    for (int i = 0; i < nadded; i++) {
+        if (added[i] == fn) {
+            added[i] = added[--nadded];
+            return true;
+        }
+    }
+    return false;
+}
+int things_fire(int kind, const char *text) {
+    for (int i = 0; i < nadded; i++) {
+        added[i](kind, text);
+    }
+    return nadded;
+}
+
+int things_handle(const things_handlers *handlers, int id) {
+    return things_handle_value(*handlers, id);
+}
+int things_handle_value(things_handlers handlers, int id) {
+    if (handlers.start != NULL) {
+        handlers.start(id);
+    }
+    int value = handlers.value != NULL ? handlers.value(id, handlers.user) : -1;
+    if (handlers.stop != NULL) {
+        handlers.stop();
+    }
+    return value;
+}
+things_handlers *things_new_handlers(void) { return calloc(1, sizeof(things_handlers)); }
+
+static void *run_elsewhere(void *fn) {
+    void (*call)(void) = NULL;
+    memcpy(&call, fn, sizeof call);
+    call();
+    return NULL;
+}
+void things_elsewhere(void (*fn)(void)) {
+    pthread_t thread;
+    if (pthread_create(&thread, NULL, run_elsewhere, &fn) == 0) {
+        pthread_join(thread, NULL);
+    }
+}
+int things_log(int (*print)(const char *format, ...)) { return print("x"); }
+int things_points(void (*fn)(things_point p)) {
+    fn((things_point){1, 2});
+    return 1;
 }

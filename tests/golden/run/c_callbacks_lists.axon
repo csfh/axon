@@ -1,0 +1,33 @@
+; Functions that C calls change lists that the program is at.
+/ std/io
+/ std/str
+/ c/things
+~ xs = [str.repeat('a', 40), str.repeat('b', 40)]
+~ n = 0
+$ swap = (i, user) {
+  ~ n = n + 1
+  ~ xs[0] = str.repeat("{n}", 40)
+  ~ xs[] = str.repeat('z', 40)
+  ^ 0
+}
+$ look = () {
+  $ first = xs[0]
+  things.each(3, swap, 0)
+  ^ first
+}
+io.print(look())
+io.print(look())
+~ count = 0
+* x: xs {
+  ? count < 5 {
+    things.each(1, swap, 0)
+  }
+  ~ count = count + 1
+  io.print("{x} {xs[0]}")
+}
+$ both = (list) {
+  $ a = list[0]
+  things.each(1, swap, 0)
+  ^ "{a} {list[0]}"
+}
+io.print(both(xs))

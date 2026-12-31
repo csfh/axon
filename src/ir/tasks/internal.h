@@ -119,6 +119,16 @@ typedef struct flow_t {
     bool oom;
 } flow_t;
 
+/*
+ * The kept function that `in` calls, or IR_VAL_NONE. One that goes to C counts as called there: C
+ * may do so at once, and what it gets from C has no lists or maps.
+ */
+static inline ir_val_t kept_callee(const ir_inst_t *in) {
+    return in->op == IR_CALL_INDIRECT ? in->call_indirect.callee
+           : in->op == IR_C_FN        ? in->unop.operand
+                                      : IR_VAL_NONE;
+}
+
 /* The argument `i` of `in`, an IR_CCALL, if it is a list that C may change, or IR_VAL_NONE. */
 ir_val_t flow_c_list(const flow_t *f, const ir_inst_t *in, uint32_t i);
 

@@ -141,6 +141,23 @@ static bool add_callee(smt_program_t *prog, const ir_fn_t *fn, const uint32_t *d
     return true;
 }
 
+/* Code that is not known may write to every list and map. */
+static bool add_anything(const smt_program_t *prog, smt_write_array_t *out) {
+    for (uint32_t i = 0; i < prog->nlists; i++) {
+        smt_write_t w = {.elem = prog->lists[i], .len = true, .any = true};
+        if (!add_write(prog->arena, out, w)) {
+            return false;
+        }
+    }
+    for (uint32_t i = 0; i < prog->nmaps; i++) {
+        smt_write_t w = {.elem = prog->maps[i], .is_map = true, .len = true, .any = true};
+        if (!add_write(prog->arena, out, w)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool smt_inst_writes(smt_program_t *prog, const ir_fn_t *fn, const uint32_t *defs,
                      const smt_origin_t *slots, const ir_inst_t *in, smt_write_array_t *out) {
     arena_t *arena = prog->arena;
@@ -154,6 +171,9 @@ bool smt_inst_writes(smt_program_t *prog, const ir_fn_t *fn, const uint32_t *def
         return add_at(arena, out, smt_origin(fn, defs, slots, in->list_set.list),
                       in->aux_type, false, false);
     case IR_CCALL:
+        if (prog->mod->calls_back) {
+            return add_anything(prog, out);
+        }
         if (!in->ccall.sets_lists) {
             return true;
         }
@@ -176,19 +196,7 @@ bool smt_inst_writes(smt_program_t *prog, const ir_fn_t *fn, const uint32_t *def
         return add_callee(prog, fn, defs, slots, in->spawn.target, in->spawn.arg_start,
                           in->spawn.arg_count, out);
     case IR_CALL_INDIRECT:
-        for (uint32_t i = 0; i < prog->nlists; i++) {
-            smt_write_t w = {.elem = prog->lists[i], .len = true, .any = true};
-            if (!add_write(arena, out, w)) {
-                return false;
-            }
-        }
-        for (uint32_t i = 0; i < prog->nmaps; i++) {
-            smt_write_t w = {.elem = prog->maps[i], .is_map = true, .len = true, .any = true};
-            if (!add_write(arena, out, w)) {
-                return false;
-            }
-        }
-        return true;
+        return add_anything(prog, out);
     default:
         return true;
     }
@@ -577,10 +585,12 @@ bool smt_analyze_effects(smt_program_t *prog) {
                 fx->nondet = fx->nondet || in->op == IR_NOW_MS ||
                              (in->op == IR_RTCALL && !rtcall_is_pure(rtcall_get(in->rtcall.id))) ||
                              in->op == IR_CCALL || in->op == IR_C_LOAD ||
+                             in->op == IR_C_FN ||
                              in->op == IR_CALL_INDIRECT || in->op == IR_SPAWN ||
                              in->op == IR_SYNC || in->op == IR_JOIN ||
                              in->op == IR_JOIN_FRAME_EXIT;
-                fx->indirect = fx->indirect || in->op == IR_CALL_INDIRECT;
+                fx->indirect = fx->indirect || in->op == IR_CALL_INDIRECT ||
+                               (in->op == IR_CCALL && mod->calls_back);
                 uint32_t callee = in->op == IR_CALL    ? in->call.target
                                   : in->op == IR_SPAWN ? in->spawn.target
                                                        : UINT32_MAX;
@@ -704,6 +714,8 @@ static bool shares(const ir_fn_t *fn, const bool *held, const ir_inst_t *in) {
                any_held(fn, held, in->call.arg_start, in->call.arg_count);
     case IR_CLOSURE_AS:
         return HELD(in->closure_as.val);
+    case IR_C_FN:
+        return HELD(in->unop.operand);
     case IR_CLOSURE_NEW:
         return any_held(fn, held, in->closure_new.arg_start, in->closure_new.arg_count);
     case IR_SPAWN:

@@ -780,6 +780,24 @@ bool ir_verify_inst(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
         }
         break;
     }
+    case IR_C_FN: {
+        const closure_sig_t *cs = type_closure_sig(mod->types, in->aux_type);
+        const c_fn_type_t *want =
+            type_is_c_ptr(mod->types, in->type)
+                ? c_fn_behind(mod->c, type_get(mod->types, in->type)->c_type)
+                : nullptr;
+        if (cs == nullptr || want == nullptr || cs->nparams != want->nparams ||
+            !mod->calls_back) {
+            ir_verify_report(mod->arena, diags, "ir verify: fn %" PRIu32
+                             " c.fn does not fit", fn->id);
+            ok = false;
+        }
+        if (!ir_verify_check_val_use(mod, fn, b, def_bb, val_ty, in->unop.operand, in->aux_type,
+                                     diags, "c.fn")) {
+            ok = false;
+        }
+        break;
+    }
     case IR_SCOPE_ENTER:
     case IR_SCOPE_EXIT:
     case IR_REGION_ENTER:

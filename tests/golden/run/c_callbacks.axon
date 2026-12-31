@@ -1,0 +1,150 @@
+; Functions that C calls.
+/ std/c
+/ std/io
+/ c/things
+
+; A function uses the names around it, as everywhere.
+~ sum = <i32> 0
+$ add = (i, user) {
+  ~ sum = sum + i
+  ? user != 0 {
+    ~ sum = sum + 1000
+  }
+  ^ 0
+}
+io.print("{things.each(5, add, 0)} {sum}")
+io.print("{things.each(5, add, 0)} {sum}")
+
+; What it returns goes to C.
+io.print(things.each(100, (i, user) {
+  ? i * i > 50 {
+    ^ i
+  }
+  ^ 0
+}, 0))
+
+; A list that C sorts, from the largest to the smallest.
+~ list = [<i32> 3, 200, 1, 77, 9]
+~ compared = 0
+things.sort(list, 5, (a, b) {
+  ~ compared = compared + 1
+  $ left = c.bytes(a, 1)
+  $ right = c.bytes(b, 1)
+  ^ <i32> right[0] - <i32> left[0]
+})
+io.print("{list} {compared > 3}")
+
+; Numbers of all sizes.
+~ box
+? things.open('box', 7, &box) != 0 {
+  ! 'no box'
+}
+io.print(things.test((a, b, c, d, e, f, g, h, i, j, k) {
+  io.print("{a} {b} {c} {d} {e} {f} {g} {h} {i} {j} {things.value(k)}")
+  ^ things.value(k) == 7
+}, box))
+things.close(box)
+io.print(things.small((v) {
+  ^ v - 1
+}, (v) {
+  ^ v - 2
+}, (v) {
+  ^ !v
+}, -5))
+io.print(things.apply((v) {
+  ^ v * 2
+}, 1.25))
+io.print(things.apply_float((v) {
+  ^ 3
+}, 1.25))
+
+; What is behind a pointer.
+& {
+  ~ canvas = things.new_canvas(4)
+  ~ canvas.w = 3
+  ~ seen = [<i32> -1]
+  io.print(things.walk(canvas, (one) {
+    ~ seen[] = one.w
+  }))
+  io.print(seen)
+  things.free_canvas(canvas)
+}
+
+; C can call them later, and it is the same function each time.
+~ log = ['-']
+$ note = (kind, text) {
+  | c.text(text) {
+    $ some {
+      ~ log[] = "{kind} {some}"
+    }
+    : {
+      ~ log[] = "{kind}"
+    }
+  }
+}
+$ start = () {
+  ^ things.on(note)
+}
+io.print("{start()} {start()} {things.on(note)}")
+things.fire(1, 'one')
+things.fire(2, 'two')
+io.print("{things.off(note)} {things.off(note)} {things.fire(3, 'three')}")
+io.print(log)
+
+$ named = (name) {
+  ^ (kind, text) {
+    ~ log[] = "{name} {kind}"
+  }
+}
+things.on(named('a'))
+things.on(named('b'))
+io.print(things.on(named('a')))
+things.fire(4, '')
+io.print("{things.off(named('a'))} {things.off(named('b'))} {log}")
+
+; In the fields of a struct. Those that are left out are NULL.
+$ handlers = things.handlers{
+  start: (id) {
+    io.print("start {id}")
+  },
+  value: (id, user) {
+    ^ id * 2
+  }
+}
+io.print(things.handle_value(handlers, 21))
+& {
+  ~ own = things.new_handlers()
+  io.print(things.handle(own, 1))
+  ~ own.value = (id, user) {
+    ^ id + 1
+  }
+  ~ own.stop = () {
+    io.print('stop')
+  }
+  io.print(things.handle(own, 1))
+  things.free(own)
+}
+
+; What it returns can be NULL, or a function again.
+io.print(things.gives_nothing((v) {
+  ^ 0
+}, 1))
+$ pick = (v) {
+  ? v == 1 {
+    ^ 0
+  }
+  ^ note
+}
+~ log = ['-']
+io.print("{things.pick(pick, 1)} {things.pick(pick, 2)} {log}")
+
+; One that a list keeps.
+$ steps = [(i, user) {
+  io.print("step {i} {user == 0}")
+  ^ i
+}, (i, user) {
+  ^ i + 5
+}]
+* step: steps {
+  io.print(things.each(2, step, 0))
+}

@@ -1,0 +1,28 @@
+; A task that hands a function to C calls it, as far as others are concerned.
+/ std/io
+/ c/things
+
+~ sum = <i32> 0
+$ add = (i, user) {
+  ~ sum = sum + i
+  ^ 0
+}
+~ seen = [<i32> 0]
+$ note = (i, user) {
+  ~ seen[] = i
+  ^ 0
+}
++ t = {
+  io.print(things.each(5, add, 0))
+  io.print(things.each(5, note, 0))
+
+  ; Its own can change.
+  ~ own = <i32> 0
+  io.print(things.each(5, (i, user) {
+    ~ own = own + i
+    ^ 0
+  }, 0))
+  io.print(own)
+}
+- t
+io.print("{sum} {seen}")

@@ -393,6 +393,7 @@ LLVMValueRef lg_get_env_copy_fn(gen_t *g, uint32_t target_id) {
     LLVMValueRef alloc = lg_get_rt_fn(g->mod, g->ctx, "axon_rc_alloc", ptr_ty, params, 3,
                                       &alloc_ty);
     LLVMValueRef to = LLVMBuildCall2(b, alloc_ty, alloc, args, 3, "to");
+    lg_begin_env(g, b, env_ty, to);
     LLVMBuildStore(b, fn, to);
     note_copy(g, b, fn, owner, to);
     for (uint32_t c = 0; c < target->ncaptures; c++) {

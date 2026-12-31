@@ -368,6 +368,7 @@ void hash_fn_stream(arena_t *arena, axon_blake3_t *h, const ir_module_t *mod,
     hash_type(h, mod, fn->return_type, 0);
     /* Task metadata affects runner thunk codegen and error wrapping. */
     axon_blake3_u8(h, mod->copies_captures ? 1u : 0u);
+    axon_blake3_u8(h, mod->calls_back ? 1u : 0u);
     axon_blake3_u8(h, fn->is_task ? 1u : 0u);
     if (fn->is_task) {
         axon_blake3_u8(h, fn->is_task_call_wrapper ? 1u : 0u);
@@ -638,6 +639,7 @@ void hash_fn_stream(arena_t *arena, axon_blake3_t *h, const ir_module_t *mod,
             case IR_COPY:
             case IR_STR_LEN:
             case IR_C_MEMBER:
+            case IR_C_FN:
             case IR_STR_PARSE_INT:
             case IR_STR_PARSE_FLOAT:
                 axon_blake3_u32(h, canon_id(&vals, in->unop.operand));

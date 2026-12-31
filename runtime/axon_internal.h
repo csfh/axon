@@ -101,6 +101,9 @@ char *axon_c_string(const char *ptr, int64_t len);
  * because they have started without that. */
 bool axon_task_share_files(void);
 
+/* Whether this thread runs tasks. */
+bool axon_task_is_worker(void);
+
 /* Gives as many of the next tasks that this thread starts as it returns each a thread of its
  * own, for tasks that run as long as the program. There are always some. */
 int64_t axon_task_own_threads(void);

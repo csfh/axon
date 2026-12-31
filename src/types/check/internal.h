@@ -256,6 +256,9 @@ typedef struct checker_t {
     /* Versions of open shapes: the declaration's id and the open types -> shape_id_t. */
     map_t shape_versions;
 
+    /* The closure types that C calls: see ck_specialize_kept(). */
+    array_t(type_id_t) for_c;
+
     /* Shapes whose invariants ck_specialize_invariants() has specialized. */
     size_t invariants_done;
 
@@ -378,6 +381,9 @@ void ck_check_stmts(checker_t *k, node_id_t block);
 /* The instance of the function with the type `fn_type` for `args`; see specialize.c. */
 fn_instance_t *ck_specialize(checker_t *k, node_id_t at, type_id_t fn_type, const type_id_t *args,
                              uint32_t nargs);
+/* The instance of the function `fn_type` that is kept as a `closure`. */
+fn_instance_t *ck_specialize_kept(checker_t *k, node_id_t at, type_id_t fn_type,
+                                  type_id_t closure);
 fn_instance_t *ck_specialize_caps(checker_t *k, node_id_t at, node_id_t fn,
                                   const type_id_t *args, uint32_t nargs,
                                   const type_id_t *cap_types, uint32_t ncaps);
@@ -610,6 +616,8 @@ type_id_t ck_check_null(checker_t *k, node_id_t id, type_id_t type);
  */
 void ck_check_c_store(checker_t *k, const node_id_t *path, size_t nsteps, type_id_t ptr,
                       node_id_t value);
+/* Checks `value`, which a function returns to C as a `want`. */
+type_id_t ck_check_c_return(checker_t *k, type_id_t want, node_id_t value);
 /* Whether `type` is a pointer of C, or an option of one, as C functions return it. */
 bool ck_may_be_null(const checker_t *k, type_id_t type);
 /* Whether `id` is made of integer literals and constants of C headers only. */
@@ -654,11 +662,8 @@ void ck_check_block(checker_t *k, node_id_t id);
 void ck_fail_return(checker_t *k, fn_instance_t *inst);
 void ck_run_passes(checker_t *k, fn_instance_t *inst);
 void ck_check_new_instance(checker_t *k, fn_instance_t *inst, node_id_t at);
-bool ck_build_key(checker_t *k, node_id_t fn, const type_id_t *args, uint32_t nargs,
-                  const type_id_t *cap_types, uint32_t ncaps, str_t *out);
-fn_instance_t *ck_new_instance(checker_t *k, node_id_t fn, const type_id_t *args,
-                               uint32_t nargs, const type_id_t *cap_types, uint32_t ncaps,
-                               str_t key);
+bool ck_build_key(checker_t *k, const inst_key_t *key, str_t *out);
+fn_instance_t *ck_new_instance(checker_t *k, const inst_key_t *key, str_t text);
 void ck_add_notes(checker_t *k, const fn_instance_t *inst, size_t diag);
 void ck_merge_diags(checker_t *k, map_t *seen, const diag_array_t *list,
                     const instance_id_array_t *from_each, const fn_instance_t *origin,

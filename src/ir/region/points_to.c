@@ -476,6 +476,13 @@ bool region_solve_points_to(fn_ctx_t *ctx, const call_summary_t *summaries, regi
                         changed = true;
                     }
                     break;
+                case IR_C_FN:
+                    /* C has it until the program ends. */
+                    if (in->unop.operand < fn->nvalues) {
+                        changed |= promote_all_to_rc(pts_val[in->unop.operand], nalloc,
+                                                     place_kind, place_ls);
+                    }
+                    break;
                 case IR_COPY:
                     /* The copy is on the RC heap, and has the texts of what it is made of. */
                     if (in->unop.operand < fn->nvalues) {

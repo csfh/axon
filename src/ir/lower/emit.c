@@ -136,6 +136,7 @@ static void carry_operands(lower_t *l, ir_inst_t *in) {
     case IR_COPY:
     case IR_STR_LEN:
     case IR_C_MEMBER:
+    case IR_C_FN:
     case IR_STR_PARSE_INT:
     case IR_STR_PARSE_FLOAT:
     case IR_RETAIN:
@@ -530,11 +531,12 @@ ir_val_t lw_emit_union_wrap(lower_t *l, ir_val_t val, type_id_t src_ty, type_id_
 /*
  * Widens `val` (of type `src_ty`) into `target_ty` when `target_ty` is a
  * `TYPE_KIND_UNION` containing `src_ty` (or all variants of `src_ty` if
- * `src_ty` is a narrower union). Returns `val` unchanged otherwise.
+ * `src_ty` is a narrower union). A kept function becomes a pointer where C wants one (see
+ * lw_fn_for_c). Returns `val` unchanged otherwise.
  */
 ir_val_t lw_maybe_wrap_sum(lower_t *l, ir_val_t val, type_id_t src_ty, type_id_t target_ty) {
     if (src_ty == target_ty || !type_is_union(&l->check->types, target_ty)) {
-        return val;
+        return lw_fn_for_c(l, val, src_ty, target_ty);
     }
     if (!type_is_union(&l->check->types, src_ty)) {
         uint32_t vidx = type_union_variant_index(&l->check->types, target_ty, src_ty);

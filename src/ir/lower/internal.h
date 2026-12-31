@@ -203,6 +203,8 @@ ir_val_t lw_lower_c_index(lower_t *l, ir_val_t base, type_id_t base_type, ir_val
  * Lowers the constant `id` for a field of a C struct that has the type `want`, which a written
  * number takes. Puts its type in `type`.
  */
+/* The pointer for C to the kept function `val` if C wants one, as `want` says; else `val`. */
+ir_val_t lw_fn_for_c(lower_t *l, ir_val_t val, type_id_t type, type_id_t want);
 ir_val_t lw_lower_c_field_const(lower_t *l, node_id_t id, type_id_t want, type_id_t *type);
 ir_val_t lw_emit_const_fn(lower_t *l, type_id_t fn_ty, instance_id_t target);
 ir_val_t lw_emit_binop(lower_t *l, token_kind_t op, type_id_t op_ty, type_id_t res_ty,
