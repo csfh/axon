@@ -1,14 +1,14 @@
 #!/bin/sh
-# End-to-end AOT tests for `axon build`.
+# End-to-end AOT tests for `xo build`.
 #
 # Builds native executables with the debug `axon` binary (so the compiler runs
 # under ASan/UBSan/LSan while the emitted user binaries link the standalone
 # PIC runtime object build/runtime/axon_rt.o), executes them, and verifies
-# their stdout and exit status match both the `.stdout` goldens and `axon run`.
+# their stdout and exit status match both the `.stdout` goldens and `xo run`.
 
 set -u
 
-BIN="${1:-./build/debug/axon}"
+BIN="${1:-./build/debug/xo}"
 failures=0
 passed=0
 
@@ -67,7 +67,7 @@ build_and_compare() {
     "$BIN" run "$src" >"$tmp_run" 2>"$tmp_err"
     run_rc=$?
     if [ "$run_rc" -ne "$expected_exit" ] || ! diff -u "$tmp_run" "$tmp_out" >&2; then
-        printf 'FAIL build/%s: mismatch vs axon run (run_rc=%s expected=%s)\n' "$label" "$run_rc" "$expected_exit" >&2
+        printf 'FAIL build/%s: mismatch vs xo run (run_rc=%s expected=%s)\n' "$label" "$run_rc" "$expected_exit" >&2
         ok=0
     fi
 
@@ -183,7 +183,7 @@ for name in \
     build_and_compare "$name" "tests/golden/run/${name}.axon" "tests/golden/run/${name}.stdout"
 done
 
-# Bounds checks on list.get / list.set must trap in both `axon run` and `axon build`.
+# Bounds checks on list.get / list.set must trap in both `xo run` and `xo build`.
 # Run expected-trap processes under ptrace so SIGILL is intercepted cleanly
 # without invoking systemd-coredump (which fires desktop crash notifications).
 # shellcheck source=../run_trap.sh
@@ -504,7 +504,7 @@ io.print('hi')
     fi
 done
 
-# Contracts that fail trap the same way from `axon run` and from a built binary,
+# Contracts that fail trap the same way from `xo run` and from a built binary,
 # and leave nothing behind: the binaries are linked with ASan, UBSan and LSan,
 # whose reports would land on stderr.
 asan_cc="$tmp_dir/asan-cc"

@@ -163,7 +163,7 @@ static _Thread_local uint32_t tls_own_threads = 0;
 static _Thread_local bool tls_run_next = false;
 
 /*
- * Per-worker unwind target for `axon run --watch` SIGINT/SIGTERM stop requests.
+ * Per-worker unwind target for `xo run --watch` SIGINT/SIGTERM stop requests.
  * Stored as a stack-chained pointer so nested helping inside a worker stays
  * re-entrant. When `axon_rt_request_stop()` fires, a worker calling
  * `axon_sleep_ms()` jumps back to `execute_task()` instead of looping forever
@@ -696,7 +696,7 @@ uint8_t axon_task_join(void *handle_payload, void *out_buf, size_t out_cap,
     wait_for_task_locked(t);
 
     /*
-     * If `axon run --watch` interrupted the worker via `worker_stop_hook`, no
+     * If `xo run --watch` interrupted the worker via `worker_stop_hook`, no
      * return payload was written. Unwind the joiner via its own stop hook
      * instead of returning and letting LLVM load an uninitialized join buffer.
      */

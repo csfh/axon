@@ -6,7 +6,7 @@ import { REPOSITORY } from "./docs/site";
 export const buildCommands = `git clone ${REPOSITORY}.git
 cd axon
 make
-build/axon run examples/fib.axon`;
+build/xo run examples/fib.axon`;
 
 const NEEDS = [
   { term: "Linux", text: "and GNU Make" },
@@ -15,7 +15,7 @@ const NEEDS = [
 ];
 
 const EXTRAS = [
-  { term: "axon verify", text: "needs the solver `z3` on your `PATH`." },
+  { term: "xo verify", text: "needs the solver `z3` on your `PATH`." },
   { term: "C libraries", text: "need libclang and `pkg-config`." },
   { term: "https", text: "needs OpenSSL 3 or 4." },
 ];
@@ -69,10 +69,10 @@ export function InstallPage() {
             <h2 className={HEADING}>Try the examples</h2>
             <div className="mt-6">
               <InstallSnippet
-                code={`build/axon run examples/shapes.axon
-build/axon run examples/tasks.axon
-build/axon run --watch examples/live_counter.axon
-build/axon build examples/fib.axon && ./fib`}
+                code={`build/xo run examples/shapes.axon
+build/xo run examples/tasks.axon
+build/xo run --watch examples/live_counter.axon
+build/xo build examples/fib.axon && ./fib`}
               />
             </div>
           </section>

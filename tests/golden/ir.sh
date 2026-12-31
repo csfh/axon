@@ -1,5 +1,5 @@
 #!/bin/sh
-# Golden tests for `axon ir`.
+# Golden tests for `xo ir`.
 #
 # Each tests/golden/ir/<name>.axon is lowered, verified, and dumped with the debug
 # binary. Stdout must match tests/golden/ir/<name>.ir, stderr must be empty, and the
@@ -7,7 +7,7 @@
 
 set -u
 
-BIN="${1:-./build/debug/axon}"
+BIN="${1:-./build/debug/xo}"
 failures=0
 passed=0
 found=0

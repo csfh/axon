@@ -47,7 +47,7 @@ class HttpBenchmarkTests(unittest.TestCase):
         rows = out.getvalue().strip().splitlines()[2:]
         self.assertEqual(
             rows[0],
-            "| axon (http.serve) | 2,000 | 1.00x | 10 µs | 20 µs | 1.5 | 4.00 MiB | 2k, 4k |",
+            "| Axon (http.serve) | 2,000 | 1.00x | 10 µs | 20 µs | 1.5 | 4.00 MiB | 2k, 4k |",
         )
         self.assertTrue(rows[1].startswith("| Go (net/http) | 1,000 | 0.50x |"))
 

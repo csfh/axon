@@ -109,7 +109,7 @@ export function HomePage() {
             <h2 className={TITLE}>Say what must hold, and have it proved</h2>
             <p className="mt-5 max-w-[34rem] text-pretty text-lg leading-8 text-dim">
               This function promises to return less than it was given. The program checks that as it
-              runs. <code className="text-base text-ink">axon verify</code> looks at every input at
+              runs. <code className="text-base text-ink">xo verify</code> looks at every input at
               once, and finds the one where the promise breaks.
             </p>
             <div className="mt-8">
@@ -119,7 +119,7 @@ export function HomePage() {
           <div className="min-w-0 overflow-hidden rounded-3xl">
             <Code className="rounded-none bg-white" code={proof.code} />
             <pre
-              aria-label="What axon verify says"
+              aria-label="What xo verify says"
               className="whitespace-pre-wrap bg-ink px-5 py-5 text-[0.875rem] leading-[1.7] text-white"
               tabIndex={0}
             >

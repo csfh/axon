@@ -1,7 +1,7 @@
 ; live_counter.axon - Interactive hot-swap demo.
 ;
 ; Run in one terminal:
-;   ./build/axon run --watch examples/live_counter.axon
+;   ./build/xo run --watch examples/live_counter.axon
 ;
 ; Edit `delta`, `render`, or add a helper while it runs — `tick` and `total`
 ; keep advancing without restarting.

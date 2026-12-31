@@ -1,8 +1,8 @@
 ; Keeps notes in a SQLite database, notes.db:
 ;
-;   axon run examples/c/notes.axon -- add "buy milk"
-;   axon run examples/c/notes.axon -- done 1
-;   axon run examples/c/notes.axon
+;   xo run examples/c/notes.axon -- add "buy milk"
+;   xo run examples/c/notes.axon -- done 1
+;   xo run examples/c/notes.axon
 ;
 ; Needs SQLite with its header: the package is sqlite, or libsqlite3-dev on Debian and Ubuntu.
 / std/c

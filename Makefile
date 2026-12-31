@@ -1,7 +1,7 @@
-# axon build.
+# xo build.
 #
-#   make         release build: build/axon and build/runtime/axon_rt.o
-#   make debug   ASan/UBSan build: build/debug/axon and build/runtime/axon_rt.o
+#   make         release build: build/xo and build/runtime/axon_rt.o
+#   make debug   ASan/UBSan build: build/debug/xo and build/runtime/axon_rt.o
 #   make test        build and run tests/unit/**/*.c, CLI/cache/watch tests, and
 #                    tests/golden/*.sh, in parallel
 #   make bench       build release Axon and run benchmarks/run.py
@@ -94,7 +94,7 @@ TEST_FLAGS_STAMP    := $(BUILD)/debug/test_obj/.flags
 FLAGS_STAMP_DATA = CC=$(CC) CPPFLAGS=$(CPPFLAGS) CFLAGS=$(CFLAGS) DEBUG_FLAGS=$(DEBUG_FLAGS) LDFLAGS=$(LDFLAGS) LDLIBS=$(LDLIBS) LLVM_VERSION=$(LLVM_VERSION) SRCS=$(SRCS) RT_SRCS=$(RT_SRCS)
 
 # Everything under build/debug gets the sanitizer flags; test_obj also gets
-# -DAXON_TEST so build/axon and build/debug/axon contain zero test-hook code.
+# -DAXON_TEST so build/xo and build/debug/xo contain zero test-hook code.
 # `private` stops flags from being inherited by prerequisites.
 $(BUILD)/debug/%: private override CFLAGS += $(DEBUG_FLAGS)
 $(BUILD)/debug/test_obj/%: private override CPPFLAGS += -DAXON_TEST
@@ -108,12 +108,12 @@ endif
 # Keep intermediate test objects around so dependency tracking can reuse them.
 .SECONDARY: $(TEST_OBJS) $(TEST_LIB_OBJS)
 
-all: $(BUILD)/axon $(RT_OBJ)
+all: $(BUILD)/xo $(RT_OBJ)
 
-debug: $(BUILD)/debug/axon $(RT_OBJ)
+debug: $(BUILD)/debug/xo $(RT_OBJ)
 
-# Standalone PIC runtime object linked into AOT executables by `axon build`
-# (never built with sanitizers, even when invoked via build/debug/axon).
+# Standalone PIC runtime object linked into AOT executables by `xo build`
+# (never built with sanitizers, even when invoked via build/debug/xo).
 $(BUILD)/runtime/obj/%.o: runtime/%.c runtime/axon_rt.h Makefile $(RELEASE_FLAGS_STAMP)
 	@mkdir -p $(@D)
 	$(CC) -Iruntime -MD -MP $(CFLAGS) -fPIC -c $< -o $@
@@ -142,17 +142,17 @@ $(RELEASE_FLAGS_STAMP) $(DEBUG_FLAGS_STAMP) $(TEST_FLAGS_STAMP): FORCE
 # Where that is possible, the release build only loads LLVM when it needs it (src/llvmgen/lazy).
 ifeq ($(LLVM_SHARED_MODE) $(shell uname -sm),shared Linux x86_64)
 LLVM_STUBS := $(BUILD)/obj/llvm_stubs.o
-$(BUILD)/axon: private override LDLIBS := -lm
+$(BUILD)/xo: private override LDLIBS := -lm
 
 $(LLVM_STUBS): src/llvmgen/lazy/stubs.sh $(OBJS)
 	src/llvmgen/lazy/stubs.sh "$(firstword $(shell $(LLVM_CONFIG) --libfiles))" $(OBJS) > $(@:.o=.s)
 	$(CC) -c $(@:.o=.s) -o $@
 endif
 
-$(BUILD)/axon: $(OBJS) $(LLVM_STUBS) Makefile $(RELEASE_FLAGS_STAMP)
+$(BUILD)/xo: $(OBJS) $(LLVM_STUBS) Makefile $(RELEASE_FLAGS_STAMP)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(filter-out Makefile %/.flags,$^) $(LDLIBS)
 
-$(BUILD)/debug/axon: $(DEBUG_OBJS) Makefile $(DEBUG_FLAGS_STAMP)
+$(BUILD)/debug/xo: $(DEBUG_OBJS) Makefile $(DEBUG_FLAGS_STAMP)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(filter-out Makefile %/.flags,$^) $(LDLIBS)
 
 $(BUILD)/obj/%.o: src/%.c Makefile $(RELEASE_FLAGS_STAMP)
@@ -186,35 +186,35 @@ $(TEST_C): tests/c/things.c tests/c/things.h tests/c/things.pc.in Makefile $(REL
 # Runs every unit-test binary, the CLI/cache/watch tests, and the golden
 # test suites (tests/golden/*.sh), all at once (tests/run_suites.sh),
 # then prints each suite's output in this order. Golden tests use the
-# sanitized binary; `axon verify` is tested on the release one too.
-test: $(TEST_BINS) $(BUILD)/debug/axon $(BUILD)/axon $(RT_OBJ) $(TEST_C)
+# sanitized binary; `xo verify` is tested on the release one too.
+test: $(TEST_BINS) $(BUILD)/debug/xo $(BUILD)/xo $(RT_OBJ) $(TEST_C)
 	@PKG_CONFIG_PATH=$(abspath $(BUILD)/tests/c) ./tests/run_suites.sh $(TEST_BINS) \
-		'./tests/cli.sh $(BUILD)/debug/axon' \
-		'./tests/cache.sh $(BUILD)/debug/axon' \
-		'./tests/watch.sh $(BUILD)/debug/axon' \
-		'./tests/c.sh $(BUILD)/debug/axon' \
-		'./tests/mem_limit.sh $(BUILD)/debug/axon $(BUILD)/axon' \
-		'./tests/verify.sh $(BUILD)/debug/axon' \
-		'./tests/verify.sh $(BUILD)/axon' \
-		'./tests/bench.sh $(BUILD)/axon' \
-		'./tests/https.sh $(BUILD)/debug/axon' \
-		'./tests/serve.sh $(BUILD)/debug/axon' \
-		'./tests/ripgrep.sh $(BUILD)/debug/axon' \
-		'./tests/golden/lex.sh $(BUILD)/debug/axon' \
-		'./tests/golden/parse.sh $(BUILD)/debug/axon' \
-		'./tests/golden/fmt.sh $(BUILD)/debug/axon' \
-		'./tests/golden/check.sh $(BUILD)/debug/axon' \
-		'./tests/golden/ir.sh $(BUILD)/debug/axon' \
-		'./tests/golden/run.sh $(BUILD)/debug/axon' \
-		'./tests/golden/build.sh $(BUILD)/debug/axon'
+		'./tests/cli.sh $(BUILD)/debug/xo' \
+		'./tests/cache.sh $(BUILD)/debug/xo' \
+		'./tests/watch.sh $(BUILD)/debug/xo' \
+		'./tests/c.sh $(BUILD)/debug/xo' \
+		'./tests/mem_limit.sh $(BUILD)/debug/xo $(BUILD)/xo' \
+		'./tests/verify.sh $(BUILD)/debug/xo' \
+		'./tests/verify.sh $(BUILD)/xo' \
+		'./tests/bench.sh $(BUILD)/xo' \
+		'./tests/https.sh $(BUILD)/debug/xo' \
+		'./tests/serve.sh $(BUILD)/debug/xo' \
+		'./tests/ripgrep.sh $(BUILD)/debug/xo' \
+		'./tests/golden/lex.sh $(BUILD)/debug/xo' \
+		'./tests/golden/parse.sh $(BUILD)/debug/xo' \
+		'./tests/golden/fmt.sh $(BUILD)/debug/xo' \
+		'./tests/golden/check.sh $(BUILD)/debug/xo' \
+		'./tests/golden/ir.sh $(BUILD)/debug/xo' \
+		'./tests/golden/run.sh $(BUILD)/debug/xo' \
+		'./tests/golden/build.sh $(BUILD)/debug/xo'
 
-bench: $(BUILD)/axon $(RT_OBJ)
+bench: $(BUILD)/xo $(RT_OBJ)
 	python3 benchmarks/run.py
 
-bench-check: $(BUILD)/axon $(RT_OBJ)
+bench-check: $(BUILD)/xo $(RT_OBJ)
 	python3 benchmarks/run.py --check-only
 
-bench-http: $(BUILD)/axon $(RT_OBJ)
+bench-http: $(BUILD)/xo $(RT_OBJ)
 	python3 benchmarks/run_http.py
 
 clean:

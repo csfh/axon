@@ -1,7 +1,7 @@
 ; ripgrep in Axon - Searches directories for lines that match a regex, leaving
 ; out what .gitignore names, hidden files, and binary files.
 ;
-;   axon build examples/ripgrep/main.axon -o rg
+;   xo build examples/ripgrep/main.axon -o rg
 ;   ./rg [options] pattern [path ...]
 
 / std/fs

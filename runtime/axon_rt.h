@@ -3,8 +3,8 @@
  *
  * Overview
  * --------
- * Holds the value-formatting helpers shared between `axon run` (in-process ORC
- * LLJIT) and AOT executables produced by `axon build`, so both modes print
+ * Holds the value-formatting helpers shared between `xo run` (in-process ORC
+ * LLJIT) and AOT executables produced by `xo build`, so both modes print
  * identical output for every scalar and shape type:
  *   - signed integers:   decimal (PRId64)
  *   - unsigned integers: decimal (PRIu64)
@@ -34,7 +34,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
-/* Stream-targeted formatting helpers (shared by `axon run`). */
+/* Stream-targeted formatting helpers (shared by `xo run`). */
 void axon_fprint_i64(FILE *out, int64_t val);
 void axon_fprint_ui64(FILE *out, uint64_t val);
 void axon_fprint_f32(FILE *out, float val);
@@ -449,8 +449,8 @@ void axon_strbuf_print_destroy(axon_strbuf_t *sb);
 void axon_strbuf_destroy(axon_strbuf_t *sb);
 
 /*
- * Disabled-by-default runtime allocation counters for `axon run -p` and
- * `axon bench`. Guarded by a single static flag in `axon_rt.c` so normal runs
+ * Disabled-by-default runtime allocation counters for `xo run -p` and
+ * `xo bench`. Guarded by a single static flag in `axon_rt.c` so normal runs
  * pay only one predicted-not-taken branch per runtime allocation op.
  */
 typedef struct axon_rt_stats_t {
@@ -499,14 +499,14 @@ void axon_rt_aot_init(void);
 
 /*
  * Thread-safe, address-stable indirect function-pointer dispatch table for
- * Erlang-style hot code swapping (`axon run --watch` and `axon_hotswap_t`).
+ * Erlang-style hot code swapping (`xo run --watch` and `axon_hotswap_t`).
  *
  * Slots are allocated in fixed-size heap chunks (`AXON_FN_SLOT_CHUNK` entries
  * per chunk) that never move or realloc, so `&slot` pointers returned by
  * `axon_fn_slot_addr()` remain valid for the lifetime of the table (until
  * `axon_fn_table_reset()`).
  *
- * Zero overhead on normal `axon run` / `axon bench` / `axon build`, which call
+ * Zero overhead on normal `xo run` / `xo bench` / `xo build`, which call
  * `axon.h.<hex>` directly and never reference the dispatch table.
  */
 static constexpr uint32_t AXON_FN_SLOT_CHUNK = 1024;

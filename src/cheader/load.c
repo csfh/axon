@@ -1,5 +1,5 @@
 /*
- * cheader/load.c - Opens the libraries of headers in this process, for `axon run`.
+ * cheader/load.c - Opens the libraries of headers in this process, for `xo run`.
  */
 
 #include "cheader/internal.h"

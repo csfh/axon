@@ -1,6 +1,6 @@
 /*
  * tests/fake_solver.h - Shell scripts that stand in for z3, so that what
- * `axon` does with each answer is tested without one installed.
+ * `xo` does with each answer is tested without one installed.
  */
 
 #ifndef AXON_TESTS_FAKE_SOLVER_H

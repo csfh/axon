@@ -1,5 +1,5 @@
 /*
- * cli/build.c - `axon build` AOT compilation, caching, and PIE linking.
+ * cli/build.c - `xo build` AOT compilation, caching, and PIE linking.
  */
 
 #include "cli/internal.h"
@@ -39,12 +39,12 @@ int axon_cli_cmd_build(int argc, char **argv) {
     for (int i = 0; i < argc; i++) {
         if (strcmp(argv[i], "-o") == 0) {
             if (out_path != nullptr) {
-                fprintf(stderr, "axon build: duplicate '-o' option\n\n");
+                fprintf(stderr, "xo build: duplicate '-o' option\n\n");
                 axon_cli_print_usage(stderr);
                 return 2;
             }
             if (i + 1 >= argc || argv[i + 1][0] == '\0') {
-                fprintf(stderr, "axon build: '-o' requires an output path\n\n");
+                fprintf(stderr, "xo build: '-o' requires an output path\n\n");
                 axon_cli_print_usage(stderr);
                 return 2;
             }
@@ -56,38 +56,38 @@ int axon_cli_cmd_build(int argc, char **argv) {
         } else if (strcmp(argv[i], "--no-cache") == 0) {
             use_cache = false;
         } else if (argv[i][0] == '-' && argv[i][1] != '\0') {
-            fprintf(stderr, "axon build: unknown option '%s'\n\n", argv[i]);
+            fprintf(stderr, "xo build: unknown option '%s'\n\n", argv[i]);
             axon_cli_print_usage(stderr);
             return 2;
         } else if (src_path == nullptr) {
             src_path = argv[i];
         } else {
-            fprintf(stderr, "axon build: expected exactly one <file>\n\n");
+            fprintf(stderr, "xo build: expected exactly one <file>\n\n");
             axon_cli_print_usage(stderr);
             return 2;
         }
     }
     if (src_path == nullptr) {
-        fprintf(stderr, "axon build: expected exactly one <file>\n\n");
+        fprintf(stderr, "xo build: expected exactly one <file>\n\n");
         axon_cli_print_usage(stderr);
         return 2;
     }
     if (json && !profile) {
-        fprintf(stderr, "axon build: '--json' requires '-p' or '--profile'\n\n");
+        fprintf(stderr, "xo build: '--json' requires '-p' or '--profile'\n\n");
         axon_cli_print_usage(stderr);
         return 2;
     }
 
     arena_t *arena = arena_create(64 * 1024);
     if (arena == NULL) {
-        fprintf(stderr, "axon build: out of memory\n");
+        fprintf(stderr, "xo build: out of memory\n");
         return 1;
     }
 
     if (out_path == nullptr) {
         out_path = axon_cli_default_output_name(arena, src_path);
         if (out_path == nullptr) {
-            fprintf(stderr, "axon build: cannot derive output name from '%s'; pass -o <out>\n",
+            fprintf(stderr, "xo build: cannot derive output name from '%s'; pass -o <out>\n",
                     src_path);
             arena_destroy(arena);
             return 2;
@@ -119,7 +119,7 @@ int axon_cli_cmd_build(int argc, char **argv) {
 
     llvmgen_libs_t libs = {0};
     if (!llvmgen_c_libs(arena, &ir, &libs)) {
-        fprintf(stderr, "axon build: out of memory\n");
+        fprintf(stderr, "xo build: out of memory\n");
         arena_destroy(arena);
         return 1;
     }
@@ -130,7 +130,7 @@ int axon_cli_cmd_build(int argc, char **argv) {
     if (!llvmgen_emit_glue_object(arena, &ir, bundle.all_hashes[0], false, false,
                                   &glue_bytes, &glue_size, nullptr, &glue_err,
                                   profile ? &prof : nullptr)) {
-        fprintf(stderr, "axon build: %s\n", glue_err != nullptr ? glue_err : "LLVM glue error");
+        fprintf(stderr, "xo build: %s\n", glue_err != nullptr ? glue_err : "LLVM glue error");
         arena_destroy(arena);
         return 1;
     }
@@ -142,13 +142,13 @@ int axon_cli_cmd_build(int argc, char **argv) {
     size_t dir_tmpl_len = strlen(tmpdir) + strlen("/axon_build_XXXXXX") + 1;
     char *work_dir = arena_alloc(arena, dir_tmpl_len);
     if (work_dir == nullptr) {
-        fprintf(stderr, "axon build: out of memory\n");
+        fprintf(stderr, "xo build: out of memory\n");
         arena_destroy(arena);
         return 1;
     }
     snprintf(work_dir, dir_tmpl_len, "%s/axon_build_XXXXXX", tmpdir);
     if (mkdtemp(work_dir) == nullptr) {
-        fprintf(stderr, "axon build: cannot create temporary build directory: %s\n",
+        fprintf(stderr, "xo build: cannot create temporary build directory: %s\n",
                 strerror(errno));
         arena_destroy(arena);
         return 1;
@@ -160,7 +160,7 @@ int axon_cli_cmd_build(int argc, char **argv) {
     size_t n_temps = 0;
     int status = 0;
     if (obj_paths == nullptr || temp_paths == nullptr) {
-        fprintf(stderr, "axon build: out of memory\n");
+        fprintf(stderr, "xo build: out of memory\n");
         status = 1;
     }
 
@@ -175,7 +175,7 @@ int axon_cli_cmd_build(int argc, char **argv) {
         size_t pn = strlen(work_dir) + 32;
         char *tpath = arena_alloc(arena, pn);
         if (tpath == nullptr) {
-            fprintf(stderr, "axon build: out of memory\n");
+            fprintf(stderr, "xo build: out of memory\n");
             status = 1;
             break;
         }
@@ -186,7 +186,7 @@ int axon_cli_cmd_build(int argc, char **argv) {
         }
         FILE *fp = fopen(tpath, "wb");
         if (fp == nullptr || fwrite(bytes, 1, size, fp) != size || fclose(fp) != 0) {
-            fprintf(stderr, "axon build: failed to write temporary object file\n");
+            fprintf(stderr, "xo build: failed to write temporary object file\n");
             status = 1;
             break;
         }
@@ -224,7 +224,7 @@ int axon_cli_cmd_build(int argc, char **argv) {
                     if (!llvmgen_emit_fn_object(arena, &ir, fi, bundle.all_hashes,
                                                 &fresh_bytes, &fresh_size, &err,
                                                 profile ? &prof : nullptr)) {
-                        fprintf(stderr, "axon build: %s\n",
+                        fprintf(stderr, "xo build: %s\n",
                                 err != nullptr ? err : "LLVM codegen error");
                         rebuilt = false;
                         break;
@@ -232,7 +232,7 @@ int axon_cli_cmd_build(int argc, char **argv) {
                     size_t pn = strlen(work_dir) + 32;
                     char *tpath = arena_alloc(arena, pn);
                     if (tpath == nullptr) {
-                        fprintf(stderr, "axon build: out of memory\n");
+                        fprintf(stderr, "xo build: out of memory\n");
                         rebuilt = false;
                         break;
                     }
@@ -240,7 +240,7 @@ int axon_cli_cmd_build(int argc, char **argv) {
                     FILE *fp = fopen(tpath, "wb");
                     if (fp == nullptr || fwrite(fresh_bytes, 1, fresh_size, fp) != fresh_size ||
                         fclose(fp) != 0) {
-                        fprintf(stderr, "axon build: failed to write temporary object file\n");
+                        fprintf(stderr, "xo build: failed to write temporary object file\n");
                         rebuilt = false;
                         break;
                     }

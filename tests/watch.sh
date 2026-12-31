@@ -1,9 +1,9 @@
 #!/bin/sh
-# End-to-end test for `axon run --watch` live code swapping and clean SIGTERM exit.
+# End-to-end test for `xo run --watch` live code swapping and clean SIGTERM exit.
 
 set -u
 
-BIN="${1:-./build/debug/axon}"
+BIN="${1:-./build/debug/xo}"
 failures=0
 passed=0
 
@@ -126,7 +126,7 @@ else
     fail "watch_clean_sigterm_exit: rc=$rc err=$(cat "$tmp_err")"
 fi
 
-# Verify v22/hs/ cache entries exist and `axon cache stats` / `clear` account for them.
+# Verify v22/hs/ cache entries exist and `xo cache stats` / `clear` account for them.
 hs_count=$(find "$tmp_cache" -path '*/v24/hs/*' -name '*.o' | wc -l | tr -d ' ')
 AXON_CACHE_DIR="$tmp_cache" "$BIN" cache stats >"$tmp_out" 2>"$tmp_err"
 stats_ok=0
@@ -169,7 +169,7 @@ else
 fi
 
 # Hot-swap a function using `&` effect blocks (bound result + unbound propagation)
-# under `axon run --watch` with ASan+LSan, verifying both ok/err paths, preserved
+# under `xo run --watch` with ASan+LSan, verifying both ok/err paths, preserved
 # loop counter, selective swap of only the edited function, and leak-free exit.
 eff_prog="$tmp_dir/effects_live.axon"
 cat <<'EOF' >"$eff_prog"
@@ -313,7 +313,7 @@ else
     fail "watch_effects_clean_sigterm_exit: rc=$erc err=$(cat "$tmp_err")"
 fi
 
-# Hot-swap a function called from a long-running spawned task under `axon run --watch`.
+# Hot-swap a function called from a long-running spawned task under `xo run --watch`.
 # The spawned worker loops calling step(i); editing step() swaps its dispatch slot
 # so later calls from the already-running task execute the new code, and SIGTERM
 # stops both the main thread and worker cleanly without hanging or leaking.

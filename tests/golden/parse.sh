@@ -1,5 +1,5 @@
 #!/bin/sh
-# Golden tests for `axon parse`.
+# Golden tests for `xo parse`.
 #
 # Each tests/golden/parse/<name>.axon is parsed with the debug binary. Stdout must
 # match tests/golden/parse/<name>.ast. When tests/golden/parse/<name>.stderr exists, stderr
@@ -9,7 +9,7 @@
 
 set -u
 
-BIN="${1:-./build/debug/axon}"
+BIN="${1:-./build/debug/xo}"
 failures=0
 passed=0
 found=0

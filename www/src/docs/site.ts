@@ -182,7 +182,7 @@ io.print("{a} and {b}")`,
   },
 ];
 
-/* What \`axon verify\` says about a function that breaks its promise. */
+/* What \`xo verify\` says about a function that breaks its promise. */
 export const proof = {
   code: `$ half = (n) [
   ? n >= 0,
@@ -195,7 +195,7 @@ export const proof = {
     counterexample: n = 0`,
 };
 
-export const swap = `$ axon run --watch examples/hotswap.axon
+export const swap = `$ xo run --watch examples/hotswap.axon
 v1 tick=0
 v1 tick=1
 [watch] gen 1: swapped 1 (step), added 0, unchanged 3, cache 0 hit / 1 miss (8.6 ms)

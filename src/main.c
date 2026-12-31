@@ -1,21 +1,21 @@
 /*
- * main.c - Command-line driver for the `axon` executable.
+ * main.c - Command-line driver for the `xo` executable.
  *
- *   axon run [-p|--profile] [--json] [--no-cache] [--watch] [--mem-limit <limit>] <file>
- *   axon bench [-n <N>|--iters <N>] [--warmup <W>] [--json] [--no-cache] [--mem-limit <limit>] <file>
- *   axon llvm <file>             print verified LLVM IR for a program
- *   axon build [-o <out>] [-p|--profile] [--json] [--no-cache] <file>
- *   axon hash <file>             print per-function BLAKE3 content hashes
- *   axon cache <stats|clear>     inspect or clear the BLAKE3 compile cache
- *   axon verify <file>           prove contracts and runtime safety with z3
- *   axon ir <file>               lower, verify, and dump typed Axon IR
- *   axon lex <file>              print the tokens of a source file
- *   axon parse <file>            print the syntax tree of a source file
- *   axon check <file>            resolve names and infer types, and print the instances
- *   axon fmt [--check] [<file or folder>...]
+ *   xo run [-p|--profile] [--json] [--no-cache] [--watch] [--mem-limit <limit>] <file>
+ *   xo bench [-n <N>|--iters <N>] [--warmup <W>] [--json] [--no-cache] [--mem-limit <limit>] <file>
+ *   xo llvm <file>             print verified LLVM IR for a program
+ *   xo build [-o <out>] [-p|--profile] [--json] [--no-cache] <file>
+ *   xo hash <file>             print per-function BLAKE3 content hashes
+ *   xo cache <stats|clear>     inspect or clear the BLAKE3 compile cache
+ *   xo verify <file>           prove contracts and runtime safety with z3
+ *   xo ir <file>               lower, verify, and dump typed Axon IR
+ *   xo lex <file>              print the tokens of a source file
+ *   xo parse <file>            print the syntax tree of a source file
+ *   xo check <file>            resolve names and infer types, and print the instances
+ *   xo fmt [--check] [<file or folder>...]
  *                              lay out source files the one way there is
- *   axon syntax [-o <file>]      emit a TextMate grammar (.tmLanguage.json)
- *   axon version                 print the Axon and LLVM versions
+ *   xo syntax [-o <file>]      emit a TextMate grammar (.tmLanguage.json)
+ *   xo version                 print the Axon and LLVM versions
  */
 
 
@@ -82,7 +82,7 @@ int main(int argc, char **argv) {
         unsigned minor = 0;
         unsigned patch = 0;
         LLVMGetVersion(&major, &minor, &patch);
-        printf("axon %s (LLVM %u.%u.%u)\n", AXON_VERSION, major, minor, patch);
+        printf("xo %s (LLVM %u.%u.%u)\n", AXON_VERSION, major, minor, patch);
         return 0;
     }
     if (strcmp(command, "help") == 0 || strcmp(command, "-h") == 0 ||
@@ -91,7 +91,7 @@ int main(int argc, char **argv) {
         return 0;
     }
 
-    fprintf(stderr, "axon: unknown command '%s'\n\n", command);
+    fprintf(stderr, "xo: unknown command '%s'\n\n", command);
     axon_cli_print_usage(stderr);
     return 2;
 }

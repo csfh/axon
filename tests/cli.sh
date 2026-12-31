@@ -1,9 +1,9 @@
 #!/bin/sh
-# Smoke tests for the `axon` CLI binary.
+# Smoke tests for the `xo` CLI binary.
 
 set -u
 
-BIN="${1:-./build/debug/axon}"
+BIN="${1:-./build/debug/xo}"
 failures=0
 
 tmp_out=$(mktemp)
@@ -55,36 +55,36 @@ check_case() {
     fi
 }
 
-check_case "version"       0 '^axon 0\.1\.0 \(LLVM [0-9]+\.[0-9]+\.[0-9]+\)$' '' version
-check_case "run_missing"   1 '' "axon run: cannot open 'tests/golden/run/no-such-file.axon'" run tests/golden/run/no-such-file.axon
-check_case "llvm_missing"  1 '' "axon llvm: cannot open 'tests/golden/emit/no-such-file.axon'" llvm tests/golden/emit/no-such-file.axon
-check_case "build_missing" 1 '' "axon build: cannot open 'tests/golden/run/no-such-file.axon'" build tests/golden/run/no-such-file.axon
-check_case "ir_missing"    1 '' "axon ir: cannot open 'tests/golden/ir/no-such-file.axon'" ir tests/golden/ir/no-such-file.axon
-check_case "help"          0 'usage: axon <command> \[args\]' '' help
+check_case "version"       0 '^xo 0\.1\.0 \(LLVM [0-9]+\.[0-9]+\.[0-9]+\)$' '' version
+check_case "run_missing"   1 '' "xo run: cannot open 'tests/golden/run/no-such-file.axon'" run tests/golden/run/no-such-file.axon
+check_case "llvm_missing"  1 '' "xo llvm: cannot open 'tests/golden/emit/no-such-file.axon'" llvm tests/golden/emit/no-such-file.axon
+check_case "build_missing" 1 '' "xo build: cannot open 'tests/golden/run/no-such-file.axon'" build tests/golden/run/no-such-file.axon
+check_case "ir_missing"    1 '' "xo ir: cannot open 'tests/golden/ir/no-such-file.axon'" ir tests/golden/ir/no-such-file.axon
+check_case "help"          0 'usage: xo <command> \[args\]' '' help
 check_case "help_lists"    0 '  help[[:space:]]+show this help message' '' help
-check_case "flag_h"        0 'usage: axon <command> \[args\]' '' -h
-check_case "flag_help"     0 'usage: axon <command> \[args\]' '' --help
-check_case "no_args"       2 '' 'usage: axon <command> \[args\]'
-check_case "run_no_file"   2 '' 'axon run: expected exactly one <file>' run
-check_case "ir_no_file"    2 '' 'axon ir: expected exactly one <file>' ir
-check_case "ir_two_files"  2 '' 'axon ir: expected exactly one <file>' ir a b
-check_case "build_no_file" 2 '' 'axon build: expected exactly one <file>' build
-check_case "build_bad_opt" 2 '' "axon build: unknown option '-x'" build -x examples/fib.axon
-check_case "run_two_files" 2 '' 'axon run: expected exactly one <file>' run a b
-check_case "lex_no_file"   2 '' 'axon lex: expected exactly one <file>' lex
-check_case "lex_two_files" 2 '' 'axon lex: expected exactly one <file>' lex a b
-check_case "lex_missing"   1 '' "axon lex: cannot open 'tests/golden/lex/no-such-file.axon'" lex tests/golden/lex/no-such-file.axon
-check_case "unknown_cmd"   2 '' "axon: unknown command 'bogus'" bogus
-check_case "lex_dir"       1 '' "axon lex: cannot read 'tests/golden/lex'" lex tests/golden/lex
-check_case "parse_dir"     1 '' "axon parse: cannot read 'tests/golden/parse'" parse tests/golden/parse
-check_case "check_dir"     1 '' "axon check: cannot read 'tests/golden/check'" check tests/golden/check
+check_case "flag_h"        0 'usage: xo <command> \[args\]' '' -h
+check_case "flag_help"     0 'usage: xo <command> \[args\]' '' --help
+check_case "no_args"       2 '' 'usage: xo <command> \[args\]'
+check_case "run_no_file"   2 '' 'xo run: expected exactly one <file>' run
+check_case "ir_no_file"    2 '' 'xo ir: expected exactly one <file>' ir
+check_case "ir_two_files"  2 '' 'xo ir: expected exactly one <file>' ir a b
+check_case "build_no_file" 2 '' 'xo build: expected exactly one <file>' build
+check_case "build_bad_opt" 2 '' "xo build: unknown option '-x'" build -x examples/fib.axon
+check_case "run_two_files" 2 '' 'xo run: expected exactly one <file>' run a b
+check_case "lex_no_file"   2 '' 'xo lex: expected exactly one <file>' lex
+check_case "lex_two_files" 2 '' 'xo lex: expected exactly one <file>' lex a b
+check_case "lex_missing"   1 '' "xo lex: cannot open 'tests/golden/lex/no-such-file.axon'" lex tests/golden/lex/no-such-file.axon
+check_case "unknown_cmd"   2 '' "xo: unknown command 'bogus'" bogus
+check_case "lex_dir"       1 '' "xo lex: cannot read 'tests/golden/lex'" lex tests/golden/lex
+check_case "parse_dir"     1 '' "xo parse: cannot read 'tests/golden/parse'" parse tests/golden/parse
+check_case "check_dir"     1 '' "xo check: cannot read 'tests/golden/check'" check tests/golden/check
 check_case "help_check"    0 '  check <file>[[:space:]]+infer types' '' help
 check_case "help_ir"       0 '  ir <file>[[:space:]]+print verified typed Axon IR' '' help
 check_case "help_llvm"     0 '  llvm <file>[[:space:]]+print verified LLVM IR' '' help
-check_case "llvm_no_file"  2 '' 'axon llvm: expected exactly one <file>' llvm
-check_case "llvm_two"      2 '' 'axon llvm: expected exactly one <file>' llvm a b
-check_case "run_dir"       1 '' "axon run: cannot read 'tests/golden/run'" run tests/golden/run
-check_case "llvm_dir"      1 '' "axon llvm: cannot read 'tests/golden/emit'" llvm tests/golden/emit
+check_case "llvm_no_file"  2 '' 'xo llvm: expected exactly one <file>' llvm
+check_case "llvm_two"      2 '' 'xo llvm: expected exactly one <file>' llvm a b
+check_case "run_dir"       1 '' "xo run: cannot read 'tests/golden/run'" run tests/golden/run
+check_case "llvm_dir"      1 '' "xo llvm: cannot read 'tests/golden/emit'" llvm tests/golden/emit
 
 # A directory opens and seeks like a file but cannot be read. It must be a
 # read error, never a giant allocation reported as "out of memory".
@@ -135,30 +135,30 @@ check_case "sync_use"   1 '' "$turn use a sync value$" run tests/fixtures/sync/u
 check_case "sync_start" 1 '' "$turn start a task$" run tests/fixtures/sync/start.axon
 check_case "sync_join"  1 '' "$turn wait for a task$" run tests/fixtures/sync/join.axon
 
-# Profiling flags (-p / --profile / --json) and `axon bench`.
+# Profiling flags (-p / --profile / --json) and `xo bench`.
 check_case "run_profile_short"  0 '^55$' 'profile: examples/fib\.axon' run -p examples/fib.axon
 check_case "run_profile_exec"   0 '^55$' '^  exec ' run -p examples/fib.axon
 check_case "run_profile_alloc"  0 '^55$' '^  alloc:' run -p examples/fib.axon
 check_case "run_profile_long"   0 '^55$' 'profile: examples/fib\.axon' run --profile examples/fib.axon
 check_case "run_profile_json"   0 '^55$' '\{"mode":"run-profile","file":"examples/fib\.axon","hash":"[0-9a-f]{64}","compile_ns":\{.*"cache_hit":(true|false),"cache_hits":[0-9]+,"cache_misses":[0-9]+,"exec_ns":[0-9]+,"total_ns":[0-9]+,"alloc":\{.*\}\}$' run -p --json examples/fib.axon
-check_case "run_json_no_prof"   2 '' "axon run: '--json' requires '-p' or '--profile'" run --json examples/fib.axon
-check_case "run_bad_opt"        2 '' "axon run: unknown option '--bogus'" run --bogus examples/fib.axon
+check_case "run_json_no_prof"   2 '' "xo run: '--json' requires '-p' or '--profile'" run --json examples/fib.axon
+check_case "run_bad_opt"        2 '' "xo run: unknown option '--bogus'" run --bogus examples/fib.axon
 
 check_case "bench_fib"          0 '^55$' 'bench: examples/fib\.axon \(50 iters, batch 1, warmup' bench -n 50 examples/fib.axon
 check_case "bench_sieve_json"   0 '\{"mode":"bench","file":"examples/sieve\.axon","hash":"[0-9a-f]{64}","iters":20,.*"rc_allocs":[1-9][0-9]*.*"rc_frees":[1-9][0-9]*' '' bench --iters=20 --json examples/sieve.axon
 check_case "bench_quicksort"    0 'sorted: \|' 'bench: examples/quicksort\.axon \(20 iters' bench -n 20 examples/quicksort.axon
 check_case "bench_gradebook"    0 'top student:   Ada' 'bench: examples/gradebook\.axon \(20 iters' bench -n 20 examples/gradebook.axon
-check_case "bench_no_file"      2 '' 'axon bench: expected exactly one <file>' bench
-check_case "bench_bad_n_zero"   2 '' "axon bench: '-n' requires a positive integer count" bench -n 0 examples/fib.axon
-check_case "bench_bad_iters"    2 '' "axon bench: invalid iteration count 'nope'" bench --iters=nope examples/fib.axon
-check_case "bench_bad_warmup"   2 '' "axon bench: invalid warmup count 'bad'" bench --warmup=bad examples/fib.axon
-check_case "bench_bad_opt"      2 '' "axon bench: unknown option '--bogus'" bench --bogus examples/fib.axon
+check_case "bench_no_file"      2 '' 'xo bench: expected exactly one <file>' bench
+check_case "bench_bad_n_zero"   2 '' "xo bench: '-n' requires a positive integer count" bench -n 0 examples/fib.axon
+check_case "bench_bad_iters"    2 '' "xo bench: invalid iteration count 'nope'" bench --iters=nope examples/fib.axon
+check_case "bench_bad_warmup"   2 '' "xo bench: invalid warmup count 'bad'" bench --warmup=bad examples/fib.axon
+check_case "bench_bad_opt"      2 '' "xo bench: unknown option '--bogus'" bench --bogus examples/fib.axon
 
 prof_bin=$(mktemp)
 check_case "build_profile"      0 '' 'profile: examples/fib\.axon' build -p -o "$prof_bin" examples/fib.axon
 check_case "build_profile_link" 0 '' '^  link ' build -p -o "$prof_bin" examples/fib.axon
 check_case "build_profile_json" 0 '' '\{"mode":"build-profile","file":"examples/fib\.axon","hash":"[0-9a-f]{64}","compile_ns":\{.*"cache_hit":(true|false),"cache_hits":[0-9]+,"cache_misses":[0-9]+,"codegen_ns":[0-9]+,"link_ns":[0-9]+,"total_ns":[0-9]+\}$' build -p --json -o "$prof_bin" examples/fib.axon
-check_case "build_json_no_prof" 2 '' "axon build: '--json' requires '-p' or '--profile'" build --json -o "$prof_bin" examples/fib.axon
+check_case "build_json_no_prof" 2 '' "xo build: '--json' requires '-p' or '--profile'" build --json -o "$prof_bin" examples/fib.axon
 if [ -x "$prof_bin" ] && [ "$("$prof_bin")" = "55" ]; then
     printf '  ok   build_profile_bin_runs\n'
 else
@@ -174,15 +174,15 @@ bin_a=$(mktemp)
 bin_b=$(mktemp)
 
 AXON_CACHE_DIR="$cache_dir" "$BIN" cache clear >"$tmp_out" 2>"$tmp_err"
-check_case "cache_no_arg"       2 '' "axon cache: expected 'stats' or 'clear'" cache
-check_case "cache_bad_subcmd"   2 '' "axon cache: unknown subcommand 'nope'" cache nope
+check_case "cache_no_arg"       2 '' "xo cache: expected 'stats' or 'clear'" cache
+check_case "cache_bad_subcmd"   2 '' "xo cache: unknown subcommand 'nope'" cache nope
 
 # Cold miss -> warm hit across run, bench, and build.
 AXON_CACHE_DIR="$cache_dir" check_case "cache_run_miss" 0 '^55$' '"cache_hit":false' run -p --json examples/fib.axon
 AXON_CACHE_DIR="$cache_dir" check_case "cache_run_hit"  0 '^55$' '"cache_hit":true'  run -p --json examples/fib.axon
 AXON_CACHE_DIR="$cache_dir" check_case "cache_run_text_hit" 0 '^55$' '^  cache[[:space:]]+[1-9][0-9]* hit, 0 miss ' run -p examples/fib.axon
 
-# `axon bench` and `axon build` share the exact same per-function `.o` files as `axon run`.
+# `xo bench` and `xo build` share the exact same per-function `.o` files as `xo run`.
 AXON_CACHE_DIR="$cache_dir" check_case "cache_bench_hit"  0 '"cache_hit":true'  '' bench -n 10 --json examples/fib.axon
 AXON_CACHE_DIR="$cache_dir" check_case "cache_build_hit"  0 '' '"cache_hit":true'  build -p --json -o "$bin_a" examples/fib.axon
 AXON_CACHE_DIR="$cache_dir" check_case "cache_build_hit2" 0 '' '"cache_hit":true'  build -p --json -o "$bin_b" examples/fib.axon
@@ -410,7 +410,7 @@ EOF
 printf '/ std/io\nio.print(7)\n' >"$mod_dir/override_use.axon"
 AXON_STD_DIR="$mod_dir/std" AXON_CACHE_DIR="$cache_dir" check_case "mod_std_dir_override" 0 '^OVERRIDE:7$' '' run "$mod_dir/override_use.axon"
 
-# Arguments after `--` reach the program, in `axon run` and in a built binary.
+# Arguments after `--` reach the program, in `xo run` and in a built binary.
 printf '/ std/io\n/ std/os\nio.print(os.args())\n' >"$mod_dir/args.axon"
 check_case "run_args" 0 '^\["-n", "b c", "--"\]$' '' run "$mod_dir/args.axon" -- -n 'b c' --
 check_case "run_no_args" 0 '^\[\]$' '' run "$mod_dir/args.axon"
@@ -422,14 +422,14 @@ else
     failures=$((failures + 1))
 fi
 
-# `axon syntax [-o <file>]` TextMate grammar generation.
+# `xo syntax [-o <file>]` TextMate grammar generation.
 check_case "help_syntax"      0 '  syntax \[-o <file>\][[:space:]]+emit a TextMate grammar' '' help
 check_case "syntax_stdout"    0 '"scopeName": "source\.axon"' '' syntax
-check_case "syntax_bad_opt"   2 '' "axon syntax: unknown option '--bogus'" syntax --bogus
-check_case "syntax_pos_arg"   2 '' "axon syntax: unexpected argument 'extra'" syntax extra
-check_case "syntax_no_out"    2 '' "axon syntax: '-o' requires an output path" syntax -o
-check_case "syntax_dup_out"   2 '' "axon syntax: duplicate '-o' option" syntax -o a -o b
-check_case "syntax_bad_path"  1 '' "axon syntax: cannot open '/no/such/dir/axon\.tmLanguage\.json'" syntax -o /no/such/dir/axon.tmLanguage.json
+check_case "syntax_bad_opt"   2 '' "xo syntax: unknown option '--bogus'" syntax --bogus
+check_case "syntax_pos_arg"   2 '' "xo syntax: unexpected argument 'extra'" syntax extra
+check_case "syntax_no_out"    2 '' "xo syntax: '-o' requires an output path" syntax -o
+check_case "syntax_dup_out"   2 '' "xo syntax: duplicate '-o' option" syntax -o a -o b
+check_case "syntax_bad_path"  1 '' "xo syntax: cannot open '/no/such/dir/axon\.tmLanguage\.json'" syntax -o /no/such/dir/axon.tmLanguage.json
 
 syntax_file=$(mktemp)
 "$BIN" syntax >"$tmp_out" 2>"$tmp_err"

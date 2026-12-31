@@ -1,7 +1,7 @@
 # Axon Benchmarks
 
 Scaled compute and data-structure benchmarks modeled on [`examples/`](../examples/),
-comparing `axon` (`axon build` AOT and `axon run` warm JIT) against C (`clang -O2/-O3`,
+comparing Axon (`xo build` AOT and `xo run` warm JIT) against C (`clang -O2/-O3`,
 `gcc -O2/-O3`), Rust (`rustc -O`), Go (`go build`), JavaScript (`bun`, `node`),
 and Python (`python3`).
 
@@ -43,7 +43,7 @@ python3 benchmarks/run.py --check-only                    # fast build + stdout 
   shell startup overhead and capturing peak RSS plus hardware counters on
   hyperfine 2.x), falling back to Python's `time.perf_counter_ns()`.
 - **Baselines:** Each table reports ratios relative to both `axon-aot` and
-  `clang-o2` (since `axon` lowers to LLVM `default<O2>`).
+  `clang-o2` (since Axon lowers to LLVM `default<O2>`).
 
 ## Benchmarks
 

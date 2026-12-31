@@ -1,4 +1,4 @@
-; hotswap.axon - Run with `axon run --watch examples/hotswap.axon` and edit step()
+; hotswap.axon - Run with `xo run --watch examples/hotswap.axon` and edit step()
 ; while the loop keeps running without losing its tick counter.
 / std/io
 / std/time

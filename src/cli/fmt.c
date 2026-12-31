@@ -1,5 +1,5 @@
 /*
- * cli/fmt.c - `axon fmt [--check] [<file or folder>...]`: lays out source files.
+ * cli/fmt.c - `xo fmt [--check] [<file or folder>...]`: lays out source files.
  */
 
 #include "cli/internal.h"
@@ -21,7 +21,7 @@ typedef struct fmt_run_t {
 } fmt_run_t;
 
 static void fail(fmt_run_t *run, const char *what, const char *path) {
-    fprintf(stderr, "axon fmt: cannot %s '%s': %s\n", what, path, strerror(errno));
+    fprintf(stderr, "xo fmt: cannot %s '%s': %s\n", what, path, strerror(errno));
     run->failed = true;
 }
 
@@ -71,7 +71,7 @@ static void format_file(fmt_run_t *run, const char *path) {
     str_t out = {};
     diag_array_t diags = {};
     if (arena == nullptr) {
-        fprintf(stderr, "axon fmt: out of memory\n");
+        fprintf(stderr, "xo fmt: out of memory\n");
         run->failed = true;
         return;
     }
@@ -98,12 +98,12 @@ static void format_file(fmt_run_t *run, const char *path) {
         }
         [[fallthrough]];
     case FMT_OOM:
-        fprintf(stderr, "axon fmt: out of memory\n");
+        fprintf(stderr, "xo fmt: out of memory\n");
         run->failed = true;
         break;
     case FMT_UNSAFE:
         fprintf(stderr,
-                "axon fmt: left '%s' as it is, since formatting would change what it does; "
+                "xo fmt: left '%s' as it is, since formatting would change what it does; "
                 "this is a bug in Axon\n",
                 path);
         run->failed = true;
@@ -167,7 +167,7 @@ int axon_cli_cmd_fmt(int argc, char **argv) {
         if (strcmp(argv[i], "--check") == 0) {
             run.check = true;
         } else if (argv[i][0] == '-' && argv[i][1] != '\0') {
-            fprintf(stderr, "axon fmt: unknown option '%s'\n\n", argv[i]);
+            fprintf(stderr, "xo fmt: unknown option '%s'\n\n", argv[i]);
             axon_cli_print_usage(stderr);
             return 2;
         } else {
@@ -186,7 +186,7 @@ int axon_cli_cmd_fmt(int argc, char **argv) {
         }
     }
     if (fflush(stdout) != 0) {
-        fprintf(stderr, "axon fmt: failed to write output\n");
+        fprintf(stderr, "xo fmt: failed to write output\n");
         run.failed = true;
     }
     return run.failed || (run.check && run.changed > 0) ? 1 : 0;

@@ -1,5 +1,5 @@
 /*
- * fmt/fmt.h - The one way Axon code is laid out, for `axon fmt`.
+ * fmt/fmt.h - The one way Axon code is laid out, for `xo fmt`.
  *
  * Rules
  * -----

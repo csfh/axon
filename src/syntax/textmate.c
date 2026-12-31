@@ -6,7 +6,7 @@
  * and `syntax/lexer.h`. Every token kind in `AXON_TOKEN_KINDS` is classified by
  * an exhaustive switch (no `default:` label), and every statement leader in
  * `AXON_STMT_LEADERS` is verified at compile time so grammar changes in the
- * compiler cannot silently drift out of sync with `axon syntax`.
+ * compiler cannot silently drift out of sync with `xo syntax`.
  */
 
 #include "syntax/textmate.h"

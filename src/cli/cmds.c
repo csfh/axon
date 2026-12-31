@@ -34,14 +34,14 @@
 
 int axon_cli_cmd_lex(int argc, char **argv) {
     if (argc != 1) {
-        fprintf(stderr, "axon lex: expected exactly one <file>\n\n");
+        fprintf(stderr, "xo lex: expected exactly one <file>\n\n");
         axon_cli_print_usage(stderr);
         return 2;
     }
 
     arena_t *arena = arena_create(64 * 1024);
     if (arena == NULL) {
-        fprintf(stderr, "axon lex: out of memory\n");
+        fprintf(stderr, "xo lex: out of memory\n");
         return 1;
     }
 
@@ -56,13 +56,13 @@ int axon_cli_cmd_lex(int argc, char **argv) {
 
     int status = 0;
     if (tokens.len == 0) {
-        fprintf(stderr, "axon lex: out of memory\n");
+        fprintf(stderr, "xo lex: out of memory\n");
         axon_cli_print_diags(arena, argv[0], &diags, nullptr);
         arena_destroy(arena);
         return 1;
     }
     if (!axon_cli_print_diags(arena, argv[0], &diags, nullptr)) {
-        fprintf(stderr, "axon lex: out of memory\n");
+        fprintf(stderr, "xo lex: out of memory\n");
         status = 1;
     }
     if (diags.len > 0) {
@@ -80,21 +80,21 @@ int axon_cli_cmd_lex(int argc, char **argv) {
  * Lexes and parses one source file and prints the syntax tree.
  *
  * Diagnostics from both passes go to stderr, in source order. The tree goes
- * to stdout even when there were errors. Exit codes match `axon lex`: 0 when
+ * to stdout even when there were errors. Exit codes match `xo lex`: 0 when
  * the file is clean, 1 on a read failure, out of memory, or any diagnostic,
  * and 2 when the arguments are wrong. A dump that ast_print() could not
  * finish is out of memory too, so a truncated tree never comes with exit 0.
  */
 int axon_cli_cmd_parse(int argc, char **argv) {
     if (argc != 1) {
-        fprintf(stderr, "axon parse: expected exactly one <file>\n\n");
+        fprintf(stderr, "xo parse: expected exactly one <file>\n\n");
         axon_cli_print_usage(stderr);
         return 2;
     }
 
     arena_t *arena = arena_create(64 * 1024);
     if (arena == NULL) {
-        fprintf(stderr, "axon parse: out of memory\n");
+        fprintf(stderr, "xo parse: out of memory\n");
         return 1;
     }
 
@@ -108,7 +108,7 @@ int axon_cli_cmd_parse(int argc, char **argv) {
     token_array_t tokens = lex_file(arena, src, &diags);
     int status = 0;
     if (tokens.len == 0) {
-        fprintf(stderr, "axon parse: out of memory\n");
+        fprintf(stderr, "xo parse: out of memory\n");
         axon_cli_print_diags(arena, argv[0], &diags, nullptr);
         arena_destroy(arena);
         return 1;
@@ -116,13 +116,13 @@ int axon_cli_cmd_parse(int argc, char **argv) {
 
     ast_t ast = parse_tokens(arena, src, &tokens, &diags);
     if (ast.oom) {
-        fprintf(stderr, "axon parse: out of memory\n");
+        fprintf(stderr, "xo parse: out of memory\n");
         axon_cli_print_diags(arena, argv[0], &diags, nullptr);
         arena_destroy(arena);
         return 1;
     }
     if (!axon_cli_print_diags(arena, argv[0], &diags, nullptr)) {
-        fprintf(stderr, "axon parse: out of memory\n");
+        fprintf(stderr, "xo parse: out of memory\n");
         status = 1;
     }
     if (diags.len > 0) {
@@ -130,7 +130,7 @@ int axon_cli_cmd_parse(int argc, char **argv) {
     }
     if (!ast_print(&ast, stdout)) {
         fflush(stdout);
-        fprintf(stderr, "axon parse: out of memory while printing the tree\n");
+        fprintf(stderr, "xo parse: out of memory while printing the tree\n");
         status = 1;
     }
 
@@ -145,20 +145,20 @@ int axon_cli_cmd_parse(int argc, char **argv) {
  * Diagnostics from all three passes go to stderr, in source order. The
  * check runs even when lexing or parsing reported errors: error nodes get
  * TYPE_ERROR without another message. The dump goes to stdout even when
- * there were errors. Exit codes match `axon lex` and `axon parse`: 0 when the
+ * there were errors. Exit codes match `xo lex` and `xo parse`: 0 when the
  * file is clean, 1 on a read failure, out of memory, or any diagnostic, and
  * 2 when the arguments are wrong.
  */
 int axon_cli_cmd_check(int argc, char **argv) {
     if (argc != 1) {
-        fprintf(stderr, "axon check: expected exactly one <file>\n\n");
+        fprintf(stderr, "xo check: expected exactly one <file>\n\n");
         axon_cli_print_usage(stderr);
         return 2;
     }
 
     arena_t *arena = arena_create(64 * 1024);
     if (arena == NULL) {
-        fprintf(stderr, "axon check: out of memory\n");
+        fprintf(stderr, "xo check: out of memory\n");
         return 1;
     }
 
@@ -170,7 +170,7 @@ int axon_cli_cmd_check(int argc, char **argv) {
 
     module_graph_t mods = loader_load(arena, argv[0], src, "check");
     if (mods.oom) {
-        fprintf(stderr, "axon check: out of memory\n");
+        fprintf(stderr, "xo check: out of memory\n");
         axon_cli_print_loader_diags(&mods, argv[0]);
         arena_destroy(arena);
         return 1;
@@ -187,7 +187,7 @@ int axon_cli_cmd_check(int argc, char **argv) {
         /* Keep single-file parse/lex and check diagnostics sorted together. */
         for (size_t i = 0; i < mods.diags.len; i++) {
             if (!array_push(arena, &diags, mods.diags.items[i])) {
-                fprintf(stderr, "axon check: out of memory\n");
+                fprintf(stderr, "xo check: out of memory\n");
                 arena_destroy(arena);
                 return 1;
             }
@@ -197,7 +197,7 @@ int axon_cli_cmd_check(int argc, char **argv) {
     }
     check_t check = check_modules(arena, &mods, &diags);
     if (check.oom) {
-        fprintf(stderr, "axon check: out of memory\n");
+        fprintf(stderr, "xo check: out of memory\n");
         axon_cli_print_diags_mods(arena, argv[0], &mods, &diags, nullptr);
         arena_destroy(arena);
         return 1;
@@ -206,13 +206,13 @@ int axon_cli_cmd_check(int argc, char **argv) {
         /* What tasks change is only known once it is lowered. */
         ir_module_t ir = ir_lower(arena, &check);
         if (ir.oom || (ir.ok && !ir_check_tasks(arena, &ir, &check, TASK_COPIES_NONE, &diags))) {
-            fprintf(stderr, "axon check: out of memory\n");
+            fprintf(stderr, "xo check: out of memory\n");
             arena_destroy(arena);
             return 1;
         }
     }
     if (!axon_cli_print_diags_mods(arena, argv[0], &mods, &diags, &check.notes)) {
-        fprintf(stderr, "axon check: out of memory\n");
+        fprintf(stderr, "xo check: out of memory\n");
         status = 1;
     }
     if (diags.len > 0) {
@@ -220,7 +220,7 @@ int axon_cli_cmd_check(int argc, char **argv) {
     }
     if (!check_print(&check, stdout)) {
         fflush(stdout);
-        fprintf(stderr, "axon check: failed to write output\n");
+        fprintf(stderr, "xo check: failed to write output\n");
         status = 1;
     }
 
@@ -238,14 +238,14 @@ int axon_cli_cmd_check(int argc, char **argv) {
 
 int axon_cli_cmd_ir(int argc, char **argv) {
     if (argc != 1) {
-        fprintf(stderr, "axon ir: expected exactly one <file>\n\n");
+        fprintf(stderr, "xo ir: expected exactly one <file>\n\n");
         axon_cli_print_usage(stderr);
         return 2;
     }
 
     arena_t *arena = arena_create(64 * 1024);
     if (arena == NULL) {
-        fprintf(stderr, "axon ir: out of memory\n");
+        fprintf(stderr, "xo ir: out of memory\n");
         return 1;
     }
 
@@ -258,7 +258,7 @@ int axon_cli_cmd_ir(int argc, char **argv) {
     int status = 0;
     if (!ir_print(&ir, stdout)) {
         fflush(stdout);
-        fprintf(stderr, "axon ir: failed to write output\n");
+        fprintf(stderr, "xo ir: failed to write output\n");
         status = 1;
     }
     arena_destroy(arena);
@@ -268,13 +268,13 @@ int axon_cli_cmd_ir(int argc, char **argv) {
 
 int axon_cli_cmd_hash(int argc, char **argv) {
     if (argc != 1) {
-        fprintf(stderr, "axon hash: expected exactly one <file>\n\n");
+        fprintf(stderr, "xo hash: expected exactly one <file>\n\n");
         axon_cli_print_usage(stderr);
         return 2;
     }
     arena_t *arena = arena_create(64 * 1024);
     if (arena == nullptr) {
-        fprintf(stderr, "axon hash: out of memory\n");
+        fprintf(stderr, "xo hash: out of memory\n");
         return 1;
     }
     ir_module_t ir = {0};
@@ -284,7 +284,7 @@ int axon_cli_cmd_hash(int argc, char **argv) {
     }
     uint8_t (*hashes)[AXON_BLAKE3_OUT_LEN] = nullptr;
     if (!axon_cli_compute_fn_hashes(arena, &ir, &hashes)) {
-        fprintf(stderr, "axon hash: failed to compute per-function hashes\n");
+        fprintf(stderr, "xo hash: failed to compute per-function hashes\n");
         arena_destroy(arena);
         return 1;
     }
@@ -306,13 +306,13 @@ int axon_cli_cmd_hash(int argc, char **argv) {
 
 int axon_cli_cmd_cache(int argc, char **argv) {
     if (argc != 1) {
-        fprintf(stderr, "axon cache: expected 'stats' or 'clear'\n\n");
+        fprintf(stderr, "xo cache: expected 'stats' or 'clear'\n\n");
         axon_cli_print_usage(stderr);
         return 2;
     }
     arena_t *arena = arena_create(16 * 1024);
     if (arena == nullptr) {
-        fprintf(stderr, "axon cache: out of memory\n");
+        fprintf(stderr, "xo cache: out of memory\n");
         return 1;
     }
     if (strcmp(argv[0], "stats") == 0) {
@@ -337,14 +337,14 @@ int axon_cli_cmd_cache(int argc, char **argv) {
         return 0;
     }
     arena_destroy(arena);
-    fprintf(stderr, "axon cache: unknown subcommand '%s'\n\n", argv[0]);
+    fprintf(stderr, "xo cache: unknown subcommand '%s'\n\n", argv[0]);
     axon_cli_print_usage(stderr);
     return 2;
 }
 
 /*
- * Shared driver for `axon run [-p|--profile] [--json] [--no-cache] <file>` and
- * `axon llvm <file>`.
+ * Shared driver for `xo run [-p|--profile] [--json] [--no-cache] <file>` and
+ * `xo llvm <file>`.
  *
  * Exit codes: 0 on success, 1 on read error, OOM, diagnostics, or LLVM error,
  * and 2 on wrong arguments.

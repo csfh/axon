@@ -1,6 +1,6 @@
 ; Checks radix.axon against std/list and std/collection:
 ;
-;   axon run examples/radix/test.axon
+;   xo run examples/radix/test.axon
 
 / std/io
 / std/list

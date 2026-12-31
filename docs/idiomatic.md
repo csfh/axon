@@ -272,7 +272,7 @@ complete piece of work, such as a whole transaction.
 
 ## Hot-swap friendly loops
 
-When writing long-running programs meant for `axon run --watch`, put evolving
+When writing long-running programs meant for `xo run --watch`, put evolving
 logic in small helper functions and keep loop state in the outer loop or a
 shape. Swapping a helper preserves the running state across reloads.
 

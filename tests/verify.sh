@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tests for `axon verify`.
+# Tests for `xo verify`.
 #
 # The `--emit-smt` cases always run. The rest needs z3 in PATH and is skipped
 # without it.
@@ -19,7 +19,7 @@ set -u
 # shellcheck source=run_trap.sh
 . "$(dirname "$0")/run_trap.sh"
 
-BIN="${1:-./build/debug/axon}"
+BIN="${1:-./build/debug/xo}"
 dir=tests/golden/verify
 failures=0
 passed=0

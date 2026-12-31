@@ -1,11 +1,11 @@
 #!/bin/sh
-# Golden tests for `axon fmt`: tests/golden/fmt/<name>.axon becomes <name>.fmt, which
+# Golden tests for `xo fmt`: tests/golden/fmt/<name>.axon becomes <name>.fmt, which
 # stays as it is. Then what the command does with files and folders, and that the
 # Axon code of this repository is formatted.
 
 set -u
 
-BIN=$(realpath "${1:-./build/debug/axon}")
+BIN=$(realpath "${1:-./build/debug/xo}")
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 tmp=$(mktemp -d)
 trap 'chmod -R u+w "$tmp"; rm -rf "$tmp"' EXIT
@@ -22,7 +22,7 @@ expect() {
     fi
 }
 
-# Runs axon fmt in "$tmp/w", and gives its exit code, then what it prints.
+# Runs xo fmt in "$tmp/w", and gives its exit code, then what it prints.
 fmt() {
     out=$(cd "$tmp/w" && "$BIN" fmt "$@" 2>&1)
     printf '%s %s' "$?" "$out"
@@ -77,13 +77,13 @@ expect 'permissions stay' '-rw-r-----' "$(ls -l "$tmp/w/a.axon" | cut -c1-10)"
 expect 'nothing is left over' "$(printf 'a.axon\nb.axon\nlib\nlink.axon\nloop\nnotes.txt')" \
     "$(ls "$tmp/w")"
 
-expect 'no such file' "1 axon fmt: cannot open 'nope.axon': No such file or directory" \
+expect 'no such file' "1 xo fmt: cannot open 'nope.axon': No such file or directory" \
     "$(fmt nope.axon)"
-expect 'an unknown option' "2 axon fmt: unknown option '--fast'" "$(fmt --fast | head -n 1)"
+expect 'an unknown option' "2 xo fmt: unknown option '--fast'" "$(fmt --fast | head -n 1)"
 if [ "$(id -u)" -ne 0 ]; then
     chmod a-w "$tmp/w/lib"
     expect 'a folder that is read-only' \
-        "1 axon fmt: cannot write 'lib/c.axon': Permission denied" "$(fmt lib/c.axon)"
+        "1 xo fmt: cannot write 'lib/c.axon': Permission denied" "$(fmt lib/c.axon)"
 fi
 
 expect 'this repository is formatted' '' \

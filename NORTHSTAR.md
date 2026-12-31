@@ -8,7 +8,7 @@ In Julia, you write plain functions without spelling out every parameter and ret
 
 Axon takes that same approach. The checker records types, resolved symbols, frame slots, and call targets in side tables keyed by AST node id, leaving the syntax tree untouched. `fib(10)` triggers one specialization for `(i64)`. Pass `(i64, i64)` and `(f64, f64)` to an `add(a, b)` helper and you get two tight native versions, without boxing or implicit conversions.
 
-Today, `axon check` uses `fn_key_t` (wrapping the function's AST node id) to key specializations. That keeps the specialization seam small and ready for a content hash later.
+Today, `xo check` uses `fn_key_t` (wrapping the function's AST node id) to key specializations. That keeps the specialization seam small and ready for a content hash later.
 
 ## Unison: identify code by what it is
 
@@ -26,8 +26,8 @@ Axon routes calls through a function-pointer table. When a function's body chang
 
 LLVM-C powers both modes from the same specializer and code generator:
 
-- `axon run <file>` compiles into an in-process ORC LLJIT session and runs immediately.
-- `axon build <file>` emits a native object file and links it with `cc` or `lld`.
+- `xo run <file>` compiles into an in-process ORC LLJIT session and runs immediately.
+- `xo build <file>` emits a native object file and links it with `cc` or `lld`.
 
 There is no separate interpreter to drift out of sync with the native compiler.
 

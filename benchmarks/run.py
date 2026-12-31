@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Benchmark harness comparing axon against C (GCC/Clang), Rust, Go, Bun, Node, and Python.
+Benchmark harness comparing Axon against C (GCC/Clang), Rust, Go, Bun, Node, and Python.
 
 Builds compiled targets into build/benchmarks/, verifies byte-for-byte stdout parity
 across every implementation, and measures wall-clock execution time via hyperfine
@@ -28,7 +28,7 @@ from typing import Callable
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BENCH_ROOT = Path(__file__).resolve().parent
 DEFAULT_BUILD_DIR = REPO_ROOT / "build" / "benchmarks"
-DEFAULT_AXON_BIN = REPO_ROOT / "build" / "axon"
+DEFAULT_AXON_BIN = REPO_ROOT / "build" / "xo"
 
 
 @dataclass(frozen=True)
@@ -80,7 +80,7 @@ def _interp_run_cmd(*prefix: str) -> Callable[[Path, Path, Path], list[str]]:
 IMPLS: tuple[ImplSpec, ...] = (
     ImplSpec(
         id="axon-aot",
-        label="axon (AOT -O2)",
+        label="Axon (AOT -O2)",
         ext=".axon",
         tool="axon",
         compiled=True,
@@ -90,7 +90,7 @@ IMPLS: tuple[ImplSpec, ...] = (
     ),
     ImplSpec(
         id="axon-run",
-        label="axon (JIT warm)",
+        label="Axon (JIT warm)",
         ext=".axon",
         tool="axon",
         compiled=False,
@@ -567,7 +567,7 @@ def print_summary_table(
 def main(argv: list[str]) -> int:
     available_benches = discover_benchmarks()
     parser = argparse.ArgumentParser(
-        description="Build, parity-check, and benchmark axon against C, Rust, Go, JS, and Python."
+        description="Build, parity-check, and benchmark Axon against C, Rust, Go, JS, and Python."
     )
     parser.add_argument(
         "--bench",
@@ -583,7 +583,7 @@ def main(argv: list[str]) -> int:
         "--axon",
         type=Path,
         default=DEFAULT_AXON_BIN,
-        help=f"Path to axon compiler binary (default: {DEFAULT_AXON_BIN})",
+        help=f"Path to the Axon compiler binary (default: {DEFAULT_AXON_BIN})",
     )
     parser.add_argument(
         "--build-dir",
@@ -690,7 +690,7 @@ def main(argv: list[str]) -> int:
             else:
                 if spec.tool == "axon":
                     print(
-                        f"error: axon compiler not found at {axon_bin} (run `make` first)",
+                        f"error: the Axon compiler not found at {axon_bin} (run `make` first)",
                         file=sys.stderr,
                     )
                     return 2
@@ -709,7 +709,7 @@ def main(argv: list[str]) -> int:
     timer_name = "hyperfine (--shell=none)" if use_hyperfine else "python perf_counter_ns"
 
     if not args.check_only:
-        print("## axon Benchmark Suite")
+        print("## Axon Benchmark Suite")
         print(f"- CPU: `{get_cpu_model()}`")
         print(f"- OS: `{platform.system()} {platform.release()} ({platform.machine()})`")
         print(f"- Timer: `{timer_name}` (warmup={args.warmup})")

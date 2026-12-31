@@ -800,7 +800,7 @@ void smt_spawn(smt_frame_t *f, const ir_inst_t *in) {
                  * called a helper that may spawn one), the runtime runner waits
                  * for those children and replaces a successful body return with
                  * `"task failed: ..."`. Leave the join outcome unconstrained so
-                 * `axon verify` never proves a false `ok`.
+                 * `xo verify` never proves a false `ok`.
                  */
                 bool child_can_fail = fn_may_spawn_fallible(e->arena, mod, target->id);
                 for (size_t ti = tasks_before; !child_can_fail && ti < e->tasks.len; ti++) {

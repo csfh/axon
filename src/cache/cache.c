@@ -29,7 +29,7 @@ const char *axon_cache_dir(arena_t *arena) {
     }
     const char *xdg = getenv("XDG_CACHE_HOME");
     if (xdg != nullptr && xdg[0] != '\0') {
-        size_t n = strlen(xdg) + 4;
+        size_t n = strlen(xdg) + sizeof "/axon";
         char *buf = arena_alloc(arena, n);
         if (buf == nullptr) return nullptr;
         snprintf(buf, n, "%s/axon", xdg);
@@ -37,7 +37,7 @@ const char *axon_cache_dir(arena_t *arena) {
     }
     const char *home = getenv("HOME");
     if (home != nullptr && home[0] != '\0') {
-        size_t n = strlen(home) + 11;
+        size_t n = strlen(home) + sizeof "/.cache/axon";
         char *buf = arena_alloc(arena, n);
         if (buf == nullptr) return nullptr;
         snprintf(buf, n, "%s/.cache/axon", home);

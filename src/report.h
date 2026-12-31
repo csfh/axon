@@ -1,6 +1,6 @@
 /*
- * report.h - Human-readable and JSON printers for `axon run -p`, `axon build -p`,
- * and `axon bench`.
+ * report.h - Human-readable and JSON printers for `xo run -p`, `xo build -p`,
+ * and `xo bench`.
  */
 
 #ifndef AXON_REPORT_H

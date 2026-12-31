@@ -43,7 +43,7 @@ const char *net_split_address(const char *ptr, size_t len, net_address_t *out);
 void net_write_address(axon_strbuf_t *sb, const struct sockaddr_storage *at);
 void net_put_address(axon_strbuf_t *sb, int fd);
 
-/* The error of a program that std/net came to while it runs, as `axon run --watch` allows. It
+/* The error of a program that std/net came to while it runs, as `xo run --watch` allows. It
  * may have started its tasks without a table of files for all of them. */
 extern const char NET_LATE[];
 

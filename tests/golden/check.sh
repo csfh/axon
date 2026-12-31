@@ -1,5 +1,5 @@
 #!/bin/sh
-# Golden tests for `axon check`.
+# Golden tests for `xo check`.
 #
 # Each tests/golden/check/<name>.axon is checked with the debug binary. Stdout must
 # match tests/golden/check/<name>.check. When tests/golden/check/<name>.stderr exists,
@@ -11,7 +11,7 @@
 
 set -u
 
-BIN="${1:-./build/debug/axon}"
+BIN="${1:-./build/debug/xo}"
 failures=0
 passed=0
 found=0

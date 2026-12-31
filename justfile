@@ -1,11 +1,11 @@
 # Build the release binary (default)
 default: build
 
-# Compile the release binary: build/axon
+# Compile the release binary: build/xo
 build:
     make
 
-# Compile with ASan/UBSan and debug info: build/debug/axon
+# Compile with ASan/UBSan and debug info: build/debug/xo
 debug:
     make debug
 
@@ -16,7 +16,7 @@ test:
 # Build and run Axon, forwarding optional arguments (e.g. `just run version`)
 [positional-arguments]
 run *args: build
-    ./build/axon "$@"
+    ./build/xo "$@"
 
 # Build release Axon and run the cross-language benchmark suite
 [positional-arguments]

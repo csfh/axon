@@ -3,7 +3,7 @@
 
 set -eu
 
-BIN="${1:-./build/axon}"
+BIN="${1:-./build/xo}"
 
 if ! command -v python3 >/dev/null 2>&1; then
     echo "  skip benchmarks (python3 not found)"

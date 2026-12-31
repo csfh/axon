@@ -1,7 +1,7 @@
 ; A small game: move the box with the arrow keys and catch what falls. Three misses end it, and
 ; so does Escape.
 ;
-;   axon run examples/c/game.axon
+;   xo run examples/c/game.axon
 ;
 ; Needs SDL 3 with its headers: the package is sdl3, or libsdl3-dev on Debian and Ubuntu.
 / std/io

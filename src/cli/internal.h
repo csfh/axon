@@ -1,5 +1,5 @@
 /*
- * cli/internal.h - Shared helpers and subcommand entry points for the `axon` CLI.
+ * cli/internal.h - Shared helpers and subcommand entry points for the `xo` CLI.
  */
 
 #ifndef AXON_CLI_INTERNAL_H

@@ -1,5 +1,5 @@
 # Build artifacts
-/axon
+/xo
 *.o
 *.d
 *.a

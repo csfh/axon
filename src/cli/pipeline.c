@@ -51,13 +51,13 @@ static int lower_program(arena_t *arena, const char *command, const char *path,
     module_graph_t *graph = arena_new(arena, module_graph_t);
     check_t *checked = arena_new(arena, check_t);
     if (graph == nullptr || checked == nullptr) {
-        fprintf(stderr, "axon %s: out of memory\n", command);
+        fprintf(stderr, "xo %s: out of memory\n", command);
         return 1;
     }
     *graph = loader_load(arena, path, src, command);
     module_graph_t mods = *graph;
     if (mods.oom) {
-        fprintf(stderr, "axon %s: out of memory\n", command);
+        fprintf(stderr, "xo %s: out of memory\n", command);
         axon_cli_print_loader_diags(&mods, path);
         return 1;
     }
@@ -75,12 +75,12 @@ static int lower_program(arena_t *arena, const char *command, const char *path,
     *checked = check_modules(arena, graph, &diags);
     check_t check = *checked;
     if (check.oom) {
-        fprintf(stderr, "axon %s: out of memory\n", command);
+        fprintf(stderr, "xo %s: out of memory\n", command);
         axon_cli_print_diags_mods(arena, path, &mods, &diags, nullptr);
         return 1;
     }
     if (!axon_cli_print_diags_mods(arena, path, &mods, &diags, &check.notes)) {
-        fprintf(stderr, "axon %s: out of memory\n", command);
+        fprintf(stderr, "xo %s: out of memory\n", command);
         return 1;
     }
     if (diags.len > 0 || check.has_errors) {
@@ -94,16 +94,16 @@ static int lower_program(arena_t *arena, const char *command, const char *path,
     *out_ir = ir_lower(arena, checked);
     if (!out_ir->ok) {
         if (out_ir->oom) {
-            fprintf(stderr, "axon %s: out of memory\n", command);
+            fprintf(stderr, "xo %s: out of memory\n", command);
         } else {
-            fprintf(stderr, "axon %s: %s\n", command,
+            fprintf(stderr, "xo %s: %s\n", command,
                     out_ir->error != nullptr ? out_ir->error : "IR lowering error");
         }
         return 1;
     }
     if (!ir_check_tasks(arena, out_ir, checked, TASK_COPIES_NEEDED, &diags) ||
         !axon_cli_print_diags_mods(arena, path, &mods, &diags, &checked->notes)) {
-        fprintf(stderr, "axon %s: out of memory\n", command);
+        fprintf(stderr, "xo %s: out of memory\n", command);
         return 1;
     }
     if (diags.len > 0) {
@@ -126,7 +126,7 @@ static int verify_ir(const char *command, const char *path, ir_module_t *ir) {
             fprintf(stderr, "%s: %s\n", path, ir_diags.items[i].message);
         }
         if (ir_diags.len == 0) {
-            fprintf(stderr, "axon %s: IR verification failed\n", command);
+            fprintf(stderr, "xo %s: IR verification failed\n", command);
         }
         return 1;
     }
@@ -150,9 +150,9 @@ int axon_cli_compile_to_ir(arena_t *arena, const char *command, const char *path
     uint64_t t0 = prof != nullptr ? axon_now_ns() : 0;
     if (!ir_infer_regions(out_ir)) {
         if (out_ir->oom) {
-            fprintf(stderr, "axon %s: out of memory\n", command);
+            fprintf(stderr, "xo %s: out of memory\n", command);
         } else {
-            fprintf(stderr, "axon %s: %s\n", command,
+            fprintf(stderr, "xo %s: %s\n", command,
                     out_ir->error != nullptr ? out_ir->error : "region inference error");
         }
         return 1;
@@ -189,9 +189,9 @@ int axon_cli_compile_to_llvm(arena_t *arena, const char *command, const char *pa
     *out_gen = llvmgen_emit(arena, &ir, path);
     if (!out_gen->ok) {
         if (out_gen->oom) {
-            fprintf(stderr, "axon %s: out of memory\n", command);
+            fprintf(stderr, "xo %s: out of memory\n", command);
         } else {
-            fprintf(stderr, "axon %s: %s\n", command,
+            fprintf(stderr, "xo %s: %s\n", command,
                     out_gen->error != nullptr ? out_gen->error : "LLVM error");
         }
         return 1;
@@ -264,7 +264,7 @@ int axon_cli_compile_reachable_objects(arena_t *arena, const char *command,
 
     uint64_t t_h0 = prof != nullptr ? axon_now_ns() : 0;
     if (!axon_cli_compute_fn_hashes(arena, ir, &out->all_hashes)) {
-        fprintf(stderr, "axon %s: failed to compute per-function hashes\n", command);
+        fprintf(stderr, "xo %s: failed to compute per-function hashes\n", command);
         return 1;
     }
     if (prof != nullptr) {
@@ -274,7 +274,7 @@ int axon_cli_compile_reachable_objects(arena_t *arena, const char *command,
     uint32_t *reach = nullptr;
     size_t n_reach = 0;
     if (!axon_cli_collect_reachable_fns(arena, ir, &reach, &n_reach)) {
-        fprintf(stderr, "axon %s: out of memory\n", command);
+        fprintf(stderr, "xo %s: out of memory\n", command);
         return 1;
     }
 
@@ -285,7 +285,7 @@ int axon_cli_compile_reachable_objects(arena_t *arena, const char *command,
     out->was_hit = arena_alloc_zeroed(arena, (n_reach + 1) * sizeof(bool));
     if (uniq == nullptr || out->objs == nullptr || out->fn_indices == nullptr ||
         out->was_hit == nullptr) {
-        fprintf(stderr, "axon %s: out of memory\n", command);
+        fprintf(stderr, "xo %s: out of memory\n", command);
         return 1;
     }
     size_t cap = 16;
@@ -294,7 +294,7 @@ int axon_cli_compile_reachable_objects(arena_t *arena, const char *command,
     }
     uint32_t *seen = arena_alloc_zeroed(arena, cap * sizeof *seen); /* functions + 1, by hash */
     if (seen == nullptr) {
-        fprintf(stderr, "axon %s: out of memory\n", command);
+        fprintf(stderr, "xo %s: out of memory\n", command);
         return 1;
     }
     size_t n_uniq = 0;
@@ -350,7 +350,7 @@ int axon_cli_compile_reachable_objects(arena_t *arena, const char *command,
     uint32_t *fns = arena_alloc(arena, n_uniq * sizeof *fns);
     llvmgen_obj_t *objs = arena_alloc_zeroed(arena, n_uniq * sizeof *objs);
     if (fns == nullptr || objs == nullptr) {
-        fprintf(stderr, "axon %s: out of memory\n", command);
+        fprintf(stderr, "xo %s: out of memory\n", command);
         return 1;
     }
     size_t njobs = 0;
@@ -362,7 +362,7 @@ int axon_cli_compile_reachable_objects(arena_t *arena, const char *command,
     const char *err = nullptr;
     if (njobs > 0 &&
         !llvmgen_emit_fn_objects(arena, ir, out->all_hashes, nullptr, fns, njobs, objs, &err, prof)) {
-        fprintf(stderr, "axon %s: %s\n", command, err);
+        fprintf(stderr, "xo %s: %s\n", command, err);
         return 1;
     }
     size_t job = 0;

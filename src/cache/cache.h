@@ -1,16 +1,16 @@
 /*
  * cache/cache.h - Per-function content-addressed on-disk object cache.
  *
- * Stores raw relocatable PIC object files (`.o`) shared by `axon run`,
- * `axon bench`, and `axon build` under:
+ * Stores raw relocatable PIC object files (`.o`) shared by `xo run`,
+ * `xo bench`, and `xo build` under:
  *   $AXON_CACHE_DIR/v<schema>/fn/<hh>/<64-hex-blake3>.o
  * (falling back to $XDG_CACHE_HOME/axon, then $HOME/.cache/axon).
  *
- * `axon verify` keeps its proven verdicts under `v<schema>/verify/`.
+ * `xo verify` keeps its proven verdicts under `v<schema>/verify/`.
  *
  * Writes are atomic (`<path>.tmp.<pid>` in the same directory + `rename()`).
  * Any missing, unreadable, unwritable, empty, or corrupt entry gracefully
- * degrades to a cache miss. `axon cache stats` and `axon cache clear` also handle
+ * degrades to a cache miss. `xo cache stats` and `xo cache clear` also handle
  * leftover legacy whole-module `v1/<hh>/<hex>.xoc` entries.
  */
 

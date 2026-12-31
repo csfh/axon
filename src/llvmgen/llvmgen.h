@@ -10,7 +10,7 @@
  *
  * Each `ir_fn_t` in `ir->fns` becomes one LLVM function named `axon.<id>`,
  * with `<main>` as `axon.0` in whole-module `llvmgen_emit()` (used by
- * `axon llvm`). Per-function cached objects use `axon.h.<64-hex>` symbols.
+ * `xo llvm`). Per-function cached objects use `axon.h.<64-hex>` symbols.
  * Lexical scope markers (`IR_SCOPE_ENTER` / `IR_SCOPE_EXIT`) emit no LLVM IR.
  *
  * Per-function and glue symbol / linkage table
@@ -67,12 +67,12 @@
  *
  * Optimization pipelines
  * ----------------------
- * - Both JIT (`axon run`) and AOT (`axon build`) run `default<O2>`.
+ * - Both JIT (`xo run`) and AOT (`xo build`) run `default<O2>`.
  *   Using `mem2reg,instcombine,simplifycfg` alone crashes in LLVM 23 because
  *   `mem2reg` does not promote struct allocas, leaving load+extractvalue next
  *   to GEP+store in loops where `instcombine` fails its 1-iteration fixpoint
  *   verification. `default<O2>` runs SROA and full fixpoint iteration, keeps
- *   `axon llvm` (pre-optimization) unchanged, and aligns JIT and AOT behavior.
+ *   `xo llvm` (pre-optimization) unchanged, and aligns JIT and AOT behavior.
  */
 
 #ifndef AXON_LLVMGEN_LLVMGEN_H
@@ -158,7 +158,7 @@ typedef struct llvmgen_result_t {
  *
  * Returns:
  *   A llvmgen_result_t. On success `mod` has passed LLVMVerifyModule() and
- *   is unoptimized, suitable for `axon llvm` or llvmgen_optimize().
+ *   is unoptimized, suitable for `xo llvm` or llvmgen_optimize().
  */
 [[nodiscard]] llvmgen_result_t llvmgen_emit(arena_t *arena, const ir_module_t *ir,
                                             const char *module_name);
@@ -196,7 +196,7 @@ typedef struct llvmgen_result_t {
 typedef struct llvmgen_run_opts_t {
     bool profile;           /* populate *prof and capture single-run rt_stats */
     bool bench;             /* run repeated timed iterations */
-    bool mute_program_out;  /* true for `axon bench --json` so stdout is pure JSON */
+    bool mute_program_out;  /* true for `xo bench --json` so stdout is pure JSON */
     uint64_t bench_iters;   /* 0 = auto-calibrate (~200 ms target) */
     uint64_t bench_warmup;  /* 0 = auto warmup */
     axon_profile_t *prof;     /* optional timing output */

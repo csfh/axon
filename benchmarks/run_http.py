@@ -62,7 +62,7 @@ def _rust_build_cmd(_axon_bin: Path, out: Path) -> list[str]:
 SERVERS: tuple[Server, ...] = (
     Server(
         id="axon",
-        label="axon (http.serve)",
+        label="Axon (http.serve)",
         tool="axon",
         version_cmd=("version",),
         build_cmd=lambda axon_bin, out: [str(axon_bin), "build", "--no-cache", "-o", str(out),
@@ -289,7 +289,7 @@ def compare_to(per_second: float, axon: float | None) -> str:
 def print_table(results: dict[str, list[Sample]]) -> None:
     middle = {id: median_of(samples) for id, samples in results.items()}
     axon = middle["axon"].per_second if "axon" in middle else None
-    print("\n| Server | Requests/s | vs axon | Half took | 99% took | Busy CPUs | Peak RSS | All rounds |")
+    print("\n| Server | Requests/s | vs Axon | Half took | 99% took | Busy CPUs | Peak RSS | All rounds |")
     print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |")
     for id, s in sorted(middle.items(), key=lambda item: -item[1].per_second):
         rounds = ", ".join(f"{one.per_second / 1000:,.0f}k" for one in results[id])

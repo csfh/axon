@@ -17,7 +17,7 @@ static char solver[128];
 static char output[128];
 static char text[64 * 1024];
 
-/* Runs `axon verify args...` with what it prints, both streams, in `text`. */
+/* Runs `xo verify args...` with what it prints, both streams, in `text`. */
 static int verify(int argc, char **argv) {
     fflush(stdout);
     fflush(stderr);

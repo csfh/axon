@@ -97,7 +97,7 @@ static ir_val_t lower_clause_expr(lower_t *l, node_id_t clause) {
 
 /*
  * The check is recorded at the statement that runs it (a return, a
- * construction), so that `axon verify` can say where a clause breaks; at the
+ * construction), so that `xo verify` can say where a clause breaks; at the
  * clause itself when there is none, as on entry.
  */
 static void emit_check(lower_t *l, uint32_t clause, ir_val_t cond, node_id_t node) {

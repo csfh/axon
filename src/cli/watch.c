@@ -1,5 +1,5 @@
 /*
- * cli/watch.c - `axon run --watch` live-reload thread (Linux inotify + stat
+ * cli/watch.c - `xo run --watch` live-reload thread (Linux inotify + stat
  * debounce) and signal handling.
  */
 
@@ -23,7 +23,7 @@
 #include "llvmgen/hotswap.h"
 #include "axon_rt.h"
 
-/* ---- `axon run --watch` live-reload watcher thread (Linux inotify + stat debounce) ---- */
+/* ---- `xo run --watch` live-reload watcher thread (Linux inotify + stat debounce) ---- */
 
 static sigjmp_buf watch_stop_jmp;
 static _Atomic(int) watch_stop_sig = 0;
@@ -317,7 +317,7 @@ int axon_cli_cmd_run_watch(const char *src_path, bool use_cache) {
     axon_hotswap_t *hs = axon_hotswap_create(src_path, (str_t){0}, use_cache,
                                              &st, err_buf, sizeof err_buf);
     if (hs == nullptr) {
-        fprintf(stderr, "axon run --watch: %s\n", err_buf[0] != '\0' ? err_buf : "failed to start");
+        fprintf(stderr, "xo run --watch: %s\n", err_buf[0] != '\0' ? err_buf : "failed to start");
         (void)sigaction(SIGINT, &old_int, nullptr);
         (void)sigaction(SIGTERM, &old_term, nullptr);
         axon_fn_table_reset();
@@ -360,7 +360,7 @@ int axon_cli_cmd_run_watch(const char *src_path, bool use_cache) {
     axon_fn_table_reset();
 
     if (!ok) {
-        fprintf(stderr, "axon run --watch: %s\n", run_err[0] != '\0' ? run_err : "runtime error");
+        fprintf(stderr, "xo run --watch: %s\n", run_err[0] != '\0' ? run_err : "runtime error");
         return 1;
     }
     return exit_code;

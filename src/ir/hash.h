@@ -3,7 +3,7 @@
  *
  * Every specialized `ir_fn_t` receives a deterministic 32-byte BLAKE3 digest
  * that depends only on:
- *   - the compiler/target salt (schema, object format version, axon version,
+ *   - the compiler/target salt (schema, object format version, xo version,
  *     LLVM version, target triple, CPU, features, optimization pipeline,
  *     pointer width, and endianness — intentionally NO JIT/AOT mode);
  *   - the function's own normalized IR (signature without name, structural

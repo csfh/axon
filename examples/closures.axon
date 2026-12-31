@@ -1,7 +1,7 @@
 ; closures.axon - First-class functions and closures in Axon.
 ;
-; Run with:   axon run examples/closures.axon
-; Build with: axon build examples/closures.axon
+; Run with:   xo run examples/closures.axon
+; Build with: xo build examples/closures.axon
 
 / std/io
 

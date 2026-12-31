@@ -1,6 +1,6 @@
 /*
  * cli/io.c - Argument parsing, source reading, token/diagnostic formatting,
- * and AOT executable linking for the `axon` CLI.
+ * and AOT executable linking for the `xo` CLI.
  */
 
 #include "cli/internal.h"
@@ -33,7 +33,7 @@
 
 /* Prints the command summary to `out`. */
 void axon_cli_print_usage(FILE *out) {
-    fputs("usage: axon <command> [args]\n"
+    fputs("usage: xo <command> [args]\n"
           "\n"
           "commands:\n"
           "  run [-p|--profile] [--json] [--no-cache] [--watch] [--mem-limit <limit>] <file> [-- <args>]\n"
@@ -82,7 +82,7 @@ bool axon_cli_resolve_mem_limit(const char *command, const char *flag_spec, size
     if (flag_spec != nullptr) {
         if (!axon_rt_parse_mem_limit(flag_spec, axon_rt_detect_avail_mem(), out_bytes, err,
                                      sizeof err)) {
-            fprintf(stderr, "axon %s: invalid '--mem-limit' value '%s': %s\n\n", command, flag_spec,
+            fprintf(stderr, "xo %s: invalid '--mem-limit' value '%s': %s\n\n", command, flag_spec,
                     err);
             axon_cli_print_usage(stderr);
             return false;
@@ -92,7 +92,7 @@ bool axon_cli_resolve_mem_limit(const char *command, const char *flag_spec, size
     const char *env = getenv("AXON_MEM_LIMIT");
     if (env != nullptr && env[0] != '\0') {
         if (!axon_rt_parse_mem_limit(env, axon_rt_detect_avail_mem(), out_bytes, err, sizeof err)) {
-            fprintf(stderr, "axon %s: invalid AXON_MEM_LIMIT '%s': %s\n", command, env, err);
+            fprintf(stderr, "xo %s: invalid AXON_MEM_LIMIT '%s': %s\n", command, env, err);
             return false;
         }
         return true;
@@ -142,7 +142,7 @@ int axon_cli_link_executable(arena_t *arena, const char *const *obj_paths, size_
     size_t nargs = 3 + n_objs + 2 * libs->len + (in_libc ? 3 : 5);
     char **args = arena_alloc(arena, nargs * sizeof(char *));
     if (args == nullptr) {
-        fprintf(stderr, "axon build: out of memory\n");
+        fprintf(stderr, "xo build: out of memory\n");
         return 1;
     }
     size_t ai = 0;
@@ -156,12 +156,12 @@ int axon_cli_link_executable(arena_t *arena, const char *const *obj_paths, size_
     for (size_t i = 0; i < libs->len; i++) {
         args[ai++] = (char *)libs->items[i];
         if (strncmp(libs->items[i], "-L", 2) == 0) {
-            /* The program then finds the library where `axon run` does. */
+            /* The program then finds the library where `xo run` does. */
             static const char start[] = "-Wl,-rpath,";
             size_t size = sizeof start + strlen(libs->items[i] + 2);
             char *option = arena_alloc(arena, size);
             if (option == nullptr) {
-                fprintf(stderr, "axon build: out of memory\n");
+                fprintf(stderr, "xo build: out of memory\n");
                 return 1;
             }
             snprintf(option, size, "%s%s", start, libs->items[i] + 2);
@@ -177,23 +177,23 @@ int axon_cli_link_executable(arena_t *arena, const char *const *obj_paths, size_
 
     pid_t pid = fork();
     if (pid < 0) {
-        fprintf(stderr, "axon build: failed to spawn linker '%s': %s\n", cc, strerror(errno));
+        fprintf(stderr, "xo build: failed to spawn linker '%s': %s\n", cc, strerror(errno));
         return 1;
     }
     if (pid == 0) {
         execvp(cc, args);
-        fprintf(stderr, "axon build: failed to execute '%s': %s\n", cc, strerror(errno));
+        fprintf(stderr, "xo build: failed to execute '%s': %s\n", cc, strerror(errno));
         _exit(127);
     }
     int wstatus = 0;
     while (waitpid(pid, &wstatus, 0) < 0) {
         if (errno != EINTR) {
-            fprintf(stderr, "axon build: waitpid failed: %s\n", strerror(errno));
+            fprintf(stderr, "xo build: waitpid failed: %s\n", strerror(errno));
             return 1;
         }
     }
     if (!WIFEXITED(wstatus) || WEXITSTATUS(wstatus) != 0) {
-        fprintf(stderr, "axon build: linking '%s' failed\n", out_path);
+        fprintf(stderr, "xo build: linking '%s' failed\n", out_path);
         return 1;
     }
     return 0;
@@ -257,7 +257,7 @@ void axon_cli_print_token(str_t src, const token_t *tok) {
 int axon_cli_read_source(arena_t *arena, const char *command, const char *path, str_t *out) {
     FILE *file = fopen(path, "rb");
     if (file == NULL) {
-        fprintf(stderr, "axon %s: cannot open '%s': %s\n", command, path, strerror(errno));
+        fprintf(stderr, "xo %s: cannot open '%s': %s\n", command, path, strerror(errno));
         return 1;
     }
 
@@ -265,14 +265,14 @@ int axon_cli_read_source(arena_t *arena, const char *command, const char *path, 
     size_t len = 0;
     char *buf = malloc(cap);
     if (buf == NULL) {
-        fprintf(stderr, "axon %s: out of memory\n", command);
+        fprintf(stderr, "xo %s: out of memory\n", command);
         fclose(file);
         return 1;
     }
     for (;;) {
         if (len == cap) {
             if (len > LEX_SOURCE_MAX) {
-                fprintf(stderr, "axon %s: '%s' is too large\n", command, path);
+                fprintf(stderr, "xo %s: '%s' is too large\n", command, path);
                 free(buf);
                 fclose(file);
                 return 1;
@@ -280,7 +280,7 @@ int axon_cli_read_source(arena_t *arena, const char *command, const char *path, 
             size_t next_cap = cap > LEX_SOURCE_MAX / 2 + 1 ? LEX_SOURCE_MAX + 1 : cap * 2;
             char *grown = realloc(buf, next_cap);
             if (grown == NULL) {
-                fprintf(stderr, "axon %s: out of memory\n", command);
+                fprintf(stderr, "xo %s: out of memory\n", command);
                 free(buf);
                 fclose(file);
                 return 1;
@@ -293,16 +293,16 @@ int axon_cli_read_source(arena_t *arena, const char *command, const char *path, 
         len += nread;
         if (ferror(file)) {
             if (errno != 0) {
-                fprintf(stderr, "axon %s: cannot read '%s': %s\n", command, path, strerror(errno));
+                fprintf(stderr, "xo %s: cannot read '%s': %s\n", command, path, strerror(errno));
             } else {
-                fprintf(stderr, "axon %s: cannot read '%s'\n", command, path);
+                fprintf(stderr, "xo %s: cannot read '%s'\n", command, path);
             }
             free(buf);
             fclose(file);
             return 1;
         }
         if (len > LEX_SOURCE_MAX) {
-            fprintf(stderr, "axon %s: '%s' is too large\n", command, path);
+            fprintf(stderr, "xo %s: '%s' is too large\n", command, path);
             free(buf);
             fclose(file);
             return 1;
@@ -319,7 +319,7 @@ int axon_cli_read_source(arena_t *arena, const char *command, const char *path, 
     }
     char *copy = arena_alloc(arena, len);
     if (copy == NULL) {
-        fprintf(stderr, "axon %s: out of memory\n", command);
+        fprintf(stderr, "xo %s: out of memory\n", command);
         free(buf);
         return 1;
     }

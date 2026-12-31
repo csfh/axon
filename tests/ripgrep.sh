@@ -3,12 +3,12 @@
 # files with tests/ripgrep.expected, which is what ripgrep 16 gives but for
 # patterns, which are in the syntax of Perl.
 #
-#   ./tests/ripgrep.sh [axon]            run the tests
-#   ./tests/ripgrep.sh axon program      print what a program (such as rg) gives
+#   ./tests/ripgrep.sh [xo]              run the tests
+#   ./tests/ripgrep.sh xo program        print what a program (such as rg) gives
 
 set -u
 
-BIN="${1:-./build/debug/axon}"
+BIN="${1:-./build/debug/xo}"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 rg="${2:-$work/rg}"

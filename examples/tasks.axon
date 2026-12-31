@@ -1,7 +1,7 @@
 ; tasks.axon - Concurrent `+` spawn and `-` join tasks in Axon.
 ;
-; Run with:   axon run examples/tasks.axon
-; Build with: axon build examples/tasks.axon
+; Run with:   xo run examples/tasks.axon
+; Build with: xo build examples/tasks.axon
 
 / std/collections/map
 / std/io

@@ -1,6 +1,6 @@
 ; Times radix.axon against list.sort, the best of several rounds:
 ;
-;   axon run examples/radix/time.axon
+;   xo run examples/radix/time.axon
 
 / std/io
 / std/list

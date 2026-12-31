@@ -1,17 +1,17 @@
 #!/bin/sh
-# Golden tests for `axon run` and `axon llvm`.
+# Golden tests for `xo run` and `xo llvm`.
 #
-# Each tests/golden/run/<name>.axon is executed with `axon run` using the debug binary.
+# Each tests/golden/run/<name>.axon is executed with `xo run` using the debug binary.
 # Stdout must match tests/golden/run/<name>.stdout. When tests/golden/run/<name>.stderr
 # exists, stderr must match it and the exit status must be 1. Otherwise stderr
 # must be empty and the exit status must match tests/golden/run/<name>.exit (default 0).
 #
-# Each tests/golden/emit/<name>.axon is compiled with `axon llvm`. Stdout must match
+# Each tests/golden/emit/<name>.axon is compiled with `xo llvm`. Stdout must match
 # tests/golden/emit/<name>.ll, stderr must be empty, and exit status must be 0.
 
 set -u
 
-BIN="${1:-./build/debug/axon}"
+BIN="${1:-./build/debug/xo}"
 failures=0
 passed=0
 found=0
@@ -133,7 +133,7 @@ for src in tests/golden/emit/*.axon; do
     fi
 done
 
-# Argument and missing-file errors for `axon run` and `axon llvm`.
+# Argument and missing-file errors for `xo run` and `xo llvm`.
 for cmd in run llvm; do
     "$BIN" "$cmd" >"$tmp_out" 2>"$tmp_err"
     rc=$?

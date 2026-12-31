@@ -44,8 +44,8 @@ class BenchmarkHarnessUnitTests(unittest.TestCase):
 
     def test_join_hyperfine_cmd_quotes_spaces_and_quotes(self) -> None:
         self.assertEqual(
-            bench_run._join_hyperfine_cmd(["/usr/bin/axon", "run", "/tmp/my file.axon"]),
-            '/usr/bin/axon run "/tmp/my file.axon"',
+            bench_run._join_hyperfine_cmd(["/usr/bin/xo", "run", "/tmp/my file.axon"]),
+            '/usr/bin/xo run "/tmp/my file.axon"',
         )
         self.assertEqual(
             bench_run._join_hyperfine_cmd(["echo", 'a"b']),

@@ -47,7 +47,7 @@ export const docsPages: DocsPage[] = [
         blocks: [
           {
             kind: "p",
-            text: "The statements at the top of a file are the program. There is no main function. Nothing is printed by itself, so import `std/io` to print.",
+            text: "The statements at the top of a file are the program. There is no main function. Nothing is printed by itself, so import `std/io` to print. The command is `xo`, which is short for Axon.",
           },
           {
             kind: "code",
@@ -66,8 +66,8 @@ io.print(fib(10))`,
           {
             kind: "code",
             language: "shell",
-            code: `axon run fib.axon      # compile in memory and run
-axon build fib.axon    # make the executable ./fib`,
+            code: `xo run fib.axon      # compile in memory and run
+xo build fib.axon    # make the executable ./fib`,
           },
         ],
       },
@@ -91,11 +91,11 @@ axon build fib.axon    # make the executable ./fib`,
               },
               {
                 term: "Contracts",
-                text: "Clauses in `[ ... ]` are checked while a program runs, and `axon verify` tries to prove them for every input.",
+                text: "Clauses in `[ ... ]` are checked while a program runs, and `xo verify` tries to prove them for every input.",
               },
               {
                 term: "Live code",
-                text: "`axon run --watch` replaces functions while the program runs.",
+                text: "`xo run --watch` replaces functions while the program runs.",
               },
               {
                 term: "No garbage collector",
@@ -135,7 +135,7 @@ axon build fib.axon    # make the executable ./fib`,
         blocks: [
           {
             kind: "p",
-            text: "Names are lowercase with underscores, for shapes as well. The sign already says what a name is, so capitals would add nothing. Constants are `UPPER_CASE`. `axon fmt` takes care of the layout and has no settings.",
+            text: "Names are lowercase with underscores, for shapes as well. The sign already says what a name is, so capitals would add nothing. Constants are `UPPER_CASE`. `xo fmt` takes care of the layout and has no settings.",
           },
           {
             kind: "p",
@@ -187,7 +187,7 @@ io.print(total)`,
         blocks: [
           {
             kind: "p",
-            text: "Under `axon run --watch`, functions are replaced and the code at the top level goes on as it is. So keep the state in the loop at the top, and the logic in small functions.",
+            text: "Under `xo run --watch`, functions are replaced and the code at the top level goes on as it is. So keep the state in the loop at the top, and the logic in small functions.",
           },
           {
             kind: "code",
@@ -794,7 +794,7 @@ io.print(count.get())`,
     path: "/docs/contracts",
     category: "Language",
     title: "Contracts",
-    summary: "Say what must hold. A running program checks it, and axon verify tries to prove it for every input.",
+    summary: "Say what must hold. A running program checks it, and xo verify tries to prove it for every input.",
     sections: [
       {
         title: "Clauses",
@@ -834,7 +834,7 @@ io.print(clamp(12, 0, 10))`,
         blocks: [
           {
             kind: "p",
-            text: "This function breaks its own promise at zero. `axon verify` finds that without running the program, and gives the input that shows it.",
+            text: "This function breaks its own promise at zero. `xo verify` finds that without running the program, and gives the input that shows it.",
           },
           {
             kind: "code",
@@ -850,7 +850,7 @@ $ _ = half(8)`,
           {
             kind: "code",
             language: "text",
-            code: `$ axon verify half.axon
+            code: `$ xo verify half.axon
 ok      main: 1 obligation
 FAIL    half(i64)
   half.axon:3: postcondition of 'half' failed: ^ . < n, at half.axon:5
@@ -1064,20 +1064,20 @@ sqlite3.close(db)`,
           {
             kind: "list",
             items: [
-              { term: "axon run", text: "compiles a program in memory and runs it" },
-              { term: "axon build", text: "makes an executable" },
-              { term: "axon check", text: "looks for errors, and prints the types it found" },
-              { term: "axon verify", text: "tries to prove contracts, indexes, and divisions" },
-              { term: "axon fmt", text: "lays out source files, with no settings" },
-              { term: "axon bench", text: "runs a program many times and reports how long it takes" },
-              { term: "axon cache", text: "shows or empties the cache of compiled functions" },
-              { term: "axon syntax", text: "prints a TextMate grammar for editors" },
-              { term: "axon version", text: "prints the versions of Axon and LLVM" },
+              { term: "xo run", text: "compiles a program in memory and runs it" },
+              { term: "xo build", text: "makes an executable" },
+              { term: "xo check", text: "looks for errors, and prints the types it found" },
+              { term: "xo verify", text: "tries to prove contracts, indexes, and divisions" },
+              { term: "xo fmt", text: "lays out source files, with no settings" },
+              { term: "xo bench", text: "runs a program many times and reports how long it takes" },
+              { term: "xo cache", text: "shows or empties the cache of compiled functions" },
+              { term: "xo syntax", text: "prints a TextMate grammar for editors" },
+              { term: "xo version", text: "prints the versions of Axon and LLVM" },
             ],
           },
           {
             kind: "p",
-            text: "`axon lex`, `parse`, `ir`, `llvm`, and `hash` print what each stage of the compiler made of a program.",
+            text: "`xo lex`, `parse`, `ir`, `llvm`, and `hash` print what each stage of the compiler made of a program.",
           },
         ],
       },
@@ -1086,12 +1086,12 @@ sqlite3.close(db)`,
         blocks: [
           {
             kind: "p",
-            text: "`axon run --watch` compiles the functions you changed when you save, and puts them in the place of the old ones. Variables keep their values. If the new code has an error, that is printed and the old code goes on.",
+            text: "`xo run --watch` compiles the functions you changed when you save, and puts them in the place of the old ones. Variables keep their values. If the new code has an error, that is printed and the old code goes on.",
           },
           {
             kind: "code",
             language: "text",
-            code: `$ axon run --watch examples/hotswap.axon
+            code: `$ xo run --watch examples/hotswap.axon
 [watch] gen 0: watching 1 file(s), 4 function(s) (cache 0 hit / 4 miss, 13.3 ms)
 v1 tick=0
 v1 tick=1
@@ -1118,7 +1118,7 @@ v2 tick=2`,
         blocks: [
           {
             kind: "p",
-            text: "`axon run` stops a program that uses more than half of the memory that is free. `--mem-limit 2G` sets another limit, and `--mem-limit off` none. Executables have no limit.",
+            text: "`xo run` stops a program that uses more than half of the memory that is free. `--mem-limit 2G` sets another limit, and `--mem-limit off` none. Executables have no limit.",
           },
         ],
       },

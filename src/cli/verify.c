@@ -1,5 +1,5 @@
 /*
- * cli/verify.c - `axon verify`: contracts and runtime safety, proven.
+ * cli/verify.c - `xo verify`: contracts and runtime safety, proven.
  *
  * Every function instance of the user's own modules is encoded on its own
  * and each of its obligations put to the solver. A function is `ok` when all
@@ -672,7 +672,7 @@ static int verify_module(verify_t *v) {
     uint8_t (*hashes)[AXON_BLAKE3_OUT_LEN] = nullptr;
     smt_program_t *prog = smt_program_new(arena, ir, source_line, v);
     if (prog == nullptr || !axon_cli_compute_fn_hashes(arena, ir, &hashes)) {
-        fprintf(stderr, "axon verify: out of memory\n");
+        fprintf(stderr, "xo verify: out of memory\n");
         return 1;
     }
     for (uint32_t id = 0; id < ir->fns.len && !v->oom; id++) {
@@ -692,7 +692,7 @@ static int verify_module(verify_t *v) {
     report_uncalled(v);
     report_unbuilt(v);
     if (v->oom) {
-        fprintf(stderr, "axon verify: out of memory\n");
+        fprintf(stderr, "xo verify: out of memory\n");
         return 1;
     }
     if (opt->emit_smt) {
@@ -714,7 +714,7 @@ static int verify_file(arena_t *arena, const options_t *opt) {
     verify_t v = {.arena = arena, .opt = opt, .check = check, .ir = &ir};
     const char *error = nullptr;
     if (!opt->emit_smt && !smt_solver_start(arena, opt->timeout_ms, &v.solver, &error)) {
-        fprintf(stderr, "axon verify: %s\n", error);
+        fprintf(stderr, "xo verify: %s\n", error);
         return 1;
     }
     int status = verify_module(&v);
@@ -752,13 +752,13 @@ int axon_cli_cmd_verify(int argc, char **argv) {
         problem = "expected exactly one <file>";
     }
     if (problem != nullptr) {
-        fprintf(stderr, "axon verify: %s\n\n", problem);
+        fprintf(stderr, "xo verify: %s\n\n", problem);
         axon_cli_print_usage(stderr);
         return 2;
     }
     arena_t *arena = arena_create(1024 * 1024);
     if (arena == nullptr) {
-        fprintf(stderr, "axon verify: out of memory\n");
+        fprintf(stderr, "xo verify: out of memory\n");
         return 1;
     }
     int status = verify_file(arena, &opt);

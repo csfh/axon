@@ -5,10 +5,10 @@ binary files, and what `.gitignore`, `.ignore`, and `.rgignore` name. Flags,
 output, and exit codes follow ripgrep 16; `rg --help` lists the flags.
 
 ```sh
-axon build examples/ripgrep/main.axon -o rg
+xo build examples/ripgrep/main.axon -o rg
 ./rg -n 'fn \w+' src
 
-axon run examples/ripgrep/main.axon -- -n 'fn \w+' src
+xo run examples/ripgrep/main.axon -- -n 'fn \w+' src
 ```
 
 | Module | Does |

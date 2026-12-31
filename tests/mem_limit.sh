@@ -7,8 +7,8 @@
 
 set -u
 
-DEBUG_BIN="${1:-./build/debug/axon}"
-REL_BIN="${2:-./build/axon}"
+DEBUG_BIN="${1:-./build/debug/xo}"
+REL_BIN="${2:-./build/xo}"
 failures=0
 passed=0
 
@@ -231,7 +231,7 @@ else
     fail "aot_build_list: $(cat "$tmp_err")"
 fi
 
-# Stack-overflow guard on non-ASan release `axon run` and AOT binary (main + worker task).
+# Stack-overflow guard on non-ASan release `xo run` and AOT binary (main + worker task).
 run_expect "release_run_stack_overflow" 1 "axon runtime: stack overflow" \
     "$REL_BIN" run "$stack_axon"
 

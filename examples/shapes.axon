@@ -1,7 +1,7 @@
 ; shapes.axon - Tagged unions, result/error returns, and exhaustive matching.
 ;
-; Run with:   axon run examples/shapes.axon
-; Build with: axon build examples/shapes.axon
+; Run with:   xo run examples/shapes.axon
+; Build with: xo build examples/shapes.axon
 
 / std/io
 

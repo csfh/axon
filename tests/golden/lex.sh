@@ -1,5 +1,5 @@
 #!/bin/sh
-# Golden tests for `axon lex`.
+# Golden tests for `xo lex`.
 #
 # Each tests/golden/lex/<name>.axon is lexed with the debug binary. Stdout must match
 # tests/golden/lex/<name>.tokens exactly. Diagnostics are not compared byte for byte:
@@ -10,7 +10,7 @@
 
 set -u
 
-BIN="${1:-./build/debug/axon}"
+BIN="${1:-./build/debug/xo}"
 failures=0
 passed=0
 found=0

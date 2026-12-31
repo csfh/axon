@@ -1,5 +1,5 @@
 /*
- * types/check/print.c - Deterministic textual dump for `axon check`.
+ * types/check/print.c - Deterministic textual dump for `xo check`.
  */
 
 #include "types/check/internal.h"

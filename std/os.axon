@@ -1,7 +1,7 @@
 ; std/os - Program arguments, environment variables, and other programs.
 / runtime
 
-; The arguments after the program's own name (after `--` under `axon run`).
+; The arguments after the program's own name (after `--` under `xo run`).
 $ args = () {
   ^ runtime.os_args()
 }

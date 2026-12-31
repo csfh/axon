@@ -1,9 +1,9 @@
 #!/bin/sh
-# End-to-end tests for the per-function BLAKE3 compile cache and `axon hash`.
+# End-to-end tests for the per-function BLAKE3 compile cache and `xo hash`.
 
 set -u
 
-BIN="${1:-./build/debug/axon}"
+BIN="${1:-./build/debug/xo}"
 failures=0
 passed=0
 
@@ -32,6 +32,19 @@ snapshot_cache() {
         printf '%s %s\n' "$f" "$(file_stamp "$f")"
     done
 }
+
+# The cache is in the usual folder when nothing else is said.
+h="$tmp_root/home"
+for from in "XDG_CACHE_HOME=$h/x HOME=$h" "XDG_CACHE_HOME= HOME=$h"; do
+    case $from in *"/x "*) want=$h/x/axon ;; *) want=$h/.cache/axon ;; esac
+    # shellcheck disable=SC2086 # two settings
+    if env -u AXON_CACHE_DIR $from "$BIN" run examples/fib.axon >"$tmp_out" 2>"$tmp_err" &&
+        [ -d "$want/v24/fn" ]; then
+        pass "cache_folder ${want#"$h"/}"
+    else
+        fail "cache_folder ${want#"$h"/}: $(find "$h" -maxdepth 3 -type d | tr '\n' ' ')"
+    fi
+done
 
 # 1. Cold run populates one .o per reachable function; warm run, bench, and build are full hits.
 c1="$tmp_root/c1"
@@ -74,7 +87,7 @@ else
     fail "cache_run_reused_by_build: err=$(cat "$tmp_err")"
 fi
 
-# 2. Reverse direction: objects produced by `axon build` are reused by `axon run`.
+# 2. Reverse direction: objects produced by `xo build` are reused by `xo run`.
 c2="$tmp_root/c2"
 mkdir -p "$c2"
 AXON_CACHE_DIR="$c2" "$BIN" build -p --json -o "$fib_bin" examples/fib.axon >"$tmp_out" 2>"$tmp_err"
@@ -206,7 +219,7 @@ else
     fail "cache_bypass_writes_nothing"
 fi
 
-# 8. `axon hash` format and error exit codes.
+# 8. `xo hash` format and error exit codes.
 "$BIN" hash examples/fib.axon >"$tmp_out" 2>"$tmp_err"
 rc=$?
 if [ "$rc" -eq 0 ] && grep -Eq '^fn 0 <main> [0-9a-f]{64}$' "$tmp_out"; then

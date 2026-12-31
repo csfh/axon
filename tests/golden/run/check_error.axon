@@ -1,4 +1,4 @@
-; Check error prints diagnostics with notes exactly like `axon check` and exits 1.
+; Check error prints diagnostics with notes exactly like `xo check` and exits 1.
 $ add = (a, b) {
   ^ a + b
 }

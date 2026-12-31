@@ -1,5 +1,5 @@
 /*
- * tests/smt_fixture.h - Compiles a source string as `axon verify` does, for
+ * tests/smt_fixture.h - Compiles a source string as `xo verify` does, for
  * the tests of src/smt/.
  */
 
