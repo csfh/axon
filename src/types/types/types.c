@@ -424,17 +424,23 @@ type_id_t type_option(type_table_t *table, type_id_t elem) {
     return type_intern(table, (type_t){.kind = TYPE_KIND_OPTION, .elem_type = elem});
 }
 
-type_id_t type_find_option(const type_table_t *table, type_id_t elem) {
-    if (table == nullptr) {
-        return TYPE_NONE;
-    }
-    for (size_t i = 0; i < table->types.len; i++) {
+/* The type of the kind `kind`, which only has an element type, for `elem`, or TYPE_NONE. */
+static type_id_t find_of(const type_table_t *table, type_kind_t kind, type_id_t elem) {
+    for (size_t i = 0; table != nullptr && i < table->types.len; i++) {
         const type_t *t = &table->types.items[i];
-        if (t->kind == TYPE_KIND_OPTION && t->elem_type == elem) {
+        if (t->kind == kind && t->elem_type == elem) {
             return (type_id_t)i;
         }
     }
     return TYPE_NONE;
+}
+
+type_id_t type_find_list(const type_table_t *table, type_id_t elem) {
+    return find_of(table, TYPE_KIND_LIST, elem);
+}
+
+type_id_t type_find_option(const type_table_t *table, type_id_t elem) {
+    return find_of(table, TYPE_KIND_OPTION, elem);
 }
 
 bool type_is_option(const type_table_t *table, type_id_t id) {

@@ -539,11 +539,29 @@ io.print(larger("fig", "pear"))`,
         ],
       },
       {
-        title: "Capturing values",
+        title: "Names from outside",
         blocks: [
           {
             kind: "p",
-            text: "A function keeps a copy of what it uses from around it. What happens to those names later makes no difference to it.",
+            text: "A function can use the names around it. It uses the names themselves, not copies, so it sees the latest value and can change it.",
+          },
+          {
+            kind: "code",
+            code: `/ std/io
+
+~ count = 0
+$ add = (n) {
+  ~ count = count + n
+}
+
+add(2)
+add(3)
+io.print(count)`,
+            output: "5",
+          },
+          {
+            kind: "p",
+            text: "A function that another one gives keeps the names it needs.",
           },
           {
             kind: "code",
@@ -859,7 +877,7 @@ FAIL    half(i64)
           },
           {
             kind: "p",
-            text: "It also looks for indexes out of bounds and for divisions by zero. What it cannot decide it calls `unknown`, such as floats and values that a closure captured. It needs the solver `z3`.",
+            text: "It also looks for indexes out of bounds and for divisions by zero. What it cannot decide it calls `unknown`, such as floats and values that a function uses from outside. It needs the solver `z3`.",
           },
         ],
       },

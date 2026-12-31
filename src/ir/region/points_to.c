@@ -18,6 +18,21 @@ static bool promote_all_to_rc(const uint64_t *pts, uint32_t nalloc, ir_alloc_kin
 }
 
 /*
+ * Counts references to the closures in `pts`, for a place that is written again: the write releases
+ * what was there, and an environment, unlike a text or a list, does not know that it is in a region.
+ */
+static bool promote_closures_to_rc(const fn_ctx_t *ctx, const uint64_t *pts,
+                                   const region_pts_t *st) {
+    bool changed = false;
+    BITSET_EACH(a, pts, st->nalloc) {
+        if (ctx->fn->insts.items[st->alloc_inst[a]].op == IR_CLOSURE_NEW) {
+            changed |= region_promote_alloc_to_rc(a, st->place_kind, st->place_ls);
+        }
+    }
+    return changed;
+}
+
+/*
  * True if capture `k` of the closure `in` is a closure with an environment. The code of
  * `in` may keep that one for longer (IR_CLOSURE_AS), which escape summaries, being about
  * parameters, do not tell.
@@ -203,6 +218,7 @@ bool region_solve_points_to(fn_ctx_t *ctx, const call_summary_t *summaries, regi
                         uint32_t s = in->field_set.slot;
                         uint32_t v = in->field_set.val;
                         changed |= bitset_or(pts_slot[s], pts_val[v], nw);
+                        changed |= promote_closures_to_rc(ctx, pts_slot[s], st);
                         if (is_rc_val[v] && !is_rc_slot[s]) {
                             is_rc_slot[s] = true;
                             changed = true;
@@ -257,6 +273,9 @@ bool region_solve_points_to(fn_ctx_t *ctx, const call_summary_t *summaries, regi
                         }
                         BITSET_EACH(c, pts_val[lv], nalloc) {
                             changed |= bitset_or(stored_pts[c], pts_val[vv], nw);
+                            if (in->op == IR_LIST_SET) {
+                                changed |= promote_closures_to_rc(ctx, stored_pts[c], st);
+                            }
                             if (is_rc_val[vv]) {
                                 changed |= region_promote_alloc_to_rc(c, place_kind, place_ls);
                             }
@@ -299,6 +318,7 @@ bool region_solve_points_to(fn_ctx_t *ctx, const call_summary_t *summaries, regi
                         }
                         BITSET_EACH(c, pts_val[mv], nalloc) {
                             changed |= bitset_or(stored_pts[c], pts_val[ev], nw);
+                            changed |= promote_closures_to_rc(ctx, stored_pts[c], st);
                             if (is_rc_val[ev]) {
                                 changed |= region_promote_alloc_to_rc(c, place_kind, place_ls);
                             }

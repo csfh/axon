@@ -399,7 +399,7 @@ void sc_resolve_expr(resolver_t *r, node_id_t id) {
                     }
                     const symbol_t *esym = &r->out->symbols.items[exp->sym];
                     if (r->fn->fn != 0 && esym->fn_value == NODE_NONE && esym->kind != BIND_HASH) {
-                        sc_report_capture(r, id, mname, false);
+                        sc_report_early(r, id, mname);
                         break;
                     }
                     r->out->symbol_of[id] = exp->sym;

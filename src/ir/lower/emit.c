@@ -385,7 +385,7 @@ ir_slot_id_t lw_alloc_temp_slot(lower_t *l, type_id_t ty) {
     return id;
 }
 
-ir_val_t lw_emit_load_slot(lower_t *l, ir_slot_id_t slot, type_id_t ty) {
+static ir_val_t emit_load(lower_t *l, ir_slot_id_t slot, type_id_t ty) {
     ir_inst_t in = {
         .op = IR_LOAD_SLOT,
         .tok_op = TOK_EOF,
@@ -396,13 +396,64 @@ ir_val_t lw_emit_load_slot(lower_t *l, ir_slot_id_t slot, type_id_t ty) {
     return lw_emit_inst(l, in, true);
 }
 
+type_id_t lw_box_type(const lower_t *l, ir_slot_id_t slot) {
+    return l->boxes != nullptr && slot < l->inst->nslots ? l->boxes[slot] : TYPE_NONE;
+}
+
+ir_val_t lw_emit_load_box(lower_t *l, ir_slot_id_t slot) {
+    return emit_load(l, slot, l->fn->slots.items[slot].type);
+}
+
+ir_val_t lw_emit_zero_index(lower_t *l) {
+    ir_inst_t in = {
+        .op = IR_CONST_INT, .tok_op = TOK_EOF, .type = TYPE_I64, .aux_type = TYPE_NONE, .ival = 0};
+    return lw_emit_inst(l, in, true);
+}
+
+ir_val_t lw_emit_load_slot(lower_t *l, ir_slot_id_t slot, type_id_t ty) {
+    if (lw_box_type(l, slot) == TYPE_NONE) {
+        return emit_load(l, slot, ty);
+    }
+    ir_val_t box = lw_emit_load_box(l, slot);
+    ir_inst_t in = {
+        .op = IR_LIST_GET,
+        .tok_op = TOK_EOF,
+        .flags = IR_F_UNCHECKED,
+        .type = ty,
+        .aux_type = TYPE_I64,
+        .binop = {.lhs = box, .rhs = lw_emit_zero_index(l)},
+    };
+    return lw_emit_inst(l, in, true);
+}
+
+/* A new box of the type `ty` with `val` in it. */
+static ir_val_t emit_box(lower_t *l, type_id_t ty, ir_val_t val) {
+    uint32_t start = (uint32_t)l->fn->args.len;
+    if (!array_push(l->arena, &l->fn->args, val)) {
+        l->oom = true;
+        return IR_VAL_NONE;
+    }
+    ir_inst_t in = {
+        .op = IR_LIST_NEW,
+        .tok_op = TOK_EOF,
+        .type = ty,
+        .aux_type = TYPE_NONE,
+        .list_new = {.arg_start = start,
+                     .arg_count = 1,
+                     .kind = IR_ALLOC_NONE,
+                     .scope_id = UINT32_MAX},
+    };
+    return lw_emit_inst(l, in, true);
+}
+
 void lw_emit_store_slot(lower_t *l, ir_slot_id_t slot, ir_val_t val) {
+    type_id_t box = lw_box_type(l, slot);
     ir_inst_t in = {
         .op = IR_STORE_SLOT,
         .tok_op = TOK_EOF,
         .type = TYPE_UNIT,
         .aux_type = TYPE_NONE,
-        .slot_op = {.slot = slot, .val = val},
+        .slot_op = {.slot = slot, .val = box != TYPE_NONE ? emit_box(l, box, val) : val},
     };
     (void)lw_emit_inst(l, in, false);
 }

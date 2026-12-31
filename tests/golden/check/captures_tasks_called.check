@@ -1,0 +1,18 @@
+instance 0 <main>() -> unit
+  #2 bind_item: i64 ~ sym 1 count slot 0:1
+  #4 number: i64
+  #6 bind_item: fn#8 $ sym 0 up slot 0:0
+  #8 function: fn#8
+  #16 spawn: task(unit, never) $ sym 3 called slot 0:2 -> instance 1
+  #22 join: unit
+  #23 ident: task(unit, never) sym 3 called
+  #25 bind_item: i64
+  #27 ident: i64 sym 1 count
+instance 1 <task#16>() -> unit
+  #20 ident: fn#8 sym 0 up
+  #21 call: unit -> instance 2
+instance 2 up() -> unit
+  #11 bind_item: i64 assign sym 2 count slot 1:0
+  #13 ident: i64 sym 2 count
+  #14 number: i64
+  #15 binary: i64

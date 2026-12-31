@@ -564,6 +564,26 @@ type_id_t ck_unwrap_pending(checker_t *k, type_id_t ty) {
 }
 
 /*
+ * What a function captures of the variable `symbol`, which has the type `type`: its value, or the
+ * box that it is in (`symbol_t.boxed`).
+ */
+static type_id_t capture_type(checker_t *k, symbol_id_t symbol, type_id_t type) {
+    if (type == TYPE_UNKNOWN && k->learning) {
+        /* Any value for one that is not there, but keeps the function from being checked. */
+        return TYPE_UNKNOWN;
+    }
+    if (!k->c->names.symbols.items[symbol].boxed || type == TYPE_NONE || type_is_sentinel(type)) {
+        return type;
+    }
+    type_id_t box = type_list(&k->c->types, type);
+    if (box == TYPE_NONE) {
+        ck_set_oom(k);
+        return TYPE_ERROR;
+    }
+    return box;
+}
+
+/*
  * Collects capture types for `fn_node` from the active enclosing instance
  * (`k->inst`). Returns TYPE_NONE on success, TYPE_UNKNOWN if any captured
  * binding's type is still unknown, or TYPE_ERROR on failure/OOM.
@@ -590,13 +610,16 @@ type_id_t ck_collect_cap_types(checker_t *k, node_id_t fn_node,
     bool saw_err = false;
     for (uint32_t i = 0; i < ncaps; i++) {
         symbol_id_t outer_sym = info->captures.items[i].outer_sym;
-        type_id_t ct = ck_symbol_type(k, outer_sym);
+        const symbol_t *sym = &k->c->names.symbols.items[outer_sym];
+        /* A match says what a variable is now, but the function also sees it later. */
+        type_id_t ct = sym->boxed ? k->inst->slot_types[sym->slot.index]
+                                  : ck_symbol_type(k, outer_sym);
         if (ct == TYPE_UNKNOWN) {
-            saw_unk = true;
+            saw_unk = saw_unk || !k->learning;
         } else if (ct == TYPE_ERROR || ct == TYPE_NONE) {
             saw_err = true;
         } else {
-            ct = ck_unwrap_pending(k, ct);
+            ct = capture_type(k, outer_sym, ck_unwrap_pending(k, ct));
             saw_err = saw_err || ct == TYPE_ERROR;
         }
         caps[i] = ct;
@@ -636,14 +659,15 @@ static type_id_t visible_cap_types(checker_t *k, node_id_t fn_node, const type_i
         caps[i] = TYPE_NONE;
         for (size_t j = 0; j < own->captures.len && caps[i] == TYPE_NONE; j++) {
             if (own->captures.items[j].root_sym == info->captures.items[i].root_sym) {
-                caps[i] = ck_unwrap_pending(
-                    k, k->inst->slot_types[own->captures.items[j].slot_index]);
+                caps[i] = capture_type(
+                    k, own->captures.items[j].local_sym,
+                    ck_unwrap_pending(k, k->inst->slot_types[own->captures.items[j].slot_index]));
             }
         }
         if (caps[i] == TYPE_NONE || caps[i] == TYPE_ERROR) {
             return TYPE_ERROR;
         }
-        if (caps[i] == TYPE_UNKNOWN) {
+        if (caps[i] == TYPE_UNKNOWN && !k->learning) {
             status = TYPE_UNKNOWN;
         }
     }
@@ -1436,6 +1460,18 @@ bool ck_has_known_fn(const type_table_t *types, type_id_t type) {
         }
     }
     return type_fn_node(types, type) != NODE_NONE;
+}
+
+type_id_t ck_open_kept_type(checker_t *k, node_id_t node, uint32_t part, uint32_t nparams) {
+    fn_site_t site = fn_site(k, node);
+    site.part = part;
+    for (uint32_t i = 0; i < k->fn_groups.len; i++) {
+        if (same_site(&k->fn_groups.items[i].site, &site)) {
+            return ck_unwrap_pending(k, k->fn_groups.items[i].self_type);
+        }
+    }
+    const fn_group_t *g = new_fn_group(k, site, nparams);
+    return g == nullptr ? TYPE_ERROR : g->self_type;
 }
 
 /* The type of the function `type`, which is at `site`, as a kept one. */

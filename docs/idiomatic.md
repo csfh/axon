@@ -166,9 +166,9 @@ integers exit with their value, anything else exits `1`).
 
 ## Closures and functions
 
-Use closures when capturing a small value makes the code clearer. Captures
-snapshot the outer binding by value at closure creation time, so later `~`
-reassignments do not alter what the closure already captured.
+A function can use the names around it. It uses the names themselves, not copies: it
+sees what a `~` name is now, and `~` in the function changes it. Prefer parameters and
+`^` where they do, and use this for what must last between calls, such as a counter.
 
 ```axon
 $ make_adder = (n) {

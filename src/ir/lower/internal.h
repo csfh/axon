@@ -62,15 +62,6 @@ typedef struct val_def_t {
 
 typedef array_t(val_def_t) val_def_array_t;
 
-/* Saved snapshot slot for a mutable outer binding captured by `$ f = (...) { ... }`. */
-typedef struct cap_snap_t {
-    node_id_t fn_node;
-    uint32_t cap_idx;
-    ir_slot_id_t slot;
-} cap_snap_t;
-
-typedef array_t(cap_snap_t) cap_snap_array_t;
-
 /* Active narrowed subject inside a `% ShapeName { ... }` match arm. */
 typedef struct lw_narrow_t {
     symbol_id_t sym;
@@ -120,7 +111,6 @@ typedef struct lower_t {
     array_t(uint32_t) scope_stack;
     loop_stack_t loops;
     effect_lower_stack_t effects;
-    cap_snap_array_t cap_snaps;
     lw_narrow_array_t narrow_stack;
     lw_recv_array_t recv_stack;
 
@@ -142,6 +132,12 @@ typedef struct lower_t {
      */
     ir_slot_id_t *entry_slots;
     bool use_entry;
+
+    /*
+     * Per slot of the instance, the type of the box for a variable that functions share
+     * (`symbol_t.boxed`), a list with the value in it, or TYPE_NONE. The slot holds the box.
+     */
+    type_id_t *boxes;
 
     /* Per-function counter for `IR_JOIN_FRAME_{ENTER,EXIT}` frame ids. */
     uint32_t next_join_frame;
@@ -172,6 +168,13 @@ ir_slot_id_t lw_alloc_temp_slot(lower_t *l, type_id_t ty);
 void lw_carry_operand(lower_t *l, ir_val_t *v);
 ir_val_t lw_emit_load_slot(lower_t *l, ir_slot_id_t slot, type_id_t ty);
 void lw_emit_store_slot(lower_t *l, ir_slot_id_t slot, ir_val_t val);
+/*
+ * These two look into the box of a variable that functions share: a store makes a new variable,
+ * and lw_change_symbol() gives it another value. lw_emit_load_box() loads what the slot holds.
+ */
+type_id_t lw_box_type(const lower_t *l, ir_slot_id_t slot);
+ir_val_t lw_emit_load_box(lower_t *l, ir_slot_id_t slot);
+ir_val_t lw_emit_zero_index(lower_t *l);
 ir_val_t lw_emit_const_bool(lower_t *l, bool b);
 ir_val_t lw_emit_const_int(lower_t *l, type_id_t type, uint64_t bits);
 ir_val_t lw_emit_const_float(lower_t *l, type_id_t type, double value);
@@ -220,8 +223,7 @@ uint32_t lw_cur_flags_of(const lower_t *l, node_id_t id);
 uint32_t lw_cur_member_of(const lower_t *l, node_id_t id);
 instance_id_t lw_cur_call_target(const lower_t *l, node_id_t id);
 ir_val_t lw_lower_str_literal(lower_t *l, node_id_t id);
-ir_val_t lw_load_capture_arg(lower_t *l, node_id_t fn_node, uint32_t cap_idx,
-                             symbol_id_t outer_sym, symbol_id_t root_sym);
+ir_val_t lw_load_capture_arg(lower_t *l, symbol_id_t outer_sym, symbol_id_t root_sym);
 /* What the binding `sym` of the current function holds. */
 ir_val_t lw_load_binding(lower_t *l, const symbol_t *sym);
 /*
@@ -242,6 +244,7 @@ ir_val_t lw_lower_effect_rhs(lower_t *l, node_id_t expr_id, type_id_t *out_ty, b
 void lw_lower_block(lower_t *l, node_id_t block_id);
 void lw_lower_stmts(lower_t *l, node_id_t container_id);
 void lw_store_symbol(lower_t *l, symbol_id_t sym_id, ir_val_t val);
+void lw_change_symbol(lower_t *l, symbol_id_t sym_id, ir_val_t val);
 void lw_lower_index_assign(lower_t *l, const ast_node_t *node);
 
 /* lower.c */

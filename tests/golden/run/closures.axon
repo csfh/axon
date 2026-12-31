@@ -1,5 +1,5 @@
 ; Core closure semantics: returning closures, currying, polymorphic captures,
-; capture-by-value isolation, sibling captures, direct HOF specialization,
+; captures that change later, sibling captures, direct HOF specialization,
 ; leaf list-indexing closure, and specialized HOF with RC capture.
 
 / std/io
@@ -34,7 +34,7 @@ $ f2 = f1(2)
 io.print(f2(3))
 io.print(make3(10)(20)(30))
 
-; Capture-by-value isolation (int and str)
+; A function sees the latest value (int and str)
 ~ x = 10
 $ cap_i = (y) {
   ^ x + y

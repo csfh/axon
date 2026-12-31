@@ -241,6 +241,10 @@ void sc_propagate_fn_captures(resolver_t *r) {
                 if (!found_owner) {
                     continue;
                 }
+                /* It can be made where that was not captured yet, so any other value counts. */
+                symbol_t *root = &r->out->symbols.items[root_sym];
+                root->boxed = root->boxed || (root->assigned &&
+                                              !r->out->fns.items[chain[depth - 1]].is_task);
                 symbol_id_t cur_sym = root_sym;
                 for (size_t k = depth; k-- > 0;) {
                     uint32_t fi = chain[k];
@@ -293,6 +297,13 @@ void sc_propagate_fn_captures(resolver_t *r) {
                     changed = true;
                 }
             }
+        }
+    }
+    for (size_t i = 0; i < r->out->fns.len; i++) {
+        const fn_capture_array_t *captures = &r->out->fns.items[i].captures;
+        for (size_t c = 0; c < captures->len; c++) {
+            r->out->symbols.items[captures->items[c].local_sym].boxed =
+                r->out->symbols.items[captures->items[c].root_sym].boxed;
         }
     }
 }

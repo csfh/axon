@@ -353,8 +353,18 @@ void ck_check_field_assign(checker_t *k, const ast_node_t *node) {
         cur_ty = ck_field_type(k, sid, mem->field_index);
         ck_set_type(k, cur_id, cur_ty);
     } else if (cur->kind == AST_IDENT) {
-        cur_ty = ck_symbol_type(k, k->c->names.symbol_of[cur_id]);
+        symbol_id_t root = k->c->names.symbol_of[cur_id];
+        cur_ty = ck_symbol_type(k, root);
         ck_set_type(k, cur_id, cur_ty);
+        if (type_is_union(&k->c->types, ck_target_type(k, root)) &&
+            !type_is_union(&k->c->types, cur_ty) && !type_is_sentinel(cur_ty)) {
+            str_t name = k->c->names.symbols.items[root].name;
+            REPORT(k, cur_id,
+                   "cannot assign to field of '%.*s' where it is matched: give '%.*s' a new value",
+                   STR_ARG(name), STR_ARG(name));
+            (void)ck_check_expr(k, node->b);
+            return;
+        }
     } else {
         /* Temporary receiver: already diagnosed in resolve. */
         (void)ck_check_expr(k, node->b);

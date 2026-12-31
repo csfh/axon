@@ -431,52 +431,44 @@ void sc_resolve_field_assign(resolver_t *r, const ast_node_t *node) {
     if (root->kind == AST_IDENT) {
         str_t name = sc_ident_name(r->ast, root_id);
         symbol_id_t symbol = SYMBOL_NONE;
-        switch (sc_lookup(r, name, &symbol)) {
-        case LOOKUP_FOUND: {
-            const symbol_t *sym = &r->out->symbols.items[symbol];
-            if (sym->kind == BIND_MODULE) {
-                REPORT(r, node->a, "cannot assign to exported binding of module '%.*s'",
-                       STR_ARG(sym->name));
-                break;
-            }
-            r->out->symbol_of[root_id] = symbol;
-            /* Others may see the change: lists and maps are references. */
-            r->out->symbols.items[symbol].used = true;
-            const ast_node_t *target = ast_get(r->ast, node->a);
-            if (target->a == root_id && (target->flags & AST_F_APPEND) != 0) {
-                r->out->symbols.items[symbol].appended = true;
-            }
-            /*
-             * Lists are primitive types: binding a list with `$` makes both the
-             * binding and its elements immutable, so `~ xs[0] = v` and `~ xs[] = v`
-             * require `~` (or a parameter). Maps (`std/collections/map`) are not
-             * primitive; `$ m` only prevents reassigning `m` itself, so map methods
-             * (`put`, `remove`, `seed`) are intentionally allowed through `$`.
-             */
-            if (sym->kind != BIND_TILDE && sym->kind != BIND_PARAM) {
-                const char *why = sym->kind == BIND_HASH ? "it is a constant bound with '#'"
-                                                         : "it is immutable, bound with '$'";
-                REPORT(r, root_id, saw_index ? "cannot assign to element of '%.*s': %s"
-                                             : "cannot assign to field of '%.*s': %s",
-                       STR_ARG(sym->name), why);
-            }
-            break;
+        if (sc_lookup(r, name, &symbol) == LOOKUP_MISSING) {
+            sc_report_missing(r, root_id, name);
+            return;
         }
-        case LOOKUP_OUTER: {
-            const symbol_t *sym = &r->out->symbols.items[symbol];
+        symbol_t *sym = &r->out->symbols.items[symbol];
+        if (sym->kind == BIND_MODULE) {
+            REPORT(r, node->a, "cannot assign to exported binding of module '%.*s'",
+                   STR_ARG(sym->name));
+            return;
+        }
+        if (sym->fn == r->fn->fn) {
+            r->out->symbol_of[root_id] = symbol;
+        }
+        /* Others may see the change: lists and maps are references. */
+        sym->used = true;
+        const ast_node_t *target = ast_get(r->ast, node->a);
+        if (target->a == root_id && (target->flags & AST_F_APPEND) != 0) {
+            sym->appended = true;
+        }
+        /*
+         * Lists are primitive types: binding a list with `$` makes both the
+         * binding and its elements immutable, so `~ xs[0] = v` and `~ xs[] = v`
+         * require `~` (or a parameter). Maps (`std/collections/map`) are not
+         * primitive; `$ m` only prevents reassigning `m` itself, so map methods
+         * (`put`, `remove`, `seed`) are intentionally allowed through `$`.
+         */
+        if (sym->kind != BIND_TILDE && sym->kind != BIND_PARAM) {
             const char *why = sym->kind == BIND_HASH ? "it is a constant bound with '#'"
                                                      : "it is immutable, bound with '$'";
             REPORT(r, root_id, saw_index ? "cannot assign to element of '%.*s': %s"
                                          : "cannot assign to field of '%.*s': %s",
                    STR_ARG(sym->name), why);
-            break;
+            return;
         }
-        case LOOKUP_CAPTURE:
-            sc_report_capture(r, root_id, name, true);
-            break;
-        case LOOKUP_MISSING:
-            sc_report_missing(r, root_id, name, true);
-            break;
+        /* A shape is a value, so this changes the variable, but a list or map is not. */
+        symbol_id_t local = sc_change_symbol(r, root_id, symbol, saw_index);
+        if (local != SYMBOL_NONE) {
+            r->out->symbol_of[root_id] = local;
         }
         return;
     }

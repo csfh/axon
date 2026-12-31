@@ -56,7 +56,7 @@ $ spawn_check = (id, fail) {
 }
 io.print("sum 1..100000 = {total}")
 
-; 2. Block body, capture-by-value isolation, and method-call spawn.
+; 2. A task keeps the values from when it started. A method can be a task, too.
 ~ factor = 10
 $ w = worker{ scale: 3 }
 + h_block = () [factor] {
@@ -66,7 +66,7 @@ $ w = worker{ scale: 3 }
 ~ factor = 999
 - from_block = h_block
 - from_meth = h_meth
-io.print("block={from_block} (captured 10, now {factor}), method={from_meth}")
+io.print("block={from_block} (started with 10, now {factor}), method={from_meth}")
 
 ; 3. Fallible task joined into result(str, str) and matched exhaustively.
 + h_ok = check_job(1, _)

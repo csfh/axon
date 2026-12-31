@@ -2,7 +2,7 @@ tests/golden/check/tasks_errors.axon:8:15: error: spawn expects a block or a cal
 tests/golden/check/tasks_errors.axon:11:3: error: join expects a task handle, found i64
 tests/golden/check/tasks_errors.axon:12:14: error: join expects a task handle, found i64
 tests/golden/check/tasks_errors.axon:15:17: error: unknown capture 'no_such' in spawn
-tests/golden/check/tasks_errors.axon:22:5: error: cannot assign to 'cap_mut' here: it is captured by value from an enclosing function
+tests/golden/check/tasks_errors.axon:22:5: error: a task cannot change 'cap_mut', because others may use it at the same time; keep it in sync.from(..)
 tests/golden/check/tasks_errors.axon:30:1: error: task 'h_dup' is joined more than once
 tests/golden/check/tasks_errors.axon:49:16: error: cannot interpolate a task handle
 tests/golden/check/tasks_errors.axon:50:10: error: cannot compare task handles

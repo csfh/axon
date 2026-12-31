@@ -99,7 +99,11 @@ void lw_lower_tuple_pat_store(lower_t *l, node_id_t pat_id, ir_val_t val, type_i
                     ev = lw_maybe_wrap_sum(l, ev, et, st);
                 }
             }
-            lw_store_symbol(l, s, ev);
+            if ((l->check->names.flags[elems.items[i]] & RESOLVE_F_ASSIGN) != 0) {
+                lw_change_symbol(l, s, ev);
+            } else {
+                lw_store_symbol(l, s, ev);
+            }
         }
     }
 }

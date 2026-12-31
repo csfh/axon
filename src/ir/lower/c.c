@@ -230,7 +230,8 @@ static bool add_ref(lower_t *l, node_id_t name, uint32_t arg, bool is_out) {
     const symbol_t *sym = &l->check->names.symbols.items[id];
     type_id_t type = lw_cur_type_of(l, name);
     bool own = sym->fn == l->inst->key.fn.node && sym->slot.index < l->inst->nslots &&
-               l->inst->slot_types[sym->slot.index] == type;
+               l->inst->slot_types[sym->slot.index] == type &&
+               lw_box_type(l, sym->slot.index) == TYPE_NONE;
     ir_slot_id_t slot = own ? sym->slot.index : lw_alloc_temp_slot(l, type);
     if (!array_push(l->arena, &l->fn->c_refs,
                     ((ir_c_ref_t){.arg = arg, .slot = slot, .is_out = is_out}))) {
@@ -322,7 +323,7 @@ static ir_val_t emit_call(lower_t *l, node_id_t id, const ir_val_t *vals, type_i
         ir_c_ref_t ref = l->fn->c_refs.items[in.ccall.ref_start + r];
         if (ref.is_out) {
             node_id_t name = ast_get(ast, nodes.items[ref.arg])->a;
-            lw_store_symbol(l, lw_cur_symbol_of(l, name), part_of(l, result, in.type, next++));
+            lw_change_symbol(l, lw_cur_symbol_of(l, name), part_of(l, result, in.type, next++));
         }
     }
     return fn->ret.is_text                              ? emit_rtcall(l, "c_text", type, &value, 1)

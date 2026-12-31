@@ -84,6 +84,15 @@ typedef struct direct_fn_t {
 
 typedef array_t(direct_fn_t) direct_fn_array_t;
 
+/* The type of the variable `symbol` in the check `from`, which has its own ids of types. */
+typedef struct known_var_t {
+    symbol_id_t symbol;
+    type_id_t type;
+    const check_t *from;
+    /* The numbers of parameters of its groups of kept functions. */
+    const uint32_t *nparams;
+} known_var_t;
+
 /*
  * Where functions cannot be kept ones like all others: a kept one has one
  * type, with one type for each argument.
@@ -100,6 +109,9 @@ typedef struct fn_uses_t {
 
     /* Several functions are passed to a kept one: they are kept ones, too. */
     node_id_array_t takes_kept;
+
+    /* What functions gave variables from outside of them; see learn.c. */
+    array_t(known_var_t) vars;
 } fn_uses_t;
 
 /* Per `closure_id` tracking of coerced instances and their unjoined spawned errors. */
@@ -216,6 +228,9 @@ typedef struct checker_t {
 
     /* What an earlier check of the whole file found out; added to for the next one. */
     fn_uses_t *uses;
+
+    /* Functions are checked before what they capture has a type; see learn.c. */
+    bool learning;
 
     /* The functions that are not kept ones because of `uses->direct`. */
     direct_fn_array_t directs;
@@ -357,6 +372,8 @@ type_id_t ck_constant_type(checker_t *k, symbol_id_t symbol);
 node_id_t ck_non_constant(const checker_t *k, node_id_t id);
 void ck_check_constant(checker_t *k, node_id_t item);
 type_id_t ck_symbol_type(checker_t *k, symbol_id_t symbol);
+/* The type of the values that can be assigned to `symbol`, also where a match says what it is. */
+type_id_t ck_target_type(checker_t *k, symbol_id_t symbol);
 void ck_check_stmts(checker_t *k, node_id_t block);
 /* The instance of the function with the type `fn_type` for `args`; see specialize.c. */
 fn_instance_t *ck_specialize(checker_t *k, node_id_t at, type_id_t fn_type, const type_id_t *args,
@@ -395,6 +412,8 @@ bool ck_has_known_fn(const type_table_t *types, type_id_t type);
  * evaluated. The type has pending parts while it is not known what is called.
  */
 type_id_t ck_keep_fns(checker_t *k, node_id_t expr, type_id_t type, type_id_t want);
+/* The type of kept functions with `nparams` parameters that come later; the `part`th at `node`. */
+type_id_t ck_open_kept_type(checker_t *k, node_id_t node, uint32_t part, uint32_t nparams);
 /* The same for the type of a value that is not at hand at `at`: nothing is converted. */
 type_id_t ck_kept_type(checker_t *k, node_id_t at, type_id_t type, type_id_t want);
 /* ck_keep_fns() for a value that is put into `holder`; see direct_fn_t. */
@@ -483,6 +502,21 @@ void ck_check_assign_types(checker_t *k, node_id_t at, symbol_id_t symbol, type_
                            type_id_t value);
 void ck_check_block(checker_t *k, node_id_t id);
 
+/* learn.c */
+/* Notes for the next check that `symbol`, bound with `~`, has the type `type`. */
+void ck_learn(checker_t *k, symbol_id_t symbol, type_id_t type);
+/* What an earlier check noted for `symbol`, or TYPE_NONE. */
+type_id_t ck_learned_type(checker_t *k, symbol_id_t symbol);
+/* What the capture `symbol` of the function being checked is about. */
+symbol_id_t ck_captured_symbol(const checker_t *k, symbol_id_t symbol);
+/*
+ * For when no check finds out more: whether functions append to a list from outside of them that
+ * has no type. They are then checked without it.
+ */
+bool ck_start_learning(checker_t *k);
+/* Reports the lists for which that was done, for when there is nothing else to report. */
+void ck_report_unlearned(checker_t *k);
+
 /* check_shapes.c */
 type_id_t ck_check_field_value(checker_t *k, shape_id_t sid, const shape_member_t *mem,
                                node_id_t val_id, bool is_default);
@@ -492,6 +526,13 @@ type_id_t ck_check_named_struct(checker_t *k, node_id_t id, const ast_node_t *no
 type_id_t ck_field_type(const checker_t *k, shape_id_t sid, uint32_t field);
 /* The version of open shape `decl` whose open fields have the types in `open_types`, by field. */
 type_id_t ck_shape_version(checker_t *k, shape_id_t decl, const type_id_t *open_types);
+/* A field of a shape without a name. */
+typedef struct anon_field_t {
+    str_t name;
+    type_id_t ty;
+} anon_field_t;
+/* The type of a shape without a name with these fields, which it puts in order. */
+type_id_t ck_unnamed_shape(checker_t *k, anon_field_t *fields, uint32_t nfields);
 /* The open shape that `sid` is a version of, or `sid` itself. */
 shape_id_t ck_decl_shape(const checker_t *k, shape_id_t sid);
 /* The type of `.` at node `id` when it is a receiver, or TYPE_ERROR outside a method. */

@@ -78,6 +78,7 @@ static void resolve_ref(resolver_t *r, node_id_t id, bool reads) {
     symbol_id_t symbol = SYMBOL_NONE;
     switch (sc_lookup(r, name, &symbol)) {
     case LOOKUP_FOUND:
+    case LOOKUP_CAPTURE:
     case LOOKUP_OUTER: {
         symbol_t *sym = &r->out->symbols.items[symbol];
         sym->used = true;
@@ -89,16 +90,16 @@ static void resolve_ref(resolver_t *r, node_id_t id, bool reads) {
             REPORT(r, id, "the C function may change '%.*s': bind it with '~'", STR_ARG(name));
             return;
         }
+        if (sym->empty && sym->fn != r->fn->fn) {
+            REPORT(r, id, "'%.*s' gets its first value outside of this function, where it is bound",
+                   STR_ARG(name));
+        }
         sym->empty = false;
         sc_resolve_assign_to(r, at, at, symbol);
         return;
     }
-    case LOOKUP_CAPTURE:
-        r->out->symbols.items[symbol].used = true;
-        sc_report_capture(r, at, name, true);
-        return;
     case LOOKUP_MISSING:
-        sc_report_missing(r, at, name, true);
+        sc_report_missing(r, at, name);
         return;
     }
 }

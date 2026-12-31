@@ -1,0 +1,66 @@
+shape point
+  ~ field x: i64 (default)
+instance 0 <main>() -> unit
+  #2 bind_item: i64 ~ sym 1 count slot 0:1
+  #4 number: i64
+  #6 bind_item: [str] ~ sym 2 names slot 0:2
+  #8 list: [str]
+  #9 string: str
+  #18 bind_item: point ~ sym 3 at slot 0:3
+  #23 named_struct: point
+  #24 spawn: task(i64, never) $ sym 8 direct slot 0:4 -> instance 1
+  #86 bind_item: fn#88 $ sym 0 up slot 0:0
+  #88 function: fn#88
+  #96 spawn: task(unit, never) $ sym 10 called slot 0:5 -> instance 4
+  #102 join: i64 $ sym 11 _ slot 0:6
+  #104 ident: task(i64, never) sym 8 direct
+  #105 join: unit
+  #106 ident: task(unit, never) sym 10 called
+  #108 bind_item: (i64, [str], point)
+  #110 tuple: (i64, [str], point)
+  #111 ident: i64 sym 1 count
+  #112 ident: [str] sym 2 names
+  #113 ident: point sym 3 at
+instance 1 <task#24>() -> i64
+  #28 bind_item: <error>
+  #30 number: i64
+  #32 ident: <error>
+  #34 string: str
+  #36 ident: <error>
+  #38 number: i64
+  #39 string: str
+  #41 ident: <error>
+  #44 number: i64
+  #46 tuple_pat: (i64, i64)
+  #47 ident: <error>
+  #49 bind_item: (i64, i64)
+  #50 tuple: (i64, i64)
+  #51 number: i64
+  #52 number: i64
+  #54 bind_item: fn#56 $ sym 4 inner slot 1:0
+  #56 function: fn#56
+  #63 ident: fn#56 sym 4 inner
+  #64 call: unit -> instance 2
+  #66 bind_item: i64 ~ sym 6 own slot 1:2
+  #68 number: i64
+  #70 bind_item: fn#72 $ sym 5 change slot 1:1
+  #72 function: fn#72
+  #81 ident: fn#72 sym 5 change
+  #82 call: unit -> instance 3
+  #84 ident: i64 sym 6 own
+instance 2 inner() -> unit
+  #59 bind_item: <error>
+  #61 number: i64
+instance 3 change() -> unit
+  #75 bind_item: i64 assign sym 7 own slot 3:0
+  #77 ident: i64 sym 7 own
+  #78 number: i64
+  #79 binary: i64
+instance 4 <task#96>() -> unit
+  #100 ident: fn#88 sym 0 up
+  #101 call: unit -> instance 5
+instance 5 up() -> unit
+  #91 bind_item: i64 assign sym 9 count slot 4:0
+  #93 ident: i64 sym 9 count
+  #94 number: i64
+  #95 binary: i64

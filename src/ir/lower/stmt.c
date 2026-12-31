@@ -28,6 +28,28 @@ void lw_store_symbol(lower_t *l, symbol_id_t sym_id, ir_val_t val) {
     lw_emit_store_slot(l, sym->slot.index, val);
 }
 
+void lw_change_symbol(lower_t *l, symbol_id_t sym_id, ir_val_t val) {
+    const symbol_t *sym =
+        sym_id < l->check->names.symbols.len ? &l->check->names.symbols.items[sym_id] : nullptr;
+    if (sym == nullptr || sym->fn != l->inst->key.fn.node ||
+        lw_box_type(l, sym->slot.index) == TYPE_NONE) {
+        lw_store_symbol(l, sym_id, val);
+        return;
+    }
+    ir_inst_t in = {
+        .op = IR_LIST_SET,
+        .tok_op = TOK_EOF,
+        .flags = IR_F_UNCHECKED,
+        .type = TYPE_UNIT,
+        .aux_type = l->inst->slot_types[sym->slot.index],
+        .list_set = {.list = lw_emit_load_box(l, sym->slot.index),
+                     .index = lw_emit_zero_index(l),
+                     .val = val,
+                     .index_type = TYPE_I64},
+    };
+    (void)lw_emit_inst(l, in, false);
+}
+
 void lw_lower_block(lower_t *l, node_id_t block_id);
 
 /* Lowers a contiguous `?` / `: cond` / `:` chain starting at `stmts[start]`. */
@@ -66,44 +88,17 @@ static void lower_bind_item(lower_t *l, node_id_t item_id) {
         const symbol_t *sym = &l->check->names.symbols.items[sym_id];
         if (sym->fn == l->inst->key.fn.node && sym->slot.index < l->inst->nslots) {
             slot_is_closure =
-                type_is_closure(&l->check->types, l->inst->slot_types[sym->slot.index]);
+                type_is_closure(&l->check->types, l->inst->slot_types[sym->slot.index]) ||
+                lw_box_type(l, sym->slot.index) != TYPE_NONE;
         }
     }
     /*
-     * A static `$ f = (...) { ... }` literal binds no runtime slot value,
-     * EXCEPT that any mutable outer binding (`~` or param) it captures must be
-     * snapshotted at this declaration statement so later outer mutations do
-     * not affect it. When the target slot holds an erased runtime closure
-     * (`TYPE_KIND_CLOSURE`, e.g. a reassigned `~ out = (x) { ... }`), fall
-     * through and emit the closure value and `IR_STORE_SLOT`.
+     * A static `$ f = (...) { ... }` literal binds no runtime slot value: what it captures is read
+     * where it is called or passed on. When the target slot holds an erased runtime closure
+     * (`TYPE_KIND_CLOSURE`, e.g. a reassigned `~ out = (x) { ... }`), fall through and emit the
+     * closure value and `IR_STORE_SLOT`.
      */
     if (init->kind == AST_FUNCTION && !slot_is_closure) {
-        uint32_t fi = item->b < l->check->ast->nodes.len
-                          ? l->check->names.fn_index[item->b]
-                          : UINT32_MAX;
-        if (fi != UINT32_MAX && l->check->names.fns.items[fi].captures.len > 0) {
-            const fn_info_t *info = &l->check->names.fns.items[fi];
-            for (uint32_t ci = 0; ci < info->captures.len; ci++) {
-                symbol_id_t osym_id = info->captures.items[ci].outer_sym;
-                const symbol_t *osym = &l->check->names.symbols.items[osym_id];
-                if ((osym->kind == BIND_TILDE || osym->kind == BIND_PARAM) &&
-                    osym->fn == l->inst->key.fn.node &&
-                    osym->slot.index < l->inst->nslots) {
-                    type_id_t cty = l->inst->slot_types[osym->slot.index];
-                    if (cty == TYPE_NONE || cty == TYPE_UNIT || type_is_sentinel(cty)) {
-                        continue;
-                    }
-                    ir_slot_id_t snap = lw_alloc_temp_slot(l, cty);
-                    ir_val_t v = lw_load_binding(l, osym);
-                    lw_emit_store_slot(l, snap, v);
-                    cap_snap_t rec = {.fn_node = item->b, .cap_idx = ci, .slot = snap};
-                    if (!array_push(l->arena, &l->cap_snaps, rec)) {
-                        l->oom = true;
-                        return;
-                    }
-                }
-            }
-        }
         return;
     }
     type_id_t val_ty = TYPE_NONE;
@@ -117,7 +112,11 @@ static void lower_bind_item(lower_t *l, node_id_t item_id) {
             val = lw_maybe_wrap_sum(l, val, val_ty, l->inst->slot_types[sym->slot.index]);
         }
     }
-    lw_store_symbol(l, sym_id, val);
+    if ((l->check->names.flags[item_id] & RESOLVE_F_ASSIGN) != 0) {
+        lw_change_symbol(l, sym_id, val);
+    } else {
+        lw_store_symbol(l, sym_id, val);
+    }
 }
 
 /* True when an `&` effect block (not merely a `- { ... }` join block) is active. */
@@ -1093,9 +1092,9 @@ static ir_val_t lower_spawn_call(lower_t *l, node_id_t spawn_id, node_id_t call_
             call_ret = tinst->return_type;
             child_err = tinst->spawned_err_types.len > 0;
 
+            ir_val_t env_val = lw_lower_callee_env(l, call_node->a, direct_target);
             if (tinfo->captures.len > 0) {
                 direct_has_env = true;
-                ir_val_t env_val = lw_lower_callee_env(l, call_node->a, direct_target);
                 if (!array_push(l->arena, &cap_vals, env_val) ||
                     !array_push(l->arena, &cap_tys, lw_cur_type_of(l, call_node->a))) {
                     l->oom = true;
@@ -1478,8 +1477,7 @@ static void lower_spawn(lower_t *l, node_id_t id, const ast_node_t *node) {
             return;
         }
         for (uint32_t i = 0; i < ncaps; i++) {
-            vals[i] = lw_load_capture_arg(l, tinfo->node, i,
-                                          tinfo->captures.items[i].outer_sym,
+            vals[i] = lw_load_capture_arg(l, tinfo->captures.items[i].outer_sym,
                                           tinfo->captures.items[i].root_sym);
             if (l->oom || l->error != nullptr) {
                 return;
@@ -1958,7 +1956,7 @@ void lw_lower_stmts(lower_t *l, node_id_t container_id) {
                     val = lw_maybe_wrap_sum(l, val, val_ty, l->inst->slot_types[sym->slot.index]);
                 }
             }
-            lw_store_symbol(l, sym_id, val);
+            lw_change_symbol(l, sym_id, val);
             i++;
             break;
         }

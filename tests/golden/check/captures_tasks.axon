@@ -1,0 +1,33 @@
+; A task cannot change what is bound outside of it, not even by a function.
+~ count = 1
+~ names = ["a"]
+% point {
+  ~ x = 0
+}
+~ at = point{}
++ direct = {
+  ~ count = 2
+  ~ names[] = "b"
+  ~ names[0] = "c"
+  ~ at.x = 1
+  ~ (count, _) = (3, 4)
+  $ inner = () {
+    ~ count = 5
+  }
+  inner()
+  ~ own = 1
+  $ change = () {
+    ~ own = own + 1
+  }
+  change()
+  ^ own
+}
+$ up = () {
+  ~ count = count + 1
+}
++ called = {
+  up()
+}
+- _ = direct
+- called
+$ _ = (count, names, at)

@@ -225,7 +225,7 @@ static void resolve_unknown_returns(checker_t *k) {
                 settled_quiet = true;
             }
         }
-        if (settled_quiet || ck_settle_empty_lists(k)) {
+        if (settled_quiet || ck_start_learning(k) || ck_settle_empty_lists(k)) {
             continue;
         }
         if (!has_unknown || c->oom) {
@@ -347,6 +347,11 @@ static check_t check_once(arena_t *arena, const ast_t *ast, const struct module_
             has_diags = true;
         }
     }
+    if (k.learning && !has_diags) {
+        /* It is only for the next check. */
+        ck_report_unlearned(&k);
+        has_diags = true;
+    }
     c.has_errors = has_diags;
 
     if (diags != nullptr && !c.oom) {
@@ -364,7 +369,7 @@ static check_t check_once(arena_t *arena, const ast_t *ast, const struct module_
 
 /*
  * Checks everything, and again while that finds functions that cannot be kept
- * ones like all others. Of checks that all fail, the one with the fewest
+ * ones like all others, or what functions gave variables (see learn.c). Of checks that all fail, the one with the fewest
  * messages counts, as the others also have what follows from such functions.
  */
 static check_t check_common(arena_t *arena, const ast_t *ast, const struct module_graph_t *mods,
@@ -374,15 +379,18 @@ static check_t check_common(arena_t *arena, const ast_t *ast, const struct modul
     diag_array_t best_diags = {0};
     check_t best = check_once(arena, ast, mods, &best_diags, &uses);
     size_t found = 0;
-    for (int i = 1; i < MAX_CHECKS && best.has_errors && !best.oom; i++) {
-        size_t now = uses.direct.len + uses.mixed.len + uses.takes_kept.len;
+    size_t known = 0;
+    for (int i = 1; i < MAX_CHECKS && (best.has_errors || uses.vars.len > known) && !best.oom; i++) {
+        size_t now = uses.direct.len + uses.mixed.len + uses.takes_kept.len + uses.vars.len;
         if (now == found) {
             break;
         }
         found = now;
+        bool learned = uses.vars.len > known;
+        known = uses.vars.len;
         diag_array_t next_diags = {0};
         check_t next = check_once(arena, ast, mods, &next_diags, &uses);
-        if (next.oom || !next.has_errors || next_diags.len < best_diags.len) {
+        if (next.oom || !next.has_errors || learned || next_diags.len < best_diags.len) {
             best = next;
             best_diags = next_diags;
         }

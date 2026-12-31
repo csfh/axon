@@ -233,14 +233,25 @@ yet are ranges as values, and arithmetic and ordering with lists.
   it). If a function's return type still cannot be determined after the fixpoint settles (for example
   `^ f()`), it is reported once as "cannot infer" and gets an error type
   so callers do not cascade.
-- Nested functions and lambdas capture outer `$`, `~`, and parameter
-  bindings by value at closure creation time, including transitive
-  captures through enclosing functions. Later `~` reassignments outside
-  the closure do not change the captured copy, and a function cannot
-  assign to an outer binding. Top-level `$` functions and `#` constants
-  remain direct references.
-- A function is a value, with all that it captured: it can be returned, kept
-  in a field, list, map or tuple, and captured by another function. It can be
+- A function uses the names around it themselves, not copies: it sees what a
+  `~` name is now, and `~` in the function changes it for everyone. This also
+  holds for parameters, for functions in functions, and after the function
+  around it has returned. Each round of a loop has its own names.
+
+  ```
+  ~ count = 0
+  $ add = (n) {
+    ~ count = count + n
+  }
+  add(2)
+  add(3)
+  io.print(count)    ; 5
+  ```
+
+  A task keeps the values from when it started (see [Tasks](#tasks)). A function that
+  is kept in a name which that function also uses is only freed when the program ends.
+- A function is a value, with all that it uses from outside: it can be returned, kept
+  in a field, list, map or tuple, and used by another function. It can be
   called with arguments of several types, unless different functions share its
   place, as in `[f, g]`: these take arguments of one type, which is found from
   their calls, and return one type. So do the functions that a recursion wraps
@@ -257,9 +268,10 @@ yet are ranges as values, and arithmetic and ordering with lists.
 - Nothing is shadowed. Within one function, parameters included, `$` or
   `#` on a name already bound there is an error, in an inner block too,
   and `~` on it reassigns it (only a `~` binding or a parameter, and only
-  with a value of the same type). A local may reuse the name of an outer
-  `$` or `~`, which the body cannot see; `$` or `#` on an outer function or
-  constant is an error. A parameter may reuse any name.
+  with a value of the same type). In a function, `~` on an outer name that it can see
+  changes that one, and is an error if that one is a `$`. `$` on it makes a name of the
+  function's own; on an outer function or constant it is an error. A parameter may
+  reuse any name.
 - `#` binds a compile-time constant: a `SCREAMING_SNAKE_CASE` name and a
   value made of literals, other constants, function literals, operators,
   and casts.
@@ -453,9 +465,9 @@ yet are ranges as values, and arithmetic and ordering with lists.
   - Spawn forms: `+ name = { ... }`, `+ name = () { ... }`,
     `+ name = () [caps] { ... }`, `+ name = f(args)` / `+ name = obj.m(args)`,
     and their unbound forms (`+ { ... }`, `+ f(args)`, etc.). Call-body
-    arguments are evaluated in order in the spawner before spawning. Captures
-    follow closure by-value semantics; optional `[caps]` validates visible names
-    without restricting automatic capture; all task captures and call arguments
+    arguments are evaluated in order in the spawner before spawning. A task has
+    the values from when it started, and cannot change a name from outside; optional `[caps]`
+    checks that the names are visible, but the task can use others, too; all task captures and call arguments
     are placed on the RC heap. `^` and `!` inside a task body end that task.
   - Lists and maps: a task cannot change those it gets from outside, directly or through
     what it calls, because others may use them at the same time. That is a compile error;
@@ -968,7 +980,7 @@ $ clamp = (x, lo, hi) [
 | `?` | loop | on entry and after every iteration |
 
 Each clause must be `bool` and pure: no printing, sleeping, clock, list
-writes, tasks (`+`/`-`), function values or captured variables. Several clauses are checked
+writes, tasks (`+`/`-`), function values or variables from outside. Several clauses are checked
 separately and must all hold. A loop invariant cannot use the loop variable. A
 shape invariant is checked after each field write, so two fields that must
 change together cannot be updated one at a time: build a new value instead.
@@ -1015,8 +1027,8 @@ FAIL    half(i64)
 ```
 
 It exits 0 only when everything is proven. `unknown` means it could not decide:
-floats, comparing lists by content, calls of function values, values a closure
-captured, the clock, recursion without a contract, what a loop changes and no
+floats, comparing lists by content, calls of function values, values that a function
+uses from outside, the clock, recursion without a contract, what a loop changes and no
 invariant describes, what a call changes or returns and no contract states, what
 is in a sync value, or a solver timeout (`--timeout`, 2000 ms by default). A task
 body is proved with what the task got when it started, and joining it gives what

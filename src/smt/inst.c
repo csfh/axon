@@ -446,6 +446,19 @@ static void entry_element(smt_frame_t *f, const ir_inst_t *in, uint32_t list,
     }
 }
 
+/*
+ * The index of a `list.get` or `list.set` must be in bounds. In the one element of a variable that
+ * functions share it is, which only the lowering marks before this runs.
+ */
+static void index_safety(smt_frame_t *f, const ir_inst_t *in, const char *inside,
+                         const char *doubt) {
+    if ((in->flags & IR_F_UNCHECKED) != 0) {
+        smt_assume(f->e, f->pc, inside);
+        return;
+    }
+    safety(f, in, SMT_SITE_BOUNDS, "index is in bounds", "index out of bounds", inside, doubt);
+}
+
 static void exec_list_get(smt_frame_t *f, const ir_inst_t *in) {
     smt_enc_t *e = f->e;
     smt_sym_t ref = value(f, in->binop.lhs);
@@ -460,8 +473,7 @@ static void exec_list_get(smt_frame_t *f, const ir_inst_t *in) {
     const char *inside = smt_fmt(e->arena, "(and (<= 0 %s) (< %s %s))", index.term, index.term,
                                  len);
     const char *len_doubt = either(len_taint, either(ref.doubt, index.doubt));
-    safety(f, in, SMT_SITE_BOUNDS, "index is in bounds", "index out of bounds", inside,
-           len_doubt);
+    index_safety(f, in, inside, len_doubt);
     const char *guard = smt_and(e, f->pc, inside);
     define(f, in,
            smt_fmt(e->arena, "(select (select %s %s) %s)", smt_data_term(e, &f->st, list),
@@ -488,8 +500,7 @@ static void exec_list_set(smt_frame_t *f, const ir_inst_t *in) {
     const char *len = length_of(f, list, ref.term);
     const char *inside = smt_fmt(e->arena, "(and (<= 0 %s) (< %s %s))", index.term, index.term,
                                  len);
-    safety(f, in, SMT_SITE_BOUNDS, "index is in bounds", "index out of bounds", inside,
-           either(len_taint, either(ref.doubt, index.doubt)));
+    index_safety(f, in, inside, either(len_taint, either(ref.doubt, index.doubt)));
     const char *data = smt_data_term(e, &f->st, list);
     const char *sort = smt_sort(e, in->aux_type);
     f->st.data[list].term = smt_define(

@@ -133,12 +133,19 @@ static void check_pass(checker_t *k, fn_instance_t *inst) {
                         }
                     }
                 }
+                if (names->symbols.items[symbol].boxed) {
+                    slot_ty = ck_keep_fns(k, params.items[i], slot_ty, TYPE_NONE);
+                }
                 inst->slot_types[slot] = slot_ty;
             }
             ck_set_type(k, params.items[i], slot_ty);
         }
         for (uint32_t i = 0; i < info->captures.len && i < inst->key.ncaps; i++) {
             type_id_t cty = ck_unwrap_pending(k, inst->key.cap_types[i]);
+            if (names->symbols.items[info->captures.items[i].local_sym].boxed &&
+                type_is_list(&k->c->types, cty)) {
+                cty = type_list_elem(&k->c->types, cty);
+            }
             if (ck_type_has_pending(&k->c->types, cty)) {
                 ck_saw_unknown(k);
             }

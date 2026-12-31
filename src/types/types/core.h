@@ -292,6 +292,9 @@ fn_sig_t type_fn_sig(const type_table_t *table, type_id_t id);
  */
 [[nodiscard]] type_id_t type_list(type_table_t *table, type_id_t elem);
 
+/* Looks up an already-interned list type without mutating `table`. */
+type_id_t type_find_list(const type_table_t *table, type_id_t elem);
+
 /*
  * Interns the immutable stack tuple type `(elems[0], ..., elems[nelems-1])`
  * (`nelems >= 2`). TYPE_NONE on OOM or invalid element types.

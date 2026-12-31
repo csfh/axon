@@ -1,0 +1,85 @@
+; Shapes, lists and maps that functions around them change, also to another shape.
+/ std/collections/map
+/ std/io
+% menu {
+  $ at
+}
+% game {
+  $ score
+  ~ lives = 3
+}
+% over {
+}
+~ state = menu{ at: 0 }
+$ key = (k) {
+  | state {
+    % menu {
+      ~ state = game{ score: 0.5 }
+    }
+    % game {
+      ? k == "q" {
+        ~ state = over{}
+      }
+      : {
+        ~ state = game{ score: state.score + 1, lives: state.lives - 1 }
+      }
+    }
+    % over {
+      ~ state = menu{ at: 7 }
+    }
+  }
+}
+$ show = () {
+  | state {
+    % menu {
+      io.print("menu {state.at}")
+    }
+    % game {
+      io.print("game {state.score} {state.lives}")
+    }
+    % over {
+      io.print("over")
+    }
+  }
+}
+show()
+* k: ["a", "b", "c", "q", "z"] {
+  key(k)
+  show()
+}
+% inner {
+  ~ v = 0
+  ~ tags
+}
+% outer {
+  ~ sub
+  ~ n = 0
+}
+~ o = outer{ sub: inner{ v: 1, tags: ['q'] } }
+~ copy = o
+$ poke = (k) {
+  ~ o.sub.v = k
+  ~ o.sub.tags[] = "t{k}"
+  ~ o.n = o.n + 1
+}
+poke(4)
+poke(5)
+io.print("{o.sub.v} {o.sub.tags} {o.n} {copy.sub.v} {copy.n}")
+~ copy = o
+io.print("{copy.sub.v}")
+~ grid = [[1, 2], [3, 4]]
+$ set = (r, c, v) {
+  ~ grid[r][c] = v
+}
+set(0, 1, 9)
+~ grid = [[0, 0]]
+set(0, 0, 5)
+io.print(grid)
+~ m = map.make()
+$ put = (k, v) {
+  m.put(k, v)
+}
+put("a", 1)
+~ m = map.make()
+put("b", 2)
+io.print("{m.len()} {m.has('a')} {m.has('b')}")

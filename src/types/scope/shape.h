@@ -183,6 +183,17 @@ typedef struct symbol_t {
     bool appended;
 
     /*
+     * True when functions share the variable with the one that binds it, since it gets another
+     * value after a function could capture it; see sc_capture_symbol(). It is then a box, for
+     * which the captured type is a list of one element. A capture has the flag of what it is
+     * about. `captured` and `loops`, the loops around the declaration, are for the resolver.
+     */
+    bool boxed;
+    bool captured;
+    bool captured_in_loop;
+    uint32_t loops;
+
+    /*
      * True for `~ name` without a value: a C function gives it one, with `&name`, and the type
      * comes from the header. Until then it is all zeroes, and `empty` while the resolver has
      * not come to that call yet.

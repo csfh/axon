@@ -32,6 +32,5 @@ tests/golden/check/c_writes_errors.axon:45:22: error: 'things.free_canvas' takes
 tests/golden/check/c_writes_errors.axon:47:5: error: cannot write through a const things_picture *: the C header says that what is there must not change
 tests/golden/check/c_writes_errors.axon:51:9: error: the C header does not say what is in 'things_box'
 tests/golden/check/c_writes_errors.axon:52:5: error: cannot index a value of type things_box *: Axon does not know what it points to
-tests/golden/check/c_writes_errors.axon:56:7: error: cannot assign to 'canvas' here: it is captured by value from an enclosing function
-tests/golden/check/c_writes_errors.axon:65:7: error: cannot assign to field 'canvas' of shape 'shelf': it is immutable, bound with '$'
-tests/golden/check/c_writes_errors.axon:70:3: note: in put(things_canvas *), called here
+tests/golden/check/c_writes_errors.axon:59:7: error: cannot assign to field 'canvas' of shape 'shelf': it is immutable, bound with '$'
+tests/golden/check/c_writes_errors.axon:64:3: note: in put(things_canvas *), called here

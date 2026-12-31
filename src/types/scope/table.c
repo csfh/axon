@@ -237,7 +237,7 @@ lookup_t sc_lookup(const resolver_t *r, str_t name, symbol_id_t *out) {
              * Top-level global functions and self-recursion stay direct
              * (non-captured). Non-global nested functions also stay LOOKUP_OUTER
              * for direct calls; any local value binding (`$`, `~`, param) from
-             * an enclosing function is captured by value.
+             * an enclosing function is captured.
              */
             if (sym->fn_value != NODE_NONE) {
                 return LOOKUP_OUTER;
@@ -294,6 +294,7 @@ symbol_id_t sc_declare_sym(resolver_t *r, node_id_t name_node, node_id_t decl,
         .mod_id = UINT32_MAX,
         .global = r->scope->file,
         .used = ignored,
+        .loops = r->fn->loops,
     };
     if (!array_push(r->arena, &r->out->symbols, symbol) ||
         (!ignored && !map_put(&r->scope->names, name, (void *)(uintptr_t)id))) {
@@ -308,13 +309,6 @@ symbol_id_t sc_declare(resolver_t *r, node_id_t name_node, node_id_t decl, bind_
                            node_id_t fn_value) {
     return sc_declare_sym(r, name_node, decl, kind, fn_value, nullptr);
 }
-
-/* Outcome of declared_later(). */
-typedef enum : uint8_t {
-    LATER_NONE,    /* no later binding */
-    LATER_USABLE,  /* bound later, and usable here once bound */
-    LATER_CAPTURE, /* bound later outside this function, as a value: a capture */
-} later_t;
 
 /*
  * Builds `scope->later`: every binding item of the block's statements, by
@@ -387,11 +381,11 @@ static bool index_later(resolver_t *r, scope_t *scope) {
  * Whether a statement at or after the current one, in any enclosing
  * block, binds `name`. See "Use before definition" in the file comment.
  */
-static later_t declared_later(resolver_t *r, str_t name) {
+static bool declared_later(resolver_t *r, str_t name) {
     for (scope_t *scope = r->scope; scope != nullptr; scope = scope->parent) {
         if (!scope->indexed && !index_later(r, scope)) {
             sc_set_oom(r);
-            return LATER_NONE;
+            return false;
         }
         later_name_t *entry = map_get(&scope->later, name);
         if (entry == nullptr) {
@@ -408,25 +402,32 @@ static later_t declared_later(resolver_t *r, str_t name) {
         if (entry->at == nullptr) {
             continue;
         }
-        /* The rules of sc_lookup(), for a binding not declared yet. */
-        const ast_node_t *stmt = ast_get(r->ast, entry->at->stmt);
-        bool is_task_stmt = stmt->kind == AST_EFFECT || stmt->kind == AST_SPAWN ||
-                            stmt->kind == AST_JOIN;
-        const ast_node_t *init = is_task_stmt
-                                     ? nullptr
-                                     : ast_get(r->ast, ast_get(r->ast, entry->at->item)->b);
-        bool function = stmt->kind != AST_TILDE_BIND && !is_task_stmt &&
-                        init != nullptr && init->kind == AST_FUNCTION;
-        bool usable = scope->fn == r->fn->fn || stmt->kind == AST_HASH_BIND || function;
-        return usable ? LATER_USABLE : LATER_CAPTURE;
+        return true;
     }
-    return LATER_NONE;
+    return false;
 }
 
 /*
- * Ensures `target_sym` (owned by an enclosing function frame) is captured by
- * value along the active `fn_ctx_t` chain down to `r->fn`, creating synthetic
- * immutable capture symbols in any intermediate frames (flat captures).
+ * Notes that a function made in `owner`, or a task it starts, captures `symbol`. A variable that
+ * never changes from then on can be copied. In a loop that it was not declared in, what is before
+ * the function also comes after it.
+ */
+static void note_captured(resolver_t *r, const fn_ctx_t *owner, const fn_ctx_t *by,
+                          symbol_id_t symbol) {
+    symbol_t *sym = &r->out->symbols.items[symbol];
+    if (by->is_task) {
+        /* A task has the values from when it started. */
+        return;
+    }
+    sym->captured = true;
+    sym->captured_in_loop = sym->captured_in_loop || (owner != nullptr && owner->loops > sym->loops);
+    sym->boxed = sym->boxed || (sym->captured_in_loop && sym->assigned);
+}
+
+/*
+ * Ensures `target_sym` (owned by an enclosing function frame) is captured
+ * along the active `fn_ctx_t` chain down to `r->fn`, creating synthetic
+ * capture symbols in any intermediate frames (flat captures).
  * Returns the local capture symbol id inside `r->fn`, or SYMBOL_NONE on OOM.
  */
 symbol_id_t sc_capture_symbol(resolver_t *r, symbol_id_t target_sym) {
@@ -442,7 +443,8 @@ symbol_id_t sc_capture_symbol(resolver_t *r, symbol_id_t target_sym) {
     fn_ctx_t **chain = chain_buf;
     size_t depth = 0;
     size_t cap = 64;
-    for (fn_ctx_t *cur = r->fn; cur != nullptr && cur->fn != orig->fn; cur = cur->parent) {
+    fn_ctx_t *cur = r->fn;
+    for (; cur != nullptr && cur->fn != orig->fn; cur = cur->parent) {
         if (depth == cap) {
             size_t next = cap * 2;
             fn_ctx_t **grown = arena_alloc(r->arena, next * sizeof *grown);
@@ -459,6 +461,7 @@ symbol_id_t sc_capture_symbol(resolver_t *r, symbol_id_t target_sym) {
     if (depth == 0) {
         return target_sym;
     }
+    note_captured(r, cur, chain[depth - 1], target_sym);
 
     symbol_id_t cur_sym = target_sym;
     for (size_t i = depth; i-- > 0;) {
@@ -514,29 +517,17 @@ symbol_id_t sc_capture_symbol(resolver_t *r, symbol_id_t target_sym) {
     return cur_sym;
 }
 
-/* Reports the capture-assignment or later-capture error of `name` at `at`. */
-void sc_report_capture(resolver_t *r, node_id_t at, str_t name, bool assign) {
-    if (assign) {
-        REPORT(r, at,
-               "cannot assign to '%.*s' here: it is captured by value from an enclosing function",
-               STR_ARG(name));
-    } else {
-        REPORT(r, at, "'%.*s' is used before its definition", STR_ARG(name));
-    }
+/* Reports the use of `name`, which is bound later, at `at`. */
+void sc_report_early(resolver_t *r, node_id_t at, str_t name) {
+    REPORT(r, at, "'%.*s' is used before its definition", STR_ARG(name));
 }
 
-/* Reports a name that sc_lookup() did not find, at `at`: a read, or a write when `assign`. */
-void sc_report_missing(resolver_t *r, node_id_t at, str_t name, bool assign) {
-    switch (declared_later(r, name)) {
-    case LATER_USABLE:
-        REPORT(r, at, "'%.*s' is used before its definition", STR_ARG(name));
-        break;
-    case LATER_CAPTURE:
-        sc_report_capture(r, at, name, assign);
-        break;
-    case LATER_NONE:
+/* Reports a name that sc_lookup() did not find, at `at`. */
+void sc_report_missing(resolver_t *r, node_id_t at, str_t name) {
+    if (declared_later(r, name)) {
+        sc_report_early(r, at, name);
+    } else {
         REPORT(r, at, "undefined name '%.*s'", STR_ARG(name));
-        break;
     }
 }
 
@@ -601,9 +592,38 @@ void sc_resolve_use(resolver_t *r, node_id_t id) {
                    STR_ARG(name));
             break;
         }
-        sc_report_missing(r, id, name, false);
+        sc_report_missing(r, id, name);
         break;
     }
+}
+
+/* Whether a task was started between the function of `symbol` and the current one. */
+static bool is_in_task(const resolver_t *r, symbol_id_t symbol) {
+    node_id_t owner = r->out->symbols.items[symbol].fn;
+    for (const fn_ctx_t *fn = r->fn; fn != nullptr && fn->fn != owner; fn = fn->parent) {
+        if (fn->is_task) {
+            return true;
+        }
+    }
+    return false;
+}
+
+symbol_id_t sc_change_symbol(resolver_t *r, node_id_t at, symbol_id_t symbol, bool in_place) {
+    if (r->out->symbols.items[symbol].fn != r->fn->fn && is_in_task(r, symbol)) {
+        str_t name = r->out->symbols.items[symbol].name;
+        REPORT(r, at,
+               "a task cannot change '%.*s', because others may use it at the same time; "
+               "keep it in sync.from(..)",
+               STR_ARG(name));
+        return SYMBOL_NONE;
+    }
+    symbol_id_t local = sc_capture_symbol(r, symbol);
+    symbol_t *sym = &r->out->symbols.items[symbol];
+    if (!in_place) {
+        sym->assigned = true;
+        sym->boxed = sym->boxed || sym->captured;
+    }
+    return local;
 }
 
 /*
@@ -620,14 +640,16 @@ void sc_resolve_assign_to(resolver_t *r, node_id_t at, node_id_t record, symbol_
         return;
     }
     if (sym->empty) {
+        str_t name = sym->name;
         r->out->symbols.items[symbol].empty = false;
         REPORT(r, at,
                "'%.*s' was declared without a value, which only a C function can give it, with "
                "'&%.*s': give it one where it is declared",
-               STR_ARG(sym->name), STR_ARG(sym->name));
+               STR_ARG(name), STR_ARG(name));
     }
-    r->out->symbol_of[record] = symbol;
-    r->out->symbols.items[symbol].assigned = true;
-    r->out->flags[record] |= RESOLVE_F_ASSIGN;
+    symbol_id_t local = sc_change_symbol(r, at, symbol, false);
+    if (local != SYMBOL_NONE) {
+        r->out->symbol_of[record] = local;
+        r->out->flags[record] |= RESOLVE_F_ASSIGN;
+    }
 }
-

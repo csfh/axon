@@ -283,8 +283,8 @@ restore:
  * function (`$ name = (...) { ... }`, in any block) is always ready: its
  * value is its literal, so its type is known before its block runs, from
  * any function that can see it. A `#` constant's type comes from
- * ck_constant_type(). Anything else is read from the instance's own frame:
- * functions are closed, so the resolver binds no other use.
+ * ck_constant_type(). Anything else is read from the instance's own frame,
+ * where the resolver gives what comes from outside a symbol, too.
  */
 type_id_t ck_symbol_type(checker_t *k, symbol_id_t symbol) {
     if (symbol == SYMBOL_NONE) {
@@ -317,6 +317,14 @@ type_id_t ck_symbol_type(checker_t *k, symbol_id_t symbol) {
     return type;
 }
 
+
+type_id_t ck_target_type(checker_t *k, symbol_id_t symbol) {
+    size_t narrowed = k->narrow_stack.len;
+    k->narrow_stack.len = 0;
+    type_id_t type = ck_symbol_type(k, symbol);
+    k->narrow_stack.len = narrowed;
+    return type;
+}
 
 /* Operand rules of a binary operator. */
 op_class_t ck_binary_class(token_kind_t op) {

@@ -390,12 +390,6 @@ type_id_t ck_check_named_struct(checker_t *k, node_id_t id, const ast_node_t *no
     return sty;
 }
 
-typedef struct anon_field_t {
-    str_t name;
-    node_id_t val_node;
-    type_id_t ty;
-} anon_field_t;
-
 static int cmp_str_bytes(str_t a, str_t b) {
     size_t min_len = a.len < b.len ? a.len : b.len;
     int cmp = min_len > 0 ? memcmp(a.ptr, b.ptr, min_len) : 0;
@@ -405,77 +399,7 @@ static int cmp_str_bytes(str_t a, str_t b) {
     return a.len < b.len ? -1 : (a.len > b.len ? 1 : 0);
 }
 
-/*
- * Checks a bare anonymous object literal `{ k: v, ... }`.
- *
- * Anonymous objects are structural stack value types represented as synthesized
- * `shape_info_t` entries with `is_anon = true`, empty `name`, fields sorted
- * byte-wise by name, and every field mutable (`BIND_TILDE`). Two literals with
- * the same sorted field names and types share one canonical `shape_id_t`.
- */
-type_id_t ck_check_object(checker_t *k, node_id_t id, const ast_node_t *node, type_id_t hint) {
-    (void)node;
-    node_list_t raw = ast_kids(k->c->ast, id);
-    shape_id_t hint_sid = SHAPE_NONE;
-    if (type_is_shape(&k->c->types, hint)) {
-        shape_id_t hs = type_shape_id(&k->c->types, hint);
-        if (hs < k->c->names.shapes.len && k->c->names.shapes.items[hs].is_anon) {
-            hint_sid = hs;
-        }
-    }
-
-    anon_field_t *fields = raw.len > 0 ? arena_alloc(k->c->arena, raw.len * sizeof *fields)
-                                       : nullptr;
-    if (raw.len > 0 && fields == nullptr) {
-        ck_set_oom(k);
-        return TYPE_ERROR;
-    }
-    uint32_t nfields = 0;
-    bool saw_err = false;
-    bool saw_unk = false;
-
-    for (uint32_t i = 0; i < raw.len; i++) {
-        const ast_node_t *f = ast_get(k->c->ast, raw.items[i]);
-        if (f == nullptr || f->kind != AST_OBJ_FIELD) {
-            continue;
-        }
-        str_t key = ast_node_text(k->c->ast, f->a);
-        type_id_t fhint = TYPE_NONE;
-        if (hint_sid != SHAPE_NONE) {
-            const shape_member_t *hmem = resolve_find_member(&k->c->names, hint_sid, key);
-            if (hmem != nullptr && hmem->kind == MEMBER_FIELD) {
-                fhint = k->c->shape_field_types[hint_sid][hmem->field_index];
-            }
-        }
-        type_id_t vty = check_deciding_value(k, key, f->b, fhint);
-        if (vty == TYPE_ERROR) {
-            saw_err = true;
-            continue;
-        }
-        if (vty == TYPE_UNKNOWN) {
-            saw_unk = true;
-            continue;
-        }
-        /* Skip duplicate field names (already diagnosed by resolve). */
-        bool dup = false;
-        for (uint32_t j = 0; j < nfields; j++) {
-            if (str_eq(fields[j].name, key)) {
-                dup = true;
-                break;
-            }
-        }
-        if (!dup) {
-            fields[nfields++] = (anon_field_t){.name = key, .val_node = f->b, .ty = vty};
-        }
-    }
-
-    if (saw_err) {
-        return TYPE_ERROR;
-    }
-    if (saw_unk) {
-        return TYPE_UNKNOWN;
-    }
-
+type_id_t ck_unnamed_shape(checker_t *k, anon_field_t *fields, uint32_t nfields) {
     /* Sort fields byte-wise by name for structural canonicalization and layout. */
     for (uint32_t i = 1; i < nfields; i++) {
         anon_field_t tmp = fields[i];
@@ -581,15 +505,90 @@ type_id_t ck_check_object(checker_t *k, node_id_t id, const ast_node_t *node, ty
         }
     }
 
-    if (!k->in_hole && id < k->c->ast->nodes.len) {
-        k->c->names.shape_of[id] = sid;
-    }
     type_id_t sty = type_shape(&k->c->types, sid);
     if (sty == TYPE_NONE) {
         ck_set_oom(k);
         return TYPE_ERROR;
     }
     return sty;
+}
+
+/*
+ * Checks a bare anonymous object literal `{ k: v, ... }`.
+ *
+ * Anonymous objects are structural stack value types represented as synthesized
+ * `shape_info_t` entries with `is_anon = true`, empty `name`, fields sorted
+ * byte-wise by name, and every field mutable (`BIND_TILDE`). Two literals with
+ * the same sorted field names and types share one canonical `shape_id_t`.
+ */
+type_id_t ck_check_object(checker_t *k, node_id_t id, const ast_node_t *node, type_id_t hint) {
+    (void)node;
+    node_list_t raw = ast_kids(k->c->ast, id);
+    shape_id_t hint_sid = SHAPE_NONE;
+    if (type_is_shape(&k->c->types, hint)) {
+        shape_id_t hs = type_shape_id(&k->c->types, hint);
+        if (hs < k->c->names.shapes.len && k->c->names.shapes.items[hs].is_anon) {
+            hint_sid = hs;
+        }
+    }
+
+    anon_field_t *fields = raw.len > 0 ? arena_alloc(k->c->arena, raw.len * sizeof *fields)
+                                       : nullptr;
+    if (raw.len > 0 && fields == nullptr) {
+        ck_set_oom(k);
+        return TYPE_ERROR;
+    }
+    uint32_t nfields = 0;
+    bool saw_err = false;
+    bool saw_unk = false;
+
+    for (uint32_t i = 0; i < raw.len; i++) {
+        const ast_node_t *f = ast_get(k->c->ast, raw.items[i]);
+        if (f == nullptr || f->kind != AST_OBJ_FIELD) {
+            continue;
+        }
+        str_t key = ast_node_text(k->c->ast, f->a);
+        type_id_t fhint = TYPE_NONE;
+        if (hint_sid != SHAPE_NONE) {
+            const shape_member_t *hmem = resolve_find_member(&k->c->names, hint_sid, key);
+            if (hmem != nullptr && hmem->kind == MEMBER_FIELD) {
+                fhint = k->c->shape_field_types[hint_sid][hmem->field_index];
+            }
+        }
+        type_id_t vty = check_deciding_value(k, key, f->b, fhint);
+        if (vty == TYPE_ERROR) {
+            saw_err = true;
+            continue;
+        }
+        if (vty == TYPE_UNKNOWN) {
+            saw_unk = true;
+            continue;
+        }
+        /* Skip duplicate field names (already diagnosed by resolve). */
+        bool dup = false;
+        for (uint32_t j = 0; j < nfields; j++) {
+            if (str_eq(fields[j].name, key)) {
+                dup = true;
+                break;
+            }
+        }
+        if (!dup) {
+            fields[nfields++] = (anon_field_t){.name = key, .ty = vty};
+        }
+    }
+
+    if (saw_err) {
+        return TYPE_ERROR;
+    }
+    if (saw_unk) {
+        return TYPE_UNKNOWN;
+    }
+
+    type_id_t type = ck_unnamed_shape(k, fields, nfields);
+    if (type != TYPE_ERROR && !k->in_hole && id < k->c->ast->nodes.len) {
+        k->c->names.shape_of[id] = type_shape_id(&k->c->types, type);
+    }
+    return type;
 }
 
 /* Types a field read (`AST_FIELD`) or receiver read (`AST_RECEIVER`) outside a call callee. */

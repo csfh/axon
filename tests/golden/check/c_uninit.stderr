@@ -1,8 +1,7 @@
 tests/golden/check/c_uninit.axon:6:25: error: 'early' has no value yet
 tests/golden/check/c_uninit.axon:9:3: error: binding requires an initializer
 tests/golden/check/c_uninit.axon:11:3: error: 'wrong' was declared without a value, which only a C function can give it, with '&wrong': give it one where it is declared
-tests/golden/check/c_uninit.axon:21:24: error: cannot assign to 'inside' here: it is captured by value from an enclosing function
-tests/golden/check/c_uninit.axon:24:25: error: 'inside' has no value yet
+tests/golden/check/c_uninit.axon:21:23: error: 'inside' gets its first value outside of this function, where it is bound
 tests/golden/check/c_uninit.axon:30:3: error: binding requires an initializer
 tests/golden/check/c_uninit.axon:30:3: error: '#' constant name 'nothing' must be SCREAMING_SNAKE_CASE
 tests/golden/check/c_uninit.axon:31:3: error: binding requires an initializer

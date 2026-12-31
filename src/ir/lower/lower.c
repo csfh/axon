@@ -142,7 +142,7 @@ static void lower_fn(lower_t *l, const fn_instance_t *inst, ir_fn_t *fn) {
     l->scope_stack.len = 0;
     l->loops.len = 0;
     l->effects.len = 0;
-    l->cap_snaps.len = 0;
+    l->boxes = nullptr;
     l->next_join_frame = 0;
     l->node = NODE_NONE;
     l->in_post = false;
@@ -196,6 +196,23 @@ static void lower_fn(lower_t *l, const fn_instance_t *inst, ir_fn_t *fn) {
             if (sl->is_receiver) {
                 fn->recv_slot = sym->slot.index;
             }
+            type_id_t box = sym->boxed ? type_find_list(&l->check->types, sl->type) : TYPE_NONE;
+            if (box == TYPE_NONE) {
+                /* No function that is called captures it. */
+                continue;
+            }
+            if (l->boxes == nullptr) {
+                l->boxes = arena_alloc(l->arena, inst->nslots * sizeof *l->boxes);
+                if (l->boxes == nullptr) {
+                    l->oom = true;
+                    return;
+                }
+                for (uint32_t s = 0; s < inst->nslots; s++) {
+                    l->boxes[s] = TYPE_NONE;
+                }
+            }
+            l->boxes[sym->slot.index] = box;
+            sl->type = box;
         }
     }
 
@@ -204,7 +221,8 @@ static void lower_fn(lower_t *l, const fn_instance_t *inst, ir_fn_t *fn) {
      * When a parameter's local slot was widened by a reassignment in the body
      * (e.g. `fn#N` -> `TYPE_KIND_CLOSURE`, or shape -> `TYPE_KIND_UNION`),
      * keep the ABI parameter slot at `inst->key.args[p]` and initialize the
-     * widened local slot at function entry.
+     * widened local slot at function entry. The same goes for a parameter
+     * that functions share, whose slot holds a box.
      */
     typedef struct widened_param_t {
         ir_slot_id_t abi_slot;
@@ -241,10 +259,11 @@ static void lower_fn(lower_t *l, const fn_instance_t *inst, ir_fn_t *fn) {
             type_id_t abi_ty = inst->key.args[p];
             type_id_t local_ty =
                 local_slot < inst->nslots ? inst->slot_types[local_slot] : abi_ty;
-            if (abi_ty != local_ty &&
-                (type_is_closure(&l->check->types, local_ty) ||
-                 type_is_tuple(&l->check->types, local_ty) ||
-                 type_is_union(&l->check->types, local_ty))) {
+            if (lw_box_type(l, local_slot) != TYPE_NONE ||
+                (abi_ty != local_ty &&
+                 (type_is_closure(&l->check->types, local_ty) ||
+                  type_is_tuple(&l->check->types, local_ty) ||
+                  type_is_union(&l->check->types, local_ty)))) {
                 ir_slot_t abi_sl = {
                     .type = abi_ty,
                     .scope_id = body_scope,
@@ -316,7 +335,9 @@ static void lower_fn(lower_t *l, const fn_instance_t *inst, ir_fn_t *fn) {
     for (uint32_t w = 0; w < nwidened; w++) {
         widened_param_t wp = widened[w];
         l->node = wp.pnode;
-        if (type_is_closure(&l->check->types, wp.local_ty) &&
+        if (wp.abi_ty == wp.local_ty) {
+            lw_emit_store_slot(l, wp.local_slot, lw_emit_load_slot(l, wp.abi_slot, wp.abi_ty));
+        } else if (type_is_closure(&l->check->types, wp.local_ty) &&
             type_fn_node(&l->check->types, wp.abi_ty) != NODE_NONE) {
             ir_val_t cv =
                 lw_emit_closure_as(l, wp.abi_slot, lw_cur_call_target(l, wp.pnode), wp.local_ty);

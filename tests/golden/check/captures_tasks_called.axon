@@ -1,0 +1,10 @@
+; The same for a function that a task calls.
+~ count = 1
+$ up = () {
+  ~ count = count + 1
+}
++ called = {
+  up()
+}
+- called
+$ _ = count

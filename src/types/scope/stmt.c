@@ -38,13 +38,10 @@ static void resolve_tuple_pat_decls(resolver_t *r, node_id_t pat_id, bind_kind_t
                 str_t ename = sc_ident_name(r->ast, eid);
                 symbol_id_t target = SYMBOL_NONE;
                 lookup_t found = sc_lookup(r, ename, &target);
-                if (found == LOOKUP_FOUND || found == LOOKUP_OUTER) {
+                if (found != LOOKUP_MISSING) {
                     r->out->flags[eid] |= RESOLVE_F_ASSIGN;
                     sc_resolve_assign_to(r, eid, eid, target);
                     continue;
-                }
-                if (found == LOOKUP_CAPTURE) {
-                    sc_report_capture(r, eid, ename, true);
                 }
             }
             (void)sc_declare(r, eid, eid, kind, NODE_NONE);
@@ -87,11 +84,11 @@ static void resolve_bind_item(resolver_t *r, ast_kind_t stmt_kind, node_id_t id)
     }
     symbol_id_t target = SYMBOL_NONE;
     lookup_t found = stmt_kind == AST_TILDE_BIND ? sc_lookup(r, name, &target) : LOOKUP_MISSING;
-    if (found == LOOKUP_FOUND || found == LOOKUP_OUTER) {
+    if (found != LOOKUP_MISSING) {
         /*
-         * `~ name = value` on a name this namespace binds reassigns it; on
-         * an outer function or constant, it is reported as assigning a `$`
-         * or `#` binding.
+         * `~ name = value` on a name that is bound already reassigns it, also
+         * a variable outside of the function; on a function or constant, it is
+         * reported as assigning a `$` or `#` binding.
          */
         if (init == nullptr) {
             REPORT(r, id, "binding requires an initializer");
@@ -103,14 +100,6 @@ static void resolve_bind_item(resolver_t *r, ast_kind_t stmt_kind, node_id_t id)
         r->out->flags[id] |= RESOLVE_F_ASSIGN;
         sc_resolve_assign_to(r, item->a, id, target);
         return;
-    }
-    if (found == LOOKUP_CAPTURE) {
-        /*
-         * `~` on a `$` or `~` bound outside the function would assign it,
-         * which closed functions cannot do. The name is still declared as a
-         * local below, so its later uses here do not report again.
-         */
-        sc_report_capture(r, item->a, name, true);
     }
 
     if (init == nullptr) {
@@ -446,20 +435,10 @@ static void resolve_stmt(resolver_t *r, node_id_t id) {
         if (target != nullptr && target->kind == AST_IDENT) {
             str_t name = sc_ident_name(r->ast, node->a);
             symbol_id_t symbol = SYMBOL_NONE;
-            switch (sc_lookup(r, name, &symbol)) {
-            case LOOKUP_FOUND:
+            if (sc_lookup(r, name, &symbol) != LOOKUP_MISSING) {
                 sc_resolve_assign_to(r, node->a, node->a, symbol);
-                break;
-            case LOOKUP_OUTER:
-                /* An outer function or constant: `$` or `#`, so this reports. */
-                sc_resolve_assign_to(r, node->a, node->a, symbol);
-                break;
-            case LOOKUP_CAPTURE:
-                sc_report_capture(r, node->a, name, true);
-                break;
-            case LOOKUP_MISSING:
-                sc_report_missing(r, node->a, name, true);
-                break;
+            } else {
+                sc_report_missing(r, node->a, name);
             }
         }
         break;

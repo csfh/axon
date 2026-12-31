@@ -5,7 +5,7 @@
 
 / std/io
 
-; Returning a capturing closure (capture by value, RC-managed env).
+; A function that gives a function. The inner one uses `n` for as long as it is kept.
 $ make_adder = (n) {
   ^ (x) {
     ^ x + n
@@ -46,13 +46,16 @@ $ add10 = make_adder(10)
 io.print("add5(3) = {add5(3)}")
 io.print("add10(3) = {add10(3)}")
 
-; Capture-by-value isolation: mutating `base` after creating `offset`
-; does not change what `offset` captured.
+; A function uses the outside name itself, not a copy: it sees what `base` is now, and can change it.
 ~ base = 100
 $ offset = (v) {
   ^ base + v
 }
-~ base = 999
+$ raise = (by) {
+  ~ base = base + by
+}
+~ base = 200
+raise(50)
 io.print("offset(23) = {offset(23)} (base is now {base})")
 
 ; Polymorphic specialization on different captured types.

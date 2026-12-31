@@ -281,8 +281,13 @@ void sc_pop_scope(resolver_t *r, scope_t *scope);
 str_t sc_ident_name(const ast_t *ast, node_id_t id);
 lookup_t sc_lookup(const resolver_t *r, str_t name, symbol_id_t *out);
 void sc_resolve_use(resolver_t *r, node_id_t id);
-void sc_report_capture(resolver_t *r, node_id_t at, str_t name, bool assign);
-void sc_report_missing(resolver_t *r, node_id_t at, str_t name, bool assign);
+void sc_report_early(resolver_t *r, node_id_t at, str_t name);
+void sc_report_missing(resolver_t *r, node_id_t at, str_t name);
+/*
+ * Notes that the current function changes the variable `symbol`, or what is in its list or map if
+ * `in_place`. Returns what it is called here, or SYMBOL_NONE after reporting that it cannot.
+ */
+symbol_id_t sc_change_symbol(resolver_t *r, node_id_t at, symbol_id_t symbol, bool in_place);
 void sc_resolve_assign_to(resolver_t *r, node_id_t at, node_id_t record, symbol_id_t symbol);
 void sc_resolve_expr(resolver_t *r, node_id_t id);
 void sc_resolve_stmts(resolver_t *r, node_id_t block);

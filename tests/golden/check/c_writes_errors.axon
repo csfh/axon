@@ -50,12 +50,6 @@ $ n = 3
   things.open('a', 1, &box)
   ~ box.value = 1
   ~ box[0] = 1
-
-  ; A name from outside cannot change, and neither can what is behind it.
-  $ widen = () {
-    ~ canvas.w = 1
-  }
-  widen()
 }
 % shelf(canvas) {
   $ canvas

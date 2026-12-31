@@ -1,0 +1,247 @@
+; A function uses the variables around it themselves: it sees the latest value
+; and can change them, wherever the function is called.
+/ std/io
+
+; Parameters, and functions in them.
+$ params_part = () {
+  $ f = (n, s) {
+    $ inc = () {
+      ~ n = n + 1
+      ~ s = "{s}!"
+    }
+    inc()
+    inc()
+    ^ n + s.len
+  }
+  io.print(f(1, "ab"))
+  $ g = (a, h) {
+    $ sw = () {
+      ~ h = (x) {
+        ^ x * a
+      }
+    }
+    $ before = h(1)
+    sw()
+    ~ a = 9
+    ^ (before, h(2))
+  }
+  io.print(g(5, (x) {
+    ^ x + 1
+  }))
+}
+params_part()
+
+; Several at once.
+$ tuple_part = () {
+  ~ a = 1
+  ~ b = "x"
+  $ sw = (n) {
+    ~ (a, b) = (a + n, "{b}{n}")
+  }
+  sw(2)
+  sw(3)
+  io.print("{a} {b}")
+  ~ (c, d) = (1, 2)
+  $ sum = () {
+    ^ c + d
+  }
+  ~ (d, c) = (c * 10, d * 10)
+  io.print("{c} {d} {sum()}")
+}
+tuple_part()
+
+; A change in the middle of what uses the value.
+$ order_part = () {
+  ~ s = "abc"
+  $ ch = () {
+    ~ s = "long text number {s.len}"
+    ^ "r"
+  }
+  io.print("{s} {ch()} {s}")
+  ~ xs = ["one", "two"]
+  $ cx = () {
+    ~ xs = ["three {xs.len}"]
+    ^ 0
+  }
+  io.print(xs[cx()])
+  io.print(xs[0])
+  $ take = (a, b, c) {
+    ^ "{a}|{b}|{c}"
+  }
+  io.print(take(s, ch(), s))
+  * x: xs {
+    $ _ = cx()
+    io.print(x)
+  }
+  io.print(xs)
+}
+order_part()
+
+; In recursions.
+$ rec_part = () {
+  $ walk = (n) {
+    ~ total = 0
+    $ go = (k) {
+      ? k > 0 {
+        ~ total = total + k
+        go(k - 1)
+        go(k - 2)
+      }
+    }
+    go(n)
+    ^ total
+  }
+  io.print(walk(10))
+  $ even = (n) {
+    ~ hits = 0
+    $ odd = (k) {
+      ~ hits = hits + 1
+      ? k == 0 {
+        ^ _
+      }
+      ^ ev(k - 1)
+    }
+    $ ev = (k) {
+      ~ hits = hits + 1
+      ? k == 0 {
+        ^ |
+      }
+      ^ odd(k - 1)
+    }
+    $ r = ev(n)
+    ^ (r, hits)
+  }
+  io.print(even(9))
+}
+rec_part()
+
+; Errors.
+$ effect_part = () {
+  $ risky = (n) {
+    ? n > 2 {
+      ! "too big {n}"
+    }
+    ^ n
+  }
+  ~ seen = 0
+  ~ last = "none"
+  $ tryit = (n) {
+    & r = {
+      ~ seen = risky(n)
+      ^ seen * 2
+    }
+    | r {
+      $ v {
+        ~ last = "ok {v}"
+      }
+      ! e {
+        ~ last = e
+      }
+    }
+  }
+  tryit(1)
+  io.print("{seen} {last}")
+  tryit(5)
+  io.print("{seen} {last}")
+}
+effect_part()
+
+; Functions in variables.
+$ swap_part = () {
+  ~ on = (k) {
+    ^ "menu {k}"
+  }
+  $ play = (k) {
+    ? k == "q" {
+      ~ on = (z) {
+        ^ "over {z}"
+      }
+    }
+    ^ "play {k}"
+  }
+  $ start = () {
+    ~ on = play
+  }
+  $ press = (k) {
+    io.print(on(k))
+  }
+  press("a")
+  start()
+  press("b")
+  press("q")
+  press("c")
+}
+swap_part()
+
+; At the top level, and with a shape.
+~ count = 0
+~ limit = 10
+~ log = ["start"]
+~ name = "a"
+$ bump = () {
+  ~ count = count + 1
+}
+$ below = (n) {
+  ^ n < limit
+}
+$ note = (s) {
+  ~ log[] = s
+  ~ name = name + s
+}
+bump()
+bump()
+io.print(count)
+io.print(below(5))
+~ limit = 0
+io.print(below(5))
+note("x")
+note("y")
+io.print(log)
+io.print(name)
+$ counter = (start) {
+  ^ () {
+    ~ start = start + 1
+    ^ start
+  }
+}
+$ c1 = counter(0)
+$ c2 = counter(10)
+$ _ = c1()
+io.print("${c1()} ${c2()}")
+~ fs = []
+* i: 0..3 {
+  ~ k = i
+  ~ fs[] = () {
+    ~ k = k + 10
+    ^ k
+  }
+  ~ k = k * 2
+}
+* f: fs {
+  io.print("${f()} ${f()}")
+}
+% point {
+  ~ x = 0
+  ~ y = 0
+}
+~ p = point{ x: 1, y: 2 }
+$ move = (d) {
+  ~ p.x = p.x + d
+}
+move(5)
+~ p.y = 7
+io.print("${p.x} ${p.y}")
+~ f = (x) {
+  ^ x + 1
+}
+$ call = (v) {
+  ^ f(v)
+}
+$ other_f = () {
+  ~ f = (x) {
+    ^ x * 100
+  }
+}
+io.print(call(2))
+other_f()
+io.print("${call(2)} ${f(3)}")

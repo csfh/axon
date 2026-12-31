@@ -1,0 +1,46 @@
+; Functions that take the place of others in lists, tuples, shapes, and maps, and calls of what a
+; call gives.
+/ std/io
+/ std/collections/map
+
+% box {
+  ~ f
+  $ n
+}
+
+$ s = "x"
+$ f = (p) {
+  io.print("{s}{p}")
+}
+
+$ replace = () {
+  ~ fs = [f, f]
+  ~ fs[1] = f
+  ~ fs[0] = fs[1]
+  $ first = fs[0]
+  first(1)
+  ~ pairs = [(f, 1), (f, 2)]
+  ~ pairs[1] = (f, 3)
+  $ pair = pairs[1]
+  $ g = pair.0
+  g(pair.1)
+  ~ b = box{ f: f, n: 4 }
+  ~ b.f = f
+  io.print(b.n)
+  $ m = map.make()
+  m.put('a', f).put('a', f)
+  io.print(m.len())
+}
+replace()
+
+; The first call runs also when the function that it gives needs nothing of it.
+$ make = (p) {
+  io.print("make {p}")
+  $ double = (x) {
+    ^ x * 2
+  }
+  ^ double
+}
+io.print(make(1)(2))
+$ later = make(3)
+io.print(make(4)(5) + later(1))

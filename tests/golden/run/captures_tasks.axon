@@ -1,0 +1,27 @@
+; A task has the values from when it started.
+/ std/io
+~ n = 1
+$ up = () {
+  ~ n = n + 1
+}
+up()
++ t = {
+  ^ n * 100
+}
+~ n = 50
+- r = t
+io.print("{r} {n}")
+up()
+io.print(n)
+$ get = () {
+  ^ n
+}
++ t2 = {
+  * i: 0..1000 {
+    $ _ = i * 2
+  }
+  ^ get()
+}
+~ n = 7
+- r2 = t2
+io.print("{r2} {get()}")

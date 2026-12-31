@@ -11,10 +11,11 @@
  *
  *   - undefined names, use before definition, and redeclaration (nothing
  *     may be shadowed; see below);
- *   - captures: nested functions and lambdas capture outer `$`, `~`, and
- *     parameter bindings by value (with flat transitive captures threaded
- *     through enclosing functions); assigning to a captured binding is an
- *     error; top-level `$` functions and `#` constants stay direct;
+ *   - captures: nested functions and lambdas use outer `$`, `~`, and
+ *     parameter bindings (with flat transitive captures threaded through
+ *     enclosing functions); a binding that changes after a function could
+ *     have captured it is shared (`symbol_t.boxed`), any other is copied;
+ *     top-level `$` functions and `#` constants stay direct;
  *   - bindings without an initializer;
  *   - assignment to a `$` or `#` binding;
  *   - `#` constants: a SCREAMING_SNAKE_CASE name and a value known at

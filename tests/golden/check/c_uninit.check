@@ -27,25 +27,25 @@ instance 0 <main>() -> unit
   #62 call: unit -> instance 1
   #63 string: str
   #65 bind_item: <error> ~ sym 24 inside slot 11:15
-  #68 bind_item: fn#70 $ sym 19 open slot 11:10
-  #70 function: fn#70
-  #82 ident: fn#70 sym 19 open
-  #83 call: unit -> instance 2
+  #68 bind_item: <error> $ sym 19 open slot 11:10
+  #70 function: <error>
+  #82 ident: <error> sym 19 open
+  #83 call: <error>
   #86 field: fn#121
   #88 call: unit -> instance 1
   #89 string: str
-  #91 bind_item: i32 ~ sym 25 twice slot 11:16
+  #91 bind_item: i32 ~ sym 26 twice slot 11:16
   #95 field: (bool, i32, i32)
   #97 call: bool
-  #98 ident: i32 sym 25 twice
+  #98 ident: i32 sym 26 twice
   #99 unary: i32 *
-  #100 ident: i32 sym 25 twice
+  #100 ident: i32 sym 26 twice
   #101 unary: i32 *
   #104 field: fn#121
   #106 call: unit -> instance 1
   #107 string: str
-  #109 bind_item: <error> # sym 26 nothing slot 11:17
-  #112 bind_item: <error> $ sym 27 fixed slot 11:18
+  #109 bind_item: <error> # sym 27 nothing slot 11:17
+  #112 bind_item: <error> $ sym 28 fixed slot 11:18
   #119 bind_item: fn#121 $ sym 1 print slot 0:0
   #121 function: fn#121
   #131 bind_item: fn#133 $ sym 2 write slot 0:1
@@ -70,8 +70,3 @@ instance 1 print(str) -> unit
   #122 ident: str param sym 11 x slot 1:0
   #128 call: unit
   #129 ident: str sym 11 x
-instance 2 open() -> unit
-  #76 call: <error>
-  #77 string: str
-  #78 number: i32
-  #80 unary: <error>

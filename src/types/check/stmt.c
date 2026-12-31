@@ -51,6 +51,9 @@ static void record_slot_hint(checker_t *k, symbol_id_t symbol, type_id_t hint) {
     }
     if (k->inst->slot_hints[sym->slot.index] != hint) {
         k->inst->slot_hints[sym->slot.index] = hint;
+        if (sym->boxed && type_is_union(&k->c->types, hint)) {
+            ck_learn(k, symbol, hint);
+        }
         k->field_progress = true;
         ck_saw_unknown(k);
     }
@@ -124,9 +127,50 @@ static type_id_t list_of_one(checker_t *k, node_id_t value, type_id_t type) {
     return list;
 }
 
+/*
+ * Gives the slot of `symbol`, which has the type `target`, the type `type`, since it gets a value
+ * for which that is needed. If it is a capture, then where the variable is bound; the function
+ * that is being checked is then another version of itself.
+ */
+static void widen_slot(checker_t *k, symbol_id_t symbol, type_id_t target, type_id_t type) {
+    const symbol_t *sym = &k->c->names.symbols.items[symbol];
+    if (!sym->is_capture) {
+        if (sym->fn == k->inst->key.fn.node) {
+            k->inst->slot_types[sym->slot.index] = type;
+        }
+        return;
+    }
+    type = ck_unwrap_pending(k, type);
+    if (type == ck_unwrap_pending(k, target)) {
+        return;
+    }
+    symbol_id_t root = ck_captured_symbol(k, symbol);
+    ck_learn(k, root, type);
+    fn_instance_t *own = k->inst;
+    sym = &k->c->names.symbols.items[root];
+    for (size_t i = 0; i < k->c->instances.len; i++) {
+        fn_instance_t *inst = k->c->instances.items[i];
+        if (inst->key.fn.node == sym->fn && inst->slot_types != nullptr &&
+            ck_unwrap_pending(k, inst->slot_types[sym->slot.index]) == target) {
+            k->inst = inst;
+            record_slot_hint(k, root, type);
+        }
+    }
+    k->inst = own;
+    ck_saw_unknown(k);
+}
+
 bool ck_append_type(checker_t *k, symbol_id_t symbol, node_id_t value, bool *first) {
     *first = false;
     empty_list_t *list = empty_list(k, symbol);
+    if (list == nullptr && k->learning && k->c->names.symbols.items[symbol].is_capture &&
+        ck_symbol_type(k, symbol) == TYPE_UNKNOWN && !ck_is_empty_list(k, value)) {
+        type_id_t type = list_of_one(k, value, ck_check_effect_rhs(k, value, TYPE_NONE));
+        if (!type_is_sentinel(type)) {
+            widen_slot(k, symbol, TYPE_UNKNOWN, type);
+        }
+        return true;
+    }
     if (list == nullptr) {
         return false;
     }
@@ -206,6 +250,7 @@ void ck_check_assign_types(checker_t *k, node_id_t at, symbol_id_t symbol, type_
     if (type_is_sentinel(target) || type_is_sentinel(value) || target == value) {
         return;
     }
+    type_id_t held = target;
     const ast_node_t *assign = ast_get(k->c->ast, at);
     if (type_is_tuple(&k->c->types, target) && type_is_tuple(&k->c->types, value) &&
         assign != nullptr && assign->b != NODE_NONE &&
@@ -218,11 +263,10 @@ void ck_check_assign_types(checker_t *k, node_id_t at, symbol_id_t symbol, type_
     }
     type_id_t sunified = ck_unify_shape_types(k, at, target, value);
     if (sunified != TYPE_NONE && sunified != TYPE_ERROR) {
-        const symbol_t *sym = &k->c->names.symbols.items[symbol];
-        if (sym->fn == k->inst->key.fn.node) {
-            k->inst->slot_types[sym->slot.index] = sunified;
+        widen_slot(k, symbol, held, sunified);
+        if (!k->c->names.symbols.items[symbol].is_capture) {
+            record_slot_hint(k, symbol, sunified);
         }
-        record_slot_hint(k, symbol, sunified);
         return;
     }
     if (sunified == TYPE_ERROR) {
@@ -231,22 +275,18 @@ void ck_check_assign_types(checker_t *k, node_id_t at, symbol_id_t symbol, type_
     if (ck_is_map_like(&k->c->types, target) && ck_is_map_like(&k->c->types, value)) {
         type_id_t um = ck_unify_map_types(k, at, target, value);
         if (um != TYPE_ERROR) {
-            const symbol_t *sym = &k->c->names.symbols.items[symbol];
-            if (sym->fn == k->inst->key.fn.node) {
-                k->inst->slot_types[sym->slot.index] = um;
-            }
+            widen_slot(k, symbol, held, um);
         }
         return;
     }
     if (ck_is_callable_type(&k->c->types, target) && ck_is_callable_type(&k->c->types, value)) {
         type_id_t unified = ck_unify_callable(k, at, target, value);
         if (unified != TYPE_ERROR && unified != TYPE_UNKNOWN) {
-            const symbol_t *sym = &k->c->names.symbols.items[symbol];
-            if (sym->fn == k->inst->key.fn.node) {
-                k->inst->slot_types[sym->slot.index] = unified;
-            }
+            widen_slot(k, symbol, held, unified);
             type_id_t unwrapped = ck_unwrap_pending(k, unified);
-            record_slot_hint(k, symbol, unwrapped);
+            if (!k->c->names.symbols.items[symbol].is_capture) {
+                record_slot_hint(k, symbol, unwrapped);
+            }
             if (type_is_closure(&k->c->types, unwrapped)) {
                 const ast_node_t *stmt = ast_get(k->c->ast, at);
                 node_id_t rhs = stmt != nullptr ? stmt->b : NODE_NONE;
@@ -838,7 +878,7 @@ static void check_tuple_pat_types(checker_t *k, node_id_t pat_id, type_id_t val_
             node_id_t eid = elems.items[i];
             symbol_id_t s = k->c->names.symbol_of[eid];
             if ((k->c->names.flags[eid] & RESOLVE_F_ASSIGN) != 0) {
-                type_id_t target = ck_symbol_type(k, s);
+                type_id_t target = ck_target_type(k, s);
                 ck_set_type(k, eid, target);
                 ck_check_assign_types(k, eid, s, target, et);
                 ck_clear_joined_sym(k, s);
@@ -863,6 +903,20 @@ static bool assigns(const checker_t *k, node_id_t pat) {
         const ast_node_t *elem = ast_get(k->c->ast, elems.items[i]);
         if ((k->c->names.flags[elems.items[i]] & RESOLVE_F_ASSIGN) != 0 ||
             (elem != nullptr && elem->kind == AST_TUPLE_PAT && assigns(k, elems.items[i]))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Whether the tuple pattern `pat` binds a variable that functions share. */
+static bool has_boxed(const checker_t *k, node_id_t pat) {
+    node_list_t elems = ast_kids(k->c->ast, pat);
+    for (uint32_t i = 0; i < elems.len; i++) {
+        const ast_node_t *elem = ast_get(k->c->ast, elems.items[i]);
+        symbol_id_t symbol = k->c->names.symbol_of[elems.items[i]];
+        if ((symbol != SYMBOL_NONE && k->c->names.symbols.items[symbol].boxed) ||
+            (elem != nullptr && elem->kind == AST_TUPLE_PAT && has_boxed(k, elems.items[i]))) {
             return true;
         }
     }
@@ -910,7 +964,7 @@ static void check_bind_item(checker_t *k, ast_kind_t stmt_kind, node_id_t id) {
         }
         type_id_t rhs_ty = item->b != NODE_NONE ? ck_check_effect_rhs(k, item->b, TYPE_NONE)
                                                 : TYPE_ERROR;
-        if (assigns(k, item->a)) {
+        if (assigns(k, item->a) || has_boxed(k, item->a)) {
             rhs_ty = ck_keep_fns(k, item->b, rhs_ty, TYPE_NONE);
         }
         check_tuple_pat_types(k, item->a, rhs_ty);
@@ -926,7 +980,7 @@ static void check_bind_item(checker_t *k, ast_kind_t stmt_kind, node_id_t id) {
     }
     symbol_id_t symbol = k->c->names.symbol_of[id];
     if ((k->c->names.flags[id] & RESOLVE_F_ASSIGN) != 0) {
-        type_id_t target = ck_symbol_type(k, symbol);
+        type_id_t target = ck_target_type(k, symbol);
         type_id_t value = ck_check_effect_assigned(k, item->b, target);
         ck_set_type(k, id, target);
         ck_check_assign_types(k, id, symbol, target, value);
@@ -939,6 +993,9 @@ static void check_bind_item(checker_t *k, ast_kind_t stmt_kind, node_id_t id) {
         if (sym->fn == k->inst->key.fn.node && sym->slot.index < k->inst->nslots) {
             shint = ck_unwrap_pending(k, k->inst->slot_hints[sym->slot.index]);
         }
+    }
+    if (shint == TYPE_NONE && symbol != SYMBOL_NONE) {
+        shint = ck_learned_type(k, symbol);
     }
     type_id_t type = TYPE_ERROR;
     if (stmt_kind == AST_TILDE_BIND && symbol != SYMBOL_NONE && item->b != NODE_NONE &&
@@ -968,6 +1025,14 @@ static void check_bind_item(checker_t *k, ast_kind_t stmt_kind, node_id_t id) {
         type_id_t sunified = ck_unify_shape_types(k, item->b, shint, type);
         if (sunified == shint) {
             type = shint;
+        }
+    }
+    if (symbol != SYMBOL_NONE && k->c->names.symbols.items[symbol].boxed &&
+        item->b != NODE_NONE && !type_is_sentinel(type)) {
+        /* What is in a box is a value, so not just the name of a function. */
+        type = ck_keep_fns(k, item->b, type, TYPE_NONE);
+        if (ck_type_has_pending(&k->c->types, type)) {
+            ck_saw_unknown(k);
         }
     }
     if (item->b == NODE_NONE) {
@@ -2011,7 +2076,7 @@ static void check_stmt(checker_t *k, node_id_t id) {
             break;
         }
         symbol_id_t symbol = k->c->names.symbol_of[node->a];
-        type_id_t target = ck_symbol_type(k, symbol);
+        type_id_t target = ck_target_type(k, symbol);
         type_id_t value = ck_check_effect_assigned(k, node->b, target);
         ck_set_type(k, node->a, target);
         ck_check_assign_types(k, id, symbol, target, value);

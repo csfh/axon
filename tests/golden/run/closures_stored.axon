@@ -138,7 +138,7 @@ words(7)
 }
 io.print((sum, last.f(2)))
 
-; A `~` binding of a function has what it captured when it was made.
+; A `~` binding of a function sees what it captured as it is when it is called.
 ~ n = 5
 ~ add = (x) {
   ^ x + n

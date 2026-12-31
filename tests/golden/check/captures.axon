@@ -1,8 +1,7 @@
-; Functions are closed. A body may use its parameters and locals, the `#`
-; constants it can see, and the functions bound in any block around it.
-; Any other outer binding, a top-level `$` or `~` included, is a capture:
-; reading it or assigning it is an error, and the value has to be passed
-; in as an argument.
+; A body may use its parameters and locals, the `#` constants it can see,
+; and the functions bound in any block around it. Any other outer binding,
+; a top-level `$` or `~` included, is a capture. A `~` one is shared: the
+; function sees the latest value and can change it.
 $ limit = 10
 ~ total = 0
 # STEP = 2
@@ -36,7 +35,7 @@ $ bump = (n) {
 }
 $ v = outer(1)
 $ w = bump(1)
-; A value bound later is still a capture: moving it up would not help.
+; A value bound later has none yet.
 $ late_reader = () {
   ^ later
 }

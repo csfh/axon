@@ -1,2 +1,1 @@
-tests/golden/check/captures.axon:27:5: error: cannot assign to 'total' here: it is captured by value from an enclosing function
-tests/golden/check/captures.axon:41:5: error: 'later' is used before its definition
+tests/golden/check/captures.axon:40:5: error: 'later' is used before its definition

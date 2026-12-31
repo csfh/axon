@@ -50,24 +50,22 @@ static bool is_fn_type(const lower_t *l, type_id_t id) {
     return t != nullptr && t->kind == TYPE_KIND_FN;
 }
 
-ir_val_t lw_load_capture_arg(lower_t *l, node_id_t fn_node, uint32_t cap_idx,
-                             symbol_id_t outer_sym, symbol_id_t root_sym) {
-    for (size_t i = 0; i < l->cap_snaps.len; i++) {
-        if (l->cap_snaps.items[i].fn_node == fn_node &&
-            l->cap_snaps.items[i].cap_idx == cap_idx) {
-            ir_slot_id_t slot = l->cap_snaps.items[i].slot;
-            return lw_emit_load_slot(l, slot, l->fn->slots.items[slot].type);
-        }
-    }
+/* What a function captures of the variable in `slot`: the value, or the box that holds it. */
+static ir_val_t load_captured(lower_t *l, ir_slot_id_t slot) {
+    return lw_box_type(l, slot) != TYPE_NONE
+               ? lw_emit_load_box(l, slot)
+               : lw_emit_load_slot(l, slot, l->inst->slot_types[slot]);
+}
+
+ir_val_t lw_load_capture_arg(lower_t *l, symbol_id_t outer_sym, symbol_id_t root_sym) {
     const symbol_t *osym = &l->check->names.symbols.items[outer_sym];
     if (osym->fn == l->inst->key.fn.node && osym->slot.index < l->inst->nslots) {
-        return lw_load_binding(l, osym);
+        return osym->boxed ? load_captured(l, osym->slot.index) : lw_load_binding(l, osym);
     }
     /* Sibling capturing fn: match by root_sym in the caller's own captures. */
     for (size_t c = 0; c < l->info->captures.len; c++) {
         if (l->info->captures.items[c].root_sym == root_sym) {
-            ir_slot_id_t cslot = l->info->captures.items[c].slot_index;
-            return lw_emit_load_slot(l, cslot, l->inst->slot_types[cslot]);
+            return load_captured(l, l->info->captures.items[c].slot_index);
         }
     }
     lw_fail(l, "missing capture slot %" PRIu32 " for symbol %" PRIu32 " in instance %" PRIu32,
@@ -105,8 +103,7 @@ ir_val_t lw_emit_closure_new_for(lower_t *l, instance_id_t target, type_id_t ty)
         return IR_VAL_NONE;
     }
     for (uint32_t i = 0; i < ncaps; i++) {
-        vals[i] = lw_load_capture_arg(l, tinfo->node, i,
-                                      tinfo->captures.items[i].outer_sym,
+        vals[i] = lw_load_capture_arg(l, tinfo->captures.items[i].outer_sym,
                                       tinfo->captures.items[i].root_sym);
         if (l->oom || l->error != nullptr) {
             return IR_VAL_NONE;
@@ -186,7 +183,9 @@ ir_val_t lw_emit_closure_as(lower_t *l, ir_slot_id_t slot, instance_id_t target,
     if (l->check->names.fns.items[tinst->fn_info].captures.len == 0) {
         return lw_emit_const_fn(l, ty, target);
     }
-    return emit_kept_fn(l, lw_emit_load_slot(l, slot, l->fn->slots.items[slot].type), target, ty);
+    type_id_t held = lw_box_type(l, slot) != TYPE_NONE ? l->inst->slot_types[slot]
+                                                       : l->fn->slots.items[slot].type;
+    return emit_kept_fn(l, lw_emit_load_slot(l, slot, held), target, ty);
 }
 
 /* lw_convert() for a part of the value, whose functions call `**targets` and those after it. */
@@ -228,8 +227,11 @@ ir_val_t lw_convert(lower_t *l, ir_val_t val, const fn_conv_t *conv, type_id_t t
     return convert_part(l, val, conv->from, to, &targets);
 }
 
-/* False for `~ f = (...) { ... }`: such a binding stores nothing in its slot. */
+/* False for `~ f = (...) { ... }`: such a binding stores nothing in its slot, unless it has a box. */
 static bool slot_holds_closure(const lower_t *l, const symbol_t *sym) {
+    if (sym->boxed && lw_box_type(l, sym->slot.index) != TYPE_NONE) {
+        return true;
+    }
     const ast_node_t *decl = sym->kind == BIND_TILDE && !sym->is_capture
                                  ? ast_get(l->check->ast, sym->decl)
                                  : nullptr;
@@ -297,8 +299,15 @@ static ir_val_t lower_fn_value(lower_t *l, node_id_t id, type_id_t ty) {
 ir_val_t lw_lower_callee_env(lower_t *l, node_id_t callee, instance_id_t target) {
     const ast_node_t *node = ast_get(lw_cur_ast(l), callee);
     bool in_module = (lw_cur_flags_of(l, callee) & RESOLVE_F_MOD_REF) != 0;
-    uint32_t info = l->check->instances.items[target]->fn_info;
-    bool is_method = l->check->names.fns.items[info].is_method;
+    const fn_info_t *info = &l->check->names.fns.items[l->check->instances.items[target]->fn_info];
+    bool is_method = info->is_method;
+    if (info->captures.len == 0) {
+        /* What gives the function may do something else, too. */
+        if (!is_method && !in_module && node->kind != AST_IDENT && node->kind != AST_FUNCTION) {
+            (void)lw_lower_expr(l, callee);
+        }
+        return IR_VAL_NONE;
+    }
     bool is_name = false;
     if (node->kind == AST_IDENT || in_module) {
         const symbol_t *sym = &l->check->names.symbols.items[lw_cur_symbol_of(l, callee)];
@@ -1089,12 +1098,9 @@ static ir_val_t lower_expr(lower_t *l, node_id_t id) {
         }
         const fn_instance_t *tinst = l->check->instances.items[target];
         const fn_info_t *tinfo = &l->check->names.fns.items[tinst->fn_info];
-        ir_val_t call_env = IR_VAL_NONE;
-        if (tinfo->captures.len > 0) {
-            call_env = lw_lower_callee_env(l, node->a, target);
-            if (l->oom || l->error != nullptr) {
-                return IR_VAL_NONE;
-            }
+        ir_val_t call_env = lw_lower_callee_env(l, node->a, target);
+        if (l->oom || l->error != nullptr) {
+            return IR_VAL_NONE;
         }
         const ast_node_t *callee = ast_get(ast, node->a);
         bool is_method = tinfo->is_method;

@@ -1,0 +1,69 @@
+; Lists that start as `[]` and only get values in a function.
+/ std/io
+
+; Of shapes, tuples and numbers.
+$ empty3_part = () {
+  $ run = (n) {
+    ~ out = []
+    ~ seen = []
+    $ emit = (v) {
+      ~ out[] = { id: v, tags: ["t"] }
+      $ deep = () {
+        ~ seen[] = (v, "x")
+      }
+      deep()
+    }
+    * i: 0..n {
+      emit(i)
+    }
+    ^ (out, seen)
+  }
+  io.print(run(3))
+  ~ q = []
+  io.print(q.len)
+  $ push = (v) {
+    ~ q[] = v
+  }
+  push(1.5)
+  io.print(q)
+}
+empty3_part()
+
+; Of functions.
+$ handlers_part = () {
+  ~ handlers = []
+  ~ total = 0
+  $ on = (f) {
+    ~ handlers[] = f
+  }
+  $ fire = (v) {
+    * h: handlers {
+      h(v)
+    }
+  }
+  on((v) {
+    ~ total = total + v
+  })
+  on((v) {
+    io.print("got {v} {total}")
+  })
+  fire(3)
+  fire(4)
+  io.print("{handlers.len} {total}")
+}
+handlers_part()
+
+; In a loop with both.
+$ empty2_part = () {
+  ~ log = []
+  $ add = (s) {
+    ~ log[] = s
+  }
+  add("a")
+  ~ log[] = "c"
+  io.print(log)
+  ~ log = []
+  add("z")
+  io.print("{log} {log.len}")
+}
+empty2_part()

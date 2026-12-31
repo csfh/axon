@@ -1,0 +1,18 @@
+; A variable that functions share: its value is known only where it does not matter.
+/ std/io
+
+$ half = (v) [? v % 2 == 0] {
+  ^ v / 2
+}
+~ base = 1
+$ total = (v) [? v < 100 && v > 0] {
+  ^ half(base - base + v * 2)
+}
+$ unknown = () {
+  ^ half(base)
+}
+$ set = (v) {
+  ~ base = v
+}
+set(4)
+io.print(half(base) + total(1) + unknown())

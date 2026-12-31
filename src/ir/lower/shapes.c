@@ -220,6 +220,7 @@ void lw_lower_field_assign(lower_t *l, const ast_node_t *node) {
      * is read after the right side has run, which may write to the same element.
      */
     bool indexed_root = false;
+    bool boxed_root = false;
     ir_val_t list_val = IR_VAL_NONE;
     ir_val_t idx_val = IR_VAL_NONE;
     type_id_t list_ty = TYPE_NONE;
@@ -267,6 +268,7 @@ void lw_lower_field_assign(lower_t *l, const ast_node_t *node) {
         const symbol_t *sym = &l->check->names.symbols.items[sym_id];
         root_slot = sym->slot.index;
         sid = type_shape_id(&l->check->types, l->inst->slot_types[root_slot]);
+        boxed_root = lw_box_type(l, root_slot) != TYPE_NONE;
     } else {
         lw_fail(l, "unsupported field assignment root %s (#%" PRIu32 ")", ast_kind_name(cur->kind),
              cur_id);
@@ -297,12 +299,24 @@ void lw_lower_field_assign(lower_t *l, const ast_node_t *node) {
     if (field_ty != TYPE_NONE) {
         val = lw_maybe_wrap_sum(l, val, val_ty, field_ty);
     }
-    if (indexed_root) {
+    if (boxed_root) {
+        /* The same for the value in a box. */
+        indexed_root = true;
+        elem_ty = l->inst->slot_types[root_slot];
+        idx_ty = TYPE_I64;
+        list_val = lw_emit_load_box(l, root_slot);
+        idx_val = lw_emit_zero_index(l);
+        root_slot = lw_alloc_temp_slot(l, elem_ty);
+    } else if (indexed_root) {
         lw_carry_operand(l, &list_val);
         lw_carry_operand(l, &idx_val);
+    }
+    uint8_t flags = boxed_root ? IR_F_UNCHECKED : 0;
+    if (indexed_root) {
         ir_inst_t get_in = {
             .op = IR_LIST_GET,
             .tok_op = TOK_EOF,
+            .flags = flags,
             .type = elem_ty,
             .aux_type = idx_ty,
             .binop = {.lhs = list_val, .rhs = idx_val},
@@ -336,6 +350,7 @@ void lw_lower_field_assign(lower_t *l, const ast_node_t *node) {
         ir_inst_t set_in = {
             .op = IR_LIST_SET,
             .tok_op = TOK_EOF,
+            .flags = flags,
             .type = TYPE_UNIT,
             .aux_type = elem_ty,
             .list_set = {

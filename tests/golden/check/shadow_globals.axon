@@ -1,8 +1,7 @@
-; A function's namespace is its own. A local may reuse the name of an
-; outer `$` or `~`, which the body cannot see anyway, and a parameter may
-; reuse any name. A function cannot assign an outer `$` or `~` (that is a
-; capture); `~` on an outer function is the error for assigning a `$`
-; binding, and `$` on an outer function or `#` constant would shadow it.
+; A `$` local may reuse the name of an outer `$` or `~`, and a parameter
+; may reuse any name. `~` on an outer `~` changes that one; on an outer `$`
+; or function it is the error for assigning a `$` binding, and `$` on an
+; outer function or `#` constant would shadow it.
 $ i = 100
 ~ count = 0
 # LIMIT = 5

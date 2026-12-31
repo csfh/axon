@@ -1,0 +1,31 @@
+7
+(2, 18)
+6 x23
+20 10 30
+abc r long text number 3
+one
+three 2
+long text number 3|r|long text number 18
+three 2
+["three 1"]
+364
+(_, 10)
+1 ok 2
+1 too big 5
+menu a
+play b
+play q
+over c
+2
+|
+_
+["start", "x", "y"]
+axy
+$2 $11
+$10 $20
+$12 $22
+$14 $24
+$16 $26
+$6 $7
+3
+$200 $300

@@ -390,8 +390,10 @@ static void check_assign_to_base(const char *text, const char *expect, bool clea
     REQUIRE(!check.oom);
     if (clean) {
         CHECK(diags.len == 0);
-        CHECK(check_type_of(&check, 0, field->a) == TYPE_I64);
-        CHECK(check_symbol_of(&check, 0, field->a) != SYMBOL_NONE);
+        /* The last instance is that of the function that the assignment is in, if any. */
+        instance_id_t in = (instance_id_t)check.instances.len - 1;
+        CHECK(check_type_of(&check, in, field->a) == TYPE_I64);
+        CHECK(check_symbol_of(&check, in, field->a) != SYMBOL_NONE);
     } else {
         CHECK(diags.len == 1);
         CHECK(has_diag(&diags, expect));
@@ -403,9 +405,10 @@ static void test_assign_ident_target(void) {
     check_assign_to_base("~ x = 1\n~ x.f = 2\n$ _ = x\n", "", true);
     check_assign_to_base("$ x = 1\n~ x.f = 2\n", "cannot assign to 'x': it is immutable", false);
     check_assign_to_base("~ x = 1\n~ x.f = |\n$ _ = x\n", "cannot assign bool to 'x' of type i64", false);
-    /* Captures are by value: assigning an outer binding is rejected. */
-    check_assign_to_base("~ x = 1\n$ f = () {\n  ~ x.f = 2\n}\nf()\n",
-                         "cannot assign to 'x' here: it is captured by value from an enclosing function", false);
+    /* A function changes an outer `~` itself. */
+    check_assign_to_base("~ x = 1\n$ f = () {\n  ~ x.f = 2\n}\nf()\n$ _ = x\n", "", true);
+    check_assign_to_base("$ x = 1\n$ f = () {\n  ~ x.f = 2\n}\nf()\n",
+                         "cannot assign to 'x': it is immutable", false);
     /* An outer function is visible, but bound with `$`. */
     check_assign_to_base("$ g = () {\n  ^ 1\n}\n$ f = () {\n  ~ g.f = 2\n}\nf()\n",
                          "cannot assign to 'g': it is immutable", false);
