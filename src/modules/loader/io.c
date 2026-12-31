@@ -159,6 +159,19 @@ bool mod_read_disk_file(arena_t *arena, const char *path, str_t *out) {
     return true;
 }
 
+bool mod_read_source(module_graph_t *g, const char *path, str_t *out) {
+    if (g->opts != nullptr && g->opts->nsources > 0) {
+        const char *real = mod_realpath_arena(g->arena, path);
+        for (size_t i = 0; real != nullptr && i < g->opts->nsources; i++) {
+            if (strcmp(g->opts->sources[i].path, real) == 0) {
+                *out = str_dup(g->arena, g->opts->sources[i].text);
+                return out->ptr != nullptr;
+            }
+        }
+    }
+    return mod_read_disk_file(g->arena, path, out);
+}
+
 bool mod_parse_one_file(module_graph_t *g, const char *path, str_t src, mod_file_t *out) {
     diag_array_t local_diags = {0};
     token_array_t toks = lex_file(g->arena, src, &local_diags);

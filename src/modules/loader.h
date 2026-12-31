@@ -98,6 +98,25 @@ static inline bool module_has_source(const axon_module_t *mod) {
     return !mod->is_virtual_runtime && !mod->is_c;
 }
 
+/* The text of a file that counts instead of what is on disk. */
+typedef struct loader_source_t {
+    const char *path; /* as realpath() gives it */
+    str_t text;
+} loader_source_t;
+
+/* How an editor loads a program; see lsp/program.h. */
+typedef struct loader_opts_t {
+    /* Files with changes that are not saved yet. The graph gets copies of them. */
+    const loader_source_t *sources;
+    size_t nsources;
+
+    /* The entry file is part of the standard library, so it may use `runtime`. */
+    bool is_std;
+
+    /* After errors, load all that can be loaded, so that the result still answers questions. */
+    bool keep_going;
+} loader_opts_t;
+
 /*
  * Loaded module graph plus the merged `ast_t` passed to `check_modules()`.
  * `modules.items[0]` is always the entry module.
@@ -115,6 +134,9 @@ typedef struct module_graph_t {
 
     /* Per-file source spans inside merged `ast` (for diagnostic paths). */
     mod_src_span_array_t file_spans;
+
+    /* How it is loaded, or NULL for the usual way. NULL once it is. */
+    const loader_opts_t *opts;
 
     /* What the program uses of C, or NULL if it imports no C header. */
     c_table_t *c;
@@ -144,6 +166,10 @@ typedef struct module_graph_t {
  */
 [[nodiscard]] module_graph_t loader_load(arena_t *arena, const char *entry_path, str_t entry_src,
                                          const char *command);
+
+/* As loader_load(), in the way that `opts` says, which must outlive the call. */
+[[nodiscard]] module_graph_t loader_load_with(arena_t *arena, const char *entry_path,
+                                              str_t entry_src, const loader_opts_t *opts);
 
 /* Maps a byte offset inside `graph->ast.src` to the originating source path. */
 const char *module_path_for_offset(const module_graph_t *graph, size_t offset,

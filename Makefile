@@ -200,6 +200,7 @@ test: $(TEST_BINS) $(BUILD)/debug/xo $(BUILD)/xo $(RT_OBJ) $(TEST_C)
 		'./tests/https.sh $(BUILD)/debug/xo' \
 		'./tests/serve.sh $(BUILD)/debug/xo' \
 		'./tests/ripgrep.sh $(BUILD)/debug/xo' \
+		'./tests/lsp.py $(BUILD)/debug/xo' \
 		'./tests/golden/lex.sh $(BUILD)/debug/xo' \
 		'./tests/golden/parse.sh $(BUILD)/debug/xo' \
 		'./tests/golden/fmt.sh $(BUILD)/debug/xo' \

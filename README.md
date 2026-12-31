@@ -102,6 +102,7 @@ xo lex <file>                                                # print tokens for 
 xo parse <file>                                              # print the syntax tree of a source file
 xo check <file>                                              # resolve names, infer types, and print each function instance
 xo fmt [--check] [<file or folder>...]                       # format source files, by default all in this folder and below
+xo lsp                                                       # tell an editor about errors, types and places
 xo syntax [-o <file>]                                        # emit a TextMate grammar (.tmLanguage.json)
 xo version                                                   # print the Axon and LLVM versions
 ```
@@ -170,6 +171,21 @@ except in folders whose names start with `.` and behind links. `--check` changes
 nothing, prints the files that are not formatted, and exits 1 if there are any.
 A file with a syntax error is left alone, and so is one where the result would
 not be the same program, which `xo fmt` checks before it writes.
+
+`xo lsp` is a language server: an editor starts it and talks to it with the Language Server
+Protocol over standard input and output. It does four things:
+
+- It shows errors while you type, those that `xo check` finds and those about tasks.
+- It says what a name is when you point at it: the type of a variable, the types a function is
+  called with, the comment above it.
+- It goes to where a name is made, also in another file or in `std`.
+- It formats the file, as `xo fmt` does.
+
+The types in a function come from its calls, so a module is checked as part of the programs in
+the open folder that import it, up to 8 of them. If there are none it is checked alone, without
+errors about types that only a call can give. Text that is not saved yet counts, in every open
+file. Nothing of the program runs. Any editor that can start a language server can use it: the
+command is `xo lsp`, for files that end in `.axon`.
 
 `xo syntax` prints a TextMate grammar (`source.axon`) made from the tables of the lexer
 (`src/syntax/spec.h`), for VS Code, Cursor, Shiki, JetBrains, Sublime Text, and GitHub
@@ -1190,6 +1206,7 @@ src/cli/       the commands, and what they share (`pipeline`, `io`); `src/main.c
 src/base/      arena allocator, strings, arrays, hash map, BLAKE3, timer
 src/syntax/    lexer, parser, syntax tree, and the TextMate grammar
 src/fmt/       `xo fmt`
+src/lsp/       `xo lsp`
 src/modules/   finds and loads modules, and holds the standard library
 src/cheader/   reads the headers of C libraries, and opens the libraries
 src/types/     `types/` (what types there are), `scope/` (what names mean), `check/` (types of expressions), and tables of the runtime calls that `std/` makes (`rtcall`, `mathfn`)

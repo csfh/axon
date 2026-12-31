@@ -222,10 +222,11 @@ bool mod_merge_modules_ast(module_graph_t *g) {
     return true;
 }
 
-module_graph_t loader_load(arena_t *arena, const char *entry_path, str_t entry_src,
-                           const char *command) {
-    (void)command;
-    module_graph_t g = {.arena = arena, .ok = true};
+static module_graph_t load_graph(arena_t *arena, const char *entry_path, str_t entry_src,
+                                 const loader_opts_t *opts) {
+    module_graph_t g = {.arena = arena, .opts = opts, .ok = true};
+    bool is_std = opts != nullptr && opts->is_std;
+    bool keep_going = opts != nullptr && opts->keep_going;
     if (arena == nullptr || entry_path == nullptr) {
         g.oom = true;
         g.ok = false;
@@ -245,7 +246,7 @@ module_graph_t loader_load(arena_t *arena, const char *entry_path, str_t entry_s
     }
 
     module_id_t eid = mod_find_or_create_module(&g, entry_key, entry_path, entry_dir,
-                                            false, false, true, nullptr);
+                                            is_std, false, true, nullptr);
     if (eid != 0) {
         g.oom = true;
         g.ok = false;
@@ -289,7 +290,7 @@ module_graph_t loader_load(arena_t *arena, const char *entry_path, str_t entry_s
 
     module_id_array_t topo_buf = {0};
     (void)mod_load_module_recursive(&g, 0, &topo_buf);
-    if (g.c != nullptr && g.ok) {
+    if (g.c != nullptr && (g.ok || keep_going)) {
         mod_read_c_headers(&g);
     }
     if (g.oom) {
@@ -300,6 +301,19 @@ module_graph_t loader_load(arena_t *arena, const char *entry_path, str_t entry_s
     g.ntopo = (uint32_t)topo_buf.len;
 
     (void)mod_merge_modules_ast(&g);
+    return g;
+}
+
+module_graph_t loader_load(arena_t *arena, const char *entry_path, str_t entry_src,
+                           const char *command) {
+    (void)command;
+    return loader_load_with(arena, entry_path, entry_src, nullptr);
+}
+
+module_graph_t loader_load_with(arena_t *arena, const char *entry_path, str_t entry_src,
+                                const loader_opts_t *opts) {
+    module_graph_t g = load_graph(arena, entry_path, entry_src, opts);
+    g.opts = nullptr;
     return g;
 }
 

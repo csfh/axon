@@ -51,6 +51,7 @@ void axon_cli_print_usage(FILE *out) {
           "  parse <file>                                                           print the syntax tree of a source file\n"
           "  check <file>                                                           infer types and print each function instance\n"
           "  fmt [--check] [<file or folder>...]                                    format source files, or list those that are not\n"
+          "  lsp                                                                    tell an editor about errors, types and places\n"
           "  syntax [-o <file>]                                                     emit a TextMate grammar (.tmLanguage.json)\n"
           "  version                                                                print the Axon and LLVM versions\n"
           "  help                                                                   show this help message\n",

@@ -19,6 +19,8 @@ void mod_report_at_node(module_graph_t *g, const char *path, const ast_t *ast,
 char *mod_dirname_dup(arena_t *arena, const char *path);
 char *mod_realpath_arena(arena_t *arena, const char *path);
 bool mod_read_disk_file(arena_t *arena, const char *path, str_t *out);
+/* The text of the module file `path`: from the options if it is there, else from disk. */
+bool mod_read_source(module_graph_t *g, const char *path, str_t *out);
 bool mod_parse_one_file(module_graph_t *g, const char *path, str_t src, mod_file_t *out);
 int mod_cmp_cstr_ptr(const void *a, const void *b);
 module_id_t mod_find_or_create_module(module_graph_t *g, const char *key,

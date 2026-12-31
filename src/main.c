@@ -14,6 +14,7 @@
  *   xo check <file>            resolve names and infer types, and print the instances
  *   xo fmt [--check] [<file or folder>...]
  *                              lay out source files the one way there is
+ *   xo lsp                     tell an editor about errors, types, and places
  *   xo syntax [-o <file>]      emit a TextMate grammar (.tmLanguage.json)
  *   xo version                 print the Axon and LLVM versions
  */
@@ -73,6 +74,9 @@ int main(int argc, char **argv) {
     }
     if (strcmp(command, "fmt") == 0) {
         return axon_cli_cmd_fmt(rest_argc, rest_argv);
+    }
+    if (strcmp(command, "lsp") == 0) {
+        return axon_cli_cmd_lsp(rest_argc, rest_argv);
     }
     if (strcmp(command, "syntax") == 0) {
         return axon_cli_cmd_syntax(rest_argc, rest_argv);

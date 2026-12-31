@@ -205,7 +205,7 @@ static module_id_t resolve_and_load_import(module_graph_t *g, const axon_module_
         if (mid == MODULE_NONE) return MODULE_NONE;
         if (created) {
             str_t src = {0};
-            if (!mod_read_disk_file(g->arena, cand_file, &src)) {
+            if (!mod_read_source(g, cand_file, &src)) {
                 mod_report_at_node(g, imp_file->path, &imp_file->ast, imp_node,
                                "cannot read imported file '%s': %s", cand_file, strerror(errno));
                 return MODULE_NONE;
@@ -270,7 +270,7 @@ static module_id_t resolve_and_load_import(module_graph_t *g, const axon_module_
                     return MODULE_NONE;
                 }
                 str_t src = {0};
-                if (!mod_read_disk_file(g->arena, fpath, &src)) {
+                if (!mod_read_source(g, fpath, &src)) {
                     mod_report_at_node(g, imp_file->path, &imp_file->ast, imp_node,
                                    "cannot read module file '%s': %s", fpath, strerror(errno));
                     return MODULE_NONE;
@@ -322,12 +322,14 @@ bool mod_load_module_recursive(module_graph_t *g, module_id_t mod_id,
                     g->modules.items[mod_id].loading = false;
                     return false;
                 }
-                continue;
+                /* A syntax error, which is reported. Each import has its entry all the same. */
+                bind_name = (str_t){0};
             }
             axon_module_t importer_snap = g->modules.items[mod_id];
-            module_id_t tgt = resolve_and_load_import(g, &importer_snap, &mf, stmt_id,
-                                                      imp_path, bind_name, is_rel,
-                                                      topo_buf);
+            module_id_t tgt = bind_name.len == 0
+                                  ? MODULE_NONE
+                                  : resolve_and_load_import(g, &importer_snap, &mf, stmt_id,
+                                                            imp_path, bind_name, is_rel, topo_buf);
             axon_import_t imp = {
                 .import_node = stmt_id,
                 .bind_name = bind_name,
