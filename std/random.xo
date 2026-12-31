@@ -1,0 +1,141 @@
+; std/random - Random numbers, choices, and secrets.
+;
+;   io.print(random.int(1, 6))
+;   io.print(random.pick(["red", "green", "blue"]))
+;
+;   $ game = random.from(42)
+;   io.print([game.int(1, 6), game.int(1, 6)])  ; the same two on every run
+;
+; Only token() and uuid() are safe for secrets. The rest is faster, but who sees enough of it
+; can work out what comes next.
+/ runtime
+/ std/collections/map
+
+% generator {
+  $ state = '' ; where the runtime keeps what changes, or '' for the one of this thread
+}
+
+; A generator that gives the same on every run with the same `seed`. All that use it take from
+; one row of numbers, so with several tasks it depends on them who gets which.
+$ from = (seed) {
+  ^ generator{ state: runtime.random_from(seed) }
+}
+
+@ generator {
+  ; A whole number from `low` to `high`, both included.
+  $ int = (low, high) [? low <= high] {
+    ^ runtime.random_int(.state, low, high)
+  }
+
+  ; A number from 0 up to, but not including, 1.
+  $ float = () {
+    ^ <f64> (runtime.random_int(.state, 0, 9007199254740991)) / 9007199254740992
+  }
+
+  ; True that often: 0.25 is one time in four.
+  $ chance = (p) {
+    ^ .float() < p
+  }
+
+  ; One element, or none of an empty list.
+  $ pick = (xs) {
+    ? xs.len > 0 {
+      ^ xs[runtime.random_int(.state, 0, xs.len - 1)]
+    }
+  }
+
+  ; A new list of the elements in another order.
+  $ shuffle = (xs) {
+    ~ out = empty_like(xs)
+    * x: xs {
+      ~ out[] = x
+    }
+    ; From the end, each is swapped with one that is not after it.
+    ~ i = out.len - 1
+    * i > 0 {
+      $ j = runtime.random_int(.state, 0, i)
+      $ x = out[i]
+      ~ out[i] = out[j]
+      ~ out[j] = x
+      ~ i = i - 1
+    }
+    ^ out
+  }
+
+  ; `n` elements from different places in the list, or all if there are fewer, in any order.
+  $ sample = (xs, n) {
+    ~ out = empty_like(xs)
+    ? n * 16 < xs.len {
+      ; As if each of the first n were swapped with one that is not before it.
+      $ moved = map.make()
+      * i: 0..n - 1 {
+        $ j = runtime.random_int(.state, i, xs.len - 1)
+        ~ out[] = xs[now_at(moved, j)]
+        moved.put(j, now_at(moved, i))
+      }
+      ^ out
+    }
+    * x: .shuffle(xs) {
+      ? out.len < n {
+        ~ out[] = x
+      }
+    }
+    ^ out
+  }
+}
+
+; A new empty list of the type of `xs`; a bare `[]` has no element type.
+$ empty_like = (xs) {
+  ~ out = xs
+  ~ out = []
+  ^ out
+}
+
+; Which element is at place `i`, after some were moved.
+$ now_at = (moved, i) {
+  | moved.get(i) {
+    $ from_there {
+      ^ from_there
+    }
+    : {
+      ^ i
+    }
+  }
+}
+
+$ int = (low, high) [? low <= high] {
+  ^ generator{}.int(low, high)
+}
+
+$ float = () {
+  ^ generator{}.float()
+}
+
+$ chance = (p) {
+  ^ generator{}.chance(p)
+}
+
+$ pick = (xs) {
+  ^ generator{}.pick(xs)
+}
+
+$ shuffle = (xs) {
+  ^ generator{}.shuffle(xs)
+}
+
+$ sample = (xs, n) {
+  ^ generator{}.sample(xs, n)
+}
+
+; Letters and digits from the system that nobody can guess. 32 are enough for any session or
+; key: there are more of those than of uuids.
+$ token = (length) [? length > 0] {
+  ^ runtime.random_token(length)
+}
+
+; An id that no other has, such as "3f2b8c1e-9d47-4a6b-8e0f-5c7d1a2b3e4f".
+$ uuid = () {
+  ^ runtime.random_uuid()
+}
+
+\ generator, from, int, float, chance, pick, shuffle, sample, token, uuid

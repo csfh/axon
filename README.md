@@ -594,6 +594,7 @@ The modules come with the compiler and are built into it.
 | [`std/list`](#stdlist-and-stdcollection), [`std/collection`](#stdlist-and-stdcollection) | lists, and methods on them that can be chained |
 | [`std/collections/map`](#stdcollectionsmap) | hash maps |
 | [`std/math`](#stdmath) | math functions |
+| [`std/random`](#stdrandom) | random numbers, choices, and secrets |
 | [`std/json`](#stdjson) | reading and writing JSON |
 | [`std/regex`](#stdregex) | regular expressions |
 | [`std/net`](#stdnet) | TCP connections |
@@ -722,6 +723,22 @@ slower. Only `hash_key` and `bucket_index` give other values for it.
 `round`, `trunc`, `sqrt`, `cbrt`, `pow`, `exp`, `log`, `log2`, `log10`, `hypot`, `sin`, `cos`,
 `tan`, `asin`, `acos`, `atan`, `atan2`, `rem`, and `is_nan`, and the constants `PI`, `E`, `INF`,
 and `NAN`.
+
+### `std/random`
+
+`int(1, 6)` gives a number from 1 to 6, `float` one from 0 up to 1, and `chance(0.25)` is true
+one time in four. `pick` gives an element of a list as an option, `shuffle` a new list in another
+order, and `sample(xs, 3)` three elements. `from(42)` makes a generator with the same six as
+methods, which gives the same on every run:
+
+```
+random.pick(["red", "green", "blue"])       ; some("green")
+$ game = random.from(42)
+io.print([game.int(1, 6), game.int(1, 6)])  ; the same two on every run
+```
+
+`token(32)` gives letters and digits, and `uuid` an id. Only these two come from the system and
+are safe for secrets. The others are SplitMix64 (`runtime/axon_random.c`).
 
 ### `std/json`
 

@@ -56,7 +56,7 @@ typedef enum : uint8_t {
     RTCALL_RES_INTS, /* result([i64], str) */
     RTCALL_OPT_STR,  /* option(str) */
     RTCALL_BYTES,    /* bytes */
-    RTCALL_TEXT,     /* the type of the first RTCALL_ARG_TEXT */
+    RTCALL_TEXT,     /* the type of the first RTCALL_ARG_TEXT, or str without one */
     RTCALL_TEXTS,    /* a list of that type */
 } rtcall_ret_t;
 

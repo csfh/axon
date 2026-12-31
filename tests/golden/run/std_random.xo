@@ -1,0 +1,92 @@
+; std/random: what a generator with a seed gives is printed, and the rest is only looked at.
+/ std/io
+/ std/list
+/ std/random
+
+$ xs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+$ words = ["a", "b", "c", "d"]
+$ game = random.from(42)
+$ again = random.from(42)
+io.print([game.int(1, 6), game.int(1, 6), game.int(1, 6), game.int(-3, 3)])
+io.print([again.int(1, 6), again.int(1, 6), again.int(1, 6), again.int(-3, 3)])
+io.print((game.int(-9223372036854775808, 9223372036854775807), game.int(5, 5)))
+io.print((game.float(), game.chance(0.5), game.chance(0.0), game.chance(1.0)))
+io.print((game.pick(xs), game.pick(words)))
+io.print(game.shuffle(xs))
+io.print(game.sample(xs, 3))
+io.print(game.sample(words, 9))
+io.print((game.sample(words, 0), game.sample(words, -3)))
+io.print((game.shuffle(random.sample(xs, 0)), game.pick(random.sample(xs, 0))))
+
+; A few of a long list, all different.
+~ long = []
+* i: 0..999 {
+  ~ long[] = i
+}
+io.print(game.sample(long, 5))
+~ same = 0
+* _: 1..200 {
+  $ few = list.sort(random.sample(long, 60))
+  * i: 1..few.len - 1 {
+    ? few[i] == few[i - 1] {
+      ~ same = same + 1
+    }
+  }
+}
+io.print(same)
+
+; The lists are as they were.
+io.print((xs, words))
+io.print((list.sort(random.shuffle(xs)) == xs, list.sort(random.sample(xs, 10)) == xs))
+
+; Without a seed: always in range, and each number comes. Of 6 kinds in 10,000 one is missing
+; less often than once in 10 to the 790.
+~ seen = [_, _, _, _, _, _]
+~ wrong = 0
+* _: 1..10000 {
+  ~ seen[random.int(1, 6) - 1] = |
+  $ f = random.float()
+  ? f < 0.0 || f >= 1.0 || random.chance(0.0) || !random.chance(1.0) {
+    ~ wrong = wrong + 1
+  }
+}
+io.print((seen, wrong))
+| random.pick(words) {
+  $ word {
+    io.print(list.contains(words, word))
+  }
+  : {
+    io.print('no word')
+  }
+}
+
+; Secrets.
+$ is_word = (text) {
+  * b: text {
+    ? !(b >= 48 && b <= 57 || b >= 65 && b <= 90 || b >= 97 && b <= 122) {
+      ^ _
+    }
+  }
+  ^ |
+}
+$ secret = random.token(1000)
+io.print((secret.len, is_word(secret), secret != random.token(1000), random.token(1).len))
+$ id = random.uuid()
+io.print((id.len, id[8], id[13], id[14], id[18], id[23], id != random.uuid()))
+io.print(id[19] == 56 || id[19] == 57 || id[19] == 97 || id[19] == 98)
+
+; Several tasks may use one generator.
+$ heads = (g, n) {
+  ~ sum = 0
+  * _: 1..n {
+    ~ sum = sum + g.int(0, 1)
+  }
+  ^ sum
+}
+$ shared = random.from(1)
++ a = heads(shared, 10000)
++ b = heads(shared, 10000)
+- x = a
+- y = b
+io.print((x + y, heads(random.from(1), 20000)))
+io.print(random.int(6, 1))

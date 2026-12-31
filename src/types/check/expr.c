@@ -309,7 +309,7 @@ static type_id_t check_rtcall(checker_t *k, node_id_t id, const ast_node_t *node
     if (any_err) {
         return TYPE_ERROR;
     }
-    if (call->ret == RTCALL_TEXT) {
+    if (call->ret == RTCALL_TEXT && text != TYPE_NONE) {
         return text;
     }
     if (call->ret == RTCALL_TEXTS && text == TYPE_UNKNOWN) {

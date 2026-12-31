@@ -550,6 +550,10 @@ int64_t axon_fs_kind(const char *path, int64_t path_len);
 axon_list_t *axon_fs_stat(const char *path, int64_t path_len, void (*drop_fn)(void *payload));
 uint8_t axon_os_run(const char *args, int64_t args_len, const char *input, int64_t input_len,
                     axon_str_t *out);
+void axon_random_from(int64_t seed, axon_str_t *out);
+int64_t axon_random_int(const char *ptr, int64_t len, int64_t low, int64_t high);
+void axon_random_token(int64_t len, axon_str_t *out);
+void axon_random_uuid(axon_str_t *out);
 int64_t axon_time_ns(void);
 int64_t axon_time_wall_ns(void);
 int64_t axon_time_duration_ns(int64_t duration);

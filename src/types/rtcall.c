@@ -94,6 +94,10 @@ static const rtcall_t rtcalls[] = {
     {"time_format", "axon_time_format", RTCALL_TEXT, 4,
      {RTCALL_ARG_TEXT, TYPE_I64, TYPE_I64, TYPE_I64}},
     {"time_parse", "axon_time_parse", RTCALL_RES_INTS, 1, {TYPE_STR}},
+    {"random_from", "axon_random_from", RTCALL_TEXT, 1, {TYPE_I64}},
+    {"random_int", "axon_random_int", RTCALL_I64, 3, {TYPE_STR, TYPE_I64, TYPE_I64}},
+    {"random_token", "axon_random_token", RTCALL_TEXT, 1, {TYPE_I64}},
+    {"random_uuid", "axon_random_uuid", RTCALL_TEXT, 0, {}},
 };
 
 static constexpr uint32_t NRTCALLS = sizeof rtcalls / sizeof rtcalls[0];
