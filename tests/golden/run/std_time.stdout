@@ -1,0 +1,66 @@
+moment{ seconds: 1801350000, nanosecond: 0, offset: 3600, local: |, year: 2027, month: 1, day: 31, hour: 0, minute: 0, second: 0, weekday: 7 }
+{"seconds":1814392800,"nanosecond":0,"offset":7200,"local":true,"year":2027,"month":7,"day":1,"hour":0,"minute":0,"second":0,"weekday":4}
+(1801350000, "2027-01-15T09:00:00+01:00")
+1970-01-01T00:59:59+01:00
+2027 27 2027 02027
+2027 27 2027 02027
+1 01 Jan January
+1 01 Jan January
+31 31 Sun Sunday
+30 30 Sat Saturday
+9 09 9 09 AM
+23 23 11 11 PM
+5 05 7 07 2 250 25000000000
+59 59 59 59 9 999 99900000000
+31 January at 9:05 AM, '27 o'clock
+30 January at 11:59 PM, '27 o'clock
+20270131_090507, ünï
+20270130_235959, ünï
+open
+open
+
+
+12 PM 12 AM
+2027-02-28
+2028-02-29
+2026-11-30
+2027-01-31
+1026-12-31
+2027-03-01 2026-12-31
+2027-03-28T03:30:00+02:00
+2027-03-28T03:30:00+02:00
+47h
+2027-03-28T03:30:00.000000000+02:00 Sun
+2027-10-31T02:30:00.000000000+02:00 Sun
+2027-10-31T02:30:00+02:00 2027-10-31T02:30:00+01:00
+2027-10-31T02:30:00+01:00 2027-11-01T02:30:00+01:00
+(0s, _, |)
+2027-07-14T03:30:00-05:00
+2027-01-15T09:30:00+01:00
+-1ms
+15 09:30:00.000
+15 03:30:00.001
+16 09:30:00.000
+|
+2028-02-29T00:00:00.000000000+01:00 Tue
+2027-07-15T09:30:00.000000000+02:00 Thu
+2027-07-15T09:30:05.000000000+02:00 Thu
+2027-07-15T09:30:05.123456789Z Thu
+2027-07-15T09:30:00.000000000+05:30 Thu
+0001-01-01T00:00:00.000000000Z Mon
+cannot read '2027-02-29' as a date: February 2027 has 28 days
+cannot read '2100-02-29' as a date: February 2100 has 28 days
+cannot read '2027-04-31' as a date: April 2027 has 30 days
+cannot read '2027-00-10' as a date: there is no month 0
+cannot read '2027-13-10' as a date: there is no month 13
+cannot read '2027-1-10' as a date: it has to look like 2027-01-15, 2027-01-15 09:30, or 2027-01-15T09:30:00Z
+cannot read '2027-01-15 24:00' as a date: the time goes from 00:00:00 to 23:59:59
+cannot read '2027-01-15 09:60' as a date: the time goes from 00:00:00 to 23:59:59
+cannot read '2027-01-15T09:30:00+24:00' as a date: the offset from UTC goes from -23:59 to +23:59
+cannot read '2027-01-15 09:30 ' as a date: it has to look like 2027-01-15, 2027-01-15 09:30, or 2027-01-15T09:30:00Z
+cannot read '2027-01-15T' as a date: it has to look like 2027-01-15, 2027-01-15 09:30, or 2027-01-15T09:30:00Z
+cannot read '2027-01-15 09:30:00.' as a date: it has to look like 2027-01-15, 2027-01-15 09:30, or 2027-01-15T09:30:00Z
+cannot read '15.1.2027' as a date: it has to look like 2027-01-15, 2027-01-15 09:30, or 2027-01-15T09:30:00Z
+cannot read '' as a date: it has to look like 2027-01-15, 2027-01-15 09:30, or 2027-01-15T09:30:00Z
+cannot read 'ünïünïünïünïünïünïünïünïünïünïünïünï..' as a date: it has to look like 2027-01-15, 2027-01-15 09:30, or 2027-01-15T09:30:00Z
+(|, |, 0)

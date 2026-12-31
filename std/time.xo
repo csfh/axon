@@ -1,10 +1,178 @@
-; std/time - Monotonic clock and interruptible sleep via runtime.
+; std/time - Dates and times, how long something takes, and waiting.
+;
+;   $ now = time.now()
+;   io.print(now.format("yyyy-MM-dd HH:mm"))         ; 2026-12-31 17:30
+;   io.print(now.add_days(7).format("d MMMM yyyy"))  ; 7 January 2027
+;
+; A moment is in the local time zone, or has a fixed offset from UTC. The moments of a list
+; sort by time. To compare two, use since(): one with another offset is not equal, even at
+; the same time.
 / runtime
 
-$ sleep_ms = (ms) {
-  runtime.sleep_ms(ms)
+# DAY = 86400
+# SECOND_NS = 1000000000
+
+% moment {
+  $ seconds = 0 ; since 1970 in UTC
+  $ nanosecond = 0
+  $ offset = 0 ; how many seconds its clock is ahead of UTC
+  $ local = _ ; whether that is the local time zone, where it changes with summer time
+  $ year = 1970
+  $ month = 1
+  $ day = 1
+  $ hour = 0
+  $ minute = 0
+  $ second = 0
+  $ weekday = 4 ; 1 is Monday, 7 is Sunday
 }
 
+$ make = (seconds, nanosecond, offset, local) {
+  $ wall = seconds + offset
+  $ day = runtime.time_civil(wall) ; the year, and below it 4, 5 and 3 bits for the rest
+  $ rest = (wall % DAY + DAY) % DAY
+  ^ moment{
+    seconds: seconds,
+    nanosecond: nanosecond,
+    offset: offset,
+    local: local,
+    year: day >> 12,
+    month: day >> 8 & 15,
+    day: day >> 3 & 31,
+    hour: rest / 3600,
+    minute: rest / 60 % 60,
+    second: rest % 60,
+    weekday: day & 7
+  }
+}
+
+; The current moment in the local time zone.
+$ now = () {
+  $ ns = runtime.time_wall_ns()
+  $ seconds = ns / SECOND_NS
+  ^ make(seconds, ns % SECOND_NS, runtime.time_offset(seconds), |)
+}
+
+; The same in UTC.
+$ utc = () {
+  $ ns = runtime.time_wall_ns()
+  ^ make(ns / SECOND_NS, ns % SECOND_NS, 0, _)
+}
+
+; A number of seconds since 1970, in the local time zone.
+$ from_unix = (seconds) {
+  ^ make(seconds, 0, runtime.time_offset(seconds), |)
+}
+
+$ days_in = (year, month) {
+  ? month == 2 {
+    ? year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) {
+      ^ 29
+    }
+    ^ 28
+  }
+  ? month == 4 || month == 6 || month == 9 || month == 11 {
+    ^ 30
+  }
+  ^ 31
+}
+
+; A day at midnight in the local time zone. There has to be such a day: use parse() for what
+; somebody typed.
+$ date = (year, month, day) [? month >= 1 && month <= 12 && day >= 1 && day <= days_in(year, month)] {
+  $ seconds = runtime.time_from_wall(runtime.time_days(year, month, day) * DAY)
+  ^ make(seconds, 0, runtime.time_offset(seconds), |)
+}
+
+; Reads "2027-01-15", "2027-01-15 09:30", or "2027-01-15T09:30:00.25+01:00", where Z is
+; +00:00: result(moment, str). Without an offset it is in the local time zone.
+$ parse = (text) {
+  | runtime.time_parse(text) {
+    $ found {
+      ^ make(found[0], found[1], found[2], found[3] == 1)
+    }
+    ! e {
+      ! e
+    }
+  }
+}
+
+; When the clock of `t` shows this many seconds since 1970. If a local one does so twice, as
+; clocks are set back, it is the time with the offset of `t`.
+$ at_wall = (t, wall) {
+  $ same = wall - t.offset
+  ? !t.local || runtime.time_offset(same) == t.offset {
+    ^ make(same, t.nanosecond, t.offset, t.local)
+  }
+  $ seconds = runtime.time_from_wall(wall)
+  ^ make(seconds, t.nanosecond, runtime.time_offset(seconds), |)
+}
+
+@ moment {
+  ; The moment as text. In the pattern these letters stand for a part of it, and more of
+  ; them for more digits, with zeros in front:
+  ;
+  ;   yyyy 2027, yy 27                 H 0 to 23, h 1 to 12, a AM or PM
+  ;   M 1, MM 01, MMM Jan, MMMM January   m minute, s second
+  ;   d day, EEE Fri, EEEE Friday      SSS 250, the fraction of a second
+  ;   Z +01:00, or Z for UTC           'at' text as it is, and '' one quote
+  ;
+  ; All else stays as it is, as in "yyyy-MM-ddTHH:mm:ssZ".
+  $ format = (pattern) {
+    ^ runtime.time_format(pattern, .seconds, .nanosecond, .offset)
+  }
+
+  ; The seconds since 1970.
+  $ unix = () {
+    ^ .seconds
+  }
+
+  ; How long after `other` it is, less than 0s if it is before. A duration ends at 292 years.
+  $ since = (other) {
+    ^ runtime.time_duration(.seconds - other.seconds, .nanosecond - other.nanosecond)
+  }
+
+  ; Later by a duration, or earlier by one less than 0s.
+  $ add = (duration) {
+    $ ns = runtime.time_duration_ns(duration)
+    ~ seconds = .seconds + ns / SECOND_NS
+    ~ nanosecond = .nanosecond + ns % SECOND_NS
+    ? nanosecond < 0 {
+      ~ seconds = seconds - 1
+      ~ nanosecond = nanosecond + SECOND_NS
+    }
+    : nanosecond >= SECOND_NS {
+      ~ seconds = seconds + 1
+      ~ nanosecond = nanosecond - SECOND_NS
+    }
+    ? .local {
+      ^ make(seconds, nanosecond, runtime.time_offset(seconds), |)
+    }
+    ^ make(seconds, nanosecond, .offset, _)
+  }
+
+  ; At the same time of the day `n` days later, however long these are.
+  $ add_days = (n) {
+    ^ at_wall(., .seconds + .offset + n * DAY)
+  }
+
+  ; At the same time of the day `n` months later, on the last day of the month if it has no
+  ; such day.
+  $ add_months = (n) {
+    $ months = .year * 12 + .month - 1 + n
+    $ month = (months % 12 + 12) % 12 + 1
+    $ year = (months - month + 1) / 12
+    $ last = days_in(year, month)
+    ~ day = .day
+    ? day > last {
+      ~ day = last
+    }
+    $ of_day = .hour * 3600 + .minute * 60 + .second
+    ^ at_wall(., runtime.time_days(year, month, day) * DAY + of_day)
+  }
+}
+
+; Milliseconds and nanoseconds of a clock that only goes forward, to tell how long something
+; takes.
 $ now_ms = () {
   ^ runtime.now_ms()
 }
@@ -13,4 +181,9 @@ $ now_ns = () {
   ^ runtime.now_ns()
 }
 
-\ sleep_ms, now_ms, now_ns
+$ sleep_ms = (ms) {
+  runtime.sleep_ms(ms)
+}
+
+\ moment, now, utc, date, parse, from_unix
+\ now_ms, now_ns, sleep_ms

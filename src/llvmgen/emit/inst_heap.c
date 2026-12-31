@@ -198,7 +198,7 @@ static LLVMValueRef emit_rtcall(gen_t *g, const ir_inst_t *in) {
             params[n] = ptr_ty;
             args[n++] = str_slot;
         }
-    } else if (call->ret == RTCALL_I64) {
+    } else if (call->ret == RTCALL_I64 || call->ret == RTCALL_DURATION) {
         ret_ty = i64_ty;
     } else if (call->ret == RTCALL_LIST || call->ret == RTCALL_INTS ||
                call->ret == RTCALL_TEXTS) {

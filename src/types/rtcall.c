@@ -84,6 +84,16 @@ static const rtcall_t rtcalls[] = {
     {"str_split", "axon_str_split", RTCALL_TEXTS, 2, {RTCALL_ARG_TEXT, RTCALL_ARG_TEXT}},
     {"str_replace", "axon_str_replace", RTCALL_TEXT, 3,
      {RTCALL_ARG_TEXT, RTCALL_ARG_TEXT, RTCALL_ARG_TEXT}},
+    {"time_wall_ns", "axon_time_wall_ns", RTCALL_I64, 0, {}},
+    {"time_duration_ns", "axon_time_duration_ns", RTCALL_I64, 1, {TYPE_DURATION}},
+    {"time_duration", "axon_time_duration", RTCALL_DURATION, 2, {TYPE_I64, TYPE_I64}},
+    {"time_days", "axon_time_days", RTCALL_I64, 3, {TYPE_I64, TYPE_I64, TYPE_I64}},
+    {"time_civil", "axon_time_civil", RTCALL_I64, 1, {TYPE_I64}},
+    {"time_offset", "axon_time_offset", RTCALL_I64, 1, {TYPE_I64}},
+    {"time_from_wall", "axon_time_from_wall", RTCALL_I64, 1, {TYPE_I64}},
+    {"time_format", "axon_time_format", RTCALL_TEXT, 4,
+     {RTCALL_ARG_TEXT, TYPE_I64, TYPE_I64, TYPE_I64}},
+    {"time_parse", "axon_time_parse", RTCALL_RES_INTS, 1, {TYPE_STR}},
 };
 
 static constexpr uint32_t NRTCALLS = sizeof rtcalls / sizeof rtcalls[0];
@@ -123,6 +133,8 @@ type_id_t rtcall_type(type_table_t *types, const rtcall_t *call) {
         return TYPE_UNIT;
     case RTCALL_I64:
         return TYPE_I64;
+    case RTCALL_DURATION:
+        return TYPE_DURATION;
     case RTCALL_LIST:
     case RTCALL_TEXTS: /* unless the argument is bytes */
         return type_list(types, TYPE_STR);
@@ -152,6 +164,9 @@ type_id_t rtcall_type(type_table_t *types, const rtcall_t *call) {
 bool rtcall_returns(const type_table_t *types, const rtcall_t *call, type_id_t type) {
     if (call->ret == RTCALL_UNIT || call->ret == RTCALL_I64) {
         return type == (call->ret == RTCALL_UNIT ? TYPE_UNIT : TYPE_I64);
+    }
+    if (call->ret == RTCALL_DURATION) {
+        return type == TYPE_DURATION;
     }
     if (call->ret == RTCALL_TEXT) {
         return type_is_str_like(type);

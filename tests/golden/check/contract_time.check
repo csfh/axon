@@ -1,21 +1,59 @@
+shape moment
+  $ field seconds: i64 (default)
+  $ field nanosecond: i64 (default)
+  $ field offset: i64 (default)
+  $ field local: bool (default)
+  $ field year: i64 (default)
+  $ field month: i64 (default)
+  $ field day: i64 (default)
+  $ field hour: i64 (default)
+  $ field minute: i64 (default)
+  $ field second: i64 (default)
+  $ field weekday: i64 (default)
+  $ method format
+  $ method unix
+  $ method since
+  $ method add
+  $ method add_days
+  $ method add_months
 instance 0 <main>() -> unit
-  #7 bind_item: fn#9 $ sym 6 after_start slot 4:3
+  #7 bind_item: fn#9 $ sym 60 after_start slot 28:13
   #9 function: fn#9
-  #23 ident: fn#9 sym 6 after_start
+  #23 ident: fn#9 sym 60 after_start
   #24 call: i64 -> instance 1
   #25 number: i64
-  #31 bind_item: fn#33 $ sym 1 sleep_ms slot 0:0
-  #33 function: fn#33
-  #43 bind_item: fn#45 $ sym 2 now_ms slot 0:1
-  #45 function: fn#45
-  #53 bind_item: fn#55 $ sym 3 now_ns slot 0:2
-  #55 function: fn#55
+  #31 bind_item: i64 # sym 12 DAY slot 0:11
+  #33 number: i64
+  #35 bind_item: i64 # sym 13 SECOND_NS slot 0:12
+  #37 number: i64
+  #86 bind_item: fn#88 $ sym 1 make slot 0:0
+  #88 function: fn#88
+  #178 bind_item: fn#180 $ sym 2 now slot 0:1
+  #180 function: fn#180
+  #209 bind_item: fn#211 $ sym 3 utc slot 0:2
+  #211 function: fn#211
+  #232 bind_item: fn#234 $ sym 4 from_unix slot 0:3
+  #234 function: fn#234
+  #249 bind_item: fn#251 $ sym 5 days_in slot 0:4
+  #251 function: fn#251
+  #306 bind_item: fn#308 $ sym 6 date slot 0:5
+  #308 function: fn#308
+  #361 bind_item: fn#363 $ sym 7 parse slot 0:6
+  #363 function: fn#363
+  #398 bind_item: fn#400 $ sym 8 at_wall slot 0:7
+  #400 function: fn#400
+  #718 bind_item: fn#720 $ sym 9 now_ms slot 0:8
+  #720 function: fn#720
+  #728 bind_item: fn#730 $ sym 10 now_ns slot 0:9
+  #730 function: fn#730
+  #738 bind_item: fn#740 $ sym 11 sleep_ms slot 0:10
+  #740 function: fn#740
 instance 1 after_start(i64) -> i64
-  #10 ident: i64 param sym 7 x slot 5:0
-  #14 field: fn#45
+  #10 ident: i64 param sym 61 x slot 29:0
+  #14 field: fn#720
   #16 call: i64 -> instance 2
-  #17 ident: i64 sym 7 x
+  #17 ident: i64 sym 61 x
   #18 binary: bool
-  #21 ident: i64 sym 7 x
+  #21 ident: i64 sym 61 x
 instance 2 now_ms() -> i64
-  #51 call: i64
+  #726 call: i64

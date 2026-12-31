@@ -710,10 +710,3 @@ uint8_t axon_str_decode(const char *ptr, int64_t len, const char *from, int64_t 
     free(text);
     return 1;
 }
-
-/* Time from a clock that only goes forward, in nanoseconds. */
-int64_t axon_time_ns(void) {
-    struct timespec t;
-    (void)clock_gettime(CLOCK_MONOTONIC, &t);
-    return (int64_t)t.tv_sec * 1'000'000'000 + t.tv_nsec;
-}

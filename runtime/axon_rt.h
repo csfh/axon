@@ -551,6 +551,17 @@ axon_list_t *axon_fs_stat(const char *path, int64_t path_len, void (*drop_fn)(vo
 uint8_t axon_os_run(const char *args, int64_t args_len, const char *input, int64_t input_len,
                     axon_str_t *out);
 int64_t axon_time_ns(void);
+int64_t axon_time_wall_ns(void);
+int64_t axon_time_duration_ns(int64_t duration);
+int64_t axon_time_duration(int64_t seconds, int64_t ns);
+int64_t axon_time_days(int64_t year, int64_t month, int64_t day);
+int64_t axon_time_civil(int64_t wall);
+int64_t axon_time_offset(int64_t seconds);
+int64_t axon_time_from_wall(int64_t wall);
+void axon_time_format(const char *pattern, int64_t len, int64_t seconds, int64_t ns,
+                      int64_t offset, axon_str_t *out);
+uint8_t axon_time_parse(const char *ptr, int64_t len, void (*drop_fn)(void *payload),
+                        axon_list_t **out, axon_str_t *err);
 void axon_str_cut(const char *ptr, int64_t len, int64_t start, int64_t end, axon_str_t *out);
 uint8_t axon_str_of_byte(int64_t byte, axon_str_t *out);
 uint8_t axon_str_decode(const char *ptr, int64_t len, const char *from, int64_t from_len,

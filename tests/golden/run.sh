@@ -20,6 +20,7 @@ tmp_out=$(mktemp)
 tmp_err=$(mktemp)
 tmp_cache=$(mktemp -d)
 export AXON_CACHE_DIR="$tmp_cache"
+export TZ=CET-1CEST,M3.5.0,M10.5.0/3
 trap 'rm -rf "$tmp_out" "$tmp_err" "$tmp_cache"' EXIT
 
 pass() {

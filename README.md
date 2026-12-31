@@ -586,10 +586,10 @@ The modules come with the compiler and are built into it.
 
 | Module | For |
 | --- | --- |
-| [`std/io`](#stdio-stdos-stdfs-and-stdtime) | printing, and reading stdin |
-| [`std/os`](#stdio-stdos-stdfs-and-stdtime) | arguments, environment, other programs |
-| [`std/fs`](#stdio-stdos-stdfs-and-stdtime) | files and folders |
-| [`std/time`](#stdio-stdos-stdfs-and-stdtime) | the clock, and sleeping |
+| [`std/io`](#stdio-stdos-and-stdfs) | printing, and reading stdin |
+| [`std/os`](#stdio-stdos-and-stdfs) | arguments, environment, other programs |
+| [`std/fs`](#stdio-stdos-and-stdfs) | files and folders |
+| [`std/time`](#stdtime) | dates and times, the clock, and sleeping |
 | [`std/str`](#stdstr) | text and bytes |
 | [`std/list`](#stdlist-and-stdcollection), [`std/collection`](#stdlist-and-stdcollection) | lists, and methods on them that can be chained |
 | [`std/collections/map`](#stdcollectionsmap) | hash maps |
@@ -603,7 +603,7 @@ The modules come with the compiler and are built into it.
 
 What can fail gives a `result`, so its error has to be looked at.
 
-### `std/io`, `std/os`, `std/fs`, and `std/time`
+### `std/io`, `std/os`, and `std/fs`
 
 - `std/io`: `print` writes any value and a newline, `write` and `write_range` text without one,
   and `eprint` to stderr. `read` and `read_lines` read stdin. `hold` and `held` collect what a
@@ -611,7 +611,30 @@ What can fail gives a `result`, so its error has to be looked at.
 - `std/os`: `args`, `env`, `run` (another program), and `limit_threads`.
 - `std/fs`: `read`, `read_upto`, `map`, `list`, `kind`, `stat`, and `real` look at files, and
   `write`, `append`, `make_dir`, `rename`, `copy`, `remove`, and `remove_all` change them.
-- `std/time`: `now_ms`, `now_ns`, and `sleep_ms`.
+
+### `std/time`
+
+`now` gives the current moment in the local time zone and `utc` in UTC. `date(2027, 1, 15)` is
+midnight of that day, `from_unix` takes seconds since 1970, and `parse` reads `2027-01-15`,
+`2027-01-15 09:30`, or `2027-01-15T09:30:00Z` and gives a result. A moment has `year`, `month`,
+`day`, `hour`, `minute`, `second`, `nanosecond`, `weekday` (Monday is 1), and `offset`, the
+seconds its clock is ahead of UTC. `add` takes a duration, while `add_days` and `add_months` stay
+at the same time of the day, also when clocks change, and in the month: January 31 and a month is
+the last day of February. `since` gives the duration between two moments, and `unix` seconds
+since 1970:
+
+```
+$ now = time.now()
+io.print(now.format("yyyy-MM-dd HH:mm"))         ; 2026-12-31 17:30
+io.print(now.add_days(7).format("d MMMM yyyy"))  ; 7 January 2027
+now.since(time.date(2026, 12, 31)) > 12h         ; whether it is afternoon
+```
+
+The comment at `format` in [`std/time.xo`](std/time.xo) lists the letters of a pattern. Names are
+in English. A list of moments sorts by time, but `==` also compares the offset.
+
+`now_ms` and `now_ns` read a clock that only goes forward, to tell how long something takes, and
+`sleep_ms` waits.
 
 ### `std/str`
 

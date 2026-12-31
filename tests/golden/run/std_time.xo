@@ -1,0 +1,109 @@
+; std/time: run.sh sets the time zone to that of central Europe, in summer time from the last
+; Sunday of March to that of October.
+/ std/io
+/ std/json
+/ std/list
+/ std/time
+
+# FULL = 'yyyy-MM-ddTHH:mm:ssZ'
+
+$ show = (text) {
+  | time.parse(text) {
+    $ t {
+      io.print(t.format('yyyy-MM-ddTHH:mm:ss.SSSSSSSSSZ EEE'))
+    }
+    ! e {
+      io.print(e)
+    }
+  }
+}
+
+$ jan = time.date(2027, 1, 31)
+io.print(jan)
+io.print(json.write(time.date(2027, 7, 1)))
+io.print((jan.unix(), time.from_unix(1800000000).format(FULL)))
+io.print(time.from_unix(-1).format(FULL))
+
+; Patterns.
+$ morning = jan.add(9h + 5m + 7s + 250ms)
+$ night = jan.add(-1ms)
+* pattern: [
+  'yyyy yy y yyyyy',
+  'M MM MMM MMMM',
+  'd dd EEE EEEE',
+  'H HH h hh a',
+  'm mm s ss S SSS SSSSSSSSSSS',
+  "d MMMM 'at' h:mm a, ''yy 'o''clock'",
+  'yyyyMMdd_HHmmss, ünï',
+  "'open",
+  ''
+] {
+  io.print(morning.format(pattern))
+  io.print(night.format(pattern))
+}
+io.print(jan.add(12h).format('h a') + jan.format(' h a'))
+
+; Adding. A month later is the last day when it has no such day.
+* n: [1, 13, -2, 0, -12001] {
+  io.print(jan.add_months(n).format('yyyy-MM-dd'))
+}
+io.print(jan.add_days(29).format('yyyy-MM-dd') + jan.add_days(-31).format(' yyyy-MM-dd'))
+
+; Clocks are set forward on March 28 at 2:00, and back on October 31 at 3:00.
+$ before = time.date(2027, 3, 27).add(2h + 30m)
+io.print(before.add_days(1).format(FULL))
+io.print(before.add(24h).format(FULL))
+io.print(before.add_days(2).since(before))
+show('2027-03-28 02:30')
+show('2027-10-31 02:30')
+$ twice = time.date(2027, 10, 31).add(2h + 30m)
+io.print(twice.format(FULL) + ' ' + twice.add(1h).format(FULL))
+io.print(twice.add(1h).add_days(0).format(FULL) + ' ' + twice.add(1h).add_days(1).format(FULL))
+
+; Between moments, also of other zones.
+& _ = {
+  $ here = time.parse('2027-01-15 09:30')
+  $ there = time.parse('2027-01-15T03:30:00-05:00')
+  io.print((here.since(there), here == there, here.unix() == there.unix()))
+  io.print(there.add_days(180).format(FULL))
+  io.print(time.from_unix(there.unix()).format(FULL))
+  io.print(here.since(there.add(1ms)))
+  $ sorted = list.sort([there.add(1ms), here.add_days(1), here])
+  * t: sorted {
+    io.print(t.format('dd HH:mm:ss.SSS'))
+  }
+}
+io.print(time.date(9999, 12, 31).since(time.date(1, 1, 1)) > 2500000h)
+
+; Reading.
+* text: [
+  '2028-02-29',
+  '2027-07-15 09:30',
+  '2027-07-15T09:30:05',
+  '2027-07-15T09:30:05.1234567899Z',
+  '2027-07-15 09:30+0530',
+  '0001-01-01T00:00:00Z',
+  '2027-02-29',
+  '2100-02-29',
+  '2027-04-31',
+  '2027-00-10',
+  '2027-13-10',
+  '2027-1-10',
+  '2027-01-15 24:00',
+  '2027-01-15 09:60',
+  '2027-01-15T09:30:00+24:00',
+  '2027-01-15 09:30 ',
+  '2027-01-15T',
+  '2027-01-15 09:30:00.',
+  '15.1.2027',
+  '',
+  'ünïünïünïünïünïünïünïünïünïünïünïünïünïünïünïünïünï'
+] {
+  show(text)
+}
+
+; Both read the same clock. It may be corrected at any time, but not by much.
+$ now = time.now()
+$ apart = time.utc().since(now)
+io.print((now.year >= 2026, apart > -1h && apart < 1h, time.utc().offset))
+io.print(time.date(2027, 2, 29))
