@@ -316,4 +316,18 @@ void rx_vm_free(rx_vm_t *vm);
  * and its groups start and end. */
 bool rx_vm_match(rx_vm_t *vm, const rx_input_t *in, size_t *slots, uint32_t nslots);
 
+typedef enum rx_onepass_result_t {
+    RX_NO_MATCH,
+    RX_MATCH,
+    RX_NOT_ONEPASS, /* it takes rx_vm_match() to tell */
+} rx_onepass_result_t;
+
+/* The same, only faster, for programs where each byte leaves one way. `reached` is how far it had
+ * to look. */
+typedef struct rx_onepass_t rx_onepass_t;
+rx_onepass_t *rx_onepass_new(const rx_prog_t *prog);
+void rx_onepass_free(rx_onepass_t *onepass);
+rx_onepass_result_t rx_onepass_match(rx_onepass_t *onepass, const rx_input_t *in, size_t *slots,
+                                     uint32_t nslots, size_t *reached);
+
 #endif

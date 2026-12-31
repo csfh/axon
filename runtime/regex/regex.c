@@ -22,6 +22,7 @@ typedef struct searcher_t {
     rx_dfa_t *find_end;
     rx_dfa_t *find_start;
     rx_vm_t *vm;
+    rx_onepass_t *onepass;
 } searcher_t;
 
 typedef struct regex_t {
@@ -51,6 +52,7 @@ static void free_searcher(searcher_t *s) {
         rx_dfa_free(s->find_end);
         rx_dfa_free(s->find_start);
         rx_vm_free(s->vm);
+        rx_onepass_free(s->onepass);
         free(s);
     }
 }
@@ -189,9 +191,26 @@ static size_t find_start(regex_t *re, searcher_t *s, const rx_input_t *in) {
     return at;
 }
 
+/* Matches at `in->from` if the one-pass table can. */
+static rx_onepass_result_t match_onepass(regex_t *re, searcher_t *s, const rx_input_t *in,
+                                         size_t *slots, uint32_t nslots, size_t *reached) {
+    if (re->ast.backtracks) {
+        return RX_NOT_ONEPASS;
+    }
+    if (s->onepass == nullptr) {
+        s->onepass = rx_onepass_new(&re->forward);
+    }
+    return rx_onepass_match(s->onepass, in, slots, nslots, reached);
+}
+
 /* Matches at `in->from`. */
 static bool match(regex_t *re, searcher_t *s, const rx_input_t *in, size_t *slots,
                   uint32_t nslots) {
+    size_t reached;
+    rx_onepass_result_t result = match_onepass(re, s, in, slots, nslots, &reached);
+    if (result != RX_NOT_ONEPASS) {
+        return result == RX_MATCH;
+    }
     if (s->vm == nullptr) {
         s->vm = rx_vm_new(&re->forward);
     }
@@ -220,6 +239,34 @@ static bool find_by_backtracking(regex_t *re, searcher_t *s, const rx_input_t *i
     return false;
 }
 
+/*
+ * Tries each place that has what every match starts with. Moves `in->from` past those without a
+ * match, and gives RX_NOT_ONEPASS if it cannot tell or if that takes too long: each try may go
+ * over the same text.
+ */
+static rx_onepass_result_t find_by_prefix(regex_t *re, searcher_t *s, rx_input_t *in,
+                                          size_t *slots, uint32_t nslots) {
+    size_t left = 1000 + (in->end - in->from);
+    while (true) {
+        uint32_t which;
+        size_t start = rx_finder_next(&re->prefix, in->text, in->from, in->end, &which);
+        if (start == RX_NONE) {
+            return RX_NO_MATCH;
+        }
+        in->from = start;
+        size_t reached;
+        rx_onepass_result_t result = match_onepass(re, s, in, slots, nslots, &reached);
+        if (result != RX_NO_MATCH) {
+            return result;
+        }
+        if (reached - start > left) {
+            return RX_NOT_ONEPASS;
+        }
+        left -= reached - start;
+        in->from++;
+    }
+}
+
 /* Finds the leftmost match and fills the first `nslots` slots, an even number
  * from 2 on. */
 static bool find(regex_t *re, searcher_t *s, const rx_input_t *in, size_t *slots,
@@ -228,6 +275,13 @@ static bool find(regex_t *re, searcher_t *s, const rx_input_t *in, size_t *slots
         return find_by_backtracking(re, s, in, slots, nslots);
     }
     rx_input_t part = *in;
+    bool groups = nslots > 2 && re->ast.ngroups > 1;
+    if (groups && re->has_prefix && !re->exact) {
+        rx_onepass_result_t result = find_by_prefix(re, s, &part, slots, nslots);
+        if (result != RX_NOT_ONEPASS) {
+            return result == RX_MATCH;
+        }
+    }
     if (re->exact) {
         uint32_t which;
         part.from = rx_finder_next(&re->prefix, in->text, in->from, in->end, &which);
@@ -236,12 +290,12 @@ static bool find(regex_t *re, searcher_t *s, const rx_input_t *in, size_t *slots
         }
         part.end = part.from + re->prefix.seqs.items[which].len;
     } else {
-        if (!rx_dfa_find_end(s->find_end, in, false, &part.end)) {
+        if (!rx_dfa_find_end(s->find_end, &part, false, &part.end)) {
             return false;
         }
         part.from = find_start(re, s, &part);
     }
-    if (nslots > 2 && re->ast.ngroups > 1) {
+    if (groups) {
         return match(re, s, &part, slots, nslots);
     }
     slots[0] = part.from;

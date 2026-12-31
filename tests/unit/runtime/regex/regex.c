@@ -110,6 +110,19 @@ static void test_matches(void) {
     check_cases(cases, sizeof cases / sizeof *cases);
 }
 
+/* Groups where each byte leaves one way to go on, or only seems to. */
+static void test_one_way(void) {
+    static const case_t cases[] = {
+        {"(\\w+)=(\\d+)", "", "a=1 bc=23 d=", "0-3:0-1:2-3 4-9:4-6:7-9"},
+        {"(a)(?:,(b)c)?", "", "a,bd a,bc", "0-1:0-1:- 5-9:5-6:7-8"},
+        {"(a)(\\w)??", "", "ab", "0-1:0-1:-"},
+        {"^(\\w*) (\\w*)$", "m", "a b\nc d e\n f", "0-3:0-1:2-3 10-12:10-10:11-12"},
+        {"(a*)(ab)?c", "", "aabc", "0-4:0-1:1-3"},
+        {"(\\w+)\\b(;|$)", "", "ab; c, d", "0-3:0-2:2-3 7-8:7-8:8-8"},
+    };
+    check_cases(cases, sizeof cases / sizeof *cases);
+}
+
 static void test_backtracking(void) {
     static const case_t cases[] = {
         {"foo(?=bar)", "", "foo foobar", "4-7"},
@@ -227,6 +240,7 @@ static void test_long_text(void) {
 
 int main(void) {
     RUN(test_matches);
+    RUN(test_one_way);
     RUN(test_backtracking);
     RUN(test_lines);
     RUN(test_names);
