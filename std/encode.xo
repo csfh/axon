@@ -1,0 +1,43 @@
+; std/encode - Data as text: base64, hex, and what URLs can have.
+;
+; All of these take str or bytes. What comes back from text is a `str` that holds the bytes as
+; they are, UTF-8 or not, like a file that was read. It is a result, as the text may be wrong.
+/ runtime
+
+; "hello" is "aGVsbG8=".
+$ base64 = (data) {
+  ^ runtime.encode_base64(data, 0)
+}
+
+; The same for links and file names: with - and _ in place of + and /, and without =.
+$ base64url = (data) {
+  ^ runtime.encode_base64(data, 1)
+}
+
+; Reads both kinds, with or without the = at the end. Line breaks in it are fine.
+$ from_base64 = (text) {
+  ^ runtime.encode_from_base64(text)
+}
+
+; "hello" is "68656c6c6f".
+$ hex = (data) {
+  ^ runtime.encode_hex(data)
+}
+
+; Reads small and large letters.
+$ from_hex = (text) {
+  ^ runtime.encode_from_hex(text)
+}
+
+; "a b&c" is "a%20b%26c": one part of a URL, such as a name or a value. All but letters,
+; digits, and -._~ is replaced, so also the slashes of a whole path.
+$ url = (data) {
+  ^ runtime.encode_url(data)
+}
+
+; A + stays one. In what forms send it is a blank: http.serve reads those by itself.
+$ from_url = (text) {
+  ^ runtime.encode_from_url(text)
+}
+
+\ base64, base64url, from_base64, hex, from_hex, url, from_url

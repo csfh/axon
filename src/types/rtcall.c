@@ -99,6 +99,18 @@ static const rtcall_t rtcalls[] = {
     {"random_token", "axon_random_token", RTCALL_TEXT, 1, {TYPE_I64}},
     {"random_uuid", "axon_random_uuid", RTCALL_TEXT, 0, {}},
     {"os_exit", "axon_os_exit", RTCALL_UNIT, 2, {TYPE_I64, TYPE_STR}},
+    {"encode_base64", "axon_encode_base64", RTCALL_TEXT, 2, {RTCALL_ARG_DATA, TYPE_I64}},
+    {"encode_from_base64", "axon_encode_from_base64", RTCALL_RES_STR, 1, {RTCALL_ARG_DATA}},
+    {"encode_hex", "axon_encode_hex", RTCALL_TEXT, 1, {RTCALL_ARG_DATA}},
+    {"encode_from_hex", "axon_encode_from_hex", RTCALL_RES_STR, 1, {RTCALL_ARG_DATA}},
+    {"encode_url", "axon_encode_url", RTCALL_TEXT, 1, {RTCALL_ARG_DATA}},
+    {"encode_from_url", "axon_encode_from_url", RTCALL_RES_STR, 1, {RTCALL_ARG_DATA}},
+    {"hash_sha256", "axon_hash_sha256", RTCALL_TEXT, 1, {RTCALL_ARG_DATA}},
+    {"hash_sha512", "axon_hash_sha512", RTCALL_TEXT, 1, {RTCALL_ARG_DATA}},
+    {"hash_hmac", "axon_hash_hmac", RTCALL_TEXT, 2, {RTCALL_ARG_DATA, RTCALL_ARG_DATA}},
+    {"hash_same", "axon_hash_same", RTCALL_I64, 2, {RTCALL_ARG_DATA, RTCALL_ARG_DATA}},
+    {"hash_password", "axon_hash_password", RTCALL_TEXT, 1, {RTCALL_ARG_DATA}},
+    {"hash_check_password", "axon_hash_check_password", RTCALL_I64, 2, {RTCALL_ARG_DATA, RTCALL_ARG_DATA}},
 };
 
 static constexpr uint32_t NRTCALLS = sizeof rtcalls / sizeof rtcalls[0];

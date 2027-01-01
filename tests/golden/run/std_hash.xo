@@ -1,0 +1,44 @@
+; std/hash. Its functions are compared with other programs in tests/unit/runtime/hash.c.
+/ std/hash
+/ std/io
+/ std/str
+
+io.print(hash.sha256(''))
+io.print(hash.sha256('hello'))
+io.print(hash.sha256(b'hello'))
+io.print(hash.sha512(b'hello'))
+io.print(hash.sha256(str.repeat('a', 1000000)))
+
+; RFC 4231, cases 2 and 6: a short key, and one that is longer than a block.
+io.print(hash.hmac('Jefe', b'what do ya want for nothing?'))
+io.print(hash.hmac(str.repeat('b', 131), 'x') == hash.hmac(str.repeat('b', 131), 'y'))
+io.print(hash.hmac('', ''))
+
+io.print((hash.same('abc', b'abc'), hash.same('abc', 'abd'), hash.same('abc', 'ab'), hash.same('', '')))
+
+$ stored = hash.password('hunter2')
+io.print((stored.len, str.starts_with(stored, '$argon2id$v=19$m=19456,t=2,p=1$')))
+io.print((hash.check_password('hunter2', stored), hash.check_password(b'hunter3', stored)))
+io.print(stored == hash.password('hunter2'))
+
+; One that OpenSSL made, and what is none.
+$ other = '$argon2id$v=19$m=256,t=3,p=2$c29tZXNhbHQ$uC/HAuefnC5BdM94ujFr5nxW9nD3NVWF'
+io.print((hash.check_password('hunter2', other), hash.check_password('Hunter2', other)))
+* text: [
+  '',
+  'hunter2',
+  other + 'A',
+  other + '$',
+  str.cut(other, 0, other.len - 1),
+  str.cut(other, 0, 40),
+  str.replace(other, 'm=256', 'm=15'),
+  str.replace(other, 'm=256', 'm=99999999999999999999'),
+  str.replace(other, 't=3', 't=0'),
+  str.replace(other, 'p=2', 'p=0'),
+  str.replace(other, 'argon2id', 'argon2i'),
+  '$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW'
+] {
+  ? hash.check_password('hunter2', text) {
+    io.print(text)
+  }
+}

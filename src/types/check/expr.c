@@ -279,6 +279,12 @@ static type_id_t check_rtcall(checker_t *k, node_id_t id, const ast_node_t *node
                        ck_tname(k, aty, ab));
                 any_err = true;
             }
+        } else if (want == RTCALL_ARG_DATA) {
+            if (!type_is_str_like(aty)) {
+                char ab[64];
+                REPORT(k, args.items[i], "expected str or bytes, got %s", ck_tname(k, aty, ab));
+                any_err = true;
+            }
         } else if (want == RTCALL_ARG_TEXT) {
             char ab[64];
             char wb[64];

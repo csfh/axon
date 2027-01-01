@@ -23,7 +23,7 @@ typedef struct generator_t {
     _Atomic(uint64_t) counter;
 } generator_t;
 
-static void fill(void *to, size_t len) {
+void axon_random_fill(void *to, size_t len) {
     uint8_t *at = to;
     while (len > 0) {
         ssize_t n = getrandom(at, len, 0);
@@ -49,7 +49,7 @@ static uint64_t next(const char *ptr, int64_t len) {
         static _Thread_local bool started;
         static _Thread_local uint64_t counter;
         if (!started) {
-            fill(&counter, sizeof counter);
+            axon_random_fill(&counter, sizeof counter);
             started = true;
         }
         return mix(counter += STEP);
@@ -105,7 +105,7 @@ void axon_random_token(int64_t len, axon_str_t *out) {
         size_t left = (size_t)(len - at);
         size_t n = left + left / 16 + 2; /* a few are dropped */
         n = n < sizeof bytes ? n : sizeof bytes;
-        fill(bytes, n);
+        axon_random_fill(bytes, n);
         for (size_t i = 0; i < n && at < len; i++) {
             if (bytes[i] < 256 / NLETTERS * NLETTERS) { /* or some letters were more likely */
                 text[at++] = LETTERS[bytes[i] % NLETTERS];
@@ -119,7 +119,7 @@ void axon_random_token(int64_t len, axon_str_t *out) {
 void axon_random_uuid(axon_str_t *out) {
     static const char HEX[] = "0123456789abcdef";
     uint8_t bytes[16];
-    fill(bytes, sizeof bytes);
+    axon_random_fill(bytes, sizeof bytes);
     bytes[6] = (bytes[6] & 0x0F) | 0x40;
     bytes[8] = (bytes[8] & 0x3F) | 0x80;
     char text[36];

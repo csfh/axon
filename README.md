@@ -596,6 +596,8 @@ The modules come with the compiler and are built into it.
 | [`std/collections/map`](#stdcollectionsmap) | hash maps |
 | [`std/math`](#stdmath) | math functions |
 | [`std/random`](#stdrandom) | random numbers, choices, and secrets |
+| [`std/hash`](#stdhash) | checksums, signatures, and passwords |
+| [`std/encode`](#stdencode) | base64, hex, and parts of URLs |
 | [`std/json`](#stdjson) | reading and writing JSON |
 | [`std/regex`](#stdregex) | regular expressions |
 | [`std/net`](#stdnet) | TCP connections |
@@ -765,6 +767,31 @@ io.print([game.int(1, 6), game.int(1, 6)])  ; the same two on every run
 
 `token(32)` gives letters and digits, and `uuid` an id. Only these two come from the system and
 are safe for secrets. The others are SplitMix64 (`runtime/axon_random.c`).
+
+### `std/hash`
+
+`sha256` and `sha512` give a checksum in hex, and `hmac(key, message)` a signature with SHA-256.
+`same(a, b)` compares two secrets and gives nothing away by the time it takes. `password` makes
+the text to store for a password, and `check_password` tells whether one is right:
+
+```
+$ stored = hash.password("hunter2")          ; $argon2id$v=19$m=19456,t=2,p=1$..
+hash.check_password("hunter2", stored)       ; |
+& {
+  $ data = fs.map("large.iso")               ; does not copy the file
+  io.print(hash.sha256(data))
+}
+```
+
+Passwords use Argon2id with 19 MiB and two passes, in the usual form that other programs read
+too. All of it is in the runtime (`runtime/hash/`), and nothing has to be installed.
+
+### `std/encode`
+
+`base64`, `base64url` (for links and file names), and `hex` turn data into text, and `url` makes
+`a b&c` into `a%20b%26c`. `from_base64`, `from_hex`, and `from_url` go back, and give a result as
+the text may be wrong. Both modules take `str` and `bytes`; what is read back is a `str` that may
+hold any bytes, as with `fs.read`.
 
 ### `std/json`
 

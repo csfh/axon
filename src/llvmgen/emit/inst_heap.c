@@ -170,7 +170,8 @@ static LLVMValueRef emit_rtcall(gen_t *g, const ir_inst_t *in) {
     unsigned n = 0;
     for (uint32_t i = 0; i < call->nargs; i++) {
         LLVMValueRef v = g->vals[in->rtcall.args[i]];
-        if (call->args[i] == TYPE_STR || call->args[i] == RTCALL_ARG_TEXT) {
+        if (call->args[i] == TYPE_STR || call->args[i] == RTCALL_ARG_TEXT ||
+            call->args[i] == RTCALL_ARG_DATA) {
             params[n] = ptr_ty;
             args[n++] = LLVMBuildExtractValue(g->builder, v, 0, "rtp");
             params[n] = i64_ty;

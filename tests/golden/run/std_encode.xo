@@ -1,0 +1,40 @@
+; std/encode.
+/ std/encode
+/ std/io
+/ std/str
+
+* text: ['', 'f', 'fo', 'foo', 'foob', 'fooba', 'foobar'] {
+  io.print((encode.base64(text), encode.base64url(text), encode.hex(text)))
+}
+io.print((encode.base64(b"\xfb\xff\xfe\x00"), encode.base64url(b"\xfb\xff\xfe\x00"), encode.hex(b"\xfb\xff\xfe\x00")))
+* text: [
+  '',
+  'Zm9vYg==',
+  'Zm9vYg',
+  'Zm9vYmE=',
+  "Zm9v\r\nYmFy\n",
+  'Pz8_Pz8/',
+  'Zm9vYg=',
+  'Zm9vYg===',
+  'Zm9vY',
+  'Zm9v=',
+  '====',
+  'Zg==Zg==',
+  'Zm9v YmFy',
+  'Zm9vYmÿ'
+] {
+  io.print(encode.from_base64(text))
+}
+* text: ['', '666F6f', '6', '66 6f', '6g', '66:'] {
+  io.print(encode.from_hex(text))
+}
+io.print(encode.url('a b/c?d=e&f+g~h.i_j-k%é'))
+* text: ['a%20b%2fc+d', '%C3%A9', '%', 'a%2', '%zz'] {
+  io.print(encode.from_url(text))
+}
+
+; Long ones, which go another way.
+$ data = str.repeat("0123456789:;<=>?@ABCxyz~é", 100)
+io.print((encode.from_base64(encode.base64(data)) == encode.from_url(encode.url(data)), encode.from_hex(encode.hex(data)) == encode.from_hex(str.to_upper(encode.hex(data)))))
+io.print(encode.from_hex(encode.hex(data) + '0!'))
+io.print(encode.from_base64(encode.base64(data + '01') + '!'))

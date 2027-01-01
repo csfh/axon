@@ -159,6 +159,8 @@ for name in \
     std_fs_write \
     std_math \
     std_json \
+    std_hash \
+    std_encode \
     std_net \
     std_http \
     effect_none_loop \
@@ -534,6 +536,8 @@ for name in \
     std_fs_write \
     std_math \
     std_json \
+    std_hash \
+    std_encode \
     std_net \
     std_http \
     effect_none_loop \

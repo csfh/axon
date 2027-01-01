@@ -53,11 +53,15 @@ bool http_unescape(axon_strbuf_t *sb, http_text_t text, bool plus) {
 }
 
 void http_escape(axon_strbuf_t *sb, http_text_t text) {
-    for (size_t i = 0; i < text.len; i++) {
-        if (is_plain((unsigned char)text.ptr[i])) {
-            axon_strbuf_bytes(sb, text.ptr + i, 1);
+    for (size_t i = 0; i < text.len;) {
+        size_t start = i;
+        while (i < text.len && is_plain((unsigned char)text.ptr[i])) {
+            i++;
+        }
+        if (i > start) {
+            axon_strbuf_bytes(sb, text.ptr + start, i - start);
         } else {
-            put_escaped(sb, (unsigned char)text.ptr[i]);
+            put_escaped(sb, (unsigned char)text.ptr[i++]);
         }
     }
 }

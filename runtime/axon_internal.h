@@ -135,6 +135,16 @@ static inline axon_str_t axon_rc_str(const char *ptr, size_t len) {
 /* For calls into the system (runtime/axon_sys.c): the text of an errno as an error (always returns
  * 0), and a C string from malloc(), or null with errno when there is a NUL in it. */
 uint8_t axon_fail_errno(int err, axon_str_t *out);
+
+/* Random bytes from the system, for secrets. */
+void axon_random_fill(void *to, size_t len);
+
+/* Writes 2 hex digits for each byte. */
+void axon_hex_put(char *to, const uint8_t *from, size_t len);
+
+/* Writes base64, at most 4 characters for each 3 bytes that are started, and returns how many. */
+size_t axon_base64_put(char *to, const uint8_t *from, size_t len, bool url, bool pad);
+size_t axon_base64_read(uint8_t *to, const char *from, size_t len, size_t *bad);
 char *axon_c_string(const char *ptr, int64_t len);
 
 /* Lets the threads of tasks use the files of all others. Returns false if it is too late,

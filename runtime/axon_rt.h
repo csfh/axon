@@ -550,6 +550,20 @@ int64_t axon_fs_kind(const char *path, int64_t path_len);
 axon_list_t *axon_fs_stat(const char *path, int64_t path_len, void (*drop_fn)(void *payload));
 uint8_t axon_os_run(const char *args, int64_t args_len, const char *input, int64_t input_len,
                     axon_str_t *out);
+void axon_encode_base64(const char *ptr, int64_t len, int64_t url, axon_str_t *out);
+uint8_t axon_encode_from_base64(const char *ptr, int64_t len, axon_str_t *out);
+void axon_encode_hex(const char *ptr, int64_t len, axon_str_t *out);
+uint8_t axon_encode_from_hex(const char *ptr, int64_t len, axon_str_t *out);
+void axon_encode_url(const char *ptr, int64_t len, axon_str_t *out);
+uint8_t axon_encode_from_url(const char *ptr, int64_t len, axon_str_t *out);
+void axon_hash_sha256(const char *ptr, int64_t len, axon_str_t *out);
+void axon_hash_sha512(const char *ptr, int64_t len, axon_str_t *out);
+void axon_hash_hmac(const char *key, int64_t key_len, const char *ptr, int64_t len,
+                    axon_str_t *out);
+int64_t axon_hash_same(const char *a, int64_t a_len, const char *b, int64_t b_len);
+void axon_hash_password(const char *ptr, int64_t len, axon_str_t *out);
+int64_t axon_hash_check_password(const char *ptr, int64_t len, const char *stored,
+                                 int64_t stored_len);
 void axon_random_from(int64_t seed, axon_str_t *out);
 int64_t axon_random_int(const char *ptr, int64_t len, int64_t low, int64_t high);
 void axon_random_token(int64_t len, axon_str_t *out);

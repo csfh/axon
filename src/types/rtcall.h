@@ -69,6 +69,9 @@ static constexpr type_id_t RTCALL_ARG_PTR = TYPE_UNIT;
 /* Stands for `str` or `bytes` there. All of these in one call have the same type. */
 static constexpr type_id_t RTCALL_ARG_TEXT = TYPE_BYTES;
 
+/* Stands for `str` or `bytes` too, but whatever the others are, and the result is never bytes. */
+static constexpr type_id_t RTCALL_ARG_DATA = TYPE_BOOL;
+
 /* The types that all runtime calls take: `str`, `i64`, `duration`, and `ui8`, which C gets as an
  * `int64_t`, and the ones above. */
 typedef struct rtcall_t {

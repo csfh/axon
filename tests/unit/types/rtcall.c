@@ -21,7 +21,8 @@ static void test_rows(void) {
             CHECK(call->args[i] == TYPE_STR || call->args[i] == TYPE_I64 ||
                   call->args[i] == TYPE_UI8 ||
                   call->args[i] == TYPE_DURATION || call->args[i] == RTCALL_ARG_INTS ||
-                  call->args[i] == RTCALL_ARG_PTR || call->args[i] == RTCALL_ARG_TEXT);
+                  call->args[i] == RTCALL_ARG_PTR || call->args[i] == RTCALL_ARG_TEXT ||
+                  call->args[i] == RTCALL_ARG_DATA);
         }
         n++;
     }

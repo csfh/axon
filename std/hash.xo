@@ -1,0 +1,41 @@
+; std/hash - Checksums, signatures, and passwords.
+;
+; All of these take str or bytes. For a large file, take the text from fs.map(), which does not
+; copy it.
+/ runtime
+
+; 64 hex digits.
+$ sha256 = (data) {
+  ^ runtime.hash_sha256(data)
+}
+
+; 128 hex digits.
+$ sha512 = (data) {
+  ^ runtime.hash_sha512(data)
+}
+
+; Only who has the key can make this for a message: HMAC with SHA-256, as 64 hex digits.
+; Compare it with same().
+$ hmac = (key, message) {
+  ^ runtime.hash_hmac(key, message)
+}
+
+; Whether two secrets are equal. `==` stops at the first difference, and from the time that
+; takes one can find a secret bit by bit. This one always takes the same for a length.
+$ same = (a, b) {
+  ^ runtime.hash_same(a, b) == 1
+}
+
+; What to store of a password: Argon2id with a salt of its own, so the same password gives
+; another text each time. It takes 19 MB and thousands
+; of times as long as sha256() on purpose, to make guessing slow.
+$ password = (text) {
+  ^ runtime.hash_password(text)
+}
+
+; Whether `stored` was made from this password. It is false for all that is no Argon2id.
+$ check_password = (text, stored) {
+  ^ runtime.hash_check_password(text, stored) == 1
+}
+
+\ sha256, sha512, hmac, same, password, check_password

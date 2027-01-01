@@ -721,6 +721,9 @@ bool ir_verify_inst(const ir_module_t *mod, const ir_fn_t *fn, ir_block_id_t b,
                 type_list_elem(mod->types, val_ty[arg]) == TYPE_I64) {
                 want = val_ty[arg];
             }
+            if (want == RTCALL_ARG_DATA && arg < fn->nvalues && type_is_str_like(val_ty[arg])) {
+                want = val_ty[arg];
+            }
             if (want == RTCALL_ARG_TEXT && arg < fn->nvalues && val_ty[arg] == TYPE_STR) {
                 want = TYPE_STR;
             }
