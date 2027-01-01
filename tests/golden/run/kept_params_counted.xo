@@ -1,0 +1,57 @@
+; A function that is called through a value gets counted text, and puts a part of it, next to
+; another counted one, into a new value.
+/ std/io
+
+% req_t {
+  $ path = ''
+  $ body = ''
+  $ route = ''
+}
+
+% entry {
+  $ path = ''
+  $ handler
+}
+
+$ route = (e, req) {
+  $ handler = e.handler
+  ^ handler(req_t{ path: req.path, body: req.body, route: e.path })
+}
+
+$ routes = (list) {
+  ^ (req) {
+    * e: list {
+      ? e.path == req.path {
+        ^ route(e, req)
+      }
+    }
+    ^ "none"
+  }
+}
+
+$ answer = (n, f) {
+  $ body = "some text {n}"
+  $ r = f(req_t{ path: "/a", body: body })
+  $ other = "other text {n}"
+  io.print((body, r, other))
+}
+
+$ kept = (n) {
+  ^ [
+    entry{ path: "/b", handler: (req) {
+      ^ "b"
+    } },
+    entry{ path: "/{'a'}", handler: (req) {
+      ^ "a{n}"
+    } }
+  ]
+}
+
+$ fs = [routes(kept(1)), (req) {
+  ^ req.body
+}]
+* n: 1..3 {
+  * f: fs {
+    answer(n, f)
+  }
+}

@@ -260,6 +260,26 @@ static bool mark_env_captures(const ir_module_t *mod, instance_id_t g, ir_val_t 
     return changed;
 }
 
+/* Marks the parameters of the function that `in` keeps as a value, if it does. Calls of such a
+ * value do not say which function it is, so nothing is known of what that one gets. */
+static bool mark_kept_params(const ir_module_t *mod, const ir_inst_t *in, bool **slot_rc) {
+    bool changed = false;
+    if ((in->op != IR_CONST_FN && in->op != IR_CLOSURE_NEW && in->op != IR_CLOSURE_AS) ||
+        !type_is_closure(mod->types, in->type) || ir_inst_target(in) >= mod->fns.len) {
+        return false;
+    }
+    instance_id_t g = ir_inst_target(in);
+    const ir_fn_t *callee = &mod->fns.items[g];
+    for (uint32_t k = 0; k < callee->nparams; k++) {
+        ir_slot_id_t s = callee->params[k];
+        if (!slot_rc[g][s] && ir_type_is_rc_capable(mod, callee->slots.items[s].type)) {
+            slot_rc[g][s] = true;
+            changed = true;
+        }
+    }
+    return changed;
+}
+
 /*
  * Computes per-function `may_be_rc` flags for values and slots across the
  * entire module.
@@ -311,6 +331,7 @@ bool rc_compute_may_be_rc(arena_t *arena, const ir_module_t *mod,
                             changed = true;
                         }
                     }
+                    changed |= mark_kept_params(mod, in, slot_rc);
                     switch (in->op) {
                     case IR_LOAD_SLOT:
                         if (in->result < fn->nvalues && in->slot_op.slot < fn->slots.len &&

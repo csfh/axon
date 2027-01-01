@@ -151,6 +151,7 @@ for name in \
     closures_dynamic \
     closures_rc \
     closures_stored \
+    kept_params_counted \
     closures_captured \
     closures_versions \
     closures_recursive \
@@ -528,6 +529,7 @@ for name in \
     effects_top_err \
     closures_rc \
     closures_stored \
+    kept_params_counted \
     closures_captured \
     closures_versions \
     closures_recursive \
