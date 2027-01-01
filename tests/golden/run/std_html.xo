@@ -1,0 +1,17 @@
+; std/html.
+/ std/html
+/ std/io
+
+io.print(html.escape("<a href='x'>\"Ann\" & Bob</a>"))
+io.print(html.escape(''))
+$ page = "<p title=\"\{\{ name }}\">\{\{n}} \{\{none}} \{\{missing}}</p>\{\{\{rows}}}"
+~ rows = ''
+* name: ['a', '<b>'] {
+  ~ rows = "{rows}<li>{html.escape(name)}</li>"
+}
+io.print(html.fill(page, { name: "\"Ann\"\n\\ ä", n: 2.5, none: '', rows: rows }))
+% user {
+  $ name = ''
+  $ n = 0
+}
+io.print(html.fill(page, user{ name: '{{n}}', n: 7 }))

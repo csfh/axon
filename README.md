@@ -602,6 +602,7 @@ The modules come with the compiler and are built into it.
 | [`std/regex`](#stdregex) | regular expressions |
 | [`std/net`](#stdnet) | TCP connections |
 | [`std/http`](#stdhttp) | asking web servers, and being one |
+| [`std/html`](#stdhtml) | text in HTML pages, and pages with places to fill |
 | [`std/sync`](#stdsync) | what several tasks change |
 | [`std/c`](#c-libraries) | what C headers do not tell |
 
@@ -901,9 +902,9 @@ that is another server. Connections are kept for the next request
       ^ http.json({ hello: "world" })
     }
     ? req.path == "/" {
-      ^ http.reply(200, "<h1>Hello</h1>").header("Content-Type", "text/html")
+      ^ http.html("<h1>Hello</h1>")
     }
-    ^ http.reply(404, "not found")
+    ^ http.not_found()
   })
 }
 ```
@@ -917,6 +918,75 @@ answered at once; more wait. `path` has `%20` and the like replaced, and never h
 it. A body can have 10 MB and all headers 64 KB; connections are closed after 60 seconds
 without a request. `xo run --watch` swaps the code of a server while it runs. It speaks
 HTTP/1.1 without encryption, for which it needs a server such as Caddy in front.
+
+For a website, `http.routes` makes that function. It says what answers which requests, and serves
+files:
+
+```
+& {
+  http.serve("localhost:8080", http.routes((r) {
+    r.get("/users/:id", (req) {
+      ^ http.html("<h1>User {html.escape(req.part('id'))}</h1>")
+    })
+    r.post("/login", (req) {
+      | req.form("name") {
+        $ name {
+          ^ http.redirect("/").cookie("name", name, 720h)
+        }
+        : {
+          ^ http.text("no name").status(400)
+        }
+      }
+    })
+    r.files("/", "public")
+  }))
+}
+```
+
+Besides `get` and `post` there are `put` and `delete`. In a path, `:id` stands for any one part,
+which `req.part("id")` gives, and a `*` at the end for all that follows. Plain paths are tried
+first and those with `*` last, the longer ones before the shorter. A path that is not there gets a
+404, and one that is there for other methods only a 405. A path that cannot be one, or a folder
+that is not there, ends the program when it starts.
+
+An answer is a `text`, an `html`, a `json`, an `ok`, a `not_found`, or a `redirect`. `status`
+gives it another status, `header` adds a header, `cookie(name, value, time)` sets a cookie, and
+`drop_cookie(name)` deletes one. Scripts cannot read these cookies, and other sites cannot send
+them along with what they post. `req.form(name)` is a field of a posted form (without files), and
+`req.cookie(name)` a cookie. Both are none when there is none.
+
+As the handler is a function, another one can do something around it:
+
+```
+$ logged = (handler) {
+  ^ (req) {
+    $ answer = handler(req)
+    io.eprint("{req.method} {req.path} {answer.code}")
+    ^ answer
+  }
+}
+```
+
+`r.files(path, folder)` serves a folder (`runtime/http/site.c`). Browsers ask each time whether
+what they have is still the same. Names that start with a dot, such as `.git`, and links that lead
+out of the folder are not served. Parts of files, which browsers want to jump in long videos, are
+not supported.
+
+### `std/html`
+
+`html.escape(text)` makes text from users safe in a page, also inside of quotes, but not in
+scripts. `html.fill(page, values)` puts values into a page for each `{{name}}`, always escaped:
+
+```
+& {
+  $ page = fs.read("user.html") ; <h1>{{name}}</h1><ul>{{{posts}}}</ul>
+  io.print(html.fill(page, { name: "Ann & Bob", posts: "<li>first</li>" }))
+}
+```
+
+Three braces put HTML in as it is, for what the program made itself. There are no loops or
+conditions in a page: write those in Axon. A name without a value stays on the page, so that it
+is seen.
 
 ### `std/sync`
 
@@ -936,7 +1006,7 @@ $ paths = sync.from([""])
     paths.use((xs) {
       ~ xs[] = req.path
     })
-    ^ http.reply(200, "visit {visit}, paths: {paths.get()}")
+    ^ http.text("visit {visit}, paths: {paths.get()}")
   })
 }
 ```

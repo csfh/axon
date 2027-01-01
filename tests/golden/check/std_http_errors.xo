@@ -15,4 +15,4 @@ $ r = http.request('GET', 'http://localhost')
 r.get()
 r.timeout(5)
 r.send().status
-http.reply
+http.text

@@ -44,6 +44,10 @@ static const uint8_t std_hash_src[] = {
 #embed "../../std/hash.xo"
 };
 
+static const uint8_t std_html_src[] = {
+#embed "../../std/html.xo"
+};
+
 static const uint8_t std_random_src[] = {
 #embed "../../std/random.xo"
 };
@@ -142,6 +146,12 @@ static const std_file_t std_files[] = {
         .rel_path = "std/hash.xo",
         .data = std_hash_src,
         .len = sizeof std_hash_src,
+    },
+    {
+        .module_name = "std/html",
+        .rel_path = "std/html.xo",
+        .data = std_html_src,
+        .len = sizeof std_html_src,
     },
     {
         .module_name = "std/random",

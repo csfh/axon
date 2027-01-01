@@ -7,6 +7,6 @@
     ? req.path == "/hello" {
       ^ http.json({ hello: "world" })
     }
-    ^ http.reply(404, "not found")
+    ^ http.not_found()
   })
 }

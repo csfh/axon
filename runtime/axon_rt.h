@@ -664,6 +664,25 @@ void axon_http_answer(const char *asked, int64_t len, void *owner, int64_t statu
                       const char *headers, int64_t headers_len, void *headers_owner,
                       const char *body, int64_t body_len, void *body_owner);
 
+/* Routes, cookies, and files (runtime/http/site.c). */
+int64_t axon_http_route_rank(const char *route, int64_t len);
+int64_t axon_http_route_fits(const char *route, int64_t len, const char *path, int64_t path_len);
+uint8_t axon_http_route_part(const char *route, int64_t len, const char *path, int64_t path_len,
+                             const char *name, int64_t name_len, axon_str_t *out);
+uint8_t axon_http_cookie(const char *headers, int64_t len, const char *name, int64_t name_len,
+                         axon_str_t *out);
+uint8_t axon_http_set_cookie(const char *name, int64_t name_len, const char *value,
+                             int64_t value_len, int64_t time, axon_str_t *out);
+void axon_http_find_file(const char *folder, int64_t folder_len, const char *route,
+                         int64_t route_len, const char *path, int64_t path_len, const char *tags,
+                         int64_t tags_len, axon_str_t *out);
+uint8_t axon_http_read_file(const char *path, int64_t len, axon_str_t *out);
+
+/* Pages (runtime/axon_html.c). `json` is an object as std/json writes it. */
+void axon_html_escape(const char *ptr, int64_t len, axon_str_t *out);
+void axon_html_fill(const char *page, int64_t page_len, const char *json, int64_t json_len,
+                    axon_str_t *out);
+
 /*
  * Regular expressions (runtime/regex/), in the same calling convention. A
  * compiled regex is a string only this module can read.

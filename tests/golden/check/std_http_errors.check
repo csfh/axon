@@ -25,6 +25,7 @@ shape reply_in
   $ field status: i64 (default)
   $ field body: str (default)
   $ field headers: str (default)
+  $ method to_send
   $ method header
 shape request_out
   $ field method: str (default)
@@ -45,197 +46,243 @@ shape request_in
   $ field body: str (default)
   $ field headers: str (default)
   $ field asked: str (default)
+  $ field route: str (default)
   $ method query
   $ method header
+  $ method part
+  $ method form
+  $ method cookie
 shape reply_out
-  $ field status: i64 (default)
+  $ field code: i64 (default)
   $ field body: str (default)
   $ field headers: str (default)
+  $ method status
+  $ method cookie
+  $ method drop_cookie
+  $ method to_send
   $ method header
+shape route_in
+  $ field method: str (default)
+  $ field path: str (default)
+  $ field rank: i64 (default)
+  $ field place: i64 (default)
+shape routes_in
+  $ field list: open
+  $ field handlers: open
+  $ method get
+  $ method post
+  $ method put
+  $ method delete
+  $ method files
+  $ method add
 instance 0 <main>() -> unit
-  #7 bind_item: fn#9 $ sym 178 wrong_url slot 120:36
+  #7 bind_item: fn#9 $ sym 279 wrong_url slot 178:48
   #9 function: fn#9
-  #24 ident: fn#9 sym 178 wrong_url
+  #24 ident: fn#9 sym 279 wrong_url
   #25 call: unit -> instance 1
-  #27 bind_item: request_out $ sym 181 r slot 120:37
-  #30 field: fn#213
+  #27 bind_item: request_out $ sym 282 r slot 178:49
+  #30 field: fn#251
   #32 call: request_out -> instance 6
   #33 string: str
   #34 string: str
-  #36 ident: request_out sym 181 r
+  #36 ident: request_out sym 282 r
   #39 call: <error>
-  #41 ident: request_out sym 181 r
-  #42 field: fn#345
+  #41 ident: request_out sym 282 r
+  #42 field: fn#383
   #44 call: request_out -> instance 7
   #45 number: i64
-  #47 ident: request_out sym 181 r
-  #48 field: fn#364
+  #47 ident: request_out sym 282 r
+  #48 field: fn#402
   #50 call: result(reply_in, str) -> instance 4
   #51 field: <error>
-  #55 field: fn#679
-  #69 bind_item: duration # sym 99 TIMEOUT slot 74:29
+  #55 field: fn#726
+  #69 bind_item: duration # sym 110 TIMEOUT slot 74:40
   #71 duration: duration
-  #73 bind_item: i64 # sym 100 TAIL slot 74:30
+  #73 bind_item: i64 # sym 111 TAIL slot 74:41
   #75 number: i64
-  #77 bind_item: i64 # sym 101 BODY slot 74:31
+  #77 bind_item: i64 # sym 112 BODY slot 74:42
   #79 number: i64
-  #81 bind_item: i64 # sym 102 METHOD slot 74:32
+  #81 bind_item: i64 # sym 113 METHOD slot 74:43
   #83 number: i64
-  #85 bind_item: i64 # sym 103 PATH slot 74:33
+  #85 bind_item: i64 # sym 114 PATH slot 74:44
   #87 number: i64
-  #89 bind_item: i64 # sym 104 QUERY slot 74:34
+  #89 bind_item: i64 # sym 115 QUERY slot 74:45
   #91 number: i64
-  #93 bind_item: i64 # sym 105 WRONG slot 74:35
+  #93 bind_item: i64 # sym 116 WRONG slot 74:46
   #95 number: i64
   #96 unary: i64
-  #140 bind_item: fn#142 $ sym 90 get slot 74:20
-  #142 function: fn#142
-  #154 bind_item: fn#156 $ sym 91 post slot 74:21
-  #156 function: fn#156
-  #211 bind_item: fn#213 $ sym 92 request slot 74:22
-  #213 function: fn#213
-  #497 bind_item: fn#499 $ sym 93 serve slot 74:23
-  #499 function: fn#499
-  #534 bind_item: fn#536 $ sym 94 work slot 74:24
-  #536 function: fn#536
-  #573 bind_item: fn#575 $ sym 95 answer slot 74:25
-  #575 function: fn#575
-  #677 bind_item: fn#679 $ sym 96 reply slot 74:26
-  #679 function: fn#679
-  #695 bind_item: fn#697 $ sym 97 json slot 74:27
-  #697 function: fn#697
-  #825 bind_item: fn#827 $ sym 98 cut slot 74:28
-  #827 function: fn#827
-  #864 bind_item: fn#866 $ sym 86 text slot 72:19
-  #866 function: fn#866
-  #882 bind_item: i64 # sym 9 NULL slot 0:8
-  #884 number: i64
-  #886 bind_item: i64 # sym 10 BOOL slot 0:9
-  #888 number: i64
-  #890 bind_item: i64 # sym 11 INT slot 0:10
-  #892 number: i64
-  #894 bind_item: i64 # sym 12 NUMBER slot 0:11
-  #896 number: i64
-  #898 bind_item: i64 # sym 13 STR slot 0:12
-  #900 number: i64
-  #902 bind_item: i64 # sym 14 STR_ESCAPED slot 0:13
-  #904 number: i64
-  #906 bind_item: i64 # sym 15 LIST slot 0:14
-  #908 number: i64
-  #910 bind_item: i64 # sym 16 OBJECT slot 0:15
-  #912 number: i64
-  #914 bind_item: i64 # sym 17 NAME_ESCAPED slot 0:16
-  #916 number: i64
-  #918 bind_item: i64 # sym 18 NAME_DEAD slot 0:17
-  #920 number: i64
-  #922 bind_item: i64 # sym 19 MISSING slot 0:18
-  #924 number: i64
-  #945 bind_item: fn#947 $ sym 1 parse slot 0:0
-  #947 function: fn#947
-  #979 bind_item: fn#981 $ sym 2 write slot 0:1
-  #981 function: fn#981
-  #999 bind_item: fn#1001 $ sym 3 pretty slot 0:2
-  #1001 function: fn#1001
-  #1023 bind_item: fn#1025 $ sym 4 text_of slot 0:3
-  #1025 function: fn#1025
-  #1080 bind_item: fn#1082 $ sym 5 or_empty slot 0:4
-  #1082 function: fn#1082
-  #1098 bind_item: fn#1100 $ sym 6 count slot 0:5
-  #1100 function: fn#1100
-  #1132 bind_item: fn#1134 $ sym 7 after slot 0:6
-  #1134 function: fn#1134
-  #1171 bind_item: fn#1173 $ sym 8 none_like slot 0:7
-  #1173 function: fn#1173
+  #98 bind_item: i64 # sym 117 FOLDER slot 74:47
+  #100 number: i64
+  #144 bind_item: fn#146 $ sym 90 get slot 74:20
+  #146 function: fn#146
+  #158 bind_item: fn#160 $ sym 91 post slot 74:21
+  #160 function: fn#160
+  #249 bind_item: fn#251 $ sym 92 request slot 74:22
+  #251 function: fn#251
+  #543 bind_item: fn#545 $ sym 93 serve slot 74:23
+  #545 function: fn#545
+  #580 bind_item: fn#582 $ sym 94 work slot 74:24
+  #582 function: fn#582
+  #619 bind_item: fn#621 $ sym 95 answer slot 74:25
+  #621 function: fn#621
+  #724 bind_item: fn#726 $ sym 96 text slot 74:26
+  #726 function: fn#726
+  #738 bind_item: fn#740 $ sym 97 html slot 74:27
+  #740 function: fn#740
+  #755 bind_item: fn#757 $ sym 98 ok slot 74:28
+  #757 function: fn#757
+  #765 bind_item: fn#767 $ sym 99 not_found slot 74:29
+  #767 function: fn#767
+  #778 bind_item: fn#780 $ sym 100 redirect slot 74:30
+  #780 function: fn#780
+  #796 bind_item: fn#798 $ sym 101 json slot 74:31
+  #798 function: fn#798
+  #1112 bind_item: fn#1114 $ sym 102 routes slot 74:32
+  #1114 function: fn#1114
+  #1355 bind_item: fn#1357 $ sym 103 wrong slot 74:33
+  #1357 function: fn#1357
+  #1368 bind_item: fn#1370 $ sym 104 by_rank slot 74:34
+  #1370 function: fn#1370
+  #1449 bind_item: fn#1451 $ sym 105 route slot 74:35
+  #1451 function: fn#1451
+  #1596 bind_item: fn#1598 $ sym 106 is_form slot 74:36
+  #1598 function: fn#1598
+  #1625 bind_item: fn#1627 $ sym 107 is_folder slot 74:37
+  #1627 function: fn#1627
+  #1653 bind_item: fn#1655 $ sym 108 file_in slot 74:38
+  #1655 function: fn#1655
+  #1775 bind_item: fn#1777 $ sym 109 cut slot 74:39
+  #1777 function: fn#1777
+  #1819 bind_item: fn#1821 $ sym 86 text slot 72:19
+  #1821 function: fn#1821
+  #1837 bind_item: i64 # sym 9 NULL slot 0:8
+  #1839 number: i64
+  #1841 bind_item: i64 # sym 10 BOOL slot 0:9
+  #1843 number: i64
+  #1845 bind_item: i64 # sym 11 INT slot 0:10
+  #1847 number: i64
+  #1849 bind_item: i64 # sym 12 NUMBER slot 0:11
+  #1851 number: i64
+  #1853 bind_item: i64 # sym 13 STR slot 0:12
+  #1855 number: i64
+  #1857 bind_item: i64 # sym 14 STR_ESCAPED slot 0:13
+  #1859 number: i64
+  #1861 bind_item: i64 # sym 15 LIST slot 0:14
+  #1863 number: i64
+  #1865 bind_item: i64 # sym 16 OBJECT slot 0:15
+  #1867 number: i64
+  #1869 bind_item: i64 # sym 17 NAME_ESCAPED slot 0:16
+  #1871 number: i64
+  #1873 bind_item: i64 # sym 18 NAME_DEAD slot 0:17
+  #1875 number: i64
+  #1877 bind_item: i64 # sym 19 MISSING slot 0:18
+  #1879 number: i64
+  #1900 bind_item: fn#1902 $ sym 1 parse slot 0:0
+  #1902 function: fn#1902
+  #1934 bind_item: fn#1936 $ sym 2 write slot 0:1
+  #1936 function: fn#1936
+  #1954 bind_item: fn#1956 $ sym 3 pretty slot 0:2
+  #1956 function: fn#1956
+  #1978 bind_item: fn#1980 $ sym 4 text_of slot 0:3
+  #1980 function: fn#1980
+  #2035 bind_item: fn#2037 $ sym 5 or_empty slot 0:4
+  #2037 function: fn#2037
+  #2053 bind_item: fn#2055 $ sym 6 count slot 0:5
+  #2055 function: fn#2055
+  #2087 bind_item: fn#2089 $ sym 7 after slot 0:6
+  #2089 function: fn#2089
+  #2126 bind_item: fn#2128 $ sym 8 none_like slot 0:7
+  #2128 function: fn#2128
 instance 1 wrong_url() -> unit
-  #13 field: fn#142
+  #13 field: fn#146
   #15 call: result(reply_in, str) -> instance 2
   #16 number: i64
   #18 false: reply_in
   #21 false: str
 instance 2 get(i64) -> result(reply_in, str)
-  #143 ident: i64 param sym 106 url slot 75:0
-  #146 ident: fn#213 sym 92 request
-  #147 call: request_out -> instance 3
-  #148 string: str
-  #149 ident: i64 sym 106 url
-  #150 field: fn#364
-  #152 call: result(reply_in, str) -> instance 4
+  #147 ident: i64 param sym 118 url slot 75:0
+  #150 ident: fn#251 sym 92 request
+  #151 call: request_out -> instance 3
+  #152 string: str
+  #153 ident: i64 sym 118 url
+  #154 field: fn#402
+  #156 call: result(reply_in, str) -> instance 4
 instance 3 request(str, i64) -> request_out
-  #214 ident: str param sym 109 method slot 77:0
-  #215 ident: i64 param sym 110 url slot 77:1
-  #223 ident: str sym 109 method
-  #226 ident: i64 sym 110 url
-  #227 named_struct: request_out
+  #252 ident: str param sym 121 method slot 77:0
+  #253 ident: i64 param sym 122 url slot 77:1
+  #261 ident: str sym 121 method
+  #264 ident: i64 sym 122 url
+  #265 named_struct: request_out
 instance 4 request_out.send(request_out) -> result(reply_in, str)
-  #367 receiver: str
-  #369 string: str
-  #370 binary: bool
-  #373 receiver: str
-  #379 call: result(str, str)
-  #380 receiver: str
-  #382 receiver: str
-  #384 receiver: str
-  #386 receiver: str
-  #388 receiver: duration
-  #391 ident: str param sym 126 text slot 89:1
-  #394 bind_item: i64 $ sym 127 end slot 89:2
-  #399 call: i64
-  #400 ident: str sym 126 text
-  #410 call: i64
-  #411 ident: str sym 126 text
-  #414 ident: fn#827 sym 98 cut
-  #415 call: str -> instance 5
-  #416 ident: str sym 126 text
-  #417 number: i64
-  #418 ident: i64 sym 127 end
-  #421 ident: fn#827 sym 98 cut
-  #422 call: str -> instance 5
-  #423 ident: str sym 126 text
-  #424 ident: i64 sym 127 end
-  #425 ident: str sym 126 text
-  #426 field: i64
-  #428 ident: i64 sym 100 TAIL
-  #429 binary: i64
-  #430 named_struct: reply_in
-  #432 ident: str param sym 128 e slot 90:3
-  #435 ident: str sym 128 e
+  #405 receiver: str
+  #407 string: str
+  #408 binary: bool
+  #411 receiver: str
+  #417 call: result(str, str)
+  #418 receiver: str
+  #420 receiver: str
+  #422 receiver: str
+  #424 receiver: str
+  #426 receiver: duration
+  #429 ident: str param sym 138 raw slot 89:1
+  #432 bind_item: i64 $ sym 139 end slot 89:2
+  #437 call: i64
+  #438 ident: str sym 138 raw
+  #448 call: i64
+  #449 ident: str sym 138 raw
+  #452 ident: fn#1777 sym 109 cut
+  #453 call: str -> instance 5
+  #454 ident: str sym 138 raw
+  #455 number: i64
+  #456 ident: i64 sym 139 end
+  #459 ident: fn#1777 sym 109 cut
+  #460 call: str -> instance 5
+  #461 ident: str sym 138 raw
+  #462 ident: i64 sym 139 end
+  #463 ident: str sym 138 raw
+  #464 field: i64
+  #466 ident: i64 sym 111 TAIL
+  #467 binary: i64
+  #468 named_struct: reply_in
+  #470 ident: str param sym 140 e slot 90:3
+  #473 ident: str sym 140 e
 instance 5 cut(str, i64, i64) -> str
-  #828 ident: str param sym 172 text slot 117:0
-  #829 ident: i64 param sym 173 from slot 117:1
-  #830 ident: i64 param sym 174 end slot 117:2
-  #836 call: result(str, str)
-  #837 ident: str sym 172 text
-  #838 ident: i64 sym 173 from
-  #839 ident: i64 sym 174 end
-  #841 ident: str param sym 175 part slot 118:3
-  #844 ident: str sym 175 part
-  #846 false: str
-  #849 string: str
+  #1778 ident: str param sym 273 text slot 175:0
+  #1779 ident: i64 param sym 274 from slot 175:1
+  #1780 ident: i64 param sym 275 end slot 175:2
+  #1786 call: result(str, str)
+  #1787 ident: str sym 273 text
+  #1788 ident: i64 sym 274 from
+  #1789 ident: i64 sym 275 end
+  #1791 ident: str param sym 276 part slot 176:3
+  #1794 ident: str sym 276 part
+  #1796 false: str
+  #1799 string: str
 instance 6 request(str, str) -> request_out
-  #214 ident: str param sym 109 method slot 77:0
-  #215 ident: str param sym 110 url slot 77:1
-  #223 ident: str sym 109 method
-  #226 ident: str sym 110 url
-  #227 named_struct: request_out
+  #252 ident: str param sym 121 method slot 77:0
+  #253 ident: str param sym 122 url slot 77:1
+  #261 ident: str sym 121 method
+  #264 ident: str sym 122 url
+  #265 named_struct: request_out
 instance 7 request_out.timeout(request_out, i64) -> request_out
-  #346 ident: i64 param sym 124 t slot 86:1
-  #349 receiver: fn#439
-  #351 call: request_out -> instance 8
-  #352 receiver: str
-  #354 receiver: str
-  #356 receiver: str
-  #358 ident: i64 sym 124 t
-  #359 receiver: str
+  #384 ident: i64 param sym 136 t slot 86:1
+  #387 receiver: fn#477
+  #389 call: request_out -> instance 8
+  #390 receiver: str
+  #392 receiver: str
+  #394 receiver: str
+  #396 ident: i64 sym 136 t
+  #397 receiver: str
 instance 8 request_out.with(request_out, str, str, str, i64, str) -> request_out
-  #440 ident: str param sym 130 url slot 91:1
-  #441 ident: str param sym 131 headers slot 91:2
-  #442 ident: str param sym 132 text slot 91:3
-  #443 ident: i64 param sym 133 limit slot 91:4
-  #444 ident: str param sym 134 problem slot 91:5
-  #452 receiver: str
-  #456 ident: str sym 130 url
-  #459 ident: str sym 131 headers
-  #462 ident: str sym 132 text
-  #465 ident: i64 sym 133 limit
-  #468 ident: str sym 134 problem
-  #469 named_struct: request_out
+  #478 ident: str param sym 142 url slot 91:1
+  #479 ident: str param sym 143 headers slot 91:2
+  #480 ident: str param sym 144 text slot 91:3
+  #481 ident: i64 param sym 145 limit slot 91:4
+  #482 ident: str param sym 146 problem slot 91:5
+  #490 receiver: str
+  #494 ident: str sym 142 url
+  #497 ident: str sym 143 headers
+  #500 ident: str sym 144 text
+  #503 ident: i64 sym 145 limit
+  #506 ident: str sym 146 problem
+  #507 named_struct: request_out

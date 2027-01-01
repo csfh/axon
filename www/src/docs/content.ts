@@ -936,7 +936,8 @@ io.print(greet.hello("Ada"))`,
               { term: "std/json", text: "reading and writing JSON" },
               { term: "std/regex", text: "regular expressions, in the syntax of Perl" },
               { term: "std/net", text: "TCP connections" },
-              { term: "std/http", text: "asking web servers, and being one" },
+              { term: "std/http", text: "asking web servers, and being one, with routes, cookies, and files" },
+              { term: "std/html", text: "text in HTML pages, and pages with places to fill" },
               { term: "std/sync", text: "what several tasks change" },
               { term: "std/c", text: "helpers for C libraries" },
             ],
@@ -1001,8 +1002,36 @@ io.print(json.write({ name: "Ann", tags: ["a", "b"] }))
     ? req.path == "/hello" {
       ^ http.json({ hello: "world" })
     }
-    ^ http.reply(404, "not found")
+    ^ http.not_found()
   })
+}`,
+          },
+          {
+            kind: "p",
+            text: "For a website, `http.routes` makes that function from a line for each page. It also serves the files of a folder, and never what lies outside of it.",
+          },
+          {
+            kind: "code",
+            code: `/ std/html
+/ std/http
+
+& {
+  http.serve("localhost:8080", http.routes((r) {
+    r.get("/users/:id", (req) {
+      ^ http.html("<h1>User {html.escape(req.part('id'))}</h1>")
+    })
+    r.post("/login", (req) {
+      | req.form("name") {
+        $ name {
+          ^ http.redirect("/").cookie("name", name, 720h)
+        }
+        : {
+          ^ http.text("no name").status(400)
+        }
+      }
+    })
+    r.files("/", "public")
+  }))
 }`,
           },
         ],

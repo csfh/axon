@@ -10,14 +10,14 @@ $ _ = text()
 
 $ parts = () {
   ^ http.serve('localhost:0', (req) {
-    ^ http.reply(200, req.text)
+    ^ http.text(req.text)
   })
 }
 $ _ = parts()
 
 $ numbers = () {
   ^ http.serve('localhost:0', (req) {
-    ^ http.reply('200', 5)
+    ^ http.text(5).status('200')
   })
 }
 $ _ = numbers()

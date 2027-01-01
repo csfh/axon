@@ -6,6 +6,7 @@
  *   tls.c      encryption, by the OpenSSL of the computer
  *   client.c   making requests
  *   server.c   answering requests
+ *   site.c     routes, cookies, and files
  *
  * Headers are kept as text in one form, lines "Name: value\n" without blanks around the
  * value, whoever wrote them.

@@ -15,7 +15,7 @@
 ;       ? req.path == "/hello" {
 ;         ^ http.json({ hello: "world" })
 ;       }
-;       ^ http.reply(404, "not found")
+;       ^ http.not_found()
 ;     })
 ;   }
 ;
@@ -28,8 +28,21 @@
 ;       $ visit = visits.change((n) {
 ;         ^ n + 1
 ;       })
-;       ^ http.reply(200, "visit {visit}, this time to {req.path}")
+;       ^ http.text("visit {visit}, this time to {req.path}")
 ;     })
+;   }
+;
+; For more than a few paths, routes() makes such a function, which can serve files too:
+;
+;   & {
+;     http.serve("localhost:8080", http.routes((r) {
+;       r.get("/", home)
+;       r.get("/users/:id", (req) {
+;         ^ http.html("<h1>User {html.escape(req.part('id'))}</h1>")
+;       })
+;       r.post("/login", log_in)
+;       r.files("/static", "public")
+;     }))
 ;   }
 ;
 ; A server that answers with an error, such as 404, has answered: that is a reply with this
@@ -52,6 +65,9 @@
 # QUERY = 3
 
 # WRONG = -1
+
+; What runtime.fs_kind() gives for a folder.
+# FOLDER = 2
 
 ; What a server answered.
 % reply_in {
@@ -88,13 +104,30 @@ $ post = (url, body) {
   $ body = ''
   $ headers = '' ; one on each line, as "Name: value"
   $ asked = '' ; its query, with "?" in front
+  $ route = '' ; the path that routes() has for it, such as "/users/:id"
 }
 
-; An answer that is being made. If it cannot be sent, `status` is WRONG, and `body` says why.
+; An answer that is being made. `code` is its status. If it cannot be sent, that is WRONG, and
+; `body` says why.
 % reply_out {
-  $ status = 200
+  $ code = 200
   $ body = ''
   $ headers = ''
+}
+
+; A route. `rank` says which are tried first (see runtime/http/site.c), and `place` where its
+; function is among the handlers.
+% route_in {
+  $ method = ''
+  $ path = ''
+  $ rank = 0
+  $ place = 0
+}
+
+; What routes() fills. The handlers are in a list of their own, so that they have one type.
+% routes_in(list, handlers) {
+  $ list
+  $ handlers
 }
 
 ; A request to add more to: http.request("PUT", url).header("Accept", "text/csv").send()
@@ -146,12 +179,12 @@ $ request = (method, url) {
       ! .problem
     }
     | runtime.http_send(.method, .url, .headers, .text, .limit) {
-      $ text {
-        $ end = runtime.http_body_end(text)
+      $ raw {
+        $ end = runtime.http_body_end(raw)
         ^ reply_in{
-          status: runtime.http_status(text),
-          body: cut(text, 0, end),
-          headers: cut(text, end, text.len - TAIL)
+          status: runtime.http_status(raw),
+          body: cut(raw, 0, end),
+          headers: cut(raw, end, raw.len - TAIL)
         }
       }
       ! e {
@@ -173,6 +206,10 @@ $ request = (method, url) {
 }
 
 @ reply_in {
+  $ to_send = () {
+    ^ .status
+  }
+
   ; The value of a header, or none. Of several with that name, all with ", " between them.
   $ header = (name) {
     | runtime.http_header(.headers, name) {
@@ -186,10 +223,10 @@ $ request = (method, url) {
   }
 }
 
-; Answers requests to "host:port", each with what `handler` returns for it: a reply(), a
-; json(), or what get() and the like gave. It does not return, unless it cannot listen there:
-; result(unit, str). With the host localhost only programs on this computer can ask, with
-; 0.0.0.0 everybody.
+; Answers requests to "host:port", each with what `handler` returns for it: a text(), an html(),
+; a json() and so on, or what get() and the like gave. For several pages, routes() makes the
+; handler. It does not return, unless it cannot listen there: result(unit, str). With the host
+; localhost only programs on this computer can ask, with 0.0.0.0 everybody.
 ;
 ; Every request runs in a task of its own, as soon as it has arrived with all of its body, so
 ; clients that are slow or say nothing cost no thread. As many requests are answered at once
@@ -239,16 +276,35 @@ $ answer = (asked, handler) {
       headers: cut(asked, query, asked.len)
     }
   )
-  runtime.http_answer(asked, r.status, r.headers, r.body)
+  runtime.http_answer(asked, r.to_send(), r.headers, r.body)
 }
 
-; An answer of plain text, unless a header says something else:
-; http.reply(200, "<h1>Hello</h1>").header("Content-Type", "text/html")
-$ reply = (status, body) {
-  ^ reply_out{ status: status, body: body }
+; The answers, all with status 200 unless .status() says something else:
+; http.text("no name").status(400)
+$ text = (body) {
+  ^ reply_out{ body: body }
 }
 
-; An answer with status 200 and any value as JSON.
+; A page.
+$ html = (body) {
+  ^ reply_out{ body: body, headers: "Content-Type: text/html; charset=utf-8\n" }
+}
+
+; Nothing but the status 200.
+$ ok = () {
+  ^ reply_out{}
+}
+
+$ not_found = () {
+  ^ text('not found').status(404)
+}
+
+; Sends the browser on to `url`, which it asks for with GET, also after a form.
+$ redirect = (url) {
+  ^ ok().status(303).header('Location', url)
+}
+
+; Any value as JSON.
 $ json = (value) {
   ^ reply_out{ body: as_json.text(value), headers: "Content-Type: application/json\n" }
 }
@@ -277,22 +333,274 @@ $ json = (value) {
       }
     }
   }
+
+  ; What ":name" stands for in the path of the route, or what "*" does. A name that the route
+  ; does not have gives '', and a line on stderr.
+  $ part = (name) {
+    | runtime.http_route_part(.route, .path, name) {
+      $ value {
+        ^ value
+      }
+      ! _ {
+        $ line = "http: the route '{.route}' has no part '{name}'\n"
+        runtime.io_write(2, line, 0, line.len)
+        ^ ''
+      }
+    }
+  }
+
+  ; What was typed into the field `name` of a form that was posted, or none. Forms with files
+  ; are not read.
+  $ form = (name) {
+    ? !is_form(.) {
+      ^
+    }
+    | runtime.http_query('?' + .body, name) {
+      $ value {
+        ^ value
+      }
+      ! _ {
+        ^
+      }
+    }
+  }
+
+  ; The value of a cookie, or none.
+  $ cookie = (name) {
+    | runtime.http_cookie(.headers, name) {
+      $ value {
+        ^ value
+      }
+      ! _ {
+        ^
+      }
+    }
+  }
 }
 
 @ reply_out {
+  ; The same answer with another status, such as 404.
+  $ status = (code) {
+    ? .code == WRONG {
+      ^ .
+    }
+    ^ reply_out{ code: code, body: .body, headers: .headers }
+  }
+
+  ; Sets a cookie for the time `t`, such as 720h. Scripts cannot read it, and other sites cannot
+  ; send it along with what they post.
+  $ cookie = (name, value, t) {
+    | runtime.http_set_cookie(name, value, t) {
+      $ line {
+        ^ .header('Set-Cookie', line)
+      }
+      ! e {
+        ^ reply_out{ code: WRONG, body: e }
+      }
+    }
+  }
+
+  ; Makes the browser forget a cookie.
+  $ drop_cookie = (name) {
+    ^ .cookie(name, '', 0s)
+  }
+
+  $ to_send = () {
+    ^ .code
+  }
+
   ; Adds a header. With one that cannot be, such as a value with a line break in it, clients
   ; get a status 500, and stderr says why.
   $ header = (name, value) {
-    ? .status == WRONG {
+    ? .code == WRONG {
       ^ .
     }
     | runtime.http_add_header(.headers, name, value) {
       $ headers {
-        ^ reply_out{ status: .status, body: .body, headers: headers }
+        ^ reply_out{ code: .code, body: .body, headers: headers }
       }
       ! e {
-        ^ reply_out{ status: WRONG, body: e }
+        ^ reply_out{ code: WRONG, body: e }
       }
+    }
+  }
+}
+
+; A function for serve() that answers requests as `fill` says, which gets something to add
+; routes to:
+;
+;   http.routes((r) {
+;     r.get("/", home)
+;     r.get("/users/:id", show_user)
+;     r.files("/static", "public")
+;   })
+;
+; In a path, ":name" stands for any one part, and a "*" at the end for all that follows; see
+; part(). Paths without these are tried first and those with "*" last, the longer ones before
+; the shorter, otherwise in the order in which they were added. A path that fits none gets a 404,
+; and one that fits only for other methods a 405.
+$ routes = (fill) {
+  ; One that fits nothing, since an empty list has no type.
+  $ added = routes_in{
+    list: [route_in{}],
+    handlers: [
+      (req) {
+        ^ not_found()
+      }
+    ]
+  }
+  fill(added)
+  $ sorted = by_rank(added.list)
+  $ handlers = added.handlers
+  ^ (req) {
+    ^ route(sorted, handlers, req)
+  }
+}
+
+@ routes_in {
+  ; Calls `handler` for GET, and for HEAD, which asks for the same without the body.
+  $ get = (path, handler) {
+    .add('GET', path, handler)
+  }
+
+  $ post = (path, handler) {
+    .add('POST', path, handler)
+  }
+
+  $ put = (path, handler) {
+    .add('PUT', path, handler)
+  }
+
+  $ delete = (path, handler) {
+    .add('DELETE', path, handler)
+  }
+
+  ; Serves the files in `folder` below `path`. Browsers ask each time whether theirs is still
+  ; the same. A path that ends with a slash gives the index.html there. What starts with a dot,
+  ; such as .git, and links that lead out of the folder are not served.
+  $ files = (path, folder) {
+    ? !is_folder(folder) {
+      wrong("'{folder}' is no folder")
+    }
+    ~ end = '/*'
+    ? path.len > 0 && runtime.str_at(path, '/', path.len - 1) == 1 {
+      ~ end = '*'
+    }
+    $ all = path + end
+    .add('GET', all, (req) {
+      ^ file_in(folder, all, req)
+    })
+  }
+
+  $ add = (method, path, handler) {
+    $ rank = runtime.http_route_rank(path)
+    ? rank < 0 {
+      wrong("'{path}' is no path, such as '/users/:id' or '/all/*'")
+    }
+    ~ list = .list
+    ~ handlers = .handlers
+    ~ list[] = route_in{ method: method, path: path, rank: rank, place: handlers.len }
+    ~ handlers[] = handler
+  }
+}
+
+; Ends the program because of a mistake in its routes.
+$ wrong = (message) {
+  runtime.os_exit(1, "http.routes: {message}\n")
+}
+
+; Those of the same rank stay in order.
+$ by_rank = (list) {
+  ~ sorted = [list[0]]
+  * i: 1..(list.len - 1) {
+    ~ sorted[] = list[i]
+    ~ at = sorted.len - 1
+    * at > 0 && sorted[at - 1].rank > list[i].rank {
+      ~ sorted[at] = sorted[at - 1]
+      ~ at = at - 1
+    }
+    ~ sorted[at] = list[i]
+  }
+  ^ sorted
+}
+
+; What the first route that fits returns for a request.
+$ route = (sorted, handlers, req) {
+  ~ others = ''
+  * r: sorted {
+    ? runtime.http_route_fits(r.path, req.path) == 1 {
+      ? r.method == req.method || (r.method == 'GET' && req.method == 'HEAD') {
+        $ handler = handlers[r.place]
+        ^ handler(
+          request_in{
+            method: req.method,
+            path: req.path,
+            body: req.body,
+            headers: req.headers,
+            asked: req.asked,
+            route: r.path
+          }
+        )
+      }
+      ? runtime.str_find(others, r.method, 0) < 0 {
+        ~ others = "{others}{r.method}, "
+      }
+    }
+  }
+  ? others == '' {
+    ^ not_found()
+  }
+  $ allowed = cut(others, 0, others.len - 2)
+  ^ text('method not allowed').status(405).header('Allow', allowed)
+}
+
+$ is_form = (req) {
+  | req.header('Content-Type') {
+    $ type {
+      ^ runtime.str_at(type, 'application/x-www-form-urlencoded', 0) == 1
+    }
+    : {
+      ^ _
+    }
+  }
+}
+
+$ is_folder = (path) {
+  | runtime.fs_real(path) {
+    $ real {
+      ^ runtime.fs_kind(real) == FOLDER
+    }
+    ! _ {
+      ^ _
+    }
+  }
+}
+
+$ file_in = (folder, route, req) {
+  ~ tags = ''
+  | req.header('If-None-Match') {
+    $ value {
+      ~ tags = value
+    }
+    : {
+    }
+  }
+  $ found = runtime.http_find_file(folder, route, req.path, tags)
+  $ status = runtime.http_status(found)
+  $ end = runtime.http_body_end(found)
+  $ headers = cut(found, end, found.len - TAIL)
+  ? status == 404 {
+    ^ not_found()
+  }
+  ? status != 200 {
+    ^ reply_out{ code: status, headers: headers }
+  }
+  | runtime.http_read_file(cut(found, 0, end)) {
+    $ body {
+      ^ reply_out{ body: body, headers: headers }
+    }
+    ! _ {
+      ^ not_found()
     }
   }
 }
@@ -308,4 +616,4 @@ $ cut = (text, from, end) {
   }
 }
 
-\ get, post, request, serve, reply, json
+\ get, post, request, serve, routes, text, html, json, ok, not_found, redirect

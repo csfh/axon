@@ -9,7 +9,7 @@ $ count = (path) {
   ^ hits.len()
 }
 $ served = http.serve('127.0.0.1:0', (req) {
-  ^ http.reply(200, "{count(req.path)}")
+  ^ http.text("{count(req.path)}")
 })
 | served {
   $ _ {}

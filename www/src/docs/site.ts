@@ -174,7 +174,7 @@ io.print("{a} and {b}")`,
     ? req.path == "/hello" {
       ^ http.json({ hello: "world" })
     }
-    ^ http.reply(404, "not found")
+    ^ http.not_found()
   })
 }`,
     terminal: `$ curl localhost:8080/hello

@@ -111,6 +111,15 @@ static const rtcall_t rtcalls[] = {
     {"hash_same", "axon_hash_same", RTCALL_I64, 2, {RTCALL_ARG_DATA, RTCALL_ARG_DATA}},
     {"hash_password", "axon_hash_password", RTCALL_TEXT, 1, {RTCALL_ARG_DATA}},
     {"hash_check_password", "axon_hash_check_password", RTCALL_I64, 2, {RTCALL_ARG_DATA, RTCALL_ARG_DATA}},
+    {"http_route_rank", "axon_http_route_rank", RTCALL_I64, 1, {TYPE_STR}},
+    {"http_route_fits", "axon_http_route_fits", RTCALL_I64, 2, {TYPE_STR, TYPE_STR}},
+    {"http_route_part", "axon_http_route_part", RTCALL_RES_STR, 3, {TYPE_STR, TYPE_STR, TYPE_STR}},
+    {"http_cookie", "axon_http_cookie", RTCALL_RES_STR, 2, {TYPE_STR, TYPE_STR}},
+    {"http_set_cookie", "axon_http_set_cookie", RTCALL_RES_STR, 3, {TYPE_STR, TYPE_STR, TYPE_DURATION}},
+    {"http_find_file", "axon_http_find_file", RTCALL_TEXT, 4, {TYPE_STR, TYPE_STR, TYPE_STR, TYPE_STR}},
+    {"http_read_file", "axon_http_read_file", RTCALL_RES_STR, 1, {TYPE_STR}},
+    {"html_escape", "axon_html_escape", RTCALL_TEXT, 1, {TYPE_STR}},
+    {"html_fill", "axon_html_fill", RTCALL_TEXT, 2, {TYPE_STR, TYPE_STR}},
 };
 
 static constexpr uint32_t NRTCALLS = sizeof rtcalls / sizeof rtcalls[0];

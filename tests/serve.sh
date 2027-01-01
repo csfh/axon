@@ -1,5 +1,6 @@
 #!/bin/sh
-# http.serve in whole programs: many clients at once, new code while it runs, and its end.
+# http.serve in whole programs: many clients at once, new code while it runs, its end, and
+# routes.
 
 set -u
 
@@ -94,29 +95,29 @@ $ answer = (req) {
     + b = part(2)
     - x = a
     - y = b
-    ^ http.reply(200, "{x + y}")
+    ^ http.text("{x + y}")
   }
   ? req.path == "/note" {
     + note(req.body)
-    ^ http.reply(200, "soon")
+    ^ http.text("soon")
   }
   ? req.path == "/slow" {
     time.sleep_ms(200)
-    ^ http.reply(200, "slow")
+    ^ http.text("slow")
   }
   ? req.path == "/hit" {
-    ^ http.reply(200, "{hit(req.path)}")
+    ^ http.text("{hit(req.path)}")
   }
   ? req.path == "/json" {
     ^ http.json({ name: req.query("name"), tag: req.header("x-tag"), body: req.body })
   }
   ? req.path == "/page" {
-    ^ http.reply(200, "<p>").header("Content-Type", "text/html").header("X-A", "b")
+    ^ http.html("<p>").header("X-A", "b")
   }
   ? req.path == "/broken" {
-    ^ http.reply(200, "x").header("X-A", "b\nEvil: c").header("X-B", "d")
+    ^ http.text("x").header("X-A", "b\nEvil: c").header("X-B", "d")
   }
-  ^ http.reply(404, "{req.method} {req.path}: version 1")
+  ^ http.text("{req.method} {req.path}: version 1").status(404)
 }
 
 & {
@@ -187,7 +188,7 @@ EOF
 until_true "$BIN" run "$tmp_dir/ask.xo" -- "$address" up
 "$BIN" run "$tmp_dir/client.xo" -- "$address" "$tmp_dir/note" >"$tmp_dir/got" 2>&1
 check clients "$(cat "$tmp_dir/got")" '200 some("application/json") {"body":"text","name":"Ann & Bob","tag":"t"}
-200 some("text/html") <p>
+200 some("text/html; charset=utf-8") <p>
 500 none 
 404 some("text/plain; charset=utf-8") GET /b c: version 1
 200 some("text/plain; charset=utf-8") 3
@@ -240,6 +241,139 @@ is_gone() {
 until_true is_gone
 check ends "$(kill -0 "$pid" 2>/dev/null && echo runs)" ""
 pid=
+
+# Routes: paths with parts, forms, cookies, and files.
+mkdir -p "$tmp_dir/public/docs"
+echo "secret" >"$tmp_dir/secret"
+echo "start" >"$tmp_dir/public/index.html"
+echo "docs" >"$tmp_dir/public/docs/index.html"
+echo "a{}" >"$tmp_dir/public/a.css"
+ln -s ../secret "$tmp_dir/public/out"
+cat >"$tmp_dir/site.xo" <<'EOF'
+/ std/html
+/ std/http
+/ std/os
+
+$ log_in = (req) {
+  | req.form("name") {
+    $ name {
+      ^ http.redirect("/me").cookie("name", name, 720h).drop_cookie("old")
+    }
+    : {
+      ^ http.text("no name").status(400)
+    }
+  }
+}
+
+$ page = "<b>\{\{name}}</b>"
+
+& {
+  http.serve(os.args()[0], http.routes((r) {
+    r.files("/", os.args()[1])
+    r.files("/more/", os.args()[1])
+    r.get("/users/:id", (req) {
+      ^ http.html(html.escape(req.part('id')))
+    })
+    r.get("/users/new", (req) {
+      ^ http.text("new user")
+    })
+    r.post("/login", log_in)
+    r.delete("/users/:id", (req) {
+      ^ http.json({ deleted: req.part('id') })
+    })
+    r.get("/me", (req) {
+      ^ http.html(html.fill(page, { name: req.cookie("name") }))
+    })
+    r.get("/gone/*", (req) {
+      ^ http.text("no {req.part('*')}").status(410)
+    })
+  }))
+}
+EOF
+cat >"$tmp_dir/visit.xo" <<'EOF'
+/ std/http
+/ std/io
+/ std/os
+
+$ base = "http://{os.args()[0]}"
+$ show = (r) {
+  | r.send() {
+    $ reply {
+      $ type = reply.header('content-type')
+      io.print("{reply.status} {type} {reply.header('allow')} {reply.body}|")
+    }
+    ! e {
+      io.print(e)
+    }
+  }
+}
+$ visit = (method, path) {
+  ^ http.request(method, base + path)
+}
+* path: ["/", "/docs", "/a.css", "/more/a.css", "/out", "/none", "/users/new", "/users/%3Cb%3E", "/users/", "/gone/a/b"] {
+  show(visit("GET", path))
+}
+show(visit("DELETE", "/users/7"))
+show(visit("PUT", "/users/7"))
+show(visit("HEAD", "/users/new"))
+show(visit("GET", "/me").header("Cookie", "a=b; name=A%26B"))
+show(visit("POST", "/login").body("name=x"))
+$ form = visit("POST", "/login").header("Content-Type", "application/x-www-form-urlencoded")
+| form.body("a=b&name=Ann+%26%3B").send() {
+  $ reply {
+    io.print("{reply.status} {reply.header('location')} {reply.header('set-cookie')}")
+  }
+  ! e {
+    io.print(e)
+  }
+}
+| visit("GET", "/a.css").send() {
+  $ reply {
+    | reply.header("ETag") {
+      $ tag {
+        show(visit("GET", "/a.css").header("If-None-Match", tag))
+      }
+      : {
+        io.print("no tag")
+      }
+    }
+  }
+  ! e {
+    io.print(e)
+  }
+}
+EOF
+address=$("$BIN" run "$tmp_dir/port.xo")
+"$BIN" run "$tmp_dir/site.xo" -- "$address" "$tmp_dir/public" >"$tmp_dir/out" 2>"$tmp_dir/err" &
+pid=$!
+until_true "$BIN" run "$tmp_dir/ask.xo" -- "$address" up
+"$BIN" run "$tmp_dir/visit.xo" -- "$address" >"$tmp_dir/got" 2>&1
+check routes "$(cat "$tmp_dir/got")" '200 some("text/html; charset=utf-8") none start
+|
+200 some("text/html; charset=utf-8") none docs
+|
+200 some("text/css; charset=utf-8") none a{}
+|
+200 some("text/css; charset=utf-8") none a{}
+|
+404 some("text/plain; charset=utf-8") none not found|
+404 some("text/plain; charset=utf-8") none not found|
+200 some("text/plain; charset=utf-8") none new user|
+200 some("text/html; charset=utf-8") none &lt;b&gt;|
+404 some("text/plain; charset=utf-8") none not found|
+410 some("text/plain; charset=utf-8") none no a/b|
+200 some("application/json") none {"deleted":"7"}|
+405 some("text/plain; charset=utf-8") some("GET, DELETE") method not allowed|
+200 some("text/plain; charset=utf-8") none |
+200 some("text/html; charset=utf-8") none <b>A&amp;B</b>|
+400 some("text/plain; charset=utf-8") none no name|
+303 some("/me") some("name=Ann%20%26%3B; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000, old=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0")
+304 some("text/css; charset=utf-8") none |'
+kill "$pid"
+until_true is_gone
+pid=
+got=$("$BIN" run "$tmp_dir/site.xo" -- "$address" "$tmp_dir/none" 2>&1)
+check no_folder "$got" "http.routes: '$tmp_dir/none' is no folder"
 
 if [ "$failures" -ne 0 ]; then
     echo "$failures serve tests failed"
